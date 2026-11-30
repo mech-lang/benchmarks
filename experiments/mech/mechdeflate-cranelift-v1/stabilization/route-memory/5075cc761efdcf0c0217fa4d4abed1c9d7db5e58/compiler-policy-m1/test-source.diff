@@ -1,0 +1,95 @@
+diff --git a/hosts/gpu/src/native_artifact/codegen/compilation_policy.rs b/hosts/gpu/src/native_artifact/codegen/compilation_policy.rs
+index 713f60b67..0fb144909 100644
+--- a/hosts/gpu/src/native_artifact/codegen/compilation_policy.rs
++++ b/hosts/gpu/src/native_artifact/codegen/compilation_policy.rs
+@@ -317,27 +317,6 @@ mod tests {
+         }
+     }
+ 
+-    #[test]
+-    fn final_schedule_preserves_exact_legacy_os_modes() {
+-        use FinalCleanupSchedule::*;
+-        assert_eq!(capture(&[]).final_cleanup(), Disabled);
+-        for (raw, expected) in [
+-            ("ordered", Ordered),
+-            ("routes", Routes),
+-            ("batched-routes", BatchedRoutes),
+-            ("lean-routes", LeanRoutes),
+-            ("", Full),
+-            ("routes ", Full),
+-            ("ORDERED", Full),
+-            ("unexpected", Full),
+-        ] {
+-            assert_eq!(
+-                capture(&[("MECH_COMPACT_FINISH_CFG_CLEANUP", raw)]).final_cleanup(),
+-                expected,
+-            );
+-        }
+-    }
+-
+     #[test]
+     fn alignment_recognizes_only_the_existing_flags() {
+         use FunctionAlignment::*;
+@@ -416,14 +395,12 @@ mod tests {
+         let inputs = CompilationInputs::capture(
+             [
+                 "MECH_COMPACT_COMPILE_THREADS",
+-                "MECH_COMPACT_FINISH_CFG_CLEANUP",
+                 "MECH_COMPACT_FUNCTION_ALIGNMENT_LOG2",
+                 "MECH_COMPACT_VERIFY_CLEANUP_ONCE",
+             ]
+             .map(|key| (key.into(), raw.clone())),
+         );
+         assert_eq!(inputs.compile_workers(), CompileWorkers::Serial);
+-        assert_eq!(inputs.final_cleanup(), FinalCleanupSchedule::Full);
+         assert_eq!(
+             inputs.function_alignment().unwrap(),
+             FunctionAlignment::BackendDefault
+diff --git a/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/route_sequence_tests.rs b/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/route_sequence_tests.rs
+index fb98432ed..0c2c4127c 100644
+--- a/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/route_sequence_tests.rs
++++ b/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/route_sequence_tests.rs
+@@ -178,6 +178,43 @@ fn failed_loop_cleanup_stops_the_following_identity_search() {
+     assert_eq!(totals["identity_searches"], 0);
+ }
+ 
++#[test]
++fn final_schedule_preserves_exact_legacy_os_modes() {
++    use crate::native_artifact::codegen::compilation_policy::FinalCleanupSchedule::*;
++
++    assert_eq!(CompilationInputs::capture([]).final_cleanup(), Disabled);
++    for (value, expected) in [
++        ("ordered", Ordered),
++        ("routes", Routes),
++        ("batched-routes", BatchedRoutes),
++        ("lean-routes", LeanRoutes),
++        ("", Full),
++        ("routes ", Full),
++        ("ORDERED", Full),
++        ("unexpected", Full),
++    ] {
++        let inputs =
++            CompilationInputs::capture([("MECH_COMPACT_FINISH_CFG_CLEANUP".into(), value.into())]);
++        assert_eq!(inputs.final_cleanup(), expected, "{value:?}");
++    }
++    #[cfg(any(unix, windows))]
++    {
++        use std::ffi::OsString;
++        #[cfg(unix)]
++        let raw = {
++            use std::os::unix::ffi::OsStringExt;
++            OsString::from_vec(vec![0xff])
++        };
++        #[cfg(windows)]
++        let raw = {
++            use std::os::windows::ffi::OsStringExt;
++            OsString::from_wide(&[0xd800])
++        };
++        let inputs = CompilationInputs::capture([("MECH_COMPACT_FINISH_CFG_CLEANUP".into(), raw)]);
++        assert_eq!(inputs.final_cleanup(), Full);
++    }
++}
++
+ #[cfg(feature = "construction-census")]
+ #[test]
+ fn route_sequence_reuses_only_zero_edge_graphs() {
