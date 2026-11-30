@@ -51,3 +51,68 @@ The median paired peak RSS change was +24,576 bytes (+0.006%).
 Percentages are the medians of each pair's change divided by its baseline observation.
 Both median increases were below the 5% engineering review threshold.
 [Raw samples and warmups](compiler-cost/compiler-cost.json) · [Paired deltas and review flags](results.json)
+
+### Timing helper source
+
+The as-run command references the local `sample-compiler-cost.py`. The source below is from that original helper, SHA-256 `8fa5092bebcab1d23a473bdb1dd16e6ba35747493eb0c854edeefce9ca4b4f80`. It imports `ordinary_compiler_inputs` to bind the recipe and `measure_ordinary_compiler` to execute and record each sample. [As-run command](compiler-cost-command.txt) · [Pinned rebuild helpers](https://github.com/mech-lang/benchmarks/blob/8c0fef89bac508e7cc7508c9255e2f90f5bb21f6/experiments/mech/mechdeflate-cranelift-v1/rebuild.py)
+
+```python
+from pathlib import Path
+from statistics import median
+import sys
+
+from rebuild import PARENT, checked, measure_ordinary_compiler, ordinary_compiler_inputs, read, sha, write
+
+baseline, candidate, baseline_build, candidate_build, baseline_recipe, candidate_recipe, output = (
+    Path(arg).resolve() for arg in sys.argv[1:]
+)
+before_recipe = read(baseline_recipe)
+after_recipe = read(candidate_recipe)
+assert before_recipe == {**after_recipe, "source_commit": before_recipe["source_commit"]}
+actors = {
+    "F": ordinary_compiler_inputs(baseline, baseline_build, baseline_recipe, PARENT),
+    "C": ordinary_compiler_inputs(candidate, candidate_build, candidate_recipe, PARENT),
+}
+before, after = actors.values()
+assert before[2] == after[2] and before[1][2] == after[1][2]
+assert before[3]["configuration_sha256"] == after[3]["configuration_sha256"]
+assert before[3]["source_sha256"] == after[3]["source_sha256"]
+assert before[3]["artifacts"] == after[3]["artifacts"]
+flags = {name for name in before[2] if name.startswith("MECH_")}
+assert all("REPORT" not in name and "CENSUS" not in name for name in flags), sorted(flags)
+
+output.mkdir()
+
+def collect(group, name):
+    folder = output / group / name
+    result = measure_ordinary_compiler(folder, actors[name])
+    result["artifact_sizes"] = {file: (folder / "frontend" / file).stat().st_size
+                                for file in result["artifacts"]}
+    result["process_log_sha256"] = sha(folder / "process.log")
+    write(folder / "sample.json", result)
+    return result
+
+warmups = {name: collect("warmup", name) for name in ("F", "C")}
+pairs = []
+for index, order in enumerate((("F", "C"), ("C", "F"), ("F", "C"), ("C", "F")), 1):
+    samples = {name: collect(f"pair-{index}", name) for name in order}
+    before_sample, after_sample = samples["F"], samples["C"]
+    pairs.append({
+        "order": order,
+        "samples": samples,
+        "candidate_minus_baseline_ns": after_sample["elapsed_ns"] - before_sample["elapsed_ns"],
+        "candidate_minus_baseline_peak_rss_bytes":
+            after_sample["maximum_resident_bytes"] - before_sample["maximum_resident_bytes"],
+    })
+
+summary = {
+    "source_commits": {"F": before_recipe["source_commit"], "C": after_recipe["source_commit"]},
+    "source_sha256": before[3]["source_sha256"],
+    "configuration_sha256": before[3]["configuration_sha256"],
+    "warmups": warmups,
+    "pairs": pairs,
+    "median_paired_delta_ns": median(pair["candidate_minus_baseline_ns"] for pair in pairs),
+    "median_paired_delta_peak_rss_bytes": median(pair["candidate_minus_baseline_peak_rss_bytes"] for pair in pairs),
+}
+write(output / "compiler-cost.json", summary)
+```
