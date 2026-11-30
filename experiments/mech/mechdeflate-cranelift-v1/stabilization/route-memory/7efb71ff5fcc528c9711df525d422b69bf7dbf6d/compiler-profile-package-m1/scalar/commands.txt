@@ -1,0 +1,7 @@
+cd "/Users/coreymontella/.codex/worktrees/mech-native-route-stabilization.4xX2Ip/native-profile-package-m1/standard-smoke/another-cwd"
+../mech --no-config build ../scalar.mec --backend cranelift --emit compact-artifact --compiler-config ../compiler.mcfg --out ../scalar-package
+../mech --no-config build ../scalar-package/program.mecb --backend cranelift --emit compact-artifact --compiler-config ../scalar-package/compiler.mcfg --out ../scalar-replay
+cmp ../scalar-package/program.o ../scalar-replay/program.o
+cmp ../scalar-package/metadata.json ../scalar-replay/metadata.json
+cmp ../scalar-package/program.mecb ../scalar-replay/program.mecb
+cmp ../scalar-package/compiler.mcfg ../scalar-replay/compiler.mcfg
