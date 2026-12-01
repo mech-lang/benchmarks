@@ -1,0 +1,107 @@
+diff --git a/hosts/gpu/src/native_artifact/program/compact/checked_entry/inventory.rs b/hosts/gpu/src/native_artifact/program/compact/checked_entry/inventory.rs
+index c3dd261fb..258f08fdb 100644
+--- a/hosts/gpu/src/native_artifact/program/compact/checked_entry/inventory.rs
++++ b/hosts/gpu/src/native_artifact/program/compact/checked_entry/inventory.rs
+@@ -238,3 +238,24 @@ pub(in crate::native_artifact::program) fn inspect(plan: &Plan) -> Value {
+         "work_resources":{"status":"not assessed","dependency":"source extent and accumulator lineage must be certified before collecting selected code"},
+         "generated_helpers":{"status":"not assessed","dependency":"checked source admission refused before physical selection"}})
+ }
++
++// Disposable evidence probe. Classify descriptive schema bodies only, after
++// the real checked call has already returned its original refusal.
++pub(in crate::native_artifact::program) fn observe_refused_layouts() {
++    use std::io::{BufRead, BufReader, Write};
++    let Some(path) = std::env::var_os("MECH_TEST_COMPACT_PREVALIDATION_SNAPSHOT") else {
++        return;
++    };
++    let path = std::path::PathBuf::from(path);
++    let raw = std::fs::File::open(&path).expect("observation at fixed-limit refusal");
++    let last = BufReader::new(raw).lines().last().expect("candidate snapshot").unwrap();
++    let snapshot: serde_json::Value = serde_json::from_str(&last).unwrap();
++    let support = snapshot["values"].as_array().unwrap().iter().map(|v| {
++        let body: mech_core::SchemaBody = serde_json::from_value(v["layout"].clone()).unwrap();
++        bounded::supported_layout(&body)
++    }).collect::<Vec<_>>();
++    let mut dest = std::fs::OpenOptions::new().create(true).append(true)
++        .open(path.with_extension("layout.ndjson")).unwrap();
++    serde_json::to_writer(&mut dest, &support).unwrap();
++    dest.write_all(b"\n").unwrap();
++}
+diff --git a/hosts/gpu/src/native_artifact/program/compiler.rs b/hosts/gpu/src/native_artifact/program/compiler.rs
+index 6f1129123..4d4da12cb 100644
+--- a/hosts/gpu/src/native_artifact/program/compiler.rs
++++ b/hosts/gpu/src/native_artifact/program/compiler.rs
+@@ -711,6 +711,9 @@ pub fn emit_checked_compact_object(
+         Some(&symbol),
+     );
+     measurements.finish_inputs(inputs, &profiles);
++    if result.is_err() {
++        checked_entry::inventory::observe_refused_layouts();
++    }
+     let (bytes, _, contract) = result?;
+     Ok(CheckedCompactObject::new(
+         bytes,
+diff --git a/src/engine/src/resident/general/native_match_lowering.rs b/src/engine/src/resident/general/native_match_lowering.rs
+index ced36e92d..ef152c937 100644
+--- a/src/engine/src/resident/general/native_match_lowering.rs
++++ b/src/engine/src/resident/general/native_match_lowering.rs
+@@ -1504,6 +1504,59 @@ fn lower_control_artifact(
+             // managed phase boundary or generated phase dispatch.
+             crate::native_artifact::iteration_validation::validate_detailed(&plan)
+         };
++        // Disposable evidence probe. Stream the candidate and its canonical successors
++        // only after validation refused. The original error still leaves this function.
++        #[cfg(feature = "artifact-codec")]
++        if matches!(&checked, Err(crate::native_artifact::iteration_validation::ValidationError::DefinitionTableLimit { .. }))
++            && let Some(path) = std::env::var_os("MECH_TEST_COMPACT_PREVALIDATION_SNAPSHOT")
++        {
++            use std::io::Write as _;
++            use crate::native_artifact::{NativeIterationAction as Action, NativeMatchAction as Scalar, NativeProgramFacts};
++            use serde_json::json;
++            let facts = plan.facts();
++            let blocks = plan.blocks().iter().map(|block| {
++                let action = match block.action() {
++                    Action::LibraryCall { template, .. } => format!("{:?}", template.primitive()),
++                    Action::Scalar(Scalar::Primitive { op, .. }) => format!("{op:?}"),
++                    Action::Scalar(Scalar::Copy { .. }) => "Copy".to_owned(),
++                    Action::Scalar(Scalar::None) => "None".to_owned(),
++                    other => format!("{other:?}").split([' ', '{', '(']).next().unwrap().to_owned(),
++                };
++                json!({"action":action, "origin":block.origin(), "iteration":block.iteration(),
++                       "successors":NativeProgramFacts::control_successors(block.terminator())})
++            }).collect::<Vec<_>>();
++            let values = plan.values().iter().enumerate().map(|(index, ty)| {
++                let roles = facts.read_roles(NativeMatchValue(index as u32))
++                    .map(|roles| roles.iter().map(|r| format!("{r:?}")).collect::<Vec<_>>());
++                let definitions = facts.definition_sites(index as u32)
++                    .map(|sites| sites.iter().filter_map(|d| d.site()).collect::<Vec<_>>());
++                json!({"layout":ty.definition().body(), "read_roles":roles, "producer_sites":definitions})
++            }).collect::<Vec<_>>();
++            let loops = plan.iterations().iter().map(|iteration| {
++                let common = iteration.as_ref();
++                let kind = match iteration {
++                    crate::native_artifact::NativeControlLoop::Tail(_) => "Tail",
++                    crate::native_artifact::NativeControlLoop::Iteration(_) => "Iteration",
++                    crate::native_artifact::NativeControlLoop::Collection(_) => "Collection",
++                };
++                json!({"kind":kind, "header":common.header(), "latch":common.latch(),
++                       "parent":common.parent(), "origin":common.origin(), "declaration":iteration})
++            }).collect::<Vec<_>>();
++            let snapshot = json!({
++                "fixed_definition_table_limit":plan.definition_table_byte_limit(),
++                "stage":"current visits before lowering", "entry":plan.entry(), "blocks":blocks,
++                "iterations":loops, "values":values,
++                "inputs":plan.inputs().iter().map(|p|p.value().get()).collect::<Vec<_>>(),
++                "outputs":plan.outputs().iter().map(|p|p.value().get()).collect::<Vec<_>>(),
++                "collection_generators":plan.collections().iter().map(|c|c.generators()).collect::<Vec<_>>()
++            });
++            let file = std::fs::OpenOptions::new().create(true).append(true)
++                .open(path).expect("open test-only observation");
++            let mut file = std::io::BufWriter::new(file);
++            serde_json::to_writer(&mut file, &snapshot).expect("write test-only observation");
++            file.write_all(b"\n").expect("separate observations");
++            file.flush().expect("finish test-only observation");
++        }
+         checked_visit_step("current visits before lowering", checked)?;
+     }
+     if allow_collections {
