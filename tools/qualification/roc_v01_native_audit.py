@@ -1,6 +1,5 @@
 """Qualify required work and measure the retained Roc 0.1 candidate pool serially."""
 import argparse
-import fcntl
 import json
 from pathlib import Path
 import subprocess
@@ -15,7 +14,7 @@ def nodes(n):
             +sum(2**(maximum-depth+4)*(2**(depth+1)-1) for depth in range(4,maximum+1,2)))
 
 
-def allocation_check(folder,plan):
+def allocation_check(folder,plan,lease=None):
     output=folder/'allocation-check'
     output.mkdir(exist_ok=True)
     probe=r.HERE/'.build/allocation-probe.dylib'
@@ -37,8 +36,7 @@ def allocation_check(folder,plan):
         report['reassessment']='The workload specifies a minimum allocation count. A larger uniform count is valid; the earlier exact-count rule was unnecessarily strict.'
         report['original_report_sha256']=r.sha(archived)
     else:
-        with Path('/tmp/mech-clbg-timing.lock').open('a+') as lock:
-            fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        with r.timing_slot(lease):
             for n in [6,9,11]:
                 assert not r.competitors()
                 record=r.execute([str(binary),str(n)],r.environment(plan)|{'DYLD_INSERT_LIBRARIES':str(probe)},

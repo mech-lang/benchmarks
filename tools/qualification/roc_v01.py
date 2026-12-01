@@ -1,5 +1,6 @@
 """Build and qualify Roc 0.1.0 with serial, fresh-process workload measurements."""
 import argparse
+from contextlib import contextmanager
 import datetime
 import fcntl
 import hashlib
@@ -53,6 +54,10 @@ def pins(plan):
 
 def binary_directory(plan):
     return Path(plan.get('binary_directory', HERE/'.build/bin'))
+
+
+def exclusions():
+    return json.loads((HERE/'source-eligibility.json').read_text())['excluded']
 
 
 def competitors():
@@ -132,14 +137,27 @@ def command(plan, profile, mode, n):
     return result
 
 
-def build(args,plan):
+@contextmanager
+def timing_slot(lease=None):
+    path = Path('/tmp/mech-clbg-timing.lock')
+    if lease is not None:
+        if not os.path.samefile(lease.fileno(), path):
+            raise ValueError('Expected the shared benchmark lock')
+        fcntl.flock(lease, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield lease
+        return
+    with path.open('a+') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield lock
+
+
+def build(args,plan,lease=None):
     report=dict(schema='roc-build.v1',status='RUNNING',started_utc=now(),
                 toolchain_sha256=sha(args.plan),sources=pins(plan),commands=[],artifacts={},
                 controller_sha256=sha(__file__),benchmark_samples=0)
     args.output.mkdir(parents=True,exist_ok=False)
     binaries=binary_directory(plan);binaries.mkdir(parents=True,exist_ok=True)
-    with Path('/tmp/mech-clbg-timing.lock').open('a+') as lock:
-        fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    with timing_slot(lease) as lock:
         report['common_mutex_inode']=os.fstat(lock.fileno()).st_ino
         for profile in plan['profiles']:
             if args.programs and profile['name'] not in args.programs:continue
@@ -160,12 +178,17 @@ def build(args,plan):
         atom(args.output/'report.json',report)
 
 
-def run(args,plan):
+def run(args,plan,lease=None):
     build_path=args.build_report
     built=json.loads(build_path.read_text())
     assert built['status']=='COMPILED_AWAITING_CONFORMANCE' and built['sources']==pins(plan)
     profiles=[p for p in plan['profiles'] if not args.programs or p['name'] in args.programs]
     assert profiles
+    if args.stage=='full':
+        excluded=exclusions()
+        for profile in profiles:
+            if profile['source_sha256'] in excluded:
+                raise ValueError(excluded[profile['source_sha256']]['reason'])
     for p in profiles:
         assert sha(binary_directory(plan)/p['name'])==built['artifacts'][p['name']]['sha256']
     manifest=json.loads((CORPUS/'manifest.json').read_text())
@@ -211,8 +234,7 @@ def run(args,plan):
         report=previous
     else:
         args.output.mkdir(parents=True,exist_ok=False)
-    with Path('/tmp/mech-clbg-timing.lock').open('a+') as lock:
-        fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    with timing_slot(lease) as lock:
         report['common_mutex_inode']=os.fstat(lock.fileno()).st_ino
         for p,mode,case in cases[len(report['cases']):]:
             assert pins(plan)==report['sources']

@@ -15,13 +15,13 @@ import roc_v01 as r
 # both list-based variants, and concise spectral norm was faster than recurrence.
 COVERAGE = (
     'regexredux-native-library', 'binarytrees-process-workers', 'nbody-scalar-locals',
-    'mandelbrot-process-workers-v2', 'spectralnorm-concise', 'fasta-distribution-table',
+    'mandelbrot-process-workers-v2', 'spectralnorm-concise', 'fasta-concise',
     'revcomp-byte-scanner', 'fannkuchredux-process-workers-v2',
     'knucleotide-process-workers-v2', 'pidigits-word-division',
 )
 VARIANTS = (
     'binarytrees-uniform-box', 'nbody-concise', 'mandelbrot-concise',
-    'spectralnorm-recurrence', 'fasta-concise', 'revcomp-translation-map',
+    'spectralnorm-recurrence', 'revcomp-translation-map', 'fannkuchredux-vector',
     'fannkuchredux-concise', 'knucleotide-concise', 'pidigits-concise',
 )
 

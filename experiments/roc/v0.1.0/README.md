@@ -43,9 +43,20 @@ version. Platform/runtime source is excluded, as it is for other languages.
 ## Qualification and measurement
 
 The [interpreter results](interpreted-results.md) compare each completed Roc
-cohort with the saved whole-process Mech interpreter timing. The
-[serial queue](../../../tools/qualification/roc_v01_interpreted.py) runs the
+cohort with the saved whole-process Mech interpreter timing. Each workload
+shows the fastest measured interpreter program and the shortest checked source,
+with a time for the shorter source once its full interpreter cohort finishes.
+The [audit](optimization-audit.json) retains the speed/length tradeoffs, raw
+samples, source bytes, gzip sizes and authored platform line counts. Locally
+written bindings have an additional combined application-and-binding count.
+The [serial queue](../../../tools/qualification/roc_v01_interpreted.py) runs the
 qualified candidates and reuses completed observations.
+
+FASTA performs a fresh LCG update and searches cumulative probabilities for
+each random base. A trial that indexed a precomputed letter table is excluded
+from both rankings. Its raw observations remain available with the
+[source eligibility decision](source-eligibility.json) and the
+[upstream workload specification](https://benchmarksgame-team.pages.debian.net/benchmarksgame/description/fasta.html).
 
 The shared 149-case corpus covers all ten workloads, small/edge inputs and
 invalid-IUPAC rejection. Both regex implementations are tested separately,
