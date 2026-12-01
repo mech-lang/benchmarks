@@ -1,207 +1,2330 @@
 {
-  "schema": "roc-optimization-audit.v1",
-  "status": "IN_PROGRESS",
+  "schema": "roc-optimization-audit.v2",
+  "status": "NATIVE_COMPLETE_INTERPRETED_FULL_PENDING",
   "compiler": "Roc 0.1.0",
   "host": "Apple M3",
-  "baseline": {
-    "source_commit": "01488f8f3",
-    "measurement_commit": "6258c2114",
-    "full_aot_processes": 33,
-    "admitted_as_optimized": false
-  },
-  "selection_rule": "Retain every qualified candidate. Select the least application LOC and the lowest full-input elapsed-time median separately for each workload and execution mode. These are best observed candidates, not a proof of global optimality.",
-  "line_count_rule": "Pinned Roc formatter output, excluding blank and comment-only lines. No statement packing. Public reusable dependencies are identified separately from application source.",
-  "timing_boundary": "Complete fresh process, including startup, all required work, complete output and shutdown. Interpreter source loading and preparation are included. No other benchmark or compiler work may be active.",
-  "candidates": [
+  "source_commit": "488f1deef4432f0055f4977b5ccb54070df3fb07",
+  "reference_data_sha256": "849fcdc53d5ccab6ce04c395fd76bec04a675c8767ff3aa138298566387304a7",
+  "reference_data_revision": "57272952e3214b45591e13df7d3a009fa85b0407",
+  "selection_rule": "Fastest and smallest are selected independently from complete, qualified, three-sample cohorts. These are best observed candidates, not a proof of global optimality.",
+  "loc_rule": "Roc 0.1.0 formatter output; exclude blank and comment-only lines. No packed independent statements. General public dependencies are attributed separately.",
+  "gzip_rule": "gzip level 9, mtime 0, complete application source; general public dependencies excluded and identified separately.",
+  "timing_boundary": "Fresh process from immediately before launch through child exit, including runtime and platform startup, arguments/input, all computation, complete stdout to a regular file, flushing and shutdown. Interpreted runs also include source loading, parsing, type checking and interpreter preparation; --no-cache disables compilation/executable caches. Pinned package downloads, AOT builds, input generation, hashing and output validation are outside timing. No phase subtraction or measured warm-up exclusion.",
+  "benchmarks": [
+    {
+      "benchmark": "nbody",
+      "title": "N-body",
+      "workload": "N = 50,000,000 steps",
+      "modes": {
+        "aot": {
+          "candidates": 4,
+          "fast": {
+            "name": "nbody-unrolled",
+            "benchmark": "nbody",
+            "mode": "aot",
+            "source": "experiments/roc/v0.1.0/candidates/nbody-unrolled/source.roc",
+            "source_sha256": "0daa3a62699b3cb9fbae534b99d8ee9fc29d81949002281e0cd5e18f7b182cad",
+            "plan": "experiments/roc/v0.1.0/candidates/nbody-unrolled/toolchain.json",
+            "plan_sha256": "5e7e374a0a010ddc163fd2149e47b6652bc6cafc9590090010428f2cc2195bab",
+            "report": "experiments/roc/v0.1.0/candidates/nbody-unrolled/full-aot/report.json",
+            "report_sha256": "79fb0bd900b907cebf84f62d2476611e109602722366963b3b28bd19707728b3",
+            "seconds": 1.167912542,
+            "stdev_seconds": 0.0022907956733172826,
+            "samples": [
+              1.167912542,
+              1.164857625,
+              1.169342083
+            ],
+            "loc": 132,
+            "formatted_loc": 132,
+            "source_bytes": 4111,
+            "gzip_bytes": 1808,
+            "public_dependencies": null,
+            "changes": null,
+            "x_saved_mech_aot": 1.1235476247795932
+          },
+          "small": {
+            "name": "nbody-concise",
+            "benchmark": "nbody",
+            "mode": "aot",
+            "source": "experiments/roc/v0.1.0/candidates/nbody-concise/source.roc",
+            "source_sha256": "98f9f6c5951e60251c558d84578adde7894e9af272e978ace4c91a8b23a4c619",
+            "plan": "experiments/roc/v0.1.0/candidates/nbody-concise/toolchain.json",
+            "plan_sha256": "68ab63cea60dea72ef23b09d4f20f1d3d7738bf0932d08de7adfd63e6f24ebca",
+            "report": "experiments/roc/v0.1.0/candidates/nbody-concise/full-aot/report.json",
+            "report_sha256": "0cc6cc9bab9a4a8be61ff08288575dd28ca56198f1500eda90b74749946afb20",
+            "seconds": 2.824691709,
+            "stdev_seconds": 0.004267987311347445,
+            "samples": [
+              2.824691709,
+              2.822888042,
+              2.831015333
+            ],
+            "loc": 86,
+            "formatted_loc": 86,
+            "source_bytes": 3397,
+            "gzip_bytes": 1581,
+            "public_dependencies": null,
+            "changes": "Idiomatic error propagation and coalescing replace repetitive wrapper matches; no packed independent statements or omitted workload logic.",
+            "x_saved_mech_aot": 2.717391539392819
+          }
+        }
+      },
+      "saved_m3_mech_aot": {
+        "program": "nbody:pairwise-mass-tails",
+        "seconds": 1.039486459
+      },
+      "saved_m3_mech_interpreted": {
+        "program": "nbody:pairwise-mass-tails:resident",
+        "seconds": 16.023822834
+      }
+    },
+    {
+      "benchmark": "mandelbrot",
+      "title": "Mandelbrot",
+      "workload": "N = 16,000",
+      "modes": {
+        "aot": {
+          "candidates": 4,
+          "fast": {
+            "name": "mandelbrot-process-workers-v2",
+            "benchmark": "mandelbrot",
+            "mode": "aot",
+            "source": "experiments/roc/v0.1.0/candidates/mandelbrot-process-workers-v2/source.roc",
+            "source_sha256": "d469a03353cd1afb41f6f0c48b3dd2d512d25051909986326793a5c7b3264113",
+            "plan": "experiments/roc/v0.1.0/candidates/mandelbrot-process-workers-v2/toolchain.json",
+            "plan_sha256": "d2b4fabb42c8bed2df4bc038fee57b467760706b4902fab65b967f293053b952",
+            "report": "experiments/roc/v0.1.0/candidates/mandelbrot-process-workers-v2/full-aot/report.json",
+            "report_sha256": "74705ad4a7d0d0307e3a9199a2a7b69801f6c84aa62aeff63f8467d15e6edb6b",
+            "seconds": 3.195280334,
+            "stdev_seconds": 0.010898682909184592,
+            "samples": [
+              3.214022958,
+              3.19501425,
+              3.195280334
+            ],
+            "loc": 93,
+            "formatted_loc": 93,
+            "source_bytes": 2345,
+            "gzip_bytes": 1040,
+            "public_dependencies": null,
+            "changes": "Contiguous independent row ranges in up to seven Roc processes using the unchanged public basic-cli process API. Parent emits the header and joins every complete row range in order. Every pixel and prescribed escape iteration remains; spawn, joins, output and interpreter preparation are timed.",
+            "x_saved_mech_aot": 7.225596332680542
+          },
+          "small": {
+            "name": "mandelbrot-concise",
+            "benchmark": "mandelbrot",
+            "mode": "aot",
+            "source": "experiments/roc/v0.1.0/candidates/mandelbrot-concise/source.roc",
+            "source_sha256": "1420c8c71e8832a0a5f40fa6b3a455e1d736ad96fde263c203e3934ab3e58a71",
+            "plan": "experiments/roc/v0.1.0/candidates/mandelbrot-concise/toolchain.json",
+            "plan_sha256": "da0c187cc518c1d7d26606763868cec37011873976773ba8f37263538d8d12e7",
+            "report": "experiments/roc/v0.1.0/candidates/mandelbrot-concise/full-aot/report.json",
+            "report_sha256": "b567fc2b6ca3d4ad8463f50b8094a274e35fb03338a0068a3ed21713f5a976ec",
+            "seconds": 10.665657958,
+            "stdev_seconds": 0.024750992304531677,
+            "samples": [
+              10.665657958,
+              10.68053025,
+              10.632204667
+            ],
+            "loc": 48,
+            "formatted_loc": 48,
+            "source_bytes": 1087,
+            "gzip_bytes": 530,
+            "public_dependencies": null,
+            "changes": "Idiomatic error propagation and coalescing replace repetitive wrapper matches; no packed independent statements or omitted workload logic.",
+            "x_saved_mech_aot": 24.11861588697458
+          }
+        }
+      },
+      "saved_m3_mech_aot": {
+        "program": "mandelbrot:array-state:five16-rows-loop-fma",
+        "seconds": 0.442216834
+      },
+      "saved_m3_mech_interpreted": {
+        "program": "mandelbrot:mech-program-simd-loop-fma:resident",
+        "seconds": 12.304360625
+      }
+    },
+    {
+      "benchmark": "knucleotide",
+      "title": "K-nucleotide",
+      "workload": "FASTA N = 25,000,000",
+      "modes": {
+        "aot": {
+          "candidates": 4,
+          "fast": {
+            "name": "knucleotide-process-workers-v2",
+            "benchmark": "knucleotide",
+            "mode": "aot",
+            "source": "experiments/roc/v0.1.0/candidates/knucleotide-process-workers-v2/source.roc",
+            "source_sha256": "0c600bb8c397a272b7210cece48eb0d455bdfff0dd0b21f0235c6d95bec55a72",
+            "plan": "experiments/roc/v0.1.0/candidates/knucleotide-process-workers-v2/toolchain.json",
+            "plan_sha256": "86e6f8a0f3b4a9e41ec544b9e25866cc6b455d6586f26c6e53f16067e73637cf",
+            "report": "experiments/roc/v0.1.0/candidates/knucleotide-process-workers-v2/full-aot/report.json",
+            "report_sha256": "4c4772fe14ec65b05ed83bfa90fc196f3686f0a4d3317b908a3f6f3696dabac5",
+            "seconds": 4.443355333,
+            "stdev_seconds": 0.03862001983118617,
+            "samples": [
+              4.45353125,
+              4.443355333,
+              4.3821345
+            ],
+            "loc": 168,
+            "formatted_loc": 168,
+            "source_bytes": 4150,
+            "gzip_bytes": 1855,
+            "public_dependencies": null,
+            "changes": "Seven complete maps in separate Roc processes using the unchanged public basic-cli process API. Parent selects and encodes the input; workers each read the complete encoded sequence and build one full dictionary. All spawn, input transfer, computation, joins and output are inside the timed parent process.",
+            "x_saved_mech_aot": 8.647549707514136
+          },
+          "small": {
+            "name": "knucleotide-concise",
+            "benchmark": "knucleotide",
+            "mode": "aot",
+            "source": "experiments/roc/v0.1.0/candidates/knucleotide-concise/source.roc",
+            "source_sha256": "8c23e234aca59656041b4e51052ce69710ca128fb322d99a84b1da330de778b2",
+            "plan": "experiments/roc/v0.1.0/candidates/knucleotide-concise/toolchain.json",
+            "plan_sha256": "8d52ab19c2f533f802816b78a08a7761cb85bc072d52526d1e80bb43e7a31f1a",
+            "report": "experiments/roc/v0.1.0/candidates/knucleotide-concise/full-aot/report.json",
+            "report_sha256": "782dff2a7a86ee7d45a6e621b2949507fe24f97938596b836096cca201a7f83c",
+            "seconds": 17.582534833,
+            "stdev_seconds": 0.5373331026164105,
+            "samples": [
+              17.582534833,
+              17.0140475,
+              18.0880995
+            ],
+            "loc": 127,
+            "formatted_loc": 127,
+            "source_bytes": 3097,
+            "gzip_bytes": 1423,
+            "public_dependencies": null,
+            "changes": "Idiomatic error propagation and coalescing replace repetitive wrapper matches; no packed independent statements or omitted workload logic.",
+            "x_saved_mech_aot": 34.21870018435148
+          }
+        }
+      },
+      "saved_m3_mech_aot": {
+        "program": "knucleotide:mech-compact-final-std1-simd0-p4",
+        "seconds": 0.51382825
+      },
+      "saved_m3_mech_interpreted": {
+        "program": "knucleotide:mech-compact-final-std1-simd0-p4:resident",
+        "seconds": 0.696738417
+      }
+    },
+    {
+      "benchmark": "spectralnorm",
+      "title": "Spectral norm",
+      "workload": "N = 5,500",
+      "modes": {
+        "aot": {
+          "candidates": 3,
+          "fast": {
+            "name": "spectralnorm-recurrence",
+            "benchmark": "spectralnorm",
+            "mode": "aot",
+            "source": "experiments/roc/v0.1.0/candidates/spectralnorm-recurrence/source.roc",
+            "source_sha256": "367970c2e00cb3eae2f6692f79d845ee67e334d99b2dc7eefd1191a6dcab4f33",
+            "plan": "experiments/roc/v0.1.0/candidates/spectralnorm-recurrence/toolchain.json",
+            "plan_sha256": "a3b8f507d5fbe35f0c8592e7dff930321b9bdb47841974d306ed456b6aaf53f8",
+            "report": "experiments/roc/v0.1.0/candidates/spectralnorm-recurrence/full-aot/report.json",
+            "report_sha256": "f8166cafb74db3c89cf0d69dd19a401258001bae9840abf2afd6bc464c4b4edc",
+            "seconds": 0.795748,
+            "stdev_seconds": 0.0031028702597689045,
+            "samples": [
+              0.79175425,
+              0.795748,
+              0.797864625
+            ],
+            "loc": 70,
+            "formatted_loc": 70,
+            "source_bytes": 1663,
+            "gzip_bytes": 831,
+            "public_dependencies": null,
+            "changes": "On-demand denominator first differences eliminate inner-loop integer products and direction branches; all matrix terms and iterations remain.",
+            "x_saved_mech_aot": 9.24479001476986
+          },
+          "small": {
+            "name": "spectralnorm-concise",
+            "benchmark": "spectralnorm",
+            "mode": "aot",
+            "source": "experiments/roc/v0.1.0/candidates/spectralnorm-concise/source.roc",
+            "source_sha256": "533122f06ac3fbd5211f872ffa8ae1983d148168b32b814a81d27928a94cc052",
+            "plan": "experiments/roc/v0.1.0/candidates/spectralnorm-concise/toolchain.json",
+            "plan_sha256": "f946de44f945bb0bed103e6317d443a420f9f73c322aaa54830273d6d4e39deb",
+            "report": "experiments/roc/v0.1.0/candidates/spectralnorm-concise/full-aot/report.json",
+            "report_sha256": "3217e2ef229ed28cc004d5d1702034688608512b976f9c6333eaff6db92154f1",
+            "seconds": 0.815793916,
+            "stdev_seconds": 0.012347641139688708,
+            "samples": [
+              0.835806834,
+              0.813270209,
+              0.815793916
+            ],
+            "loc": 55,
+            "formatted_loc": 55,
+            "source_bytes": 1412,
+            "gzip_bytes": 748,
+            "public_dependencies": null,
+            "changes": "Idiomatic error propagation and coalescing replace repetitive wrapper matches; no packed independent statements or omitted workload logic.",
+            "x_saved_mech_aot": 9.477678170409227
+          }
+        }
+      },
+      "saved_m3_mech_aot": {
+        "program": "spectralnorm:mech-integer-simd1-u4-r4-p8-g8",
+        "seconds": 0.086075292
+      },
+      "saved_m3_mech_interpreted": {
+        "program": "spectralnorm:mech-integer-simd1-u4-r4-p8-g8:resident",
+        "seconds": 0.617069
+      }
+    },
+    {
+      "benchmark": "revcomp",
+      "title": "Reverse complement",
+      "workload": "FASTA N = 25,000,000",
+      "modes": {
+        "aot": {
+          "candidates": 4,
+          "fast": {
+            "name": "revcomp-byte-scanner",
+            "benchmark": "revcomp",
+            "mode": "aot",
+            "source": "experiments/roc/v0.1.0/candidates/revcomp-byte-scanner/source.roc",
+            "source_sha256": "5f75f9b2131ca64a47b6e2919c8592797e8a563cf02e6715eb0c58fe7269596c",
+            "plan": "experiments/roc/v0.1.0/candidates/revcomp-byte-scanner/toolchain.json",
+            "plan_sha256": "d71be659c1898c25cc48d3171277a81c3c682f5c537620df14a8ddc7d95c13ee",
+            "report": "experiments/roc/v0.1.0/candidates/revcomp-byte-scanner/full-aot/report.json",
+            "report_sha256": "393fa985c0d9780058ab61bcdec98c13f563e6280b957fc6b244a315cda13115",
+            "seconds": 1.256988791,
+            "stdev_seconds": 0.016203789147050607,
+            "samples": [
+              1.256988791,
+              1.250767917,
+              1.281422208
+            ],
+            "loc": 82,
+            "formatted_loc": 82,
+            "source_bytes": 1873,
+            "gzip_bytes": 787,
+            "public_dependencies": null,
+            "changes": "Single byte scan avoids one temporary List per input line; preserves headers, comments, line endings and reverse-order validation.",
+            "x_saved_mech_aot": 10.2311251394807
+          },
+          "small": {
+            "name": "revcomp-translation-map",
+            "benchmark": "revcomp",
+            "mode": "aot",
+            "source": "experiments/roc/v0.1.0/candidates/revcomp-translation-map/source.roc",
+            "source_sha256": "009bd48e32187d85e28b991d82b55ae29e6ac63c1521bdef083345687ad30dd2",
+            "plan": "experiments/roc/v0.1.0/candidates/revcomp-translation-map/toolchain.json",
+            "plan_sha256": "352ee60acb9e3aa0b785b198399d0af7e8231f157166eff72ca6b9432dc0af0d",
+            "report": "experiments/roc/v0.1.0/candidates/revcomp-translation-map/full-aot/report.json",
+            "report_sha256": "1d4749628602d620bb7648d7e7c0ac1ef0c9879f493d6f6fd4ae294e61be6371",
+            "seconds": 2.511151167,
+            "stdev_seconds": 0.04312964418839781,
+            "samples": [
+              2.511151167,
+              2.5559055,
+              2.469666875
+            ],
+            "loc": 61,
+            "formatted_loc": 61,
+            "source_bytes": 1647,
+            "gzip_bytes": 781,
+            "public_dependencies": null,
+            "changes": "An explicit IUPAC translation dictionary replaces the long case distinction. ASCII case normalization preserves invalid-byte rejection and its original-byte error message; all record, reversal and wrapping work remains.",
+            "x_saved_mech_aot": 20.439244977905293
+          }
+        }
+      },
+      "saved_m3_mech_aot": {
+        "program": "revcomp:mech-revcomp-reused-4-20261022",
+        "seconds": 0.122859292
+      },
+      "saved_m3_mech_interpreted": {
+        "program": "revcomp:mech-revcomp-optimized:resident",
+        "seconds": 0.294769542
+      }
+    },
+    {
+      "benchmark": "fannkuchredux",
+      "title": "Fannkuch-redux",
+      "workload": "N = 12 \u00b7 479,001,600 permutations",
+      "modes": {
+        "aot": {
+          "candidates": 4,
+          "fast": {
+            "name": "fannkuchredux-process-workers-v2",
+            "benchmark": "fannkuchredux",
+            "mode": "aot",
+            "source": "experiments/roc/v0.1.0/candidates/fannkuchredux-process-workers-v2/source.roc",
+            "source_sha256": "b494d21c88bb1274176b3eff7a0f24a31e9b55cb2b6366361908af591b604c2b",
+            "plan": "experiments/roc/v0.1.0/candidates/fannkuchredux-process-workers-v2/toolchain.json",
+            "plan_sha256": "9862d353e6af35e7033e6aee75350f8b445458f7d7fe640ca970636d69510a0a",
+            "report": "experiments/roc/v0.1.0/candidates/fannkuchredux-process-workers-v2/full-aot/report.json",
+            "report_sha256": "a74aeb218f9acf436f304fc271d4b2c8759482323360a55d290b2033be9e2f6a",
+            "seconds": 2.841169,
+            "stdev_seconds": 0.013473105430936279,
+            "samples": [
+              2.818697125,
+              2.84281075,
+              2.841169
+            ],
+            "loc": 231,
+            "formatted_loc": 231,
+            "source_bytes": 5969,
+            "gzip_bytes": 2022,
+            "public_dependencies": null,
+            "changes": "Generated factoradic starting states partition the unchanged rotation-order stream across up to seven Roc processes. Every permutation and every flip is evaluated; checksum sign uses the global permutation index. Generic list fallback above SIMD capacity. All process startup, preparation, joins and output are timed.",
+            "x_saved_mech_aot": 1.6688635567702652
+          },
+          "small": {
+            "name": "fannkuchredux-concise",
+            "benchmark": "fannkuchredux",
+            "mode": "aot",
+            "source": "experiments/roc/v0.1.0/candidates/fannkuchredux-concise/source.roc",
+            "source_sha256": "055968279797e2a1c189fee479521e4109210d9e83815102a922ad663c3bf2fb",
+            "plan": "experiments/roc/v0.1.0/candidates/fannkuchredux-concise/toolchain.json",
+            "plan_sha256": "dffcb31b9d45cdda6fa4795fa4b28e7891698849d2cafc1433ad06d328a485d6",
+            "report": "experiments/roc/v0.1.0/candidates/fannkuchredux-concise/full-aot/report.json",
+            "report_sha256": "cc1e1618c29ec959274208fd0470871fe152c7af045aa55256f4bbe2d51b66b0",
+            "seconds": 38.53397425,
+            "stdev_seconds": 0.11361688716044757,
+            "samples": [
+              38.367205458,
+              38.584259292,
+              38.53397425
+            ],
+            "loc": 81,
+            "formatted_loc": 81,
+            "source_bytes": 2005,
+            "gzip_bytes": 835,
+            "public_dependencies": null,
+            "changes": "Idiomatic error propagation and coalescing replace repetitive wrapper matches; no packed independent statements or omitted workload logic.",
+            "x_saved_mech_aot": 22.634325984603105
+          }
+        }
+      },
+      "saved_m3_mech_aot": {
+        "program": "fannkuchredux:mech-fannkuch-even",
+        "seconds": 1.702457333
+      },
+      "saved_m3_mech_interpreted": {
+        "program": "fannkuchredux:mech-fannkuch-default:resident",
+        "seconds": 61.825631334
+      }
+    },
+    {
+      "benchmark": "fasta",
+      "title": "FASTA",
+      "workload": "N = 25,000,000 \u00b7 250,000,000 bases",
+      "modes": {
+        "aot": {
+          "candidates": 3,
+          "fast": {
+            "name": "fasta-distribution-table",
+            "benchmark": "fasta",
+            "mode": "aot",
+            "source": "experiments/roc/v0.1.0/candidates/fasta-distribution-table/source.roc",
+            "source_sha256": "e3596e8d660329b26f60c8728299b0de87422ed2d092093422d999ce022dd891",
+            "plan": "experiments/roc/v0.1.0/candidates/fasta-distribution-table/toolchain.json",
+            "plan_sha256": "28a802b43a8300b742465f214cc7725770c7cd3852ea75abdf8aa309fb74f083",
+            "report": "experiments/roc/v0.1.0/candidates/fasta-distribution-table/full-aot/report.json",
+            "report_sha256": "ae465a071645fba989656556a282b1017abb14998c7a79d107e912b4f89730f3",
+            "seconds": 0.954571667,
+            "stdev_seconds": 0.04936769022063386,
+            "samples": [
+              0.954571667,
+              1.001806083,
+              0.903101
+            ],
+            "loc": 87,
+            "formatted_loc": 87,
+            "source_bytes": 2746,
+            "gzip_bytes": 1254,
+            "public_dependencies": null,
+            "changes": "General probability lookup derived for the LCG state range, not a cached random sequence; performs every LCG transition and byte write.",
+            "x_saved_mech_aot": 1.763827603022101
+          },
+          "small": {
+            "name": "fasta-concise",
+            "benchmark": "fasta",
+            "mode": "aot",
+            "source": "experiments/roc/v0.1.0/candidates/fasta-concise/source.roc",
+            "source_sha256": "4056ab799f7d1b2066359923f66a170c4845260cb2a89076d8e7e8791a4f0e13",
+            "plan": "experiments/roc/v0.1.0/candidates/fasta-concise/toolchain.json",
+            "plan_sha256": "c8e52f6db5788ddaf78b95a23edd27b2b806a8ec8c326879bd640bdc5cb8816b",
+            "report": "experiments/roc/v0.1.0/candidates/fasta-concise/full-aot/report.json",
+            "report_sha256": "6332ef35c6df114262ef334bc52ccaeff9298b0c1f857918b049885daa5511c5",
+            "seconds": 2.833028375,
+            "stdev_seconds": 0.048850521753073965,
+            "samples": [
+              2.804636708,
+              2.89979275,
+              2.833028375
+            ],
+            "loc": 73,
+            "formatted_loc": 73,
+            "source_bytes": 2698,
+            "gzip_bytes": 1150,
+            "public_dependencies": null,
+            "changes": "Idiomatic error propagation and coalescing replace repetitive wrapper matches; no packed independent statements or omitted workload logic.",
+            "x_saved_mech_aot": 5.2347810234868914
+          }
+        }
+      },
+      "saved_m3_mech_aot": {
+        "program": "fasta:mech-fasta-final-expanded-v2",
+        "seconds": 0.541193292
+      },
+      "saved_m3_mech_interpreted": {
+        "program": "fasta:mech-fasta-final-expanded-v2:resident",
+        "seconds": 19.246663542
+      }
+    },
+    {
+      "benchmark": "binarytrees",
+      "title": "Binary trees",
+      "workload": "N = 21 \u00b7 allocation policies labeled",
+      "modes": {
+        "aot": {
+          "candidates": 5,
+          "fast": {
+            "name": "binarytrees-process-workers",
+            "benchmark": "binarytrees",
+            "mode": "aot",
+            "source": "experiments/roc/v0.1.0/candidates/binarytrees-process-workers/source.roc",
+            "source_sha256": "82712b93d93a796c53f0e74ac194ae32d8939ba0acf652c30d9eb4c9713d3457",
+            "plan": "experiments/roc/v0.1.0/candidates/binarytrees-process-workers/toolchain.json",
+            "plan_sha256": "bad33776616a35eceaca02b61b5a56ca3ac5eda50ff7a875ce2541e10f187488",
+            "report": "experiments/roc/v0.1.0/candidates/binarytrees-process-workers/full-aot/report.json",
+            "report_sha256": "1e6775377b99bccbdd4dcf66d63460b524952044ffeec42334f3230fe454fbda",
+            "seconds": 3.517168916,
+            "stdev_seconds": 0.0553437232224358,
+            "samples": [
+              3.517168916,
+              3.564873208,
+              3.454522458
+            ],
+            "loc": 81,
+            "formatted_loc": 81,
+            "source_bytes": 2440,
+            "gzip_bytes": 1053,
+            "public_dependencies": null,
+            "changes": "The uniformly boxed tree layout is retained. Each independent prescribed depth group runs in an owned Roc process. The parent builds the stretch tree and retains the long-lived tree across all worker computation, then traverses it after every join. Child diagnostic stderr is forwarded so allocation observations can cover the whole process tree.",
+            "x_saved_mech_aot": 8.917517668514126
+          },
+          "small": {
+            "name": "binarytrees-uniform-box",
+            "benchmark": "binarytrees",
+            "mode": "aot",
+            "source": "experiments/roc/v0.1.0/candidates/binarytrees-uniform-box/source.roc",
+            "source_sha256": "715a285176f5865f8c88513257824795754a8c528da0d9f3fdd54c2941eeeaa8",
+            "plan": "experiments/roc/v0.1.0/candidates/binarytrees-uniform-box/toolchain.json",
+            "plan_sha256": "b3aa589be811e2453d3fce86bde24afffa3775f6563cdbe44f9fdee3bccaf6c7",
+            "report": "experiments/roc/v0.1.0/candidates/binarytrees-uniform-box/full-aot/report.json",
+            "report_sha256": "0e6e258707d6df5b4b768c547bc2863789e23eb468f2a33719f62d3e6a2fd288",
+            "seconds": 16.645092625,
+            "stdev_seconds": 0.15273790542632493,
+            "samples": [
+              16.645092625,
+              16.851520375,
+              16.553300625
+            ],
+            "loc": 43,
+            "formatted_loc": 43,
+            "source_bytes": 1399,
+            "gzip_bytes": 616,
+            "public_dependencies": null,
+            "changes": "A uniformly boxed union distinguishes leaves from internal nodes. The dynamic identity remains in leaves to prevent shared constant leaves; internal nodes contain only child links. Both variants must be observed using the same allocation size, with at least one allocation per prescribed node. Tree construction, traversal and lifetime remain unchanged.",
+            "x_saved_mech_aot": 42.20238240542089
+          }
+        }
+      },
+      "saved_m3_mech_aot": {
+        "program": "binarytrees:mech-binarytrees-parallel",
+        "seconds": 0.394411208
+      },
+      "saved_m3_mech_interpreted": {
+        "program": "binarytrees:mech-binarytrees-parallel:resident",
+        "seconds": 10.008148458
+      }
+    },
+    {
+      "benchmark": "regexredux",
+      "title": "Regex-redux",
+      "workload": "FASTA N=5000000; nine separate counts and five ordered regex replacements",
+      "modes": {
+        "aot": {
+          "candidates": 6,
+          "fast": {
+            "name": "regexredux-native-library",
+            "benchmark": "regexredux",
+            "mode": "aot",
+            "source": "experiments/roc/v0.1.0/candidates/regexredux-native-library/source.roc",
+            "source_sha256": "3f7456ed7cead7e053aad8687fbae0929c3f6fe2b54e6e3f37f153b2c9b04cd6",
+            "plan": "experiments/roc/v0.1.0/candidates/regexredux-native-library/toolchain.json",
+            "plan_sha256": "ef837a2c86ac20994ff45e7bdf71903fed6c1614095dc6f36f1930bb99edead4",
+            "report": "experiments/roc/v0.1.0/candidates/regexredux-native-library/full-aot/report.json",
+            "report_sha256": "12ecc09e4f19a5b8c9552741140c8637d36797909ea12166c9adca4c943cd9e0",
+            "seconds": 0.569942,
+            "stdev_seconds": 0.0009180908247428038,
+            "samples": [
+              0.570418209,
+              0.568644334,
+              0.569942
+            ],
+            "loc": 33,
+            "formatted_loc": 33,
+            "source_bytes": 1132,
+            "gzip_bytes": 539,
+            "public_dependencies": {
+              "name": "regex",
+              "version": "1.13.1",
+              "repository": "https://github.com/rust-lang/regex",
+              "license": "MIT OR Apache-2.0",
+              "execution": "compiled Rust",
+              "interface": "regex::bytes::RegexBuilder, Unicode disabled; find_iter().count() and replace_all(NoExpand).",
+              "binding_sources": [
+                {
+                  "source": "experiments/roc/v0.1.0/native-regex-platform/basic-cli.patch",
+                  "source_sha256": "6df00eea750ae02a1f1d473119f3eceef51401b59f5590377405eef3fb89561c"
+                },
+                {
+                  "source": "experiments/roc/v0.1.0/native-regex-platform/native_regex.rs",
+                  "source_sha256": "f64c8f8c6ed4865908122deb9f40deb6f14129fd731d2a8f0c47c5332918f5dd"
+                },
+                {
+                  "source": "experiments/roc/v0.1.0/native-regex-platform/NativeRegex.roc",
+                  "source_sha256": "f8dd9c0848b98454c12ac3a02694f454f26d2fea0a6d17e32cf228e3a4953fe9"
+                }
+              ],
+              "platform_code_lines": {
+                "native_regex.rs": 70,
+                "NativeRegex.roc": 5
+              }
+            },
+            "changes": "Roc supplies the input, patterns, nine counts, five ordered substitutions and output. Generic in-process byte-regex functions call the compiled Rust regex library from the Roc CLI platform.",
+            "x_saved_mech_aot": 1.164069680181423
+          },
+          "small": {
+            "name": "regexredux-native-library",
+            "benchmark": "regexredux",
+            "mode": "aot",
+            "source": "experiments/roc/v0.1.0/candidates/regexredux-native-library/source.roc",
+            "source_sha256": "3f7456ed7cead7e053aad8687fbae0929c3f6fe2b54e6e3f37f153b2c9b04cd6",
+            "plan": "experiments/roc/v0.1.0/candidates/regexredux-native-library/toolchain.json",
+            "plan_sha256": "ef837a2c86ac20994ff45e7bdf71903fed6c1614095dc6f36f1930bb99edead4",
+            "report": "experiments/roc/v0.1.0/candidates/regexredux-native-library/full-aot/report.json",
+            "report_sha256": "12ecc09e4f19a5b8c9552741140c8637d36797909ea12166c9adca4c943cd9e0",
+            "seconds": 0.569942,
+            "stdev_seconds": 0.0009180908247428038,
+            "samples": [
+              0.570418209,
+              0.568644334,
+              0.569942
+            ],
+            "loc": 33,
+            "formatted_loc": 33,
+            "source_bytes": 1132,
+            "gzip_bytes": 539,
+            "public_dependencies": {
+              "name": "regex",
+              "version": "1.13.1",
+              "repository": "https://github.com/rust-lang/regex",
+              "license": "MIT OR Apache-2.0",
+              "execution": "compiled Rust",
+              "interface": "regex::bytes::RegexBuilder, Unicode disabled; find_iter().count() and replace_all(NoExpand).",
+              "binding_sources": [
+                {
+                  "source": "experiments/roc/v0.1.0/native-regex-platform/basic-cli.patch",
+                  "source_sha256": "6df00eea750ae02a1f1d473119f3eceef51401b59f5590377405eef3fb89561c"
+                },
+                {
+                  "source": "experiments/roc/v0.1.0/native-regex-platform/native_regex.rs",
+                  "source_sha256": "f64c8f8c6ed4865908122deb9f40deb6f14129fd731d2a8f0c47c5332918f5dd"
+                },
+                {
+                  "source": "experiments/roc/v0.1.0/native-regex-platform/NativeRegex.roc",
+                  "source_sha256": "f8dd9c0848b98454c12ac3a02694f454f26d2fea0a6d17e32cf228e3a4953fe9"
+                }
+              ],
+              "platform_code_lines": {
+                "native_regex.rs": 70,
+                "NativeRegex.roc": 5
+              }
+            },
+            "changes": "Roc supplies the input, patterns, nine counts, five ordered substitutions and output. Generic in-process byte-regex functions call the compiled Rust regex library from the Roc CLI platform.",
+            "x_saved_mech_aot": 1.164069680181423
+          }
+        },
+        "interpreter": {
+          "candidates": 1,
+          "fast": {
+            "name": "regexredux-native-library",
+            "benchmark": "regexredux",
+            "mode": "interpreter",
+            "source": "experiments/roc/v0.1.0/candidates/regexredux-native-library/source.roc",
+            "source_sha256": "3f7456ed7cead7e053aad8687fbae0929c3f6fe2b54e6e3f37f153b2c9b04cd6",
+            "plan": "experiments/roc/v0.1.0/candidates/regexredux-native-library/toolchain.json",
+            "plan_sha256": "ef837a2c86ac20994ff45e7bdf71903fed6c1614095dc6f36f1930bb99edead4",
+            "report": "experiments/roc/v0.1.0/candidates/regexredux-native-library/full-interpreter/report.json",
+            "report_sha256": "2665b541fde1e96e20892743b5acb67168f511bc572c7ed28195c9c2c3b16491",
+            "seconds": 1.003109666,
+            "stdev_seconds": 0.024648991131889664,
+            "samples": [
+              1.0002575,
+              1.044305375,
+              1.003109666
+            ],
+            "loc": 33,
+            "formatted_loc": 33,
+            "source_bytes": 1132,
+            "gzip_bytes": 539,
+            "public_dependencies": {
+              "name": "regex",
+              "version": "1.13.1",
+              "repository": "https://github.com/rust-lang/regex",
+              "license": "MIT OR Apache-2.0",
+              "execution": "compiled Rust",
+              "interface": "regex::bytes::RegexBuilder, Unicode disabled; find_iter().count() and replace_all(NoExpand).",
+              "binding_sources": [
+                {
+                  "source": "experiments/roc/v0.1.0/native-regex-platform/basic-cli.patch",
+                  "source_sha256": "6df00eea750ae02a1f1d473119f3eceef51401b59f5590377405eef3fb89561c"
+                },
+                {
+                  "source": "experiments/roc/v0.1.0/native-regex-platform/native_regex.rs",
+                  "source_sha256": "f64c8f8c6ed4865908122deb9f40deb6f14129fd731d2a8f0c47c5332918f5dd"
+                },
+                {
+                  "source": "experiments/roc/v0.1.0/native-regex-platform/NativeRegex.roc",
+                  "source_sha256": "f8dd9c0848b98454c12ac3a02694f454f26d2fea0a6d17e32cf228e3a4953fe9"
+                }
+              ],
+              "platform_code_lines": {
+                "native_regex.rs": 70,
+                "NativeRegex.roc": 5
+              }
+            },
+            "changes": "Roc supplies the input, patterns, nine counts, five ordered substitutions and output. Generic in-process byte-regex functions call the compiled Rust regex library from the Roc CLI platform.",
+            "x_saved_mech_interpreted": 1.7579360615601372
+          },
+          "small": {
+            "name": "regexredux-native-library",
+            "benchmark": "regexredux",
+            "mode": "interpreter",
+            "source": "experiments/roc/v0.1.0/candidates/regexredux-native-library/source.roc",
+            "source_sha256": "3f7456ed7cead7e053aad8687fbae0929c3f6fe2b54e6e3f37f153b2c9b04cd6",
+            "plan": "experiments/roc/v0.1.0/candidates/regexredux-native-library/toolchain.json",
+            "plan_sha256": "ef837a2c86ac20994ff45e7bdf71903fed6c1614095dc6f36f1930bb99edead4",
+            "report": "experiments/roc/v0.1.0/candidates/regexredux-native-library/full-interpreter/report.json",
+            "report_sha256": "2665b541fde1e96e20892743b5acb67168f511bc572c7ed28195c9c2c3b16491",
+            "seconds": 1.003109666,
+            "stdev_seconds": 0.024648991131889664,
+            "samples": [
+              1.0002575,
+              1.044305375,
+              1.003109666
+            ],
+            "loc": 33,
+            "formatted_loc": 33,
+            "source_bytes": 1132,
+            "gzip_bytes": 539,
+            "public_dependencies": {
+              "name": "regex",
+              "version": "1.13.1",
+              "repository": "https://github.com/rust-lang/regex",
+              "license": "MIT OR Apache-2.0",
+              "execution": "compiled Rust",
+              "interface": "regex::bytes::RegexBuilder, Unicode disabled; find_iter().count() and replace_all(NoExpand).",
+              "binding_sources": [
+                {
+                  "source": "experiments/roc/v0.1.0/native-regex-platform/basic-cli.patch",
+                  "source_sha256": "6df00eea750ae02a1f1d473119f3eceef51401b59f5590377405eef3fb89561c"
+                },
+                {
+                  "source": "experiments/roc/v0.1.0/native-regex-platform/native_regex.rs",
+                  "source_sha256": "f64c8f8c6ed4865908122deb9f40deb6f14129fd731d2a8f0c47c5332918f5dd"
+                },
+                {
+                  "source": "experiments/roc/v0.1.0/native-regex-platform/NativeRegex.roc",
+                  "source_sha256": "f8dd9c0848b98454c12ac3a02694f454f26d2fea0a6d17e32cf228e3a4953fe9"
+                }
+              ],
+              "platform_code_lines": {
+                "native_regex.rs": 70,
+                "NativeRegex.roc": 5
+              }
+            },
+            "changes": "Roc supplies the input, patterns, nine counts, five ordered substitutions and output. Generic in-process byte-regex functions call the compiled Rust regex library from the Roc CLI platform.",
+            "x_saved_mech_interpreted": 1.7579360615601372
+          }
+        }
+      },
+      "saved_m3_mech_aot": {
+        "program": "regexredux:mech-regex-final-reuse-signed",
+        "seconds": 0.489611584
+      },
+      "saved_m3_mech_interpreted": {
+        "program": "regexredux:mech-regex-final-reuse-signed:resident",
+        "seconds": 0.570617833
+      }
+    },
+    {
+      "benchmark": "pidigits",
+      "title": "Pi digits",
+      "workload": "N=10000; sequential unbounded spigot with both extract(3) and extract(4)",
+      "modes": {
+        "aot": {
+          "candidates": 4,
+          "fast": {
+            "name": "pidigits-word-division",
+            "benchmark": "pidigits",
+            "mode": "aot",
+            "source": "experiments/roc/v0.1.0/candidates/pidigits-word-division/source.roc",
+            "source_sha256": "f0e182f8629b2bf702c9321aed5fc50666bc49e32142e2eb5062aab72e5fdab2",
+            "plan": "experiments/roc/v0.1.0/candidates/pidigits-word-division/toolchain.json",
+            "plan_sha256": "316a62dab41c57726c147246b31bd996f6ea3d2bce069e72f530e501927cae6d",
+            "report": "experiments/roc/v0.1.0/candidates/pidigits-word-division/full-aot/report.json",
+            "report_sha256": "841fbd3f9d65215f23444056001894fccca8878ee7266c59ca00fa97b90881b0",
+            "seconds": 8.141622209,
+            "stdev_seconds": 0.005065387871827282,
+            "samples": [
+              8.137408,
+              8.141622209,
+              8.1474935
+            ],
+            "loc": 267,
+            "formatted_loc": 267,
+            "source_bytes": 7545,
+            "gzip_bytes": 2364,
+            "public_dependencies": null,
+            "changes": "General normalized base-2^32 long division, plus U64 limb multiply with an arbitrary-width fallback; retains unbounded signed integers and both LFT extracts on every step.",
+            "x_saved_mech_aot": 28.06853428531289
+          },
+          "small": {
+            "name": "pidigits-concise",
+            "benchmark": "pidigits",
+            "mode": "aot",
+            "source": "experiments/roc/v0.1.0/candidates/pidigits-concise/source.roc",
+            "source_sha256": "755bf548d1f03cf8e5f77b1cd5039983e4fd5db2c14b5c3b4d268406de986fac",
+            "plan": "experiments/roc/v0.1.0/candidates/pidigits-concise/toolchain.json",
+            "plan_sha256": "3aa745d184d8a683d43b00d1abba5b3ae26928603de80de08a7a01ead0acbfc8",
+            "report": "experiments/roc/v0.1.0/candidates/pidigits-concise/full-aot/report.json",
+            "report_sha256": "e874da4c07308fe22788a5071caec350163f3bde467d3670d0f09424eb3c5c75",
+            "seconds": 15.948668375,
+            "stdev_seconds": 0.08519295425638862,
+            "samples": [
+              15.996518792,
+              15.830973417,
+              15.948668375
+            ],
+            "loc": 207,
+            "formatted_loc": 207,
+            "source_bytes": 5744,
+            "gzip_bytes": 1892,
+            "public_dependencies": null,
+            "changes": "Idiomatic error propagation and coalescing replace repetitive wrapper matches; no packed independent statements or omitted workload logic.",
+            "x_saved_mech_aot": 54.98360567429922
+          }
+        }
+      },
+      "saved_m3_mech_aot": {
+        "program": "pidigits:mech-pi-compact-shared-20261022",
+        "seconds": 0.29006225
+      },
+      "saved_m3_mech_interpreted": {
+        "program": "pidigits:mech-pi-final-advance-signed:resident",
+        "seconds": 0.447955375
+      }
+    }
+  ],
+  "qualified_profiles": [
+    {
+      "name": "binarytrees",
+      "benchmark": "binarytrees",
+      "mode": "aot",
+      "source": "experiments/roc/v0.1.0/source/binarytrees.roc",
+      "source_sha256": "96862d5f2e319b225b601229bec01b97f8d4269a5a98c88b6c4b307235331d47",
+      "plan": "experiments/roc/v0.1.0/toolchain.json",
+      "plan_sha256": "940fec3cbde8d7724ff1d76607c695a4f5f9f40b6446a887d990a3a3208d8b6a",
+      "report": "experiments/roc/v0.1.0/full-aot/report.json",
+      "report_sha256": "693c6c4c67cfc759a529bf074b1c89a8401fcdc402e2ea1c8500ad4f839f7dd3",
+      "seconds": 23.905504375,
+      "stdev_seconds": 0.24707714332506012,
+      "samples": [
+        24.332317083,
+        23.905504375,
+        23.903238458
+      ],
+      "loc": 50,
+      "formatted_loc": 50,
+      "source_bytes": 1614,
+      "gzip_bytes": 704,
+      "public_dependencies": null,
+      "changes": null,
+      "x_saved_mech_aot": 60.61061118476126
+    },
+    {
+      "name": "fannkuchredux",
+      "benchmark": "fannkuchredux",
+      "mode": "aot",
+      "source": "experiments/roc/v0.1.0/source/fannkuchredux.roc",
+      "source_sha256": "661ff4009849d184c512b7ac91cb4e0349495a9d309ab90f4845f2f3ac1d848a",
+      "plan": "experiments/roc/v0.1.0/toolchain.json",
+      "plan_sha256": "940fec3cbde8d7724ff1d76607c695a4f5f9f40b6446a887d990a3a3208d8b6a",
+      "report": "experiments/roc/v0.1.0/full-aot/report.json",
+      "report_sha256": "693c6c4c67cfc759a529bf074b1c89a8401fcdc402e2ea1c8500ad4f839f7dd3",
+      "seconds": 37.168827792,
+      "stdev_seconds": 0.27158943114597295,
+      "samples": [
+        37.42627475,
+        37.168827792,
+        36.88333725
+      ],
+      "loc": 94,
+      "formatted_loc": 94,
+      "source_bytes": 2256,
+      "gzip_bytes": 909,
+      "public_dependencies": null,
+      "changes": null,
+      "x_saved_mech_aot": 21.83245774888386
+    },
+    {
+      "name": "fasta",
+      "benchmark": "fasta",
+      "mode": "aot",
+      "source": "experiments/roc/v0.1.0/source/fasta.roc",
+      "source_sha256": "6ed8c4b5a4304c428b107238e3661ae8e99514a5a4054d6486d9d122df72bece",
+      "plan": "experiments/roc/v0.1.0/toolchain.json",
+      "plan_sha256": "940fec3cbde8d7724ff1d76607c695a4f5f9f40b6446a887d990a3a3208d8b6a",
+      "report": "experiments/roc/v0.1.0/full-aot/report.json",
+      "report_sha256": "693c6c4c67cfc759a529bf074b1c89a8401fcdc402e2ea1c8500ad4f839f7dd3",
+      "seconds": 2.756807,
+      "stdev_seconds": 0.029564837423713734,
+      "samples": [
+        2.734320625,
+        2.79292425,
+        2.756807
+      ],
+      "loc": 83,
+      "formatted_loc": 83,
+      "source_bytes": 2907,
+      "gzip_bytes": 1229,
+      "public_dependencies": null,
+      "changes": null,
+      "x_saved_mech_aot": 5.093941556097484
+    },
+    {
+      "name": "knucleotide",
+      "benchmark": "knucleotide",
+      "mode": "aot",
+      "source": "experiments/roc/v0.1.0/source/knucleotide.roc",
+      "source_sha256": "492b2f4f023fe64b6d388a8e0b54c4f72d2829f7232aebf45eed4ae4bf09163d",
+      "plan": "experiments/roc/v0.1.0/toolchain.json",
+      "plan_sha256": "940fec3cbde8d7724ff1d76607c695a4f5f9f40b6446a887d990a3a3208d8b6a",
+      "report": "experiments/roc/v0.1.0/full-aot/report.json",
+      "report_sha256": "693c6c4c67cfc759a529bf074b1c89a8401fcdc402e2ea1c8500ad4f839f7dd3",
+      "seconds": 17.459092458,
+      "stdev_seconds": 0.26518226351234553,
+      "samples": [
+        17.24147825,
+        17.459092458,
+        17.769150417
+      ],
+      "loc": 136,
+      "formatted_loc": 136,
+      "source_bytes": 3177,
+      "gzip_bytes": 1452,
+      "public_dependencies": null,
+      "changes": null,
+      "x_saved_mech_aot": 33.978459646778866
+    },
+    {
+      "name": "mandelbrot",
+      "benchmark": "mandelbrot",
+      "mode": "aot",
+      "source": "experiments/roc/v0.1.0/source/mandelbrot.roc",
+      "source_sha256": "3515ab72f329659b1bd2c7b4dda7d77ae0471519c1d2e5165c4d8931e7a9dacd",
+      "plan": "experiments/roc/v0.1.0/toolchain.json",
+      "plan_sha256": "940fec3cbde8d7724ff1d76607c695a4f5f9f40b6446a887d990a3a3208d8b6a",
+      "report": "experiments/roc/v0.1.0/full-aot/report.json",
+      "report_sha256": "693c6c4c67cfc759a529bf074b1c89a8401fcdc402e2ea1c8500ad4f839f7dd3",
+      "seconds": 10.592752708,
+      "stdev_seconds": 0.010459777461339846,
+      "samples": [
+        10.591505209,
+        10.610213583,
+        10.592752708
+      ],
+      "loc": 55,
+      "formatted_loc": 55,
+      "source_bytes": 1258,
+      "gzip_bytes": 615,
+      "public_dependencies": null,
+      "changes": null,
+      "x_saved_mech_aot": 23.9537527601222
+    },
+    {
+      "name": "nbody",
+      "benchmark": "nbody",
+      "mode": "aot",
+      "source": "experiments/roc/v0.1.0/source/nbody.roc",
+      "source_sha256": "2728a9d9c6c9399c40ef21394dd6778d7867c86c53e1f73cafc515781dd70dc1",
+      "plan": "experiments/roc/v0.1.0/toolchain.json",
+      "plan_sha256": "940fec3cbde8d7724ff1d76607c695a4f5f9f40b6446a887d990a3a3208d8b6a",
+      "report": "experiments/roc/v0.1.0/full-aot/report.json",
+      "report_sha256": "693c6c4c67cfc759a529bf074b1c89a8401fcdc402e2ea1c8500ad4f839f7dd3",
+      "seconds": 2.402276042,
+      "stdev_seconds": 0.0033533170453672596,
+      "samples": [
+        2.396630417,
+        2.402276042,
+        2.402588416
+      ],
+      "loc": 99,
+      "formatted_loc": 99,
+      "source_bytes": 3648,
+      "gzip_bytes": 1678,
+      "public_dependencies": null,
+      "changes": null,
+      "x_saved_mech_aot": 2.3110219678195927
+    },
+    {
+      "name": "pidigits",
+      "benchmark": "pidigits",
+      "mode": "aot",
+      "source": "experiments/roc/v0.1.0/source/pidigits.roc",
+      "source_sha256": "066af162812766a06fa54c17f82f75742bfb3581f40330bd76af7a5af2eb6f82",
+      "plan": "experiments/roc/v0.1.0/toolchain.json",
+      "plan_sha256": "940fec3cbde8d7724ff1d76607c695a4f5f9f40b6446a887d990a3a3208d8b6a",
+      "report": "experiments/roc/v0.1.0/full-aot/report.json",
+      "report_sha256": "693c6c4c67cfc759a529bf074b1c89a8401fcdc402e2ea1c8500ad4f839f7dd3",
+      "seconds": 15.3045615,
+      "stdev_seconds": 0.10381824796203683,
+      "samples": [
+        15.3045615,
+        15.297110583,
+        15.480538709
+      ],
+      "loc": 223,
+      "formatted_loc": 223,
+      "source_bytes": 5999,
+      "gzip_bytes": 1986,
+      "public_dependencies": null,
+      "changes": null,
+      "x_saved_mech_aot": 52.763024143955306
+    },
+    {
+      "name": "regexredux-prefix-table",
+      "benchmark": "regexredux",
+      "mode": "aot",
+      "source": "experiments/roc/v0.1.0/source/regexredux-prefix-table.roc",
+      "source_sha256": "0cf7294a36ed35ec4e2b26dccfa3a7c1de2b29dc4a0bef63ba4a03a7a886bfa8",
+      "plan": "experiments/roc/v0.1.0/toolchain.json",
+      "plan_sha256": "940fec3cbde8d7724ff1d76607c695a4f5f9f40b6446a887d990a3a3208d8b6a",
+      "report": "experiments/roc/v0.1.0/full-aot/report.json",
+      "report_sha256": "693c6c4c67cfc759a529bf074b1c89a8401fcdc402e2ea1c8500ad4f839f7dd3",
+      "seconds": 34.015866416,
+      "stdev_seconds": 0.07611619629007389,
+      "samples": [
+        33.884685584,
+        34.017169333,
+        34.015866416
+      ],
+      "loc": 297,
+      "formatted_loc": 297,
+      "source_bytes": 9063,
+      "gzip_bytes": 2619,
+      "public_dependencies": null,
+      "changes": null,
+      "x_saved_mech_aot": 69.47520754737698
+    },
+    {
+      "name": "regexredux",
+      "benchmark": "regexredux",
+      "mode": "aot",
+      "source": "experiments/roc/v0.1.0/source/regexredux.roc",
+      "source_sha256": "2e23ec88bf1dd77a364d19609aa4d0a159aca90749e23c1575c7a15b3762ced6",
+      "plan": "experiments/roc/v0.1.0/toolchain.json",
+      "plan_sha256": "940fec3cbde8d7724ff1d76607c695a4f5f9f40b6446a887d990a3a3208d8b6a",
+      "report": "experiments/roc/v0.1.0/full-aot/report.json",
+      "report_sha256": "693c6c4c67cfc759a529bf074b1c89a8401fcdc402e2ea1c8500ad4f839f7dd3",
+      "seconds": 50.001121708,
+      "stdev_seconds": 0.15187703786457898,
+      "samples": [
+        49.777921042,
+        50.001121708,
+        50.067947833
+      ],
+      "loc": 265,
+      "formatted_loc": 265,
+      "source_bytes": 7867,
+      "gzip_bytes": 2358,
+      "public_dependencies": null,
+      "changes": null,
+      "x_saved_mech_aot": 102.1240578082401
+    },
+    {
+      "name": "revcomp",
+      "benchmark": "revcomp",
+      "mode": "aot",
+      "source": "experiments/roc/v0.1.0/source/revcomp.roc",
+      "source_sha256": "d98972c46b60c010aeddab1e1320852eb01c1d968eae0067e8dc9453c269b0ec",
+      "plan": "experiments/roc/v0.1.0/toolchain.json",
+      "plan_sha256": "940fec3cbde8d7724ff1d76607c695a4f5f9f40b6446a887d990a3a3208d8b6a",
+      "report": "experiments/roc/v0.1.0/full-aot/report.json",
+      "report_sha256": "693c6c4c67cfc759a529bf074b1c89a8401fcdc402e2ea1c8500ad4f839f7dd3",
+      "seconds": 1.524515417,
+      "stdev_seconds": 0.03168524968398484,
+      "samples": [
+        1.524515417,
+        1.578195167,
+        1.522188042
+      ],
+      "loc": 72,
+      "formatted_loc": 72,
+      "source_bytes": 1711,
+      "gzip_bytes": 798,
+      "public_dependencies": null,
+      "changes": null,
+      "x_saved_mech_aot": 12.408629353000016
+    },
+    {
+      "name": "spectralnorm",
+      "benchmark": "spectralnorm",
+      "mode": "aot",
+      "source": "experiments/roc/v0.1.0/source/spectralnorm.roc",
+      "source_sha256": "9dc8c4534a0d96291f9e55d7c9e9e2032ff8eeba01351b06e99a237269d9462b",
+      "plan": "experiments/roc/v0.1.0/toolchain.json",
+      "plan_sha256": "940fec3cbde8d7724ff1d76607c695a4f5f9f40b6446a887d990a3a3208d8b6a",
+      "report": "experiments/roc/v0.1.0/full-aot/report.json",
+      "report_sha256": "693c6c4c67cfc759a529bf074b1c89a8401fcdc402e2ea1c8500ad4f839f7dd3",
+      "seconds": 0.811228583,
+      "stdev_seconds": 0.0006668103474579452,
+      "samples": [
+        0.810891917,
+        0.811228583,
+        0.812177792
+      ],
+      "loc": 62,
+      "formatted_loc": 62,
+      "source_bytes": 1583,
+      "gzip_bytes": 831,
+      "public_dependencies": null,
+      "changes": null,
+      "x_saved_mech_aot": 9.424639337848543
+    },
     {
       "name": "binarytrees-concise",
       "benchmark": "binarytrees",
-      "purpose": "concision",
+      "mode": "aot",
       "source": "experiments/roc/v0.1.0/candidates/binarytrees-concise/source.roc",
       "source_sha256": "eb529999a1f51639fd2f9bad9e2ba63b182c1914e0fdae3bc7dacafdbeb5d7ab",
+      "plan": "experiments/roc/v0.1.0/candidates/binarytrees-concise/toolchain.json",
+      "plan_sha256": "9bf6449bd6757aaad208571a8bd7f3c3db46ebd589349fb77abcf6ee57e0e56c",
+      "report": "experiments/roc/v0.1.0/candidates/binarytrees-concise/full-aot/report.json",
+      "report_sha256": "fbfd51f4aa872100893f6ccf98aadd2ca65b941385ebd11cf9d500107f60ec06",
+      "seconds": 24.562571791,
+      "stdev_seconds": 0.13059821316302042,
+      "samples": [
+        24.3377725,
+        24.565353042,
+        24.562571791
+      ],
+      "loc": 43,
       "formatted_loc": 43,
-      "baseline_formatted_loc": 50,
-      "status": "AWAITING_QUIET_MACHINE_AND_QUALIFICATION"
+      "source_bytes": 1443,
+      "gzip_bytes": 626,
+      "public_dependencies": null,
+      "changes": "Idiomatic error propagation and coalescing replace repetitive wrapper matches; no packed independent statements or omitted workload logic.",
+      "x_saved_mech_aot": 62.27655627626079
+    },
+    {
+      "name": "binarytrees-process-workers",
+      "benchmark": "binarytrees",
+      "mode": "aot",
+      "source": "experiments/roc/v0.1.0/candidates/binarytrees-process-workers/source.roc",
+      "source_sha256": "82712b93d93a796c53f0e74ac194ae32d8939ba0acf652c30d9eb4c9713d3457",
+      "plan": "experiments/roc/v0.1.0/candidates/binarytrees-process-workers/toolchain.json",
+      "plan_sha256": "bad33776616a35eceaca02b61b5a56ca3ac5eda50ff7a875ce2541e10f187488",
+      "report": "experiments/roc/v0.1.0/candidates/binarytrees-process-workers/full-aot/report.json",
+      "report_sha256": "1e6775377b99bccbdd4dcf66d63460b524952044ffeec42334f3230fe454fbda",
+      "seconds": 3.517168916,
+      "stdev_seconds": 0.0553437232224358,
+      "samples": [
+        3.517168916,
+        3.564873208,
+        3.454522458
+      ],
+      "loc": 81,
+      "formatted_loc": 81,
+      "source_bytes": 2440,
+      "gzip_bytes": 1053,
+      "public_dependencies": null,
+      "changes": "The uniformly boxed tree layout is retained. Each independent prescribed depth group runs in an owned Roc process. The parent builds the stretch tree and retains the long-lived tree across all worker computation, then traverses it after every join. Child diagnostic stderr is forwarded so allocation observations can cover the whole process tree.",
+      "x_saved_mech_aot": 8.917517668514126
     },
     {
       "name": "binarytrees-recursive",
       "benchmark": "binarytrees",
-      "purpose": "speed",
+      "mode": "aot",
       "source": "experiments/roc/v0.1.0/candidates/binarytrees-recursive/source.roc",
       "source_sha256": "499841c691e96a1df8760be1bdaf6cbe97af92d2a5615b1b79828e8d7287bbc8",
+      "plan": "experiments/roc/v0.1.0/candidates/binarytrees-recursive/toolchain.json",
+      "plan_sha256": "28b4cd46beed18cc96cb36faadd76d7fc2abaae93b70aaedd596d24ac060f26b",
+      "report": "experiments/roc/v0.1.0/candidates/binarytrees-recursive/full-aot/report.json",
+      "report_sha256": "ceb63486c7dac9da28ad2ec0939d9bd6663cfe48dba75330f8f4c80d3273eaa8",
+      "seconds": 35.913407583,
+      "stdev_seconds": 0.635203020340075,
+      "samples": [
+        35.960917791,
+        35.913407583,
+        34.837728416
+      ],
+      "loc": 50,
       "formatted_loc": 50,
-      "baseline_formatted_loc": 50,
-      "status": "AWAITING_QUIET_MACHINE_AND_QUALIFICATION"
+      "source_bytes": 1550,
+      "gzip_bytes": 683,
+      "public_dependencies": null,
+      "changes": "Ordinary recursive Roc values; must pass allocation and long-lived-root checks before admission.",
+      "x_saved_mech_aot": 91.05574804811327
+    },
+    {
+      "name": "binarytrees-uniform-box",
+      "benchmark": "binarytrees",
+      "mode": "aot",
+      "source": "experiments/roc/v0.1.0/candidates/binarytrees-uniform-box/source.roc",
+      "source_sha256": "715a285176f5865f8c88513257824795754a8c528da0d9f3fdd54c2941eeeaa8",
+      "plan": "experiments/roc/v0.1.0/candidates/binarytrees-uniform-box/toolchain.json",
+      "plan_sha256": "b3aa589be811e2453d3fce86bde24afffa3775f6563cdbe44f9fdee3bccaf6c7",
+      "report": "experiments/roc/v0.1.0/candidates/binarytrees-uniform-box/full-aot/report.json",
+      "report_sha256": "0e6e258707d6df5b4b768c547bc2863789e23eb468f2a33719f62d3e6a2fd288",
+      "seconds": 16.645092625,
+      "stdev_seconds": 0.15273790542632493,
+      "samples": [
+        16.645092625,
+        16.851520375,
+        16.553300625
+      ],
+      "loc": 43,
+      "formatted_loc": 43,
+      "source_bytes": 1399,
+      "gzip_bytes": 616,
+      "public_dependencies": null,
+      "changes": "A uniformly boxed union distinguishes leaves from internal nodes. The dynamic identity remains in leaves to prevent shared constant leaves; internal nodes contain only child links. Both variants must be observed using the same allocation size, with at least one allocation per prescribed node. Tree construction, traversal and lifetime remain unchanged.",
+      "x_saved_mech_aot": 42.20238240542089
     },
     {
       "name": "fannkuchredux-concise",
       "benchmark": "fannkuchredux",
-      "purpose": "concision",
+      "mode": "aot",
       "source": "experiments/roc/v0.1.0/candidates/fannkuchredux-concise/source.roc",
       "source_sha256": "055968279797e2a1c189fee479521e4109210d9e83815102a922ad663c3bf2fb",
+      "plan": "experiments/roc/v0.1.0/candidates/fannkuchredux-concise/toolchain.json",
+      "plan_sha256": "dffcb31b9d45cdda6fa4795fa4b28e7891698849d2cafc1433ad06d328a485d6",
+      "report": "experiments/roc/v0.1.0/candidates/fannkuchredux-concise/full-aot/report.json",
+      "report_sha256": "cc1e1618c29ec959274208fd0470871fe152c7af045aa55256f4bbe2d51b66b0",
+      "seconds": 38.53397425,
+      "stdev_seconds": 0.11361688716044757,
+      "samples": [
+        38.367205458,
+        38.584259292,
+        38.53397425
+      ],
+      "loc": 81,
       "formatted_loc": 81,
-      "baseline_formatted_loc": 94,
-      "status": "AWAITING_QUIET_MACHINE_AND_QUALIFICATION"
+      "source_bytes": 2005,
+      "gzip_bytes": 835,
+      "public_dependencies": null,
+      "changes": "Idiomatic error propagation and coalescing replace repetitive wrapper matches; no packed independent statements or omitted workload logic.",
+      "x_saved_mech_aot": 22.634325984603105
+    },
+    {
+      "name": "fannkuchredux-process-workers-v2",
+      "benchmark": "fannkuchredux",
+      "mode": "aot",
+      "source": "experiments/roc/v0.1.0/candidates/fannkuchredux-process-workers-v2/source.roc",
+      "source_sha256": "b494d21c88bb1274176b3eff7a0f24a31e9b55cb2b6366361908af591b604c2b",
+      "plan": "experiments/roc/v0.1.0/candidates/fannkuchredux-process-workers-v2/toolchain.json",
+      "plan_sha256": "9862d353e6af35e7033e6aee75350f8b445458f7d7fe640ca970636d69510a0a",
+      "report": "experiments/roc/v0.1.0/candidates/fannkuchredux-process-workers-v2/full-aot/report.json",
+      "report_sha256": "a74aeb218f9acf436f304fc271d4b2c8759482323360a55d290b2033be9e2f6a",
+      "seconds": 2.841169,
+      "stdev_seconds": 0.013473105430936279,
+      "samples": [
+        2.818697125,
+        2.84281075,
+        2.841169
+      ],
+      "loc": 231,
+      "formatted_loc": 231,
+      "source_bytes": 5969,
+      "gzip_bytes": 2022,
+      "public_dependencies": null,
+      "changes": "Generated factoradic starting states partition the unchanged rotation-order stream across up to seven Roc processes. Every permutation and every flip is evaluated; checksum sign uses the global permutation index. Generic list fallback above SIMD capacity. All process startup, preparation, joins and output are timed.",
+      "x_saved_mech_aot": 1.6688635567702652
     },
     {
       "name": "fannkuchredux-vector",
       "benchmark": "fannkuchredux",
-      "purpose": "speed",
+      "mode": "aot",
       "source": "experiments/roc/v0.1.0/candidates/fannkuchredux-vector/source.roc",
       "source_sha256": "3cdb06c57659162c040347f04f650895ce73b582c6dc37ee53012a74f7fe8c23",
+      "plan": "experiments/roc/v0.1.0/candidates/fannkuchredux-vector/toolchain.json",
+      "plan_sha256": "3061ef0816f055072284506e7badb9800ccc8c21e419b3a6d1505675160f18a2",
+      "report": "experiments/roc/v0.1.0/candidates/fannkuchredux-vector/full-aot/report.json",
+      "report_sha256": "532b18109e6ae35e8b4fe7a51eae7338de4553b69ed0bd43ef45a6e0fcded781",
+      "seconds": 15.622908666,
+      "stdev_seconds": 0.3007288037714244,
+      "samples": [
+        16.077544917,
+        15.622908666,
+        15.509209417
+      ],
+      "loc": 171,
       "formatted_loc": 171,
-      "baseline_formatted_loc": 94,
-      "status": "AWAITING_QUIET_MACHINE_AND_QUALIFICATION"
+      "source_bytes": 3971,
+      "gzip_bytes": 1370,
+      "public_dependencies": null,
+      "changes": "SIMD byte-vector permutation and generated prefix-shuffle masks; enumerates every factorial permutation and all required flips. List fallback above vector capacity.",
+      "x_saved_mech_aot": 9.176681472815508
     },
     {
       "name": "fasta-concise",
       "benchmark": "fasta",
-      "purpose": "concision",
+      "mode": "aot",
       "source": "experiments/roc/v0.1.0/candidates/fasta-concise/source.roc",
       "source_sha256": "4056ab799f7d1b2066359923f66a170c4845260cb2a89076d8e7e8791a4f0e13",
+      "plan": "experiments/roc/v0.1.0/candidates/fasta-concise/toolchain.json",
+      "plan_sha256": "c8e52f6db5788ddaf78b95a23edd27b2b806a8ec8c326879bd640bdc5cb8816b",
+      "report": "experiments/roc/v0.1.0/candidates/fasta-concise/full-aot/report.json",
+      "report_sha256": "6332ef35c6df114262ef334bc52ccaeff9298b0c1f857918b049885daa5511c5",
+      "seconds": 2.833028375,
+      "stdev_seconds": 0.048850521753073965,
+      "samples": [
+        2.804636708,
+        2.89979275,
+        2.833028375
+      ],
+      "loc": 73,
       "formatted_loc": 73,
-      "baseline_formatted_loc": 83,
-      "status": "AWAITING_QUIET_MACHINE_AND_QUALIFICATION"
+      "source_bytes": 2698,
+      "gzip_bytes": 1150,
+      "public_dependencies": null,
+      "changes": "Idiomatic error propagation and coalescing replace repetitive wrapper matches; no packed independent statements or omitted workload logic.",
+      "x_saved_mech_aot": 5.2347810234868914
     },
     {
       "name": "fasta-distribution-table",
       "benchmark": "fasta",
-      "purpose": "speed",
+      "mode": "aot",
       "source": "experiments/roc/v0.1.0/candidates/fasta-distribution-table/source.roc",
       "source_sha256": "e3596e8d660329b26f60c8728299b0de87422ed2d092093422d999ce022dd891",
+      "plan": "experiments/roc/v0.1.0/candidates/fasta-distribution-table/toolchain.json",
+      "plan_sha256": "28a802b43a8300b742465f214cc7725770c7cd3852ea75abdf8aa309fb74f083",
+      "report": "experiments/roc/v0.1.0/candidates/fasta-distribution-table/full-aot/report.json",
+      "report_sha256": "ae465a071645fba989656556a282b1017abb14998c7a79d107e912b4f89730f3",
+      "seconds": 0.954571667,
+      "stdev_seconds": 0.04936769022063386,
+      "samples": [
+        0.954571667,
+        1.001806083,
+        0.903101
+      ],
+      "loc": 87,
       "formatted_loc": 87,
-      "baseline_formatted_loc": 83,
-      "status": "AWAITING_QUIET_MACHINE_AND_QUALIFICATION"
+      "source_bytes": 2746,
+      "gzip_bytes": 1254,
+      "public_dependencies": null,
+      "changes": "General probability lookup derived for the LCG state range, not a cached random sequence; performs every LCG transition and byte write.",
+      "x_saved_mech_aot": 1.763827603022101
     },
     {
       "name": "knucleotide-concise",
       "benchmark": "knucleotide",
-      "purpose": "concision",
+      "mode": "aot",
       "source": "experiments/roc/v0.1.0/candidates/knucleotide-concise/source.roc",
       "source_sha256": "8c23e234aca59656041b4e51052ce69710ca128fb322d99a84b1da330de778b2",
+      "plan": "experiments/roc/v0.1.0/candidates/knucleotide-concise/toolchain.json",
+      "plan_sha256": "8d52ab19c2f533f802816b78a08a7761cb85bc072d52526d1e80bb43e7a31f1a",
+      "report": "experiments/roc/v0.1.0/candidates/knucleotide-concise/full-aot/report.json",
+      "report_sha256": "782dff2a7a86ee7d45a6e621b2949507fe24f97938596b836096cca201a7f83c",
+      "seconds": 17.582534833,
+      "stdev_seconds": 0.5373331026164105,
+      "samples": [
+        17.582534833,
+        17.0140475,
+        18.0880995
+      ],
+      "loc": 127,
       "formatted_loc": 127,
-      "baseline_formatted_loc": 136,
-      "status": "AWAITING_QUIET_MACHINE_AND_QUALIFICATION"
+      "source_bytes": 3097,
+      "gzip_bytes": 1423,
+      "public_dependencies": null,
+      "changes": "Idiomatic error propagation and coalescing replace repetitive wrapper matches; no packed independent statements or omitted workload logic.",
+      "x_saved_mech_aot": 34.21870018435148
     },
     {
       "name": "knucleotide-local-map",
       "benchmark": "knucleotide",
-      "purpose": "speed",
+      "mode": "aot",
       "source": "experiments/roc/v0.1.0/candidates/knucleotide-local-map/source.roc",
       "source_sha256": "facba56260270092808e82194a9eee3ccb762166b77d3dad7e039c6c550ec961",
+      "plan": "experiments/roc/v0.1.0/candidates/knucleotide-local-map/toolchain.json",
+      "plan_sha256": "482c9bfdf7b8d0af8c6006595b787ef6784342c5caf93b2ffa37759f55588959",
+      "report": "experiments/roc/v0.1.0/candidates/knucleotide-local-map/full-aot/report.json",
+      "report_sha256": "a86f6a555716595ce38501fa0f4ce29dc14e7e7dde1c40eedd439d75a2c4c500",
+      "seconds": 12.743947708,
+      "stdev_seconds": 0.560221026602628,
+      "samples": [
+        12.754235958,
+        11.778801459,
+        12.743947708
+      ],
+      "loc": 133,
       "formatted_loc": 133,
-      "baseline_formatted_loc": 136,
-      "status": "AWAITING_QUIET_MACHINE_AND_QUALIFICATION"
+      "source_bytes": 3116,
+      "gzip_bytes": 1441,
+      "public_dependencies": null,
+      "changes": "Unique local rolling key and dictionary in place of tuple-fold state; retains seven full maps.",
+      "x_saved_mech_aot": 24.801960009010795
+    },
+    {
+      "name": "knucleotide-process-workers-v2",
+      "benchmark": "knucleotide",
+      "mode": "aot",
+      "source": "experiments/roc/v0.1.0/candidates/knucleotide-process-workers-v2/source.roc",
+      "source_sha256": "0c600bb8c397a272b7210cece48eb0d455bdfff0dd0b21f0235c6d95bec55a72",
+      "plan": "experiments/roc/v0.1.0/candidates/knucleotide-process-workers-v2/toolchain.json",
+      "plan_sha256": "86e6f8a0f3b4a9e41ec544b9e25866cc6b455d6586f26c6e53f16067e73637cf",
+      "report": "experiments/roc/v0.1.0/candidates/knucleotide-process-workers-v2/full-aot/report.json",
+      "report_sha256": "4c4772fe14ec65b05ed83bfa90fc196f3686f0a4d3317b908a3f6f3696dabac5",
+      "seconds": 4.443355333,
+      "stdev_seconds": 0.03862001983118617,
+      "samples": [
+        4.45353125,
+        4.443355333,
+        4.3821345
+      ],
+      "loc": 168,
+      "formatted_loc": 168,
+      "source_bytes": 4150,
+      "gzip_bytes": 1855,
+      "public_dependencies": null,
+      "changes": "Seven complete maps in separate Roc processes using the unchanged public basic-cli process API. Parent selects and encodes the input; workers each read the complete encoded sequence and build one full dictionary. All spawn, input transfer, computation, joins and output are inside the timed parent process.",
+      "x_saved_mech_aot": 8.647549707514136
     },
     {
       "name": "mandelbrot-cached-squares",
       "benchmark": "mandelbrot",
-      "purpose": "speed",
+      "mode": "aot",
       "source": "experiments/roc/v0.1.0/candidates/mandelbrot-cached-squares/source.roc",
       "source_sha256": "b9aae8b7d45b36ebe49b33196307a6669bbef2c3564c0f3461e2f58a549f3880",
+      "plan": "experiments/roc/v0.1.0/candidates/mandelbrot-cached-squares/toolchain.json",
+      "plan_sha256": "2a8b028d4adfba0b3bd661714c49b1bbb18362b14c27ccafee5f7c1b31e7362f",
+      "report": "experiments/roc/v0.1.0/candidates/mandelbrot-cached-squares/full-aot/report.json",
+      "report_sha256": "c4820bd91684c525510da90c524e0c52fb3d332d4ac947f30eb14cc5e22d5d1d",
+      "seconds": 10.409574458,
+      "stdev_seconds": 0.10621297293884047,
+      "samples": [
+        10.52057575,
+        10.409574458,
+        10.308222875
+      ],
+      "loc": 56,
       "formatted_loc": 56,
-      "baseline_formatted_loc": 55,
-      "status": "AWAITING_QUIET_MACHINE_AND_QUALIFICATION"
+      "source_bytes": 1302,
+      "gzip_bytes": 641,
+      "public_dependencies": null,
+      "changes": "Local iteration state and cached squares; precompute horizontal coordinates once, preserving every required pixel and escape iteration.",
+      "x_saved_mech_aot": 23.53952553963606
     },
     {
       "name": "mandelbrot-concise",
       "benchmark": "mandelbrot",
-      "purpose": "concision",
+      "mode": "aot",
       "source": "experiments/roc/v0.1.0/candidates/mandelbrot-concise/source.roc",
       "source_sha256": "1420c8c71e8832a0a5f40fa6b3a455e1d736ad96fde263c203e3934ab3e58a71",
+      "plan": "experiments/roc/v0.1.0/candidates/mandelbrot-concise/toolchain.json",
+      "plan_sha256": "da0c187cc518c1d7d26606763868cec37011873976773ba8f37263538d8d12e7",
+      "report": "experiments/roc/v0.1.0/candidates/mandelbrot-concise/full-aot/report.json",
+      "report_sha256": "b567fc2b6ca3d4ad8463f50b8094a274e35fb03338a0068a3ed21713f5a976ec",
+      "seconds": 10.665657958,
+      "stdev_seconds": 0.024750992304531677,
+      "samples": [
+        10.665657958,
+        10.68053025,
+        10.632204667
+      ],
+      "loc": 48,
       "formatted_loc": 48,
-      "baseline_formatted_loc": 55,
-      "status": "AWAITING_QUIET_MACHINE_AND_QUALIFICATION"
+      "source_bytes": 1087,
+      "gzip_bytes": 530,
+      "public_dependencies": null,
+      "changes": "Idiomatic error propagation and coalescing replace repetitive wrapper matches; no packed independent statements or omitted workload logic.",
+      "x_saved_mech_aot": 24.11861588697458
+    },
+    {
+      "name": "mandelbrot-process-workers-v2",
+      "benchmark": "mandelbrot",
+      "mode": "aot",
+      "source": "experiments/roc/v0.1.0/candidates/mandelbrot-process-workers-v2/source.roc",
+      "source_sha256": "d469a03353cd1afb41f6f0c48b3dd2d512d25051909986326793a5c7b3264113",
+      "plan": "experiments/roc/v0.1.0/candidates/mandelbrot-process-workers-v2/toolchain.json",
+      "plan_sha256": "d2b4fabb42c8bed2df4bc038fee57b467760706b4902fab65b967f293053b952",
+      "report": "experiments/roc/v0.1.0/candidates/mandelbrot-process-workers-v2/full-aot/report.json",
+      "report_sha256": "74705ad4a7d0d0307e3a9199a2a7b69801f6c84aa62aeff63f8467d15e6edb6b",
+      "seconds": 3.195280334,
+      "stdev_seconds": 0.010898682909184592,
+      "samples": [
+        3.214022958,
+        3.19501425,
+        3.195280334
+      ],
+      "loc": 93,
+      "formatted_loc": 93,
+      "source_bytes": 2345,
+      "gzip_bytes": 1040,
+      "public_dependencies": null,
+      "changes": "Contiguous independent row ranges in up to seven Roc processes using the unchanged public basic-cli process API. Parent emits the header and joins every complete row range in order. Every pixel and prescribed escape iteration remains; spawn, joins, output and interpreter preparation are timed.",
+      "x_saved_mech_aot": 7.225596332680542
     },
     {
       "name": "nbody-concise",
       "benchmark": "nbody",
-      "purpose": "concision",
+      "mode": "aot",
       "source": "experiments/roc/v0.1.0/candidates/nbody-concise/source.roc",
       "source_sha256": "98f9f6c5951e60251c558d84578adde7894e9af272e978ace4c91a8b23a4c619",
+      "plan": "experiments/roc/v0.1.0/candidates/nbody-concise/toolchain.json",
+      "plan_sha256": "68ab63cea60dea72ef23b09d4f20f1d3d7738bf0932d08de7adfd63e6f24ebca",
+      "report": "experiments/roc/v0.1.0/candidates/nbody-concise/full-aot/report.json",
+      "report_sha256": "0cc6cc9bab9a4a8be61ff08288575dd28ca56198f1500eda90b74749946afb20",
+      "seconds": 2.824691709,
+      "stdev_seconds": 0.004267987311347445,
+      "samples": [
+        2.824691709,
+        2.822888042,
+        2.831015333
+      ],
+      "loc": 86,
       "formatted_loc": 86,
-      "baseline_formatted_loc": 99,
-      "status": "AWAITING_QUIET_MACHINE_AND_QUALIFICATION"
+      "source_bytes": 3397,
+      "gzip_bytes": 1581,
+      "public_dependencies": null,
+      "changes": "Idiomatic error propagation and coalescing replace repetitive wrapper matches; no packed independent statements or omitted workload logic.",
+      "x_saved_mech_aot": 2.717391539392819
+    },
+    {
+      "name": "nbody-scalar-locals",
+      "benchmark": "nbody",
+      "mode": "aot",
+      "source": "experiments/roc/v0.1.0/candidates/nbody-scalar-locals/source.roc",
+      "source_sha256": "14872a2e255be15bd3365dd81b2879982ad9eab12cda24a3a399132b62dda2d2",
+      "plan": "experiments/roc/v0.1.0/candidates/nbody-scalar-locals/toolchain.json",
+      "plan_sha256": "81f4f7ccf52352ed57fc2efc18c12d4fe2bbc4db05ac77ff01077b92244b6ac5",
+      "report": "experiments/roc/v0.1.0/candidates/nbody-scalar-locals/full-aot/report.json",
+      "report_sha256": "9f634132e3324403c24dc33c063b2197908567c98dcb33eeae42958c878e5681",
+      "seconds": 1.169171375,
+      "stdev_seconds": 0.014258441305226402,
+      "samples": [
+        1.165470417,
+        1.169171375,
+        1.191808375
+      ],
+      "loc": 252,
+      "formatted_loc": 252,
+      "source_bytes": 8423,
+      "gzip_bytes": 2765,
+      "public_dependencies": null,
+      "changes": "All thirty changing scalar fields stay in local variables during the fixed five-body simulation. This removes intermediate Body records and pair-function calls from interpreter hot loops; all ten pair interactions, arithmetic order and requested steps are preserved. Body records are reconstructed once after the loop.",
+      "x_saved_mech_aot": 1.1247586391118154
     },
     {
       "name": "nbody-unrolled",
       "benchmark": "nbody",
-      "purpose": "speed",
+      "mode": "aot",
       "source": "experiments/roc/v0.1.0/candidates/nbody-unrolled/source.roc",
       "source_sha256": "0daa3a62699b3cb9fbae534b99d8ee9fc29d81949002281e0cd5e18f7b182cad",
+      "plan": "experiments/roc/v0.1.0/candidates/nbody-unrolled/toolchain.json",
+      "plan_sha256": "5e7e374a0a010ddc163fd2149e47b6652bc6cafc9590090010428f2cc2195bab",
+      "report": "experiments/roc/v0.1.0/candidates/nbody-unrolled/full-aot/report.json",
+      "report_sha256": "79fb0bd900b907cebf84f62d2476611e109602722366963b3b28bd19707728b3",
+      "seconds": 1.167912542,
+      "stdev_seconds": 0.0022907956733172826,
+      "samples": [
+        1.167912542,
+        1.164857625,
+        1.169342083
+      ],
+      "loc": 132,
       "formatted_loc": 132,
-      "baseline_formatted_loc": 99,
-      "status": "AWAITING_QUIET_MACHINE_AND_QUALIFICATION"
+      "source_bytes": 4111,
+      "gzip_bytes": 1808,
+      "public_dependencies": null,
+      "changes": null,
+      "x_saved_mech_aot": 1.1235476247795932
     },
     {
       "name": "pidigits-concise",
       "benchmark": "pidigits",
-      "purpose": "concision",
+      "mode": "aot",
       "source": "experiments/roc/v0.1.0/candidates/pidigits-concise/source.roc",
       "source_sha256": "755bf548d1f03cf8e5f77b1cd5039983e4fd5db2c14b5c3b4d268406de986fac",
+      "plan": "experiments/roc/v0.1.0/candidates/pidigits-concise/toolchain.json",
+      "plan_sha256": "3aa745d184d8a683d43b00d1abba5b3ae26928603de80de08a7a01ead0acbfc8",
+      "report": "experiments/roc/v0.1.0/candidates/pidigits-concise/full-aot/report.json",
+      "report_sha256": "e874da4c07308fe22788a5071caec350163f3bde467d3670d0f09424eb3c5c75",
+      "seconds": 15.948668375,
+      "stdev_seconds": 0.08519295425638862,
+      "samples": [
+        15.996518792,
+        15.830973417,
+        15.948668375
+      ],
+      "loc": 207,
       "formatted_loc": 207,
-      "baseline_formatted_loc": 223,
-      "status": "AWAITING_QUIET_MACHINE_AND_QUALIFICATION"
+      "source_bytes": 5744,
+      "gzip_bytes": 1892,
+      "public_dependencies": null,
+      "changes": "Idiomatic error propagation and coalescing replace repetitive wrapper matches; no packed independent statements or omitted workload logic.",
+      "x_saved_mech_aot": 54.98360567429922
     },
     {
       "name": "pidigits-word-division",
       "benchmark": "pidigits",
-      "purpose": "speed",
+      "mode": "aot",
       "source": "experiments/roc/v0.1.0/candidates/pidigits-word-division/source.roc",
       "source_sha256": "f0e182f8629b2bf702c9321aed5fc50666bc49e32142e2eb5062aab72e5fdab2",
+      "plan": "experiments/roc/v0.1.0/candidates/pidigits-word-division/toolchain.json",
+      "plan_sha256": "316a62dab41c57726c147246b31bd996f6ea3d2bce069e72f530e501927cae6d",
+      "report": "experiments/roc/v0.1.0/candidates/pidigits-word-division/full-aot/report.json",
+      "report_sha256": "841fbd3f9d65215f23444056001894fccca8878ee7266c59ca00fa97b90881b0",
+      "seconds": 8.141622209,
+      "stdev_seconds": 0.005065387871827282,
+      "samples": [
+        8.137408,
+        8.141622209,
+        8.1474935
+      ],
+      "loc": 267,
       "formatted_loc": 267,
-      "baseline_formatted_loc": 223,
-      "status": "AWAITING_QUIET_MACHINE_AND_QUALIFICATION"
+      "source_bytes": 7545,
+      "gzip_bytes": 2364,
+      "public_dependencies": null,
+      "changes": "General normalized base-2^32 long division, plus U64 limb multiply with an arbitrary-width fallback; retains unbounded signed integers and both LFT extracts on every step.",
+      "x_saved_mech_aot": 28.06853428531289
+    },
+    {
+      "name": "pidigits-word64",
+      "benchmark": "pidigits",
+      "mode": "aot",
+      "source": "experiments/roc/v0.1.0/candidates/pidigits-word64/source.roc",
+      "source_sha256": "342855ce9168254921e6902400d2db2e9394c6d66628e2bb9f5a36f6ee8da739",
+      "plan": "experiments/roc/v0.1.0/candidates/pidigits-word64/toolchain.json",
+      "plan_sha256": "422c49205ddc9faa6c0a1b00f89cdc5fb5ca254ff07f66d13a2da9b65dce80a4",
+      "report": "experiments/roc/v0.1.0/candidates/pidigits-word64/full-aot/report.json",
+      "report_sha256": "ec5e7824ae6db678a3a423bbed92f21908657ddd0d37d617f2050f4a184dde20",
+      "seconds": 73.579397875,
+      "stdev_seconds": 0.03992136678959409,
+      "samples": [
+        73.55179125,
+        73.579397875,
+        73.630475625
+      ],
+      "loc": 248,
+      "formatted_loc": 248,
+      "source_bytes": 7129,
+      "gzip_bytes": 2303,
+      "public_dependencies": null,
+      "changes": "General 64-bit limbs with exact U128 carry arithmetic and normalized division halve the number of limb positions. The signed arbitrary-precision API and both LFT extracts per attempted step are unchanged; independent arithmetic and full-output qualification are required.",
+      "x_saved_mech_aot": 253.6676105732476
+    },
+    {
+      "name": "regexredux-dfa-streaming",
+      "benchmark": "regexredux",
+      "mode": "aot",
+      "source": "experiments/roc/v0.1.0/candidates/regexredux-dfa-streaming/source.roc",
+      "source_sha256": "93c5d73702f776cc5af81ae950d41efe6e214414740545c7a9d970863da2e89d",
+      "plan": "experiments/roc/v0.1.0/candidates/regexredux-dfa-streaming/toolchain.json",
+      "plan_sha256": "228b757de36f4f4bde8aaabaec297d671a8d589fb20a70427aaa8eea29b25c9d",
+      "report": "experiments/roc/v0.1.0/candidates/regexredux-dfa-streaming/full-aot/report.json",
+      "report_sha256": "7a45f8f2146a8286f87b82cd3576543c0aa0973ac3d485d066fa4cdb845c979c",
+      "seconds": 13.899616333,
+      "stdev_seconds": 0.07129733683475971,
+      "samples": [
+        13.97938475,
+        13.899616333,
+        13.83714
+      ],
+      "loc": 81,
+      "formatted_loc": 81,
+      "source_bytes": 2313,
+      "gzip_bytes": 967,
+      "public_dependencies": {
+        "repository": "https://github.com/grayrest/roc-regex",
+        "revision": "53f50e13a6abd23ee0dd34cf335047e060f7862e",
+        "license": "MIT",
+        "changes": "None. Public general-purpose regex package only; no benchmark kernels.",
+        "module": "package-dfa/Dfa.roc"
+      },
+      "changes": "Use the public general regex first-match API for non-overlapping counts and literal substitutions. Grow output in bounded 64 KiB chunks instead of one unbounded concatenation accumulator. All nine regex searches and five complete ordered replacements remain. This is an interpreter-oriented candidate; performance and full-output qualification are pending.",
+      "x_saved_mech_aot": 28.389067553189268
     },
     {
       "name": "regexredux-library",
       "benchmark": "regexredux",
-      "purpose": "speed-and-concision",
+      "mode": "aot",
       "source": "experiments/roc/v0.1.0/candidates/regexredux-library/source.roc",
       "source_sha256": "ea7c3fb637e065fb35346abe3531d6cfd179dd01ecb6f4a10723b86b65447522",
+      "plan": "experiments/roc/v0.1.0/candidates/regexredux-library/toolchain.json",
+      "plan_sha256": "959b1ef073cfb8843f06024c463d64640f33d25faccaca77f2501f04fa0c7cbe",
+      "report": "experiments/roc/v0.1.0/candidates/regexredux-library/full-aot/report.json",
+      "report_sha256": "63fe465e986bf6d5896ad9627cfbdd8a77f78280a734c4e3850187f1cb43cfbd",
+      "seconds": 1.512530167,
+      "stdev_seconds": 0.017596720068281137,
+      "samples": [
+        1.488015541,
+        1.512530167,
+        1.522140833
+      ],
+      "loc": 34,
       "formatted_loc": 34,
-      "baseline_formatted_loc": 265,
-      "status": "AWAITING_QUIET_MACHINE_AND_QUALIFICATION"
+      "source_bytes": 1133,
+      "gzip_bytes": 555,
+      "public_dependencies": {
+        "repository": "https://github.com/grayrest/roc-regex",
+        "revision": "53f50e13a6abd23ee0dd34cf335047e060f7862e",
+        "license": "MIT",
+        "changes": "None. Public general-purpose regex package only; no benchmark kernels."
+      },
+      "changes": null,
+      "x_saved_mech_aot": 3.0892450596103544
+    },
+    {
+      "name": "regexredux-library-dfa",
+      "benchmark": "regexredux",
+      "mode": "aot",
+      "source": "experiments/roc/v0.1.0/candidates/regexredux-library-dfa/source.roc",
+      "source_sha256": "c15158f812f1ddcad8a6effc16b19a98bdf3d959ba3f8e309d0de4c6fbb966d1",
+      "plan": "experiments/roc/v0.1.0/candidates/regexredux-library-dfa/toolchain.json",
+      "plan_sha256": "ff78608b94e42c411a6995878172b1e9b7faf4f4263840ed573fd5106b55dad8",
+      "report": "experiments/roc/v0.1.0/candidates/regexredux-library-dfa/full-aot/report.json",
+      "report_sha256": "854c47e37accca9d6119db5fd847cea0e4458b75b8a23c7a0e9875a16aa5ad40",
+      "seconds": 62.92905025,
+      "stdev_seconds": 0.1148160776490234,
+      "samples": [
+        62.978993208,
+        62.759914875,
+        62.92905025
+      ],
+      "loc": 35,
+      "formatted_loc": 35,
+      "source_bytes": 1165,
+      "gzip_bytes": 574,
+      "public_dependencies": {
+        "repository": "https://github.com/grayrest/roc-regex",
+        "revision": "53f50e13a6abd23ee0dd34cf335047e060f7862e",
+        "license": "MIT",
+        "changes": "None. Public general-purpose regex package only; no benchmark kernels.",
+        "module": "package-dfa/Dfa.roc"
+      },
+      "changes": "Alternate unchanged public Roc regex engine: the upstream Rust-regex algorithm port, using its general DFA/Pike implementation. Same cleaning, independent nine counts and five ordered substitutions. Engine choice will be measured independently for AOT and interpreted execution.",
+      "x_saved_mech_aot": 128.52851588168306
+    },
+    {
+      "name": "regexredux-native-library",
+      "benchmark": "regexredux",
+      "mode": "aot",
+      "source": "experiments/roc/v0.1.0/candidates/regexredux-native-library/source.roc",
+      "source_sha256": "3f7456ed7cead7e053aad8687fbae0929c3f6fe2b54e6e3f37f153b2c9b04cd6",
+      "plan": "experiments/roc/v0.1.0/candidates/regexredux-native-library/toolchain.json",
+      "plan_sha256": "ef837a2c86ac20994ff45e7bdf71903fed6c1614095dc6f36f1930bb99edead4",
+      "report": "experiments/roc/v0.1.0/candidates/regexredux-native-library/full-aot/report.json",
+      "report_sha256": "12ecc09e4f19a5b8c9552741140c8637d36797909ea12166c9adca4c943cd9e0",
+      "seconds": 0.569942,
+      "stdev_seconds": 0.0009180908247428038,
+      "samples": [
+        0.570418209,
+        0.568644334,
+        0.569942
+      ],
+      "loc": 33,
+      "formatted_loc": 33,
+      "source_bytes": 1132,
+      "gzip_bytes": 539,
+      "public_dependencies": {
+        "name": "regex",
+        "version": "1.13.1",
+        "repository": "https://github.com/rust-lang/regex",
+        "license": "MIT OR Apache-2.0",
+        "execution": "compiled Rust",
+        "interface": "regex::bytes::RegexBuilder, Unicode disabled; find_iter().count() and replace_all(NoExpand).",
+        "binding_sources": [
+          {
+            "source": "experiments/roc/v0.1.0/native-regex-platform/basic-cli.patch",
+            "source_sha256": "6df00eea750ae02a1f1d473119f3eceef51401b59f5590377405eef3fb89561c"
+          },
+          {
+            "source": "experiments/roc/v0.1.0/native-regex-platform/native_regex.rs",
+            "source_sha256": "f64c8f8c6ed4865908122deb9f40deb6f14129fd731d2a8f0c47c5332918f5dd"
+          },
+          {
+            "source": "experiments/roc/v0.1.0/native-regex-platform/NativeRegex.roc",
+            "source_sha256": "f8dd9c0848b98454c12ac3a02694f454f26d2fea0a6d17e32cf228e3a4953fe9"
+          }
+        ],
+        "platform_code_lines": {
+          "native_regex.rs": 70,
+          "NativeRegex.roc": 5
+        }
+      },
+      "changes": "Roc supplies the input, patterns, nine counts, five ordered substitutions and output. Generic in-process byte-regex functions call the compiled Rust regex library from the Roc CLI platform.",
+      "x_saved_mech_aot": 1.164069680181423
+    },
+    {
+      "name": "regexredux-native-library",
+      "benchmark": "regexredux",
+      "mode": "interpreter",
+      "source": "experiments/roc/v0.1.0/candidates/regexredux-native-library/source.roc",
+      "source_sha256": "3f7456ed7cead7e053aad8687fbae0929c3f6fe2b54e6e3f37f153b2c9b04cd6",
+      "plan": "experiments/roc/v0.1.0/candidates/regexredux-native-library/toolchain.json",
+      "plan_sha256": "ef837a2c86ac20994ff45e7bdf71903fed6c1614095dc6f36f1930bb99edead4",
+      "report": "experiments/roc/v0.1.0/candidates/regexredux-native-library/full-interpreter/report.json",
+      "report_sha256": "2665b541fde1e96e20892743b5acb67168f511bc572c7ed28195c9c2c3b16491",
+      "seconds": 1.003109666,
+      "stdev_seconds": 0.024648991131889664,
+      "samples": [
+        1.0002575,
+        1.044305375,
+        1.003109666
+      ],
+      "loc": 33,
+      "formatted_loc": 33,
+      "source_bytes": 1132,
+      "gzip_bytes": 539,
+      "public_dependencies": {
+        "name": "regex",
+        "version": "1.13.1",
+        "repository": "https://github.com/rust-lang/regex",
+        "license": "MIT OR Apache-2.0",
+        "execution": "compiled Rust",
+        "interface": "regex::bytes::RegexBuilder, Unicode disabled; find_iter().count() and replace_all(NoExpand).",
+        "binding_sources": [
+          {
+            "source": "experiments/roc/v0.1.0/native-regex-platform/basic-cli.patch",
+            "source_sha256": "6df00eea750ae02a1f1d473119f3eceef51401b59f5590377405eef3fb89561c"
+          },
+          {
+            "source": "experiments/roc/v0.1.0/native-regex-platform/native_regex.rs",
+            "source_sha256": "f64c8f8c6ed4865908122deb9f40deb6f14129fd731d2a8f0c47c5332918f5dd"
+          },
+          {
+            "source": "experiments/roc/v0.1.0/native-regex-platform/NativeRegex.roc",
+            "source_sha256": "f8dd9c0848b98454c12ac3a02694f454f26d2fea0a6d17e32cf228e3a4953fe9"
+          }
+        ],
+        "platform_code_lines": {
+          "native_regex.rs": 70,
+          "NativeRegex.roc": 5
+        }
+      },
+      "changes": "Roc supplies the input, patterns, nine counts, five ordered substitutions and output. Generic in-process byte-regex functions call the compiled Rust regex library from the Roc CLI platform.",
+      "x_saved_mech_interpreted": 1.7579360615601372
     },
     {
       "name": "revcomp-byte-scanner",
       "benchmark": "revcomp",
-      "purpose": "speed",
+      "mode": "aot",
       "source": "experiments/roc/v0.1.0/candidates/revcomp-byte-scanner/source.roc",
       "source_sha256": "5f75f9b2131ca64a47b6e2919c8592797e8a563cf02e6715eb0c58fe7269596c",
+      "plan": "experiments/roc/v0.1.0/candidates/revcomp-byte-scanner/toolchain.json",
+      "plan_sha256": "d71be659c1898c25cc48d3171277a81c3c682f5c537620df14a8ddc7d95c13ee",
+      "report": "experiments/roc/v0.1.0/candidates/revcomp-byte-scanner/full-aot/report.json",
+      "report_sha256": "393fa985c0d9780058ab61bcdec98c13f563e6280b957fc6b244a315cda13115",
+      "seconds": 1.256988791,
+      "stdev_seconds": 0.016203789147050607,
+      "samples": [
+        1.256988791,
+        1.250767917,
+        1.281422208
+      ],
+      "loc": 82,
       "formatted_loc": 82,
-      "baseline_formatted_loc": 72,
-      "status": "AWAITING_QUIET_MACHINE_AND_QUALIFICATION"
+      "source_bytes": 1873,
+      "gzip_bytes": 787,
+      "public_dependencies": null,
+      "changes": "Single byte scan avoids one temporary List per input line; preserves headers, comments, line endings and reverse-order validation.",
+      "x_saved_mech_aot": 10.2311251394807
     },
     {
       "name": "revcomp-concise",
       "benchmark": "revcomp",
-      "purpose": "concision",
+      "mode": "aot",
       "source": "experiments/roc/v0.1.0/candidates/revcomp-concise/source.roc",
       "source_sha256": "42eb4f41c9e16a147bb072a20169e3838509576b91d976753e5ac925679f18f1",
+      "plan": "experiments/roc/v0.1.0/candidates/revcomp-concise/toolchain.json",
+      "plan_sha256": "399e4688a8cece602f10b0ec9f8de4eb705dca1d2b5cdb4716e220f46fc6ac42",
+      "report": "experiments/roc/v0.1.0/candidates/revcomp-concise/full-aot/report.json",
+      "report_sha256": "81a1501236f04c4fd4ecbc0b4c06621538a28f3434676c88b2f6e9b8a4b03132",
+      "seconds": 1.619568,
+      "stdev_seconds": 0.03916522977278372,
+      "samples": [
+        1.619568,
+        1.645046708,
+        1.568160084
+      ],
+      "loc": 74,
       "formatted_loc": 74,
-      "baseline_formatted_loc": 72,
-      "status": "AWAITING_QUIET_MACHINE_AND_QUALIFICATION"
+      "source_bytes": 1706,
+      "gzip_bytes": 781,
+      "public_dependencies": null,
+      "changes": "Idiomatic error propagation and coalescing replace repetitive wrapper matches; no packed independent statements or omitted workload logic.",
+      "x_saved_mech_aot": 13.182299634284071
+    },
+    {
+      "name": "revcomp-translation-map",
+      "benchmark": "revcomp",
+      "mode": "aot",
+      "source": "experiments/roc/v0.1.0/candidates/revcomp-translation-map/source.roc",
+      "source_sha256": "009bd48e32187d85e28b991d82b55ae29e6ac63c1521bdef083345687ad30dd2",
+      "plan": "experiments/roc/v0.1.0/candidates/revcomp-translation-map/toolchain.json",
+      "plan_sha256": "352ee60acb9e3aa0b785b198399d0af7e8231f157166eff72ca6b9432dc0af0d",
+      "report": "experiments/roc/v0.1.0/candidates/revcomp-translation-map/full-aot/report.json",
+      "report_sha256": "1d4749628602d620bb7648d7e7c0ac1ef0c9879f493d6f6fd4ae294e61be6371",
+      "seconds": 2.511151167,
+      "stdev_seconds": 0.04312964418839781,
+      "samples": [
+        2.511151167,
+        2.5559055,
+        2.469666875
+      ],
+      "loc": 61,
+      "formatted_loc": 61,
+      "source_bytes": 1647,
+      "gzip_bytes": 781,
+      "public_dependencies": null,
+      "changes": "An explicit IUPAC translation dictionary replaces the long case distinction. ASCII case normalization preserves invalid-byte rejection and its original-byte error message; all record, reversal and wrapping work remains.",
+      "x_saved_mech_aot": 20.439244977905293
     },
     {
       "name": "spectralnorm-concise",
       "benchmark": "spectralnorm",
-      "purpose": "concision",
+      "mode": "aot",
       "source": "experiments/roc/v0.1.0/candidates/spectralnorm-concise/source.roc",
       "source_sha256": "533122f06ac3fbd5211f872ffa8ae1983d148168b32b814a81d27928a94cc052",
+      "plan": "experiments/roc/v0.1.0/candidates/spectralnorm-concise/toolchain.json",
+      "plan_sha256": "f946de44f945bb0bed103e6317d443a420f9f73c322aaa54830273d6d4e39deb",
+      "report": "experiments/roc/v0.1.0/candidates/spectralnorm-concise/full-aot/report.json",
+      "report_sha256": "3217e2ef229ed28cc004d5d1702034688608512b976f9c6333eaff6db92154f1",
+      "seconds": 0.815793916,
+      "stdev_seconds": 0.012347641139688708,
+      "samples": [
+        0.835806834,
+        0.813270209,
+        0.815793916
+      ],
+      "loc": 55,
       "formatted_loc": 55,
-      "baseline_formatted_loc": 62,
-      "status": "AWAITING_QUIET_MACHINE_AND_QUALIFICATION"
+      "source_bytes": 1412,
+      "gzip_bytes": 748,
+      "public_dependencies": null,
+      "changes": "Idiomatic error propagation and coalescing replace repetitive wrapper matches; no packed independent statements or omitted workload logic.",
+      "x_saved_mech_aot": 9.477678170409227
     },
     {
       "name": "spectralnorm-recurrence",
       "benchmark": "spectralnorm",
-      "purpose": "speed",
+      "mode": "aot",
       "source": "experiments/roc/v0.1.0/candidates/spectralnorm-recurrence/source.roc",
       "source_sha256": "367970c2e00cb3eae2f6692f79d845ee67e334d99b2dc7eefd1191a6dcab4f33",
+      "plan": "experiments/roc/v0.1.0/candidates/spectralnorm-recurrence/toolchain.json",
+      "plan_sha256": "a3b8f507d5fbe35f0c8592e7dff930321b9bdb47841974d306ed456b6aaf53f8",
+      "report": "experiments/roc/v0.1.0/candidates/spectralnorm-recurrence/full-aot/report.json",
+      "report_sha256": "f8166cafb74db3c89cf0d69dd19a401258001bae9840abf2afd6bc464c4b4edc",
+      "seconds": 0.795748,
+      "stdev_seconds": 0.0031028702597689045,
+      "samples": [
+        0.79175425,
+        0.795748,
+        0.797864625
+      ],
+      "loc": 70,
       "formatted_loc": 70,
-      "baseline_formatted_loc": 62,
-      "status": "AWAITING_QUIET_MACHINE_AND_QUALIFICATION"
+      "source_bytes": 1663,
+      "gzip_bytes": 831,
+      "public_dependencies": null,
+      "changes": "On-demand denominator first differences eliminate inner-loop integer products and direction branches; all matrix terms and iterations remain.",
+      "x_saved_mech_aot": 9.24479001476986
+    }
+  ],
+  "attempts": [
+    {
+      "name": "binarytrees-concise",
+      "benchmark": "binarytrees",
+      "source": "experiments/roc/v0.1.0/candidates/binarytrees-concise/source.roc",
+      "source_sha256": "eb529999a1f51639fd2f9bad9e2ba63b182c1914e0fdae3bc7dacafdbeb5d7ab",
+      "stages": {
+        "build": "COMPILED_AWAITING_CONFORMANCE",
+        "bounded": "PASSED",
+        "full-aot": "PASSED"
+      }
+    },
+    {
+      "name": "binarytrees-process-workers",
+      "benchmark": "binarytrees",
+      "source": "experiments/roc/v0.1.0/candidates/binarytrees-process-workers/source.roc",
+      "source_sha256": "82712b93d93a796c53f0e74ac194ae32d8939ba0acf652c30d9eb4c9713d3457",
+      "stages": {
+        "build": "COMPILED_AWAITING_CONFORMANCE",
+        "bounded": "PASSED",
+        "full-aot": "PASSED"
+      }
+    },
+    {
+      "name": "binarytrees-recursive",
+      "benchmark": "binarytrees",
+      "source": "experiments/roc/v0.1.0/candidates/binarytrees-recursive/source.roc",
+      "source_sha256": "499841c691e96a1df8760be1bdaf6cbe97af92d2a5615b1b79828e8d7287bbc8",
+      "stages": {
+        "build": "COMPILED_AWAITING_CONFORMANCE",
+        "bounded": "PASSED",
+        "full-aot": "PASSED"
+      }
+    },
+    {
+      "name": "binarytrees-uniform-box",
+      "benchmark": "binarytrees",
+      "source": "experiments/roc/v0.1.0/candidates/binarytrees-uniform-box/source.roc",
+      "source_sha256": "715a285176f5865f8c88513257824795754a8c528da0d9f3fdd54c2941eeeaa8",
+      "stages": {
+        "build": "COMPILED_AWAITING_CONFORMANCE",
+        "bounded": "PASSED",
+        "full-aot": "PASSED"
+      }
+    },
+    {
+      "name": "fannkuchredux-concise",
+      "benchmark": "fannkuchredux",
+      "source": "experiments/roc/v0.1.0/candidates/fannkuchredux-concise/source.roc",
+      "source_sha256": "055968279797e2a1c189fee479521e4109210d9e83815102a922ad663c3bf2fb",
+      "stages": {
+        "build": "COMPILED_AWAITING_CONFORMANCE",
+        "bounded": "PASSED",
+        "full-aot": "PASSED"
+      }
+    },
+    {
+      "name": "fannkuchredux-process-workers",
+      "benchmark": "fannkuchredux",
+      "source": "experiments/roc/v0.1.0/candidates/fannkuchredux-process-workers/source.roc",
+      "source_sha256": "3e995b84ca77346d50ba6c97ffa662ffb7d655e8cda8036ec626e8ca8b93a40f",
+      "stages": {
+        "build": "BUILD_FAILED"
+      }
+    },
+    {
+      "name": "fannkuchredux-process-workers-v2",
+      "benchmark": "fannkuchredux",
+      "source": "experiments/roc/v0.1.0/candidates/fannkuchredux-process-workers-v2/source.roc",
+      "source_sha256": "b494d21c88bb1274176b3eff7a0f24a31e9b55cb2b6366361908af591b604c2b",
+      "stages": {
+        "build": "COMPILED_AWAITING_CONFORMANCE",
+        "bounded": "PASSED",
+        "full-aot": "PASSED"
+      }
+    },
+    {
+      "name": "fannkuchredux-vector",
+      "benchmark": "fannkuchredux",
+      "source": "experiments/roc/v0.1.0/candidates/fannkuchredux-vector/source.roc",
+      "source_sha256": "3cdb06c57659162c040347f04f650895ce73b582c6dc37ee53012a74f7fe8c23",
+      "stages": {
+        "build": "COMPILED_AWAITING_CONFORMANCE",
+        "bounded": "PASSED",
+        "full-aot": "PASSED"
+      }
+    },
+    {
+      "name": "fasta-concise",
+      "benchmark": "fasta",
+      "source": "experiments/roc/v0.1.0/candidates/fasta-concise/source.roc",
+      "source_sha256": "4056ab799f7d1b2066359923f66a170c4845260cb2a89076d8e7e8791a4f0e13",
+      "stages": {
+        "build": "COMPILED_AWAITING_CONFORMANCE",
+        "bounded": "PASSED",
+        "full-aot": "PASSED"
+      }
+    },
+    {
+      "name": "fasta-distribution-table",
+      "benchmark": "fasta",
+      "source": "experiments/roc/v0.1.0/candidates/fasta-distribution-table/source.roc",
+      "source_sha256": "e3596e8d660329b26f60c8728299b0de87422ed2d092093422d999ce022dd891",
+      "stages": {
+        "build": "COMPILED_AWAITING_CONFORMANCE",
+        "bounded": "PASSED",
+        "full-aot": "PASSED"
+      }
+    },
+    {
+      "name": "knucleotide-concise",
+      "benchmark": "knucleotide",
+      "source": "experiments/roc/v0.1.0/candidates/knucleotide-concise/source.roc",
+      "source_sha256": "8c23e234aca59656041b4e51052ce69710ca128fb322d99a84b1da330de778b2",
+      "stages": {
+        "build": "COMPILED_AWAITING_CONFORMANCE",
+        "bounded": "PASSED",
+        "full-aot": "PASSED"
+      }
+    },
+    {
+      "name": "knucleotide-local-map",
+      "benchmark": "knucleotide",
+      "source": "experiments/roc/v0.1.0/candidates/knucleotide-local-map/source.roc",
+      "source_sha256": "facba56260270092808e82194a9eee3ccb762166b77d3dad7e039c6c550ec961",
+      "stages": {
+        "build": "COMPILED_AWAITING_CONFORMANCE",
+        "bounded": "PASSED",
+        "full-aot": "PASSED"
+      }
+    },
+    {
+      "name": "knucleotide-process-workers",
+      "benchmark": "knucleotide",
+      "source": "experiments/roc/v0.1.0/candidates/knucleotide-process-workers/source.roc",
+      "source_sha256": "8cf949f777be1cfb035e59d7fdf26aa0201c41a50307ce678fa35b39958f81ba",
+      "stages": {
+        "build": "COMPILED_AWAITING_CONFORMANCE",
+        "bounded": "FAILED"
+      }
+    },
+    {
+      "name": "knucleotide-process-workers-v2",
+      "benchmark": "knucleotide",
+      "source": "experiments/roc/v0.1.0/candidates/knucleotide-process-workers-v2/source.roc",
+      "source_sha256": "0c600bb8c397a272b7210cece48eb0d455bdfff0dd0b21f0235c6d95bec55a72",
+      "stages": {
+        "build": "COMPILED_AWAITING_CONFORMANCE",
+        "bounded": "PASSED",
+        "full-aot": "PASSED"
+      }
+    },
+    {
+      "name": "mandelbrot-cached-squares",
+      "benchmark": "mandelbrot",
+      "source": "experiments/roc/v0.1.0/candidates/mandelbrot-cached-squares/source.roc",
+      "source_sha256": "b9aae8b7d45b36ebe49b33196307a6669bbef2c3564c0f3461e2f58a549f3880",
+      "stages": {
+        "build": "COMPILED_AWAITING_CONFORMANCE",
+        "bounded": "PASSED",
+        "full-aot": "PASSED"
+      }
+    },
+    {
+      "name": "mandelbrot-concise",
+      "benchmark": "mandelbrot",
+      "source": "experiments/roc/v0.1.0/candidates/mandelbrot-concise/source.roc",
+      "source_sha256": "1420c8c71e8832a0a5f40fa6b3a455e1d736ad96fde263c203e3934ab3e58a71",
+      "stages": {
+        "build": "COMPILED_AWAITING_CONFORMANCE",
+        "bounded": "PASSED",
+        "full-aot": "PASSED"
+      }
+    },
+    {
+      "name": "mandelbrot-process-workers",
+      "benchmark": "mandelbrot",
+      "source": "experiments/roc/v0.1.0/candidates/mandelbrot-process-workers/source.roc",
+      "source_sha256": "0710f341da4bd0c34ef7c57ee0fa2d0febe469c8d6f23b75972d39638350a621",
+      "stages": {
+        "build": "COMPILED_AWAITING_CONFORMANCE",
+        "bounded": "FAILED"
+      }
+    },
+    {
+      "name": "mandelbrot-process-workers-v2",
+      "benchmark": "mandelbrot",
+      "source": "experiments/roc/v0.1.0/candidates/mandelbrot-process-workers-v2/source.roc",
+      "source_sha256": "d469a03353cd1afb41f6f0c48b3dd2d512d25051909986326793a5c7b3264113",
+      "stages": {
+        "build": "COMPILED_AWAITING_CONFORMANCE",
+        "bounded": "PASSED",
+        "full-aot": "PASSED"
+      }
+    },
+    {
+      "name": "nbody-concise",
+      "benchmark": "nbody",
+      "source": "experiments/roc/v0.1.0/candidates/nbody-concise/source.roc",
+      "source_sha256": "98f9f6c5951e60251c558d84578adde7894e9af272e978ace4c91a8b23a4c619",
+      "stages": {
+        "build": "COMPILED_AWAITING_CONFORMANCE",
+        "bounded": "PASSED",
+        "full-aot": "PASSED"
+      }
+    },
+    {
+      "name": "nbody-scalar-locals",
+      "benchmark": "nbody",
+      "source": "experiments/roc/v0.1.0/candidates/nbody-scalar-locals/source.roc",
+      "source_sha256": "14872a2e255be15bd3365dd81b2879982ad9eab12cda24a3a399132b62dda2d2",
+      "stages": {
+        "build": "COMPILED_AWAITING_CONFORMANCE",
+        "bounded": "PASSED",
+        "full-aot": "PASSED"
+      }
+    },
+    {
+      "name": "nbody-unrolled",
+      "benchmark": "nbody",
+      "source": "experiments/roc/v0.1.0/candidates/nbody-unrolled/source.roc",
+      "source_sha256": "0daa3a62699b3cb9fbae534b99d8ee9fc29d81949002281e0cd5e18f7b182cad",
+      "stages": {
+        "build": "COMPILED_AWAITING_CONFORMANCE",
+        "bounded": "PASSED",
+        "full-aot": "PASSED"
+      }
+    },
+    {
+      "name": "pidigits-concise",
+      "benchmark": "pidigits",
+      "source": "experiments/roc/v0.1.0/candidates/pidigits-concise/source.roc",
+      "source_sha256": "755bf548d1f03cf8e5f77b1cd5039983e4fd5db2c14b5c3b4d268406de986fac",
+      "stages": {
+        "build": "COMPILED_AWAITING_CONFORMANCE",
+        "bounded": "PASSED",
+        "full-aot": "PASSED"
+      }
+    },
+    {
+      "name": "pidigits-word-division",
+      "benchmark": "pidigits",
+      "source": "experiments/roc/v0.1.0/candidates/pidigits-word-division/source.roc",
+      "source_sha256": "f0e182f8629b2bf702c9321aed5fc50666bc49e32142e2eb5062aab72e5fdab2",
+      "stages": {
+        "build": "COMPILED_AWAITING_CONFORMANCE",
+        "bounded": "PASSED",
+        "full-aot": "PASSED"
+      }
+    },
+    {
+      "name": "pidigits-word64",
+      "benchmark": "pidigits",
+      "source": "experiments/roc/v0.1.0/candidates/pidigits-word64/source.roc",
+      "source_sha256": "342855ce9168254921e6902400d2db2e9394c6d66628e2bb9f5a36f6ee8da739",
+      "stages": {
+        "build": "COMPILED_AWAITING_CONFORMANCE",
+        "bounded": "PASSED",
+        "full-aot": "PASSED"
+      }
+    },
+    {
+      "name": "regexredux-dfa-streaming",
+      "benchmark": "regexredux",
+      "source": "experiments/roc/v0.1.0/candidates/regexredux-dfa-streaming/source.roc",
+      "source_sha256": "93c5d73702f776cc5af81ae950d41efe6e214414740545c7a9d970863da2e89d",
+      "stages": {
+        "build": "COMPILED_AWAITING_CONFORMANCE",
+        "bounded": "PASSED",
+        "full-aot": "PASSED"
+      }
+    },
+    {
+      "name": "regexredux-library",
+      "benchmark": "regexredux",
+      "source": "experiments/roc/v0.1.0/candidates/regexredux-library/source.roc",
+      "source_sha256": "ea7c3fb637e065fb35346abe3531d6cfd179dd01ecb6f4a10723b86b65447522",
+      "stages": {
+        "build": "COMPILED_AWAITING_CONFORMANCE",
+        "bounded": "PASSED",
+        "full-aot": "PASSED",
+        "full-interpreter": "FAILED"
+      }
+    },
+    {
+      "name": "regexredux-library-dfa",
+      "benchmark": "regexredux",
+      "source": "experiments/roc/v0.1.0/candidates/regexredux-library-dfa/source.roc",
+      "source_sha256": "c15158f812f1ddcad8a6effc16b19a98bdf3d959ba3f8e309d0de4c6fbb966d1",
+      "stages": {
+        "build": "COMPILED_AWAITING_CONFORMANCE",
+        "bounded": "PASSED",
+        "full-aot": "PASSED"
+      }
+    },
+    {
+      "name": "regexredux-native-library",
+      "benchmark": "regexredux",
+      "source": "experiments/roc/v0.1.0/candidates/regexredux-native-library/source.roc",
+      "source_sha256": "3f7456ed7cead7e053aad8687fbae0929c3f6fe2b54e6e3f37f153b2c9b04cd6",
+      "stages": {
+        "build": "COMPILED_AWAITING_CONFORMANCE",
+        "bounded": "PASSED",
+        "full-aot": "PASSED",
+        "full-interpreter": "PASSED"
+      }
+    },
+    {
+      "name": "revcomp-byte-scanner",
+      "benchmark": "revcomp",
+      "source": "experiments/roc/v0.1.0/candidates/revcomp-byte-scanner/source.roc",
+      "source_sha256": "5f75f9b2131ca64a47b6e2919c8592797e8a563cf02e6715eb0c58fe7269596c",
+      "stages": {
+        "build": "COMPILED_AWAITING_CONFORMANCE",
+        "bounded": "PASSED",
+        "full-aot": "PASSED"
+      }
+    },
+    {
+      "name": "revcomp-concise",
+      "benchmark": "revcomp",
+      "source": "experiments/roc/v0.1.0/candidates/revcomp-concise/source.roc",
+      "source_sha256": "42eb4f41c9e16a147bb072a20169e3838509576b91d976753e5ac925679f18f1",
+      "stages": {
+        "build": "COMPILED_AWAITING_CONFORMANCE",
+        "bounded": "PASSED",
+        "full-aot": "PASSED"
+      }
+    },
+    {
+      "name": "revcomp-translation-map",
+      "benchmark": "revcomp",
+      "source": "experiments/roc/v0.1.0/candidates/revcomp-translation-map/source.roc",
+      "source_sha256": "009bd48e32187d85e28b991d82b55ae29e6ac63c1521bdef083345687ad30dd2",
+      "stages": {
+        "build": "COMPILED_AWAITING_CONFORMANCE",
+        "bounded": "PASSED",
+        "full-aot": "PASSED"
+      }
+    },
+    {
+      "name": "spectralnorm-concise",
+      "benchmark": "spectralnorm",
+      "source": "experiments/roc/v0.1.0/candidates/spectralnorm-concise/source.roc",
+      "source_sha256": "533122f06ac3fbd5211f872ffa8ae1983d148168b32b814a81d27928a94cc052",
+      "stages": {
+        "build": "COMPILED_AWAITING_CONFORMANCE",
+        "bounded": "PASSED",
+        "full-aot": "PASSED"
+      }
+    },
+    {
+      "name": "spectralnorm-recurrence",
+      "benchmark": "spectralnorm",
+      "source": "experiments/roc/v0.1.0/candidates/spectralnorm-recurrence/source.roc",
+      "source_sha256": "367970c2e00cb3eae2f6692f79d845ee67e334d99b2dc7eefd1191a6dcab4f33",
+      "stages": {
+        "build": "COMPILED_AWAITING_CONFORMANCE",
+        "bounded": "PASSED",
+        "full-aot": "PASSED"
+      }
     }
   ]
 }
