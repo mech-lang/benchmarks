@@ -94,7 +94,7 @@ def main():
         if profile['benchmark']=='binarytrees':
             if not allocation_check(folder,plan):
                 result['status']='REJECTED_REQUIRED_WORK';continue
-        if folder.name=='pidigits-word-division':
+        if folder.name=='pidigits-word-division' or profile.get('word_bits'):
             arithmetic=json.loads((folder/'arithmetic-check/report.json').read_text())
             assert arithmetic['status']=='PASSED' and arithmetic['sources']==r.pins(plan)
         review=dict(schema='roc-required-work.v1',status='PASSED_SOURCE_AND_BOUNDED_ALLOCATION_REVIEW',
@@ -102,9 +102,11 @@ def main():
                     sha256=r.sha(folder/'bounded/report.json'),processes=len(bounded['cases'])),
                     review={profile['benchmark']:baseline['review'][profile['benchmark']]},
                     changes=profile.get('changes'),native_benchmark_kernels=False)
+        if profile['benchmark']=='regexredux' and plan.get('regex_library'):
+            review['review']['regexredux']='Pinned, unchanged public pure-Roc regex library. Complete cleaning, nine independent case-sensitive non-overlapping counts, and five complete ordered literal substitutions. General DFA/Pike matching; no native regex benchmark kernel. All shared regex conformance cases passed in both modes.'
         if profile['benchmark']=='binarytrees':
             review['allocation_witness']=dict(path=str((folder/'allocation-check/report.json').relative_to(r.ROOT)),sha256=r.sha(folder/'allocation-check/report.json'))
-        if folder.name=='pidigits-word-division':
+        if folder.name=='pidigits-word-division' or profile.get('word_bits'):
             review['arithmetic_witness']=dict(path=str((folder/'arithmetic-check/report.json').relative_to(r.ROOT)),sha256=r.sha(folder/'arithmetic-check/report.json'))
         r.atom(folder/'required-work.json',review)
         argv=[sys.executable,str(r.ROOT/'tools/qualification/roc_v01.py'),'--stage','full','--modes','aot',

@@ -1,6 +1,7 @@
 """Check the candidate's actual bigint helpers against Python integer arithmetic."""
 import fcntl
 import hashlib
+import argparse
 import json
 from pathlib import Path
 import random
@@ -8,13 +9,15 @@ import sys
 
 import roc_v01 as r
 
+WORD_BITS=32
+
 
 def encode(value):
     words=[]
     magnitude=abs(value)
     while magnitude:
-        words.append(str(magnitude & 0xffffffff))
-        magnitude >>= 32
+        words.append(str(magnitude & ((1<<WORD_BITS)-1)))
+        magnitude >>= WORD_BITS
     return ','.join([str(int(value<0)),*words])
 
 
@@ -34,14 +37,19 @@ def fixtures():
 
 
 def main():
+    global WORD_BITS
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--candidate',default='pidigits-word-division')
+    args=parser.parse_args()
     root=r.ROOT
     here=r.HERE
-    folder=here/'candidates/pidigits-word-division'
+    folder=here/'candidates'/args.candidate
     plan=json.loads((folder/'toolchain.json').read_text())
+    WORD_BITS=plan['profiles'][0].get('word_bits',32)
     source=root/plan['profiles'][0]['source']
     text=source.read_text()
     helpers=text[text.index('get ='):text.index('extract =')]
-    work=here/'.build/probes/pidigits-word-division'
+    work=here/'.build/probes'/args.candidate
     work.mkdir(parents=True,exist_ok=False)
     probe=work/'source.roc'
     probe.write_text('app [main!] { pf: platform "../../../.build/platform/main.roc" }\nimport pf.Stdout\nimport pf.Stdin\n'+helpers+'''
@@ -77,7 +85,7 @@ main! = |_args| {
     expected=output/'expected.txt'
     expected.write_text(''.join(f'{encode(a//b)}|{encode(a*factor)}\n' for a,b,factor in cases))
     binary=work/'probe'
-    report=dict(schema='roc-bigint-check.v1',status='RUNNING',diagnostic_only=True,
+    report=dict(schema='roc-bigint-check.v1',status='RUNNING',diagnostic_only=True,word_bits=WORD_BITS,
                 benchmark_samples=0,sources=r.pins(plan),fixture_seed=20261201,
                 helper_source_sha256=hashlib.sha256(helpers.encode()).hexdigest(),
                 probe_source_sha256=r.sha(probe),controller_sha256=r.sha(__file__),cases=len(cases),
