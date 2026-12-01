@@ -19,24 +19,80 @@ COVERAGE = (
     'revcomp-byte-scanner', 'fannkuchredux-process-workers-v2',
     'knucleotide-process-workers-v2', 'pidigits-word-division',
 )
-VARIANTS = (
-    'binarytrees-uniform-box', 'nbody-concise', 'mandelbrot-concise',
-    'spectralnorm-recurrence', 'revcomp-translation-map', 'fannkuchredux-vector',
-    'fannkuchredux-concise', 'knucleotide-concise', 'pidigits-concise',
-)
+def ranked_queue():
+    """Cover all workloads, then time independent length and speed challengers."""
+    by_benchmark={}
+    excluded=r.exclusions()
+    for plan_path in sorted((r.HERE/'candidates').glob('*/toolchain.json')):
+        folder=plan_path.parent
+        work=folder/'required-work.json'
+        bounded=folder/'bounded/report.json'
+        if not work.exists() or not bounded.exists():
+            continue
+        profile=json.loads(plan_path.read_text())['profiles'][0]
+        proof=json.loads(work.read_text())
+        if (profile['source_sha256'] in excluded or proof['status']!='PASSED_SOURCE_AND_BOUNDED_ALLOCATION_REVIEW'
+                or proof['sources'][profile['source']]!=profile['source_sha256'] or proof['bounded']['sha256']!=r.sha(bounded)):
+            continue
+        by_benchmark.setdefault(profile['benchmark'],{})[profile['name']]=profile['loc']
+    for profile in json.loads((r.HERE/'toolchain.json').read_text())['profiles']:
+        by_benchmark[profile['benchmark']][profile['name']]=profile['loc']
+    coverage=[]
+    shortest=[]
+    challengers=[]
+    for default in COVERAGE:
+        benchmark=default.split('-')[0]
+        pool=by_benchmark[benchmark]
+        scout=r.HERE/'interpreter-screen'/benchmark/'report.json'
+        scored={}
+        if scout.exists():
+            screen=json.loads(scout.read_text())
+            for name,record in screen['programs'].items():
+                plan,_,_=layout(r.HERE/'candidates'/name)
+                if name in pool and record.get('median_seconds') and record['plan_sha256']==r.sha(plan):
+                    scored[name]=record['median_seconds']
+        # Large parallel work can amortize startup beyond the screening size.
+        # Keep these full-input challengers even if a shorter screen is slower.
+        first=default
+        if benchmark=='pidigits' and 'pidigits-gmp' in pool:
+            first='pidigits-gmp'
+        elif benchmark=='fasta' and scored:
+            first=min(scored,key=scored.get)
+        coverage.append(first)
+        minimum=min(pool.values())
+        shortest.extend(sorted((name for name,loc in pool.items() if loc==minimum),
+                               key=lambda name:(scored.get(name,float('inf')),name)))
+        if scored:
+            challengers.append(min(scored,key=scored.get))
+        # Retain the manually reviewed vector and recurrence alternatives: their
+        # work per inner iteration differs enough to change full-input rankings.
+        for name in ('fannkuchredux-vector','spectralnorm-recurrence','knucleotide-local-map'):
+            if name in pool:
+                challengers.append(name)
+    return tuple(dict.fromkeys(coverage+shortest+challengers))
+
+
+def layout(folder):
+    if (folder/'toolchain.json').is_file():
+        return folder/'toolchain.json',folder,folder/'full-interpreter'
+    plan=r.HERE/'toolchain.json'
+    if folder.name not in {p['name'] for p in json.loads(plan.read_text())['profiles']}:
+        raise ValueError(f'Unknown Roc program {folder.name}')
+    return plan,r.HERE,r.HERE/'base-interpreter'/folder.name
 
 
 def report(folder):
-    path = folder/'full-interpreter'/'report.json'
+    _,_,output=layout(folder)
+    path = output/'report.json'
     return json.loads(path.read_text()) if path.exists() else {}
 
 
 def completed(folder, result):
     if result.get('status') != 'PASSED':
         return False
-    plan_path = folder/'toolchain.json'
+    plan_path,_,_ = layout(folder)
     plan = json.loads(plan_path.read_text())
-    profile = plan['profiles'][0]
+    profile = next(p for p in plan['profiles'] if p['name']==folder.name)
     cases = result['cases']
     if (result['toolchain_sha256'] != r.sha(plan_path) or len(cases) != 3
             or result['benchmark_samples'] != 3 or not result['sources_unchanged']
@@ -78,13 +134,13 @@ def measure(folder):
     if result.get('status') == 'FAILED':
         print(f'{folder.name}: previous failed observation retained for inspection', flush=True)
         return False
-    output = folder/'full-interpreter'
+    plan,proof,output=layout(folder)
     if not result and output.is_dir() and not any(output.iterdir()):
         output.rmdir()  # A busy runner can return before creating its first receipt.
     cmd = [sys.executable, str(Path(r.__file__)), '--stage', 'full', '--modes', 'interpreter',
-           '--samples', '3', '--plan', str(folder/'toolchain.json'), '--output', str(output),
-           '--build-report', str(folder/'build/report.json'), '--bounded-report', str(folder/'bounded/report.json'),
-           '--work-review', str(folder/'required-work.json'), '--input-large', str(r.HERE/'.build/inputs/n25000000.fasta'),
+           '--samples', '3', '--programs', folder.name, '--plan', str(plan), '--output', str(output),
+           '--build-report', str(proof/'build/report.json'), '--bounded-report', str(proof/'bounded/report.json'),
+           '--work-review', str(proof/'required-work.json'), '--input-large', str(r.HERE/'.build/inputs/n25000000.fasta'),
            '--input-regex', str(r.HERE/'.build/inputs/n5000000.fasta')]
     if result.get('status') == 'RUNNING':
         cmd.append('--resume')
@@ -98,10 +154,15 @@ def main():
     parser.add_argument('programs', nargs='*', help='Candidate names, in timing order')
     parser.add_argument('--list', action='store_true', help='Print the queue without starting processes')
     args = parser.parse_args()
-    planned = COVERAGE + VARIANTS
+    planned = ranked_queue()
     names = args.programs or planned
-    if any(name not in planned for name in names) or len(set(names)) != len(names):
-        parser.error('Expected distinct candidate names from the interpreter queue')
+    if len(set(names))!=len(names) or any(Path(name).name!=name for name in names):
+        parser.error('Expected distinct, qualified candidate names')
+    for name in names:
+        plan,proof,_=layout(r.HERE/'candidates'/name)
+        profile=next(p for p in json.loads(plan.read_text())['profiles'] if p['name']==name)
+        if not (proof/'required-work.json').is_file() or profile['source_sha256'] in r.exclusions():
+            parser.error('Unqualified source: '+name)
     if args.list:
         print('\n'.join(names))
         return

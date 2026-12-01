@@ -50,7 +50,11 @@ The [audit](optimization-audit.json) retains the speed/length tradeoffs, raw
 samples, source bytes, gzip sizes and authored platform line counts. Locally
 written bindings have an additional combined application-and-binding count.
 The [serial queue](../../../tools/qualification/roc_v01_interpreted.py) runs the
-qualified candidates and reuses completed observations.
+qualified candidates and reuses completed observations. Each workload keeps
+its minimum-LOC candidates alongside its speed candidates. The interpreter
+screen checks output on a common intermediate input in shuffled order and
+selects additional full-input challengers. Parallel variants also run at full
+size so worker startup can amortize across the complete workload.
 
 FASTA performs a fresh LCG update and searches cumulative probabilities for
 each random base. A trial that indexed a precomputed letter table is excluded

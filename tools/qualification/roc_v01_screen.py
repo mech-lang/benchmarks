@@ -9,6 +9,7 @@ import time
 from pathlib import Path
 
 import roc_v01 as r
+from roc_v01_interpreted import layout
 
 
 SIZES = dict(binarytrees=15, nbody=60000, mandelbrot=512, spectralnorm=250,
@@ -57,16 +58,17 @@ def screen(benchmark, folders, *, rounds=3):
         report['expected_sha256']=r.sha(expected)
         pool=[]
         for folder in folders:
-            plan=read(folder/'toolchain.json')
-            profile=plan['profiles'][0]
+            plan_path,proof_folder,_=layout(folder)
+            plan=read(plan_path)
+            profile=next(p for p in plan['profiles'] if p['name']==folder.name)
             assert profile['benchmark']==benchmark
             if profile['source_sha256'] in r.exclusions():
                 continue
-            proof=read(folder/'required-work.json')
+            proof=read(proof_folder/'required-work.json')
             assert proof['status']=='PASSED_SOURCE_AND_BOUNDED_ALLOCATION_REVIEW' and proof['sources']==r.pins(plan)
             record=report['programs'].setdefault(profile['name'],dict(source=profile['source'],source_sha256=profile['source_sha256'],
-                plan=str((folder/'toolchain.json').relative_to(r.ROOT)),plan_sha256=r.sha(folder/'toolchain.json'),trials=[]))
-            assert record['plan_sha256']==r.sha(folder/'toolchain.json') and record['source_sha256']==profile['source_sha256']
+                plan=str(plan_path.relative_to(r.ROOT)),plan_sha256=r.sha(plan_path),trials=[]))
+            assert record['plan_sha256']==r.sha(plan_path) and record['source_sha256']==profile['source_sha256']
             pool.append((plan,profile,record))
         rng=random.Random(20261201)
         for trial in range(rounds):

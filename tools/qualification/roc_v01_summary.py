@@ -150,6 +150,8 @@ def main():
     reference_bytes=subprocess.check_output(['git','show',reference_revision+':data/benchmarks.json'],cwd=r.ROOT)
     reference=json.loads(reference_bytes)
     rows=collect(r.HERE/'toolchain.json',r.HERE/'full-aot/report.json','aot')
+    for full in sorted((r.HERE/'base-interpreter').glob('*/report.json')):
+        rows.extend(collect(r.HERE/'toolchain.json',full,'interpreter'))
     attempts=[]
     excluded=r.exclusions()
     for folder in sorted((r.HERE/'candidates').iterdir()):
@@ -203,7 +205,8 @@ def main():
             summary['shortest_checked'].update(interpreter_report=chosen['report'],interpreter_seconds=chosen['seconds'])
         summaries.append(summary)
     report=dict(schema='roc-optimization-audit.v2',status='IN_PROGRESS',compiler='Roc 0.1.0',host='Apple M3',
-                source_commit=source_revision(rows,args.source_commit),reference_data_sha256=hashlib.sha256(reference_bytes).hexdigest(),
+                source_commit=source_revision(rows+[b['shortest_checked'] for b in summaries],args.source_commit),
+                reference_data_sha256=hashlib.sha256(reference_bytes).hexdigest(),
                 reference_data_revision=reference_revision,
                 selection_rule='Fastest and smallest are selected independently from complete, qualified, three-sample cohorts. These are best observed candidates, not a proof of global optimality.',
                 loc_rule='Roc 0.1.0 formatter output; exclude blank and comment-only lines. No packed independent statements. General public dependencies are attributed separately.',
