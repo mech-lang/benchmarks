@@ -1,0 +1,17 @@
+{
+  "schema": "roc-required-work.v1",
+  "status": "PASSED_SOURCE_AND_BOUNDED_ALLOCATION_REVIEW",
+  "sources": {
+    "experiments/roc/v0.1.0/candidates/nbody-scalar-locals/source.roc": "14872a2e255be15bd3365dd81b2879982ad9eab12cda24a3a399132b62dda2d2"
+  },
+  "bounded": {
+    "path": "experiments/roc/v0.1.0/candidates/nbody-scalar-locals/bounded/report.json",
+    "sha256": "b90ed83f67f3be9f76503142bf15fe042f0933fff250e44ee4ec1eaab258c9aa",
+    "processes": 12
+  },
+  "review": {
+    "nbody": "Five F64 bodies; initial momentum offset; all ten pairwise gravitational interactions per step; both energy lines."
+  },
+  "changes": "All thirty changing scalar fields stay in local variables during the fixed five-body simulation. This removes intermediate Body records and pair-function calls from interpreter hot loops; all ten pair interactions, arithmetic order and requested steps are preserved. Body records are reconstructed once after the loop.",
+  "native_benchmark_kernels": false
+}

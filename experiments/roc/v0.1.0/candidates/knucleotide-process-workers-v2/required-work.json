@@ -1,0 +1,17 @@
+{
+  "schema": "roc-required-work.v1",
+  "status": "PASSED_SOURCE_AND_BOUNDED_ALLOCATION_REVIEW",
+  "sources": {
+    "experiments/roc/v0.1.0/candidates/knucleotide-process-workers-v2/source.roc": "0c600bb8c397a272b7210cece48eb0d455bdfff0dd0b21f0235c6d95bec55a72"
+  },
+  "bounded": {
+    "path": "experiments/roc/v0.1.0/candidates/knucleotide-process-workers-v2/bounded/report.json",
+    "sha256": "eb8d28b77174f1a4c8faabf3e2cb8ff49579c473c7a7df5ceb19ca14312e2e18",
+    "processes": 28
+  },
+  "review": {
+    "knucleotide": "Complete exact THREE record selection; seven growing rolling-key dictionaries; all frequency rows and five queries; no fixed query-only counter or cached answers."
+  },
+  "changes": "Seven complete maps in separate Roc processes using the unchanged public basic-cli process API. Parent selects and encodes the input; workers each read the complete encoded sequence and build one full dictionary. All spawn, input transfer, computation, joins and output are inside the timed parent process.",
+  "native_benchmark_kernels": false
+}

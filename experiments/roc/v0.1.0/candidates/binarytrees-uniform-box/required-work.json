@@ -1,0 +1,21 @@
+{
+  "schema": "roc-required-work.v1",
+  "status": "PASSED_SOURCE_AND_BOUNDED_ALLOCATION_REVIEW",
+  "sources": {
+    "experiments/roc/v0.1.0/candidates/binarytrees-uniform-box/source.roc": "715a285176f5865f8c88513257824795754a8c528da0d9f3fdd54c2941eeeaa8"
+  },
+  "bounded": {
+    "path": "experiments/roc/v0.1.0/candidates/binarytrees-uniform-box/bounded/report.json",
+    "sha256": "a49870b0ba118f636cf08d2c57f9c1c2a7b3136ab9b3ea09f003798c5a41ca6f",
+    "processes": 8
+  },
+  "review": {
+    "binarytrees": "Real boxed nodes including leaves; stretch tree, long-lived tree and every prescribed temporary tree. Allocation-count deltas match required nodes at three sizes."
+  },
+  "changes": "A uniformly boxed union distinguishes leaves from internal nodes. The dynamic identity remains in leaves to prevent shared constant leaves; internal nodes contain only child links. Both variants must be observed using the same allocation size, with at least one allocation per prescribed node. Tree construction, traversal and lifetime remain unchanged.",
+  "native_benchmark_kernels": false,
+  "allocation_witness": {
+    "path": "experiments/roc/v0.1.0/candidates/binarytrees-uniform-box/allocation-check/report.json",
+    "sha256": "bff0445d3ea01cace9896396dff6bbe771561c4a11e63bbade689a53f3b34d0e"
+  }
+}

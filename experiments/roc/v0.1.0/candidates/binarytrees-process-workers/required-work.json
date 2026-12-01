@@ -1,0 +1,21 @@
+{
+  "schema": "roc-required-work.v1",
+  "status": "PASSED_SOURCE_AND_BOUNDED_ALLOCATION_REVIEW",
+  "sources": {
+    "experiments/roc/v0.1.0/candidates/binarytrees-process-workers/source.roc": "82712b93d93a796c53f0e74ac194ae32d8939ba0acf652c30d9eb4c9713d3457"
+  },
+  "bounded": {
+    "path": "experiments/roc/v0.1.0/candidates/binarytrees-process-workers/bounded/report.json",
+    "sha256": "00ce472fe8b62e402066809cbb8d6ddeb0e8adcf107542d845317762e9bd1290",
+    "processes": 8
+  },
+  "review": {
+    "binarytrees": "Real boxed nodes including leaves; stretch tree, long-lived tree and every prescribed temporary tree. Allocation-count deltas match required nodes at three sizes."
+  },
+  "changes": "The uniformly boxed tree layout is retained. Each independent prescribed depth group runs in an owned Roc process. The parent builds the stretch tree and retains the long-lived tree across all worker computation, then traverses it after every join. Child diagnostic stderr is forwarded so allocation observations can cover the whole process tree.",
+  "native_benchmark_kernels": false,
+  "allocation_witness": {
+    "path": "experiments/roc/v0.1.0/candidates/binarytrees-process-workers/allocation-check/report.json",
+    "sha256": "1282af29478b7c2bf773169f52412af11be7213f6e27986eeec2a0cc069b58e4"
+  }
+}

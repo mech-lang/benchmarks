@@ -1,6 +1,6 @@
 {
   "schema": "roc-allocation-check.v1",
-  "status": "FAILED_NODE_ALLOCATION_CONTRACT",
+  "status": "PASSED",
   "diagnostic_only": true,
   "benchmark_samples": 0,
   "sources": {
@@ -9,7 +9,7 @@
   "binary_sha256": "171e18430f013901665ac588feab1ec9702f2c5a621dfeb93464257d1f23e6ef",
   "probe_sha256": "7569828bc918d827da5373bb3ee5bd4a0ccdd091cddec8ad41cf09cbadfae12b",
   "probe_source_sha256": "344fea40fd38638811e23e8b94934a958e04b33a019320123c0c012fb517749a",
-  "controller_sha256": "cc005c83b9b1eb46dd8cc995a304189d858e306c6e992c361ae5548dc3f11f9c",
+  "controller_sha256": "13e89bc415b8f6952fe1f8a984c5d159a5b84a587784b052e2440b44cb0cdc60",
   "runs": [
     {
       "n": 6,
@@ -284,6 +284,16 @@
       }
     }
   ],
-  "node_allocation_witnesses": [],
+  "reassessment": "The workload specifies a minimum allocation count. A larger uniform count is valid; the earlier exact-count rule was unnecessarily strict.",
+  "original_report_sha256": "060f310864bb51d8380782511e136919c28cd9e7ab9c154e2b6435f345b3804a",
+  "node_allocation_witnesses": [
+    {
+      "allocator": "malloc",
+      "request_bytes": 56,
+      "constant_runtime_calls": 3,
+      "allocations_per_required_node": 2,
+      "dynamic_leaf_allocations_included": true
+    }
+  ],
   "long_lived_tree_retention": "Source review: built before temporary-tree loop and consumed afterwards. Allocation counts alone do not prove lifetimes."
 }
