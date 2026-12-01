@@ -1,0 +1,1 @@
+env MECH_INLINE_OWNER_RECORDS=12 rustc +nightly-2026-03-03 --edition=2024 -C opt-level=3 -D warnings /Users/coreymontella/.codex/worktrees/mech-native-route-stabilization.4xX2Ip/native-compact-memory-m1/layout/runtime.rs --test -o diagnostic-runtime-tests

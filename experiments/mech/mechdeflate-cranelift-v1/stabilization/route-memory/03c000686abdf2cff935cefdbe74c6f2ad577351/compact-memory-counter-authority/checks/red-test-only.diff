@@ -1,0 +1,34 @@
+diff --git a/hosts/gpu/src/native_artifact/compact_runtime/bounded_tests.rs b/hosts/gpu/src/native_artifact/compact_runtime/bounded_tests.rs
+index f5da3d4f9..2012be02b 100644
+--- a/hosts/gpu/src/native_artifact/compact_runtime/bounded_tests.rs
++++ b/hosts/gpu/src/native_artifact/compact_runtime/bounded_tests.rs
+@@ -118,0 +119,29 @@ fn initialize(view: &mut View, bytes: &[u8], references: u64) {
++#[test]
++fn bounded_cleanup_ignores_observation_resets() {
++    let budget = ManagedMemoryBudget::new(64 * 1024);
++    let baseline = budget.used_bytes();
++    let ((infrastructure, live_before_drop), backing) = measured(|| {
++        let mut storage = OwnerStorage::default();
++        let mut heap = Heap::try_with_owner_storage_and_budget(&mut storage, &budget).unwrap();
++        let infrastructure = budget.used_bytes();
++        let mut first = [0; 6];
++        let mut second = [0; 6];
++        assert_eq!(allocate_bytes(&mut heap, 8, &mut first), 0);
++        heap.counters = Counters::default();
++        assert_eq!(allocate_bytes(&mut heap, 8, &mut second), 0);
++        let live_before_drop = heap.counters.live_payload_bytes;
++        drop(heap);
++        (infrastructure, live_before_drop)
++    });
++    println!(
++        "cleanup=reset-between-allocations records={} infrastructure={infrastructure} live_before_drop={live_before_drop} allocated={} freed={} account_before_heap={baseline} account_after_drop={}",
++        owner_storage::RECORDS,
++        backing.allocated,
++        backing.freed,
++        budget.used_bytes()
++    );
++    assert_eq!(backing.freed, backing.allocated, "every backing must be freed");
++    assert_eq!(budget.used_bytes(), baseline);
++    assert_eq!(live_before_drop, 16);
++}
++
