@@ -1,0 +1,242 @@
+{
+  "schema": "roc-toolchain.v1",
+  "version": "0.1.0",
+  "source_revision": "ee835686f9eae076bee7422c26e7cf8deb20aa0e",
+  "release_url": "https://github.com/roc-lang/roc/releases/tag/0.1.0",
+  "compiler": "/private/tmp/mech-roc-toolchain-0.1.0/roc-macos_apple_silicon-0.1.0/roc",
+  "compiler_sha256": "6ef8767fc1f220d21d368dbefa794689f2d5b86275e6f6b53cffe6be86dca223",
+  "compiler_version": "Roc compiler version 0.1.0",
+  "release_asset": {
+    "url": "https://github.com/roc-lang/roc/releases/download/0.1.0/roc-macos_apple_silicon-0.1.0.tar.gz",
+    "sha256": "6143ed7eb2b5bebaefa6c4b48f97dede0e97644d4fde076b6258076cbecfc504"
+  },
+  "platform": {
+    "name": "basic-cli with GMP integer bindings",
+    "version": "0.28.1",
+    "repository": "https://github.com/roc-lang/basic-cli",
+    "upstream_revision": "4bc39663b90e5117e3fd5e4fbb740e7138df5965",
+    "source": "experiments/roc/v0.1.0/.build/gmp-basic-cli/platform/main.roc",
+    "patch": "experiments/roc/v0.1.0/native-integer-platform/basic-cli.patch",
+    "host_build": [
+      "cargo",
+      "+nightly-2026-07-31",
+      "build",
+      "--offline",
+      "--locked",
+      "--release",
+      "--lib",
+      "--jobs=2"
+    ],
+    "rustc": "rustc 1.99.0-nightly (8ab9fdff5 2026-07-30)",
+    "rustflags": "-Crelocation-model=pic",
+    "cflags_aarch64_apple_darwin": "-fPIC",
+    "cargo_lock_sha256": "8b9ccf573fa8fbe0acd3787d6714439b7d27b64afe12ea8cc747a6546bdfbc89",
+    "glue_generator_sha256": "0cf6734bde5abafac369ddd178641cfb74a94555aadf23a50ffb931c2e9b5252",
+    "generated_bindings_sha256": "c062af6edaa7195c7574d3617db38aa7970bfd14633c8b1cda34949bdcfe8c70"
+  },
+  "cache": "/private/tmp/mech-roc-v01-20261201/experiments/roc/v0.1.0/.build/cache",
+  "source_repository": "https://github.com/mech-lang/benchmarks",
+  "source_base_revision": "57272952e3214b45591e13df7d3a009fa85b0407",
+  "profiles": [
+    {
+      "name": "pidigits-gmp",
+      "benchmark": "pidigits",
+      "source": "experiments/roc/v0.1.0/candidates/pidigits-gmp/source.roc",
+      "source_sha256": "274ea5c4eff566d2dc4d450e20c1cd1b801e468a11704a25e07661e7e031dba2",
+      "loc": 39,
+      "formatted_loc": 39,
+      "parent_program": "pidigits:pidigits-roc-idiomatic",
+      "parent_sources": [
+        "90f9e6263c342c81898c1692d394b4d9b58a1060c61baf7c56d6fe303781d51b"
+      ],
+      "candidate_status": "CANDIDATE",
+      "changes": "Roc owns the sequential digit spigot and performs both extracts per attempt. Generic signed integer operations call GMP through Rug.",
+      "parent_candidate": "f0e182f8629b2bf702c9321aed5fc50666bc49e32142e2eb5062aab72e5fdab2"
+    }
+  ],
+  "formatter": {
+    "command": [
+      "/private/tmp/mech-roc-toolchain-0.1.0/roc-macos_apple_silicon-0.1.0/roc",
+      "fmt",
+      "experiments/roc/v0.1.0/candidates/pidigits-gmp/source.roc"
+    ],
+    "version": "0.1.0",
+    "scope": "Formatted Roc application. Authored general bindings are listed separately."
+  },
+  "binary_directory": "/private/tmp/mech-roc-v01-20261201/experiments/roc/v0.1.0/.build/candidates/pidigits-gmp",
+  "dependencies": [
+    {
+      "source": "experiments/roc/v0.1.0/native-integer-platform/basic-cli.patch",
+      "source_sha256": "7a80572e074cecc0ce4cc65edce7a63f9c649b90efcc595b0bc1e30fb2674f71"
+    },
+    {
+      "source": "experiments/roc/v0.1.0/native-integer-platform/BigInteger.roc",
+      "source_sha256": "6f3b0d7dd16fa05196f50a7f3139664027016f67a9a8014d9ff52684661be87c"
+    },
+    {
+      "source": "experiments/roc/v0.1.0/native-integer-platform/native_integer.rs",
+      "source_sha256": "11ebfc939164081ce70f80603acbb45fc942731aaa85f38a98ae3f0216c77798"
+    }
+  ],
+  "integer_library": {
+    "name": "GMP",
+    "version": "6.3.0",
+    "repository": "https://gmplib.org/",
+    "license": "LGPL-3.0-or-later OR GPL-2.0-or-later",
+    "rust_wrapper": {
+      "name": "rug",
+      "version": "1.28.1",
+      "repository": "https://gitlab.com/tspiteri/rug",
+      "license": "LGPL-3.0-or-later"
+    },
+    "sys_crate": "gmp-mpfr-sys 1.6.8",
+    "binding_sources": [
+      {
+        "source": "experiments/roc/v0.1.0/native-integer-platform/basic-cli.patch",
+        "source_sha256": "7a80572e074cecc0ce4cc65edce7a63f9c649b90efcc595b0bc1e30fb2674f71"
+      },
+      {
+        "source": "experiments/roc/v0.1.0/native-integer-platform/BigInteger.roc",
+        "source_sha256": "6f3b0d7dd16fa05196f50a7f3139664027016f67a9a8014d9ff52684661be87c"
+      },
+      {
+        "source": "experiments/roc/v0.1.0/native-integer-platform/native_integer.rs",
+        "source_sha256": "11ebfc939164081ce70f80603acbb45fc942731aaa85f38a98ae3f0216c77798"
+      }
+    ],
+    "platform_code_lines": {
+      "BigInteger.roc": 11,
+      "native_integer.rs": 74
+    }
+  },
+  "runtime_artifacts": [
+    {
+      "path": "experiments/roc/v0.1.0/.build/gmp-basic-cli/platform/targets/arm64mac/libhost.a",
+      "sha256": "ed76f8e096bc010ecbb35115dcabfec12d5678aeae0d122edfb56165383eead9"
+    },
+    {
+      "path": "experiments/roc/v0.1.0/.build/gmp-basic-cli/platform/BigInteger.roc",
+      "sha256": "6f3b0d7dd16fa05196f50a7f3139664027016f67a9a8014d9ff52684661be87c"
+    },
+    {
+      "path": "experiments/roc/v0.1.0/.build/gmp-basic-cli/platform/Cmd.roc",
+      "sha256": "b0d2403e532ef3fa76276300efc75cfca1b04453e8dee40b35473c0b586ce4e9"
+    },
+    {
+      "path": "experiments/roc/v0.1.0/.build/gmp-basic-cli/platform/Duration.roc",
+      "sha256": "45802dfb715edb6732db41a543c5d3a4e1beb0fb0d891593f6425eaa3c39ed73"
+    },
+    {
+      "path": "experiments/roc/v0.1.0/.build/gmp-basic-cli/platform/Env.roc",
+      "sha256": "561e88860835e8c5d85aeb78a5b5886364e359b1bc7642418143a457a1629201"
+    },
+    {
+      "path": "experiments/roc/v0.1.0/.build/gmp-basic-cli/platform/File.roc",
+      "sha256": "299737a84d82b48dbc8e5f705810e05fd3ae0fd5663de94cd25438f00aa5def4"
+    },
+    {
+      "path": "experiments/roc/v0.1.0/.build/gmp-basic-cli/platform/Host.roc",
+      "sha256": "e4014beec878e9ef337a4f6a203d64cecb6cd93c9f3a9341064883dc71573125"
+    },
+    {
+      "path": "experiments/roc/v0.1.0/.build/gmp-basic-cli/platform/Http.roc",
+      "sha256": "b74d24cb60e36ffbf831118fa9152643efb968e43d6fa9424b176d843b72041c"
+    },
+    {
+      "path": "experiments/roc/v0.1.0/.build/gmp-basic-cli/platform/IOErr.roc",
+      "sha256": "a8dfe67982932608e9d2728e3741b35c03fb2ed64109177dbd2ec77c67e3b067"
+    },
+    {
+      "path": "experiments/roc/v0.1.0/.build/gmp-basic-cli/platform/InternalDateTime.roc",
+      "sha256": "c61499de6f408304e8489e3fdb766678169cace1c963dbeaf4e1e73699401893"
+    },
+    {
+      "path": "experiments/roc/v0.1.0/.build/gmp-basic-cli/platform/InternalHttp.roc",
+      "sha256": "3e855ddb5e400bd4bc8a6a085fa94deaf27ecb02f31ded5bc26435fe065ff305"
+    },
+    {
+      "path": "experiments/roc/v0.1.0/.build/gmp-basic-cli/platform/InternalSqlite.roc",
+      "sha256": "8f0eb4b9b852aae0926743218630bbaef756aac26da2898ee1ad1b19f69a47e4"
+    },
+    {
+      "path": "experiments/roc/v0.1.0/.build/gmp-basic-cli/platform/InternalUtf16.roc",
+      "sha256": "b76e175195d9b66808dbf984e32637605d701d0285bd770a4eb6d5e458924125"
+    },
+    {
+      "path": "experiments/roc/v0.1.0/.build/gmp-basic-cli/platform/Locale.roc",
+      "sha256": "b973c0242dc8c803e08955f41db08765a6ccac3adfba94d74fb7a4808a527f9b"
+    },
+    {
+      "path": "experiments/roc/v0.1.0/.build/gmp-basic-cli/platform/Monotonic.roc",
+      "sha256": "51339808b2041f461847a2c18cb2093bcae6099a42ec2deb431be4239bdc9a44"
+    },
+    {
+      "path": "experiments/roc/v0.1.0/.build/gmp-basic-cli/platform/OsStr.roc",
+      "sha256": "3d4e079bd61474a1416a8b2cd35dd008bad4ca579ee375cdb11d7befd5bfde6b"
+    },
+    {
+      "path": "experiments/roc/v0.1.0/.build/gmp-basic-cli/platform/Path.roc",
+      "sha256": "7903fbd5841ab39776086831104e232dade8eff0efa07e32c9e91bbf1e3b9e20"
+    },
+    {
+      "path": "experiments/roc/v0.1.0/.build/gmp-basic-cli/platform/Random.roc",
+      "sha256": "277fe19ef33c2d68e11eaa7ede710b949af35ca3d6f690091f87f6010fb0770a"
+    },
+    {
+      "path": "experiments/roc/v0.1.0/.build/gmp-basic-cli/platform/Resource.roc",
+      "sha256": "1cff0f2fcc7ea8eb8c1b775e1c24dc8d4fabac6c8cb1b80d6a084f4d02a140d1"
+    },
+    {
+      "path": "experiments/roc/v0.1.0/.build/gmp-basic-cli/platform/Signal.roc",
+      "sha256": "7ab82e84c276e55ba9ab78ca6b5077ee6eec1dadffcd1b20a47bb1cb4cb73b2d"
+    },
+    {
+      "path": "experiments/roc/v0.1.0/.build/gmp-basic-cli/platform/Sleep.roc",
+      "sha256": "ed056cea16d7b39a8092387ef210c723088e89264829265724da2923e0605719"
+    },
+    {
+      "path": "experiments/roc/v0.1.0/.build/gmp-basic-cli/platform/Sqlite.roc",
+      "sha256": "e772a0c46f73d9b253c4270e219bec6bade92bb9ab7a3d964bad7a8dbd0be2ed"
+    },
+    {
+      "path": "experiments/roc/v0.1.0/.build/gmp-basic-cli/platform/Stderr.roc",
+      "sha256": "10249ed7d5e5f86656444717500e12fdc886aa95b0aefc6d85b6f1dad555bd0c"
+    },
+    {
+      "path": "experiments/roc/v0.1.0/.build/gmp-basic-cli/platform/Stdin.roc",
+      "sha256": "d58e14431ef739f77ef1c53841fd3d462c83f00270b8305149dd19adc3e0437d"
+    },
+    {
+      "path": "experiments/roc/v0.1.0/.build/gmp-basic-cli/platform/Stdout.roc",
+      "sha256": "7a6a648a7ec8453827becc520a16033dde5818078bbfefeadfb35d36e4a522db"
+    },
+    {
+      "path": "experiments/roc/v0.1.0/.build/gmp-basic-cli/platform/System.roc",
+      "sha256": "7a98e24829502504a9a83ced9551c2ec29d6ec1e93593613ab5b5423f20c3828"
+    },
+    {
+      "path": "experiments/roc/v0.1.0/.build/gmp-basic-cli/platform/Tcp.roc",
+      "sha256": "4649a2305d978de09b903478af6a41490e2546b2d4a3eaee22a704aa733e3669"
+    },
+    {
+      "path": "experiments/roc/v0.1.0/.build/gmp-basic-cli/platform/Tty.roc",
+      "sha256": "d03332cb5755e43c14a4f07982881b49b527c23f00bcf82ab0d36f05a4a803fe"
+    },
+    {
+      "path": "experiments/roc/v0.1.0/.build/gmp-basic-cli/platform/UnixSocket.roc",
+      "sha256": "4677f17f03c5f07a00b9d1d0f57859e23622c799fe7187ea5153072489fb82e5"
+    },
+    {
+      "path": "experiments/roc/v0.1.0/.build/gmp-basic-cli/platform/Url.roc",
+      "sha256": "f055a3508a37485be1a236b76bd866c675296ff0e21e8869aab9c2e7958ace38"
+    },
+    {
+      "path": "experiments/roc/v0.1.0/.build/gmp-basic-cli/platform/Utc.roc",
+      "sha256": "7f1a312fa7f0684197a7b275b68951f3e5d571b173f56ca706122b29e4e5c344"
+    },
+    {
+      "path": "experiments/roc/v0.1.0/.build/gmp-basic-cli/platform/main.roc",
+      "sha256": "6789befcf6dd85309a534401c31960a0190e1ba40435944c6e7529992a798178"
+    }
+  ]
+}

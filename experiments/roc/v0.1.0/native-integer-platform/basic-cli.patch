@@ -1,0 +1,391 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index 074d96d..a0adb5c 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -4,9 +4,9 @@ version = 4
+ 
+ [[package]]
+ name = "addr2line"
+-version = "0.24.2"
++version = "0.25.1"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "dfbe277e56a376000877090da837660b4427aad530e3028d44e0bffe4f89a1c1"
++checksum = "1b5d307320b3181d6d7954e663bd7c774a838b8220fe0593c86d9fb09f498b4b"
+ dependencies = [
+  "gimli",
+ ]
+@@ -17,11 +17,17 @@ version = "2.0.1"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
+ 
++[[package]]
++name = "az"
++version = "1.3.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "be5eb007b7cacc6c660343e96f650fedf4b5a77512399eb952ca6642cf8d13f7"
++
+ [[package]]
+ name = "backtrace"
+-version = "0.3.75"
++version = "0.3.76"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "6806a6321ec58106fea15becdad98371e28d92ccbc7c8f1b3b6dd724fe8f1002"
++checksum = "bb531853791a215d7c62a30daf0dde835f381ab5de4589cfe7c649d2cbe92bd6"
+ dependencies = [
+  "addr2line",
+  "cfg-if",
+@@ -29,7 +35,7 @@ dependencies = [
+  "miniz_oxide",
+  "object",
+  "rustc-demangle",
+- "windows-targets",
++ "windows-link",
+ ]
+ 
+ [[package]]
+@@ -214,9 +220,19 @@ dependencies = [
+ 
+ [[package]]
+ name = "gimli"
+-version = "0.31.1"
++version = "0.32.3"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "07e28edb80900c19c28f1072f2e8aeca7fa06b23cd4169cefe1af5aa3260783f"
++checksum = "e629b9b98ef3dd8afe6ca2bd0f89306cec16d43d907889945bc5d6687f2f13c7"
++
++[[package]]
++name = "gmp-mpfr-sys"
++version = "1.6.8"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "60f8970a75c006bb2f8ae79c6768a116dd215fa8346a87aed99bf9d82ca43394"
++dependencies = [
++ "libc",
++ "windows-sys 0.60.2",
++]
+ 
+ [[package]]
+ name = "hashbrown"
+@@ -342,6 +358,12 @@ version = "0.2.180"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "bcc35a38544a891a5f7c865aca548a982ccb3b8650a5b06d0fd33a10283c56fc"
+ 
++[[package]]
++name = "libm"
++version = "0.2.16"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "b6d2cec3eae94f9f509c767b45932f1ada8350c4bdb85af2fcab4a3c14807981"
++
+ [[package]]
+ name = "libmimalloc-sys"
+ version = "0.1.49"
+@@ -417,9 +439,9 @@ dependencies = [
+ 
+ [[package]]
+ name = "object"
+-version = "0.36.7"
++version = "0.37.3"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "62948e14d923ea95ea2c7c86c71013138b66525b86bdc08d2dcc262bdb497b87"
++checksum = "ff76201f031d8863c38aa7f905eca4f53abbfa15f609db4277d44cd8938f33fe"
+ dependencies = [
+  "memchr",
+ ]
+@@ -514,6 +536,7 @@ dependencies = [
+  "libsqlite3-sys",
+  "mimalloc",
+  "process-wrap",
++ "rug",
+  "rustls",
+  "same-file",
+  "socket2",
+@@ -524,11 +547,23 @@ dependencies = [
+  "windows-sys 0.59.0",
+ ]
+ 
++[[package]]
++name = "rug"
++version = "1.28.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "de190ec858987c79cad4da30e19e546139b3339331282832af004d0ea7829639"
++dependencies = [
++ "az",
++ "gmp-mpfr-sys",
++ "libc",
++ "libm",
++]
++
+ [[package]]
+ name = "rustc-demangle"
+-version = "0.1.26"
++version = "0.1.28"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "56f7d92ca342cea22a06f2121d944b4fd82af56988c270852495420f961d4ace"
++checksum = "b74b56ffa8bb2830709a538c2cbcae9aa062db0d2a42563bfb09bdaae44020eb"
+ 
+ [[package]]
+ name = "rustix"
+@@ -910,7 +945,7 @@ version = "0.52.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "282be5f36a8ce781fad8c8ae18fa3f9beff57ec1b52cb3de0789201425d9a33d"
+ dependencies = [
+- "windows-targets",
++ "windows-targets 0.52.6",
+ ]
+ 
+ [[package]]
+@@ -919,7 +954,16 @@ version = "0.59.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "1e38bc4d79ed67fd075bcc251a1c39b32a1776bbe92e5bef1f0bf1f8c531853b"
+ dependencies = [
+- "windows-targets",
++ "windows-targets 0.52.6",
++]
++
++[[package]]
++name = "windows-sys"
++version = "0.60.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "f2f500e4d28234f72040990ec9d39e3a6b950f9f22d3dba18416c35882612bcb"
++dependencies = [
++ "windows-targets 0.53.5",
+ ]
+ 
+ [[package]]
+@@ -928,14 +972,31 @@ version = "0.52.6"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "9b724f72796e036ab90c1021d4780d4d3d648aca59e491e6b98e725b84e99973"
+ dependencies = [
+- "windows_aarch64_gnullvm",
+- "windows_aarch64_msvc",
+- "windows_i686_gnu",
+- "windows_i686_gnullvm",
+- "windows_i686_msvc",
+- "windows_x86_64_gnu",
+- "windows_x86_64_gnullvm",
+- "windows_x86_64_msvc",
++ "windows_aarch64_gnullvm 0.52.6",
++ "windows_aarch64_msvc 0.52.6",
++ "windows_i686_gnu 0.52.6",
++ "windows_i686_gnullvm 0.52.6",
++ "windows_i686_msvc 0.52.6",
++ "windows_x86_64_gnu 0.52.6",
++ "windows_x86_64_gnullvm 0.52.6",
++ "windows_x86_64_msvc 0.52.6",
++]
++
++[[package]]
++name = "windows-targets"
++version = "0.53.5"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "4945f9f551b88e0d65f3db0bc25c33b8acea4d9e41163edf90dcd0b19f9069f3"
++dependencies = [
++ "windows-link",
++ "windows_aarch64_gnullvm 0.53.1",
++ "windows_aarch64_msvc 0.53.1",
++ "windows_i686_gnu 0.53.1",
++ "windows_i686_gnullvm 0.53.1",
++ "windows_i686_msvc 0.53.1",
++ "windows_x86_64_gnu 0.53.1",
++ "windows_x86_64_gnullvm 0.53.1",
++ "windows_x86_64_msvc 0.53.1",
+ ]
+ 
+ [[package]]
+@@ -953,48 +1014,96 @@ version = "0.52.6"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "32a4622180e7a0ec044bb555404c800bc9fd9ec262ec147edd5989ccd0c02cd3"
+ 
++[[package]]
++name = "windows_aarch64_gnullvm"
++version = "0.53.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "a9d8416fa8b42f5c947f8482c43e7d89e73a173cead56d044f6a56104a6d1b53"
++
+ [[package]]
+ name = "windows_aarch64_msvc"
+ version = "0.52.6"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "09ec2a7bb152e2252b53fa7803150007879548bc709c039df7627cabbd05d469"
+ 
++[[package]]
++name = "windows_aarch64_msvc"
++version = "0.53.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "b9d782e804c2f632e395708e99a94275910eb9100b2114651e04744e9b125006"
++
+ [[package]]
+ name = "windows_i686_gnu"
+ version = "0.52.6"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "8e9b5ad5ab802e97eb8e295ac6720e509ee4c243f69d781394014ebfe8bbfa0b"
+ 
++[[package]]
++name = "windows_i686_gnu"
++version = "0.53.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "960e6da069d81e09becb0ca57a65220ddff016ff2d6af6a223cf372a506593a3"
++
+ [[package]]
+ name = "windows_i686_gnullvm"
+ version = "0.52.6"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "0eee52d38c090b3caa76c563b86c3a4bd71ef1a819287c19d586d7334ae8ed66"
+ 
++[[package]]
++name = "windows_i686_gnullvm"
++version = "0.53.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "fa7359d10048f68ab8b09fa71c3daccfb0e9b559aed648a8f95469c27057180c"
++
+ [[package]]
+ name = "windows_i686_msvc"
+ version = "0.52.6"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "240948bc05c5e7c6dabba28bf89d89ffce3e303022809e73deaefe4f6ec56c66"
+ 
++[[package]]
++name = "windows_i686_msvc"
++version = "0.53.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "1e7ac75179f18232fe9c285163565a57ef8d3c89254a30685b57d83a38d326c2"
++
+ [[package]]
+ name = "windows_x86_64_gnu"
+ version = "0.52.6"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "147a5c80aabfbf0c7d901cb5895d1de30ef2907eb21fbbab29ca94c5b08b1a78"
+ 
++[[package]]
++name = "windows_x86_64_gnu"
++version = "0.53.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "9c3842cdd74a865a8066ab39c8a7a473c0778a3f29370b5fd6b4b9aa7df4a499"
++
+ [[package]]
+ name = "windows_x86_64_gnullvm"
+ version = "0.52.6"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "24d5b23dc417412679681396f2b49f3de8c1473deb516bd34410872eff51ed0d"
+ 
++[[package]]
++name = "windows_x86_64_gnullvm"
++version = "0.53.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "0ffa179e2d07eee8ad8f57493436566c7cc30ac536a3379fdf008f47f6bb7ae1"
++
+ [[package]]
+ name = "windows_x86_64_msvc"
+ version = "0.52.6"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "589f6da84c646204747d1270a2a5661ea66ed1cced2631d546fdfb155959f9ec"
+ 
++[[package]]
++name = "windows_x86_64_msvc"
++version = "0.53.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "d6bbff5f0aada427a1e5a6da5f1f98158182f26556f345ac9e04d36d0ebed650"
++
+ [[package]]
+ name = "wit-bindgen"
+ version = "0.57.1"
+diff --git a/Cargo.toml b/Cargo.toml
+index f5fadf7..9a1b035 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -15,6 +15,7 @@ crate-type = ["staticlib"]
+ unexpected_cfgs = { level = "warn", check-cfg = ["cfg(no_roc_std_helpers)"] }
+ 
+ [dependencies]
++rug = { version = "=1.28.1", default-features = false, features = ["integer", "std"] }
+ getrandom = "=0.2.16"
+ libc = "=0.2.180"
+ tempfile = "=3.23.0"
+diff --git a/platform/Resource.roc b/platform/Resource.roc
+index 5fff217..6077420 100644
+--- a/platform/Resource.roc
++++ b/platform/Resource.roc
+@@ -11,6 +11,7 @@
+ Resource :: [].{
+ 	Handle(kind) :: Box(U64)
+ 
++	BigInteger : Handle([BigIntegerKind])
+ 	Child : Handle([ChildKind])
+ 	FileReader : Handle([FileReaderKind])
+ 	FileWriter : Handle([FileWriterKind])
+diff --git a/platform/main.roc b/platform/main.roc
+index 7d96d27..455f2f1 100644
+--- a/platform/main.roc
++++ b/platform/main.roc
+@@ -6,7 +6,7 @@ platform ""
+ 		## launcher-supplied program name is available from Env.program_name!.
+ 		main! : List(OsStr) => Try({}, [Exit(I32), Interrupted, ..])
+ 	}
+-	exposes [Cmd, Duration, Env, File, Http, IOErr, Locale, Monotonic, OsStr, Path, Random, Signal, Sleep, Sqlite, Stderr, Stdin, Stdout, System, Tcp, Tty, UnixSocket, Url, Utc]
++	exposes [BigInteger, Cmd, Duration, Env, File, Http, IOErr, Locale, Monotonic, OsStr, Path, Random, Signal, Sleep, Sqlite, Stderr, Stdin, Stdout, System, Tcp, Tty, UnixSocket, Url, Utc]
+ 	packages {
+ 		# HTTP data types (Method, Request, Response) come from the shared
+ 		# roc-lang/http package so apps and other packages using it see the same
+@@ -135,6 +135,14 @@ platform ""
+ 		"hosted_unix_socket_read_up_to": Host.unix_socket_read_up_to!,
+ 		"hosted_unix_socket_write": Host.unix_socket_write!,
+ 		"hosted_utc_now": Host.utc_now!,
++		"hosted_integer_from_i64": BigInteger.from_i64!,
++		"hosted_integer_add": BigInteger.add!,
++		"hosted_integer_subtract": BigInteger.subtract!,
++		"hosted_integer_multiply": BigInteger.multiply!,
++		"hosted_integer_times_u64": BigInteger.times_u64!,
++		"hosted_integer_floor_div": BigInteger.floor_div!,
++		"hosted_integer_equal": BigInteger.equal!,
++		"hosted_integer_decimal": BigInteger.decimal!,
+ 	}
+ 	targets: {
+ 		inputs_dir: "targets/",
+@@ -145,6 +153,7 @@ platform ""
+ 		arm64musl: { inputs: ["rcrt1.o", "libhost.a", "libunwind.a", app, "libc.a"] },
+ 	}
+ 
++import BigInteger
+ import Cmd
+ import Duration
+ import Env
+diff --git a/src/cmd.rs b/src/cmd.rs
+index e8b78c9..9835769 100644
+--- a/src/cmd.rs
++++ b/src/cmd.rs
+@@ -31,9 +31,9 @@ type ChildUnitResultTag = HostChildKillResultTag;
+ 
+ // Generated aliases for the error-only [Failed(IOErr), Interrupted] result
+ // of Host.cmd_exec!, kept independent of the generator's numbered type name.
+-type ExecFailure = FailedOrInterrupted;
+-type ExecFailureTag = FailedOrInterruptedTag;
+-type ExecFailurePayload = FailedOrInterruptedPayload;
++type ExecFailure = HostCmdExec;
++type ExecFailureTag = HostCmdExecTag;
++type ExecFailurePayload = HostCmdExecPayload;
+ 
+ fn take_arg_list(
+     list: &RocList<NativeOsStr>,
+diff --git a/src/lib.rs b/src/lib.rs
+index 7372677..1a9c03c 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -21,6 +21,7 @@ mod file_writer;
+ mod filesystem;
+ mod http;
+ mod listener;
++mod native_integer;
+ mod native_stdio;
+ mod process_service;
+ mod resources;
+diff --git a/src/resources.rs b/src/resources.rs
+index 92c3205..8cd4330 100644
+--- a/src/resources.rs
++++ b/src/resources.rs
+@@ -90,6 +90,7 @@ macro_rules! resource_kinds {
+ }
+ 
+ resource_kinds! {
++    BigInteger => rug::Integer,
+     Child => crate::process_service::Child,
+     FileReader => std::io::BufReader<std::fs::File>,
+     FileWriter => crate::file_writer::FileWriter,
