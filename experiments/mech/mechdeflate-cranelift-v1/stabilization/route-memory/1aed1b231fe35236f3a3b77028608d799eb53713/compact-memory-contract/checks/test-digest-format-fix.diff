@@ -1,0 +1,19 @@
+diff --git a/hosts/gpu/tests/support/compact_bounded_memory.rs b/hosts/gpu/tests/support/compact_bounded_memory.rs
+index 0b7315d0a..e4489b0c2 100644
+--- a/hosts/gpu/tests/support/compact_bounded_memory.rs
++++ b/hosts/gpu/tests/support/compact_bounded_memory.rs
+@@ -102,3 +102,3 @@ fn linked_append_denies_and_recovers_with_retained_output() {
+-            "input={input} object_sha256={:x} runtime_host_sha256={:x}",
+-            Sha256::digest(&object),
+-            Sha256::digest(fs::read(&linked).unwrap()),
++            "input={input} object_sha256={} runtime_host_sha256={}",
++            digest(&object),
++            digest(&fs::read(&linked).unwrap()),
+@@ -110,0 +111,7 @@ fn linked_append_denies_and_recovers_with_retained_output() {
++fn digest(bytes: &[u8]) -> String {
++    Sha256::digest(bytes)
++        .iter()
++        .map(|byte| format!("{byte:02x}"))
++        .collect()
++}
++

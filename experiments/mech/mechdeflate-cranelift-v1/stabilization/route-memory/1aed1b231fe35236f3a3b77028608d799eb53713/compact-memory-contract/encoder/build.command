@@ -1,0 +1,1 @@
+CARGO_BUILD_JOBS=1 CARGO_TARGET_DIR=/Users/coreymontella/.codex/worktrees/mech-native-route-stabilization.4xX2Ip/native-profile-package-m1/full-target cargo +nightly-2026-03-03 build --release --locked --offline -p mech --no-default-features --features full_compiler,cranelift_build --bin mech

@@ -1,0 +1,116 @@
+use mech_core::ManagedMemoryBudget;
+use mech_gpu::native_artifact::compact_runtime::{
+    ALLOCATION, Heap, INVALID, NativeStatus, OwnerStorage, View,
+};
+use std::{ffi::c_void, fs};
+
+unsafe extern "C" {
+    fn mech_compact_closed_v2(
+        context: *mut c_void,
+        input: *const u64,
+        output: *mut u64,
+    ) -> NativeStatus;
+}
+
+fn main() {
+    let original = fs::read("input").unwrap();
+    let input = original.clone();
+    let prefix = fs::read("prefix").unwrap();
+    let expected = fs::read("expected").unwrap();
+    let mut previous = Vec::with_capacity(32804);
+    previous.extend_from_slice(&prefix);
+    assert_eq!(input.len(), 32769);
+    assert!(prefix.is_empty());
+    assert_eq!(previous.capacity(), 32804);
+    let args = [
+        input.as_ptr() as u64,
+        input.len() as u64,
+        input.capacity() as u64,
+        1,
+        input.len() as u64,
+        0,
+        previous.as_ptr() as u64,
+        previous.len() as u64,
+        previous.capacity() as u64,
+        1,
+        previous.len() as u64,
+        0,
+    ];
+    let sentinel = [0xA45E; 6];
+    let mut output: View = sentinel;
+    let budget = ManagedMemoryBudget::new(256 * 1024 * 1024);
+    let returned = {
+        let mut storage = OwnerStorage::default();
+        let mut heap = Heap::try_with_owner_storage_and_budget(&mut storage, &budget).unwrap();
+        let infrastructure = budget.used_bytes();
+        // SAFETY: the linked encoder has exactly these two disjoint borrowed
+        // U8 inputs and a six-word output. The heap and arrays live through the call.
+        let status = unsafe {
+            mech_compact_closed_v2(
+                (&mut heap as *mut Heap).cast(),
+                args.as_ptr(),
+                output.as_mut_ptr(),
+            )
+        };
+        assert_eq!(input, original);
+        assert_eq!(previous, prefix);
+        println!(
+            "status=0x{:x} origin={} limit={} infrastructure={} used_after_call={} live_private_payload={} peak_private_payload={} payload_requests={} parallel_batches={}",
+            status.status,
+            status.origin,
+            budget.limit_bytes(),
+            infrastructure,
+            budget.used_bytes(),
+            heap.counters.live_payload_bytes,
+            heap.counters.peak_payload_bytes,
+            heap.counters.payload_requests,
+            heap.parallel_batches
+        );
+        if status.status == 0 {
+            assert_eq!(status.origin, 0);
+            let returned = unsafe { heap.take_u8_owned(output).unwrap() };
+            assert_eq!(returned.as_slice(), expected);
+            assert_ne!(returned.as_slice().as_ptr(), previous.as_ptr());
+            assert_eq!(returned.capacity(), previous.capacity());
+            heap.discard_private();
+            assert_eq!(heap.counters.live_payload_bytes, 0);
+            assert_eq!(
+                budget.used_bytes(),
+                infrastructure + returned.capacity() as u64
+            );
+            println!(
+                "bytes={} capacity={} after_cleanup={}",
+                returned.len(),
+                returned.capacity(),
+                budget.used_bytes()
+            );
+            Some(returned)
+        } else {
+            assert!(
+                status.status == ALLOCATION
+                    || (status.status == INVALID && status.origin == u64::MAX)
+            );
+            assert_eq!(output, sentinel);
+            heap.discard_private();
+            assert_eq!(budget.used_bytes(), infrastructure);
+            println!(
+                "refusal_output_unchanged=true after_cleanup={}",
+                budget.used_bytes()
+            );
+            None
+        }
+    };
+    if let Some(returned) = returned {
+        assert_eq!(budget.used_bytes(), returned.capacity() as u64);
+        assert_eq!(returned.as_slice(), expected);
+        fs::write("compressed", returned.as_slice()).unwrap();
+        println!("retained_after_heap={}", budget.used_bytes());
+        drop(returned);
+        assert_eq!(budget.used_bytes(), 0);
+        println!("released=0 exact_retained_diagnostic_bytes=true");
+    } else {
+        assert_eq!(budget.used_bytes(), 0);
+        println!("released=0");
+        std::process::exit(3);
+    }
+}

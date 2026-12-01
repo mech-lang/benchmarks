@@ -1,0 +1,28 @@
+from hashlib import sha256
+import json
+from pathlib import Path
+import zlib
+
+fixture = json.loads(Path("fixture.json").read_text())
+compressed = Path("compressed").read_bytes()
+expected = Path("expected").read_bytes()
+original = Path("input").read_bytes()
+prefix = Path("prefix").read_bytes()
+assert compressed == expected
+assert sha256(expected).hexdigest() == fixture["files"]["expected"]["sha256"]
+assert sha256(original).hexdigest() == fixture["files"]["input"]["sha256"]
+assert compressed[:len(prefix)] == prefix
+inflater = zlib.decompressobj(-zlib.MAX_WBITS)
+inflated = inflater.decompress(compressed[len(prefix):]) + inflater.flush()
+assert inflater.eof and not inflater.unused_data and not inflater.unconsumed_tail
+assert inflated == original
+proof = {
+    "exact_retained_diagnostic_bytes": True,
+    "independent_inflation": {"implementation": "Python zlib raw DEFLATE", "version": zlib.ZLIB_RUNTIME_VERSION},
+    "compressed": {"bytes": len(compressed), "sha256": sha256(compressed).hexdigest()},
+    "inflated": {"bytes": len(inflated), "sha256": sha256(inflated).hexdigest()},
+    "fixture": fixture["case"],
+    "bounded_invocations": 1,
+}
+Path("inflation.json").write_text(json.dumps(proof, indent=2) + "\n")
+print(json.dumps(proof, indent=2))

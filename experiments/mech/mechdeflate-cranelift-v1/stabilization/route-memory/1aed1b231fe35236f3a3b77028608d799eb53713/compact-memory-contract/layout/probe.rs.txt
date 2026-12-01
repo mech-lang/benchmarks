@@ -1,0 +1,22 @@
+#![allow(dead_code, unused_imports)]
+pub mod native_artifact {
+    #[path = "/Users/coreymontella/.codex/worktrees/mech-native-route-stabilization.4xX2Ip/native-policy-m1/compiler/hosts/gpu/src/native_artifact/compact_runtime/mod.rs"]
+    pub mod compact_runtime;
+}
+
+use native_artifact::compact_runtime::{Counters, Heap, Owner, OwnerStorage, View};
+use std::mem::{align_of, offset_of, size_of};
+
+fn main() {
+    println!("type,size,alignment");
+    println!("Heap,{},{}", size_of::<Heap<'static>>(), align_of::<Heap<'static>>());
+    println!("Counters,{},{}", size_of::<Counters>(), align_of::<Counters>());
+    println!("Owner,{},{}", size_of::<Owner>(), align_of::<Owner>());
+    println!("OwnerStorage,{},{}", size_of::<OwnerStorage>(), align_of::<OwnerStorage>());
+    println!("View,{},{}", size_of::<View>(), align_of::<View>());
+    println!("field,offset");
+    println!("Heap.counters,{}", offset_of!(Heap<'static>, counters));
+    println!("Counters.payload_requests,{}", offset_of!(Counters, payload_requests));
+    println!("Heap.counters.payload_requests,{}", offset_of!(Heap<'static>, counters) + offset_of!(Counters, payload_requests));
+    println!("Owner.references,{}", offset_of!(Owner, references));
+}
