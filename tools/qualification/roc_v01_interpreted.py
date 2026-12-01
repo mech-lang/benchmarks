@@ -8,6 +8,7 @@ import sys
 import time
 
 import roc_v01 as r
+from roc_v01_summary import authored_platform_lines
 
 
 # First cover every workload. Then compare the shorter source wherever it differs.
@@ -22,6 +23,7 @@ COVERAGE = (
 def ranked_queue():
     """Cover all workloads, then time independent length and speed challengers."""
     by_benchmark={}
+    combined_lines={}
     excluded=r.exclusions()
     for plan_path in sorted((r.HERE/'candidates').glob('*/toolchain.json')):
         folder=plan_path.parent
@@ -29,14 +31,17 @@ def ranked_queue():
         bounded=folder/'bounded/report.json'
         if not work.exists() or not bounded.exists():
             continue
-        profile=json.loads(plan_path.read_text())['profiles'][0]
+        plan=json.loads(plan_path.read_text())
+        profile=plan['profiles'][0]
         proof=json.loads(work.read_text())
         if (profile['source_sha256'] in excluded or proof['status']!='PASSED_SOURCE_AND_BOUNDED_ALLOCATION_REVIEW'
                 or proof['sources'][profile['source']]!=profile['source_sha256'] or proof['bounded']['sha256']!=r.sha(bounded)):
             continue
         by_benchmark.setdefault(profile['benchmark'],{})[profile['name']]=profile['loc']
+        combined_lines[profile['name']]=profile['loc']+sum(authored_platform_lines(plan).values())
     for profile in json.loads((r.HERE/'toolchain.json').read_text())['profiles']:
         by_benchmark[profile['benchmark']][profile['name']]=profile['loc']
+        combined_lines[profile['name']]=profile['loc']
     coverage=[]
     shortest=[]
     challengers=[]
@@ -56,17 +61,28 @@ def ranked_queue():
         first=default
         if benchmark=='pidigits' and 'pidigits-gmp' in pool:
             first='pidigits-gmp'
+        elif benchmark=='mandelbrot' and 'mandelbrot-interleaved-rows' in scored and default in scored:
+            first=min((default,'mandelbrot-interleaved-rows'),key=scored.get)
         elif benchmark=='fasta' and scored:
             first=min(scored,key=scored.get)
         coverage.append(first)
         minimum=min(pool.values())
         shortest.extend(sorted((name for name,loc in pool.items() if loc==minimum),
                                key=lambda name:(scored.get(name,float('inf')),name)))
+        # Include compact versions that use the stock platform. A short Roc
+        # entry point can require more locally written code in its bindings.
+        # If a candidate failed at full size, also time the next viable one.
+        viable=[name for name in pool if report(r.HERE/'candidates'/name).get('status')!='FAILED']
+        if viable:
+            for sizes in (pool,combined_lines):
+                minimum_viable=min(sizes[name] for name in viable)
+                shortest.extend(name for name in sorted(viable) if sizes[name]==minimum_viable)
         if scored:
             challengers.append(min(scored,key=scored.get))
         # Retain the manually reviewed vector and recurrence alternatives: their
         # work per inner iteration differs enough to change full-input rankings.
-        for name in ('fannkuchredux-vector','spectralnorm-recurrence','knucleotide-local-map'):
+        for name in ('fannkuchredux-vector','spectralnorm-recurrence','knucleotide-local-map',
+                     'mandelbrot-interleaved-rows','mandelbrot-process-workers-v2'):
             if name in pool:
                 challengers.append(name)
     return tuple(dict.fromkeys(coverage+shortest+challengers))

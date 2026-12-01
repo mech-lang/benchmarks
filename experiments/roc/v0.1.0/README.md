@@ -47,11 +47,16 @@ cohort with the saved whole-process Mech interpreter timing. Each workload
 shows the fastest measured interpreter program and the shortest checked source,
 with a time for the shorter source once its full interpreter cohort finishes.
 The [audit](optimization-audit.json) retains the speed/length tradeoffs, raw
-samples, source bytes, gzip sizes and authored platform line counts. Locally
-written bindings have an additional combined application-and-binding count.
+samples, source bytes, gzip sizes and authored platform line counts. Source length
+has two rankings. One counts formatted Roc application lines. The other also
+counts custom platform bindings, including additions to existing platform files.
+Each ranking identifies the programs for which no measured alternative is both
+as short and as fast, with at least one strict improvement.
 The [serial queue](../../../tools/qualification/roc_v01_interpreted.py) runs the
 qualified candidates and reuses completed observations. Each workload keeps
-its minimum-LOC candidates alongside its speed candidates. The interpreter
+its shortest candidates under both counting rules alongside its speed candidates.
+If a compact source fails on the full input, its attempt remains in the audit
+and the next shortest eligible candidate enters the timing queue. The interpreter
 screen checks output on a common intermediate input in shuffled order and
 selects additional full-input challengers. Parallel variants also run at full
 size so worker startup can amortize across the complete workload.

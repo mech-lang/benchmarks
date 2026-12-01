@@ -37,6 +37,38 @@ class RocRankingTests(unittest.TestCase):
             minimum=min(p['loc'] for p in pool.values() if p['benchmark']==benchmark)
             self.assertTrue(any(pool[k]['benchmark']==benchmark and pool[k]['loc']==minimum for k in scheduled),benchmark)
 
+    def test_length_endpoints_include_the_cost_of_local_bindings(self):
+        def row(name, loc, bindings, seconds, mode):
+            return dict(name=name,source=name+'.roc',plan=name+'/toolchain.json',loc=loc,
+                        authored_binding_loc=bindings,application_and_binding_loc=loc+bindings,
+                        seconds=seconds,mode=mode,report=name+'/report.json')
+        native=row('native',33,82,1.0,'interpreter')
+        pure=row('pure',34,0,2.0,'aot')
+        attempt={**pure,'stages':{'full-interpreter':'FAILED'}}
+        candidates=[native,pure,attempt]
+        self.assertEqual(summary.shortest_source(candidates,'loc')['name'],'native')
+        shortest=summary.shortest_source(candidates,'application_and_binding_loc')
+        self.assertEqual(shortest['name'],'pure')
+        self.assertNotIn('interpreter_seconds',shortest)
+        self.assertEqual(shortest['failed_interpreter_report'],'pure/full-interpreter/report.json')
+        measured=[native,{**pure,'mode':'interpreter'}]
+        self.assertEqual([r['name'] for r in summary.pareto_frontier(measured,'loc')],['native'])
+        self.assertEqual([r['name'] for r in summary.pareto_frontier(measured,'application_and_binding_loc')],['pure','native'])
+
+    def test_ratio_requires_the_same_stdin_as_the_archived_mech_runs(self):
+        n,size,output_sha=r.FULL['revcomp']
+        peer=dict(key='program',benchmark='revcomp',samples=[1,2,3],seconds=2,files=['source'])
+        stdin=dict(bytes=100,sha256='expected')
+        receipt=dict(programs={'program':dict(benchmark='revcomp',source_sha256='source',
+            phase='fresh-full-process',command=['mech','source','resident'],samples_seconds=[1,2,3],
+            median_seconds=2,sample_validation=[dict(reference_match=True)]*3,
+            expected_output=dict(bytes=size,sha256=output_sha),stdin=stdin)})
+        candidate=dict(workload_size=n,stdin=dict(bytes=100,sha256='different'))
+        with self.assertRaisesRegex(AssertionError,'Input differs'):
+            summary.interpreter_peer(peer,receipt,[candidate])
+        candidate['stdin']=stdin
+        self.assertEqual(summary.interpreter_peer(peer,receipt,[candidate])['seconds'],2)
+
 
 if __name__=='__main__':
     unittest.main()
