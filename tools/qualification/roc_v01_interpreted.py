@@ -1,14 +1,14 @@
 """Time qualified Roc interpreter candidates serially, resuming saved observations."""
 import argparse
+from contextlib import contextmanager
 import fcntl
 import json
 from pathlib import Path
-import subprocess
-import sys
+import statistics
 import time
 
 import roc_v01 as r
-from roc_v01_summary import authored_platform_lines
+from roc_v01_summary import authored_platform_lines, pareto_frontier
 
 
 # First cover every workload. Then compare the shorter source wherever it differs.
@@ -20,8 +20,9 @@ COVERAGE = (
     'revcomp-byte-scanner', 'fannkuchredux-process-workers-v2',
     'knucleotide-process-workers-v2', 'pidigits-word-division',
 )
-def ranked_queue():
-    """Cover all workloads, then time independent length and speed challengers."""
+
+
+def candidate_sizes():
     by_benchmark={}
     combined_lines={}
     excluded=r.exclusions()
@@ -40,8 +41,32 @@ def ranked_queue():
         by_benchmark.setdefault(profile['benchmark'],{})[profile['name']]=profile['loc']
         combined_lines[profile['name']]=profile['loc']+sum(authored_platform_lines(plan).values())
     for profile in json.loads((r.HERE/'toolchain.json').read_text())['profiles']:
-        by_benchmark[profile['benchmark']][profile['name']]=profile['loc']
+        if profile['source_sha256'] in excluded:
+            continue
+        by_benchmark.setdefault(profile['benchmark'],{})[profile['name']]=profile['loc']
         combined_lines[profile['name']]=profile['loc']
+    return by_benchmark,combined_lines
+
+
+def screen_challengers(samples,application_sizes,combined_sizes):
+    """Retain measured tradeoffs and contenders within the leading trial range."""
+    if not samples:
+        return []
+    rows=[dict(name=name,loc=application_sizes[name],application_and_binding_loc=combined_sizes[name],
+               seconds=statistics.median(times)) for name,times in samples.items()]
+    fastest=min(rows,key=lambda row:(row['seconds'],row['loc'],row['name']))['name']
+    selected=[fastest]
+    for size_field in ('loc','application_and_binding_loc'):
+        selected.extend(row['name'] for row in pareto_frontier(rows,size_field))
+    upper=max(samples[fastest])
+    lower=min(samples[fastest])
+    selected.extend(name for name,times in samples.items() if min(times)<=upper and max(times)>=lower)
+    return list(dict.fromkeys(selected))
+
+
+def ranked_queue():
+    """Cover all workloads, then time independent length and speed challengers."""
+    by_benchmark,combined_lines=candidate_sizes()
     coverage=[]
     shortest=[]
     challengers=[]
@@ -49,16 +74,24 @@ def ranked_queue():
         benchmark=default.split('-')[0]
         pool=by_benchmark[benchmark]
         scout=r.HERE/'interpreter-screen'/benchmark/'report.json'
-        scored={}
+        samples={}
         if scout.exists():
             screen=json.loads(scout.read_text())
             for name,record in screen['programs'].items():
+                if name not in pool:
+                    continue
                 plan,_,_=layout(r.HERE/'candidates'/name)
-                if name in pool and record.get('median_seconds') and record['plan_sha256']==r.sha(plan):
-                    scored[name]=record['median_seconds']
+                trials=record.get('trials',[])
+                if ('median_seconds' in record and record['plan_sha256']==r.sha(plan)
+                        and len(trials)==screen['rounds'] and all(t['valid'] for t in trials)):
+                    times=[t['elapsed_seconds'] for t in trials]
+                    assert statistics.median(times)==record['median_seconds']
+                    if report(r.HERE/'candidates'/name).get('status')!='FAILED':
+                        samples[name]=times
+        scored={name:statistics.median(times) for name,times in samples.items()}
         # Large parallel work can amortize startup beyond the screening size.
         # Keep these full-input challengers even if a shorter screen is slower.
-        first=default
+        first=default if default in pool else min(pool,key=pool.get)
         if benchmark=='pidigits' and 'pidigits-gmp' in pool:
             first='pidigits-gmp'
         elif benchmark=='mandelbrot' and 'mandelbrot-interleaved-rows' in scored and default in scored:
@@ -77,8 +110,7 @@ def ranked_queue():
             for sizes in (pool,combined_lines):
                 minimum_viable=min(sizes[name] for name in viable)
                 shortest.extend(name for name in sorted(viable) if sizes[name]==minimum_viable)
-        if scored:
-            challengers.append(min(scored,key=scored.get))
+        challengers.extend(screen_challengers(samples,pool,combined_lines))
         # Retain the manually reviewed vector and recurrence alternatives: their
         # work per inner iteration differs enough to change full-input rankings.
         for name in ('fannkuchredux-vector','spectralnorm-recurrence','knucleotide-local-map',
@@ -120,49 +152,85 @@ def completed(folder, result):
     return True
 
 
-def wait_for_runner():
-    # Another controller can already be timing a cohort when this queue starts.
-    with Path('/tmp/mech-clbg-timing.lock').open('a+') as lock:
-        while True:
-            fcntl.flock(lock, fcntl.LOCK_EX)
-            try:
-                busy = r.competitors()
-                state = r.power()
-                ac = 'AC Power' in state['supply'] and all(
-                    line.split()[-1] == '0' for line in state['settings'].splitlines()
-                    if 'lowpowermode' in line
-                )
-            finally:
-                fcntl.flock(lock, fcntl.LOCK_UN)
-            if not busy and ac:
+@contextmanager
+def idle_runner():
+    while True:
+        with r.timing_slot() as lease:
+            state=r.power()
+            modes=[line.split()[-1] for line in state['settings'].splitlines() if 'lowpowermode' in line]
+            if 'AC Power' in state['supply'] and modes and all(m=='0' for m in modes) and not r.competitors():
+                yield lease
                 return
-            time.sleep(30)
+        time.sleep(30)
 
 
 def measure(folder):
-    result = report(folder)
-    if completed(folder, result):
+    if completed(folder,report(folder)):
         return True
-    wait_for_runner()
-    result = report(folder)
-    if completed(folder, result):
-        return True
-    if result.get('status') == 'FAILED':
-        print(f'{folder.name}: previous failed observation retained for inspection', flush=True)
-        return False
-    plan,proof,output=layout(folder)
-    if not result and output.is_dir() and not any(output.iterdir()):
-        output.rmdir()  # A busy runner can return before creating its first receipt.
-    cmd = [sys.executable, str(Path(r.__file__)), '--stage', 'full', '--modes', 'interpreter',
-           '--samples', '3', '--programs', folder.name, '--plan', str(plan), '--output', str(output),
-           '--build-report', str(proof/'build/report.json'), '--bounded-report', str(proof/'bounded/report.json'),
-           '--work-review', str(proof/'required-work.json'), '--input-large', str(r.HERE/'.build/inputs/n25000000.fasta'),
-           '--input-regex', str(r.HERE/'.build/inputs/n5000000.fasta')]
-    if result.get('status') == 'RUNNING':
-        cmd.append('--resume')
-    print(f'{r.now()} timing {folder.name}', flush=True)
-    outcome = subprocess.run(cmd, cwd=r.ROOT)
-    return outcome.returncode == 0 and completed(folder, report(folder))
+    # Hold the same lease through input hashing, the three launches and output
+    # checks. Concurrent callers re-read the receipt only after acquiring it.
+    with idle_runner() as lease:
+        result=report(folder)
+        if completed(folder,result):
+            return True
+        if result.get('status')=='FAILED':
+            print(f'{folder.name}: previous failed observation retained for inspection',flush=True)
+            return False
+        plan,proof,output=layout(folder)
+        if not result and output.is_dir() and not any(output.iterdir()):
+            output.rmdir()
+        args=argparse.Namespace(stage='full',modes=['interpreter'],samples=3,programs=[folder.name],
+            plan=plan,output=output,build_report=proof/'build/report.json',
+            bounded_report=proof/'bounded/report.json',work_review=proof/'required-work.json',
+            input_large=r.HERE/'.build/inputs/n25000000.fasta',input_regex=r.HERE/'.build/inputs/n5000000.fasta',
+            timeout=21600,resume=result.get('status')=='RUNNING')
+        print(f'{r.now()} timing {folder.name}',flush=True)
+        try:
+            r.run(args,json.loads(plan.read_text()),lease=lease)
+        except SystemExit as error:
+            if error.code==1 and report(folder).get('status')=='FAILED':
+                return False
+            raise
+        return completed(folder,report(folder))
+
+
+def screen_candidates(benchmark):
+    from roc_v01_screen import RunnerBusy, screen
+    sources,_=candidate_sizes()
+    folders=[r.HERE/'candidates'/name for name in sources[benchmark]]
+    while True:
+        try:
+            screen(benchmark,folders)
+            return
+        except RunnerBusy:
+            time.sleep(30)
+
+
+def measure_portfolio():
+    benchmarks=[name.split('-')[0] for name in COVERAGE]
+    considered=set()
+    failures=[]
+    # Get one complete comparison for each workload before spending more time
+    # on alternatives. Recheck the rankings after failures or new screen data.
+    for coverage_only in (True,False):
+        for benchmark in benchmarks:
+            pool=candidate_sizes()[0][benchmark]
+            if coverage_only and any(completed(folder,report(folder)) for folder in
+                                     (r.HERE/'candidates'/name for name in pool)):
+                continue
+            screen_candidates(benchmark)
+            while True:
+                options=[name for name in ranked_queue() if name in pool and name not in considered]
+                if not options:
+                    break
+                name=options[0]
+                considered.add(name)
+                if measure(r.HERE/'candidates'/name):
+                    if coverage_only:
+                        break
+                else:
+                    failures.append(name)
+    return failures
 
 
 def main():
@@ -182,12 +250,12 @@ def main():
     if args.list:
         print('\n'.join(names))
         return
-    failed = []
     with (r.HERE/'.build/interpreter-queue.lock').open('a+') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        for name in names:
-            if not measure(r.HERE/'candidates'/name):
-                failed.append(name)
+        if args.programs:
+            failed=[name for name in names if not measure(r.HERE/'candidates'/name)]
+        else:
+            failed=measure_portfolio()
     if failed:
         raise SystemExit('Incomplete interpreter cohorts: ' + ', '.join(failed))
 

@@ -57,9 +57,15 @@ qualified candidates and reuses completed observations. Each workload keeps
 its shortest candidates under both counting rules alongside its speed candidates.
 If a compact source fails on the full input, its attempt remains in the audit
 and the next shortest eligible candidate enters the timing queue. The interpreter
-screen checks output on a common intermediate input in shuffled order and
-selects additional full-input challengers. Parallel variants also run at full
-size so worker startup can amortize across the complete workload.
+screen checks output on a common intermediate input in shuffled order. A source
+advances to full size if it offers a speed/length tradeoff on either counting
+rule or if its trial range overlaps the fastest source's range. Parallel
+variants also run at full size so worker startup can amortize across the
+complete workload. The published order uses the full-input medians.
+
+Run `python3 tools/qualification/roc_v01_interpreted.py` to resume the
+comparison. With a candidate name, the command measures that source directly.
+With `--list`, it shows the selections supported by the current receipts.
 
 FASTA performs a fresh LCG update and searches cumulative probabilities for
 each random base. A trial that indexed a precomputed letter table is excluded

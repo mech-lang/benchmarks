@@ -17,6 +17,10 @@ SIZES = dict(binarytrees=15, nbody=60000, mandelbrot=512, spectralnorm=250,
              pidigits=300, regexredux=50000)
 
 
+class RunnerBusy(RuntimeError):
+    """The shared machine is unavailable for a valid timing observation."""
+
+
 def read(path):
     return json.loads(path.read_text())
 
@@ -43,7 +47,7 @@ def screen(benchmark, folders, *, rounds=3):
             compiler_sha256=base['compiler_sha256'],rounds=rounds,shuffle_seed=20261201,programs={})
         assert report['n']==n and report['compiler_sha256']==base['compiler_sha256'] and report['rounds']==rounds
         if r.competitors():
-            raise RuntimeError('Another compiler or workload is active')
+            raise RunnerBusy('Another compiler or workload is active')
         stdin = Path('/dev/null')
         if benchmark in r.STDIN:
             stdin = work/'input.fasta'
@@ -78,7 +82,7 @@ def screen(benchmark, folders, *, rounds=3):
                     continue
                 power=r.power()
                 if r.competitors() or not full_power(power):
-                    raise RuntimeError('Screening machine is busy or on reduced power')
+                    raise RunnerBusy('Screening machine is busy or on reduced power')
                 directory=work/f"{profile['name']}-{time.time_ns()}"
                 obs=r.execute(r.command(plan,profile,'interpreter',n),r.environment(plan),stdin,directory,600)
                 out_hash=obs['stdout']['sha256']
@@ -87,7 +91,7 @@ def screen(benchmark, folders, *, rounds=3):
                     valid=r.energy_output((directory/'stdout.bin').read_bytes(),expected.read_bytes())
                 busy=r.competitors()
                 if busy or not full_power(r.power()):
-                    raise RuntimeError(f'Screening conditions changed, competing processes: {busy}')
+                    raise RunnerBusy(f'Screening conditions changed, competing processes: {busy}')
                 valid=valid and obs['exit_code']==0 and not obs['timed_out'] and obs['stderr']['bytes']==0
                 result={k:obs[k] for k in ('started_utc','finished_utc','elapsed_seconds','command','exit_code','timed_out')}
                 result.update(valid=valid,stdout_sha256=out_hash,stdout_bytes=obs['stdout']['bytes'])

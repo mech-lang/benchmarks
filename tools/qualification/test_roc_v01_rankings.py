@@ -1,5 +1,9 @@
 import json
 import unittest
+from contextlib import nullcontext
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 import roc_v01 as r
 import roc_v01_interpreted as queue
@@ -68,6 +72,32 @@ class RocRankingTests(unittest.TestCase):
             summary.interpreter_peer(peer,receipt,[candidate])
         candidate['stdin']=stdin
         self.assertEqual(summary.interpreter_peer(peer,receipt,[candidate])['seconds'],2)
+
+    def test_full_queue_keeps_tradeoffs_and_overlapping_speed_samples(self):
+        samples=dict(fast=[1,1.1,1.2],tiny=[2.4,2.5,2.6],middle=[1.5,1.6,1.7],
+                     stock=[1.8,1.9,2],overlap=[1.19,1.3,1.35],dominated=[2.8,2.9,3])
+        loc=dict(fast=100,tiny=15,middle=40,stock=50,overlap=130,dominated=120)
+        combined={**loc,'tiny':135,'middle':140}
+        self.assertEqual(set(queue.screen_challengers(samples,loc,combined)),
+                         {'fast','tiny','middle','stock','overlap'})
+
+    def test_measure_pins_inputs_under_the_same_lease_as_the_full_runs(self):
+        with TemporaryDirectory() as tmp:
+            folder=Path(tmp)/'example'
+            folder.mkdir()
+            plan=folder/'toolchain.json'
+            plan.write_text('{}')
+            lease=object()
+            with (patch.object(queue,'idle_runner',return_value=nullcontext(lease)),
+                  patch.object(queue,'report',return_value={}),
+                  patch.object(queue,'completed',side_effect=[False,False,True]),
+                  patch.object(queue,'layout',return_value=(plan,folder,folder/'full-interpreter')),
+                  patch.object(r,'run') as run):
+                self.assertTrue(queue.measure(folder))
+                run.assert_called_once()
+                self.assertIs(run.call_args.kwargs['lease'],lease)
+                self.assertEqual(run.call_args.args[0].modes,['interpreter'])
+                self.assertEqual(run.call_args.args[0].samples,3)
 
 
 if __name__=='__main__':
