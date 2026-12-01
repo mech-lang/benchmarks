@@ -544,6 +544,59 @@
             "changes": "A uniformly boxed union distinguishes leaves from internal nodes. The dynamic identity remains in leaves to prevent shared constant leaves; internal nodes contain only child links. Both variants must be observed using the same allocation size, with at least one allocation per prescribed node. Tree construction, traversal and lifetime remain unchanged.",
             "x_saved_mech_aot": 42.20238240542089
           }
+        },
+        "interpreter": {
+          "candidates": 1,
+          "fast": {
+            "name": "binarytrees-process-workers",
+            "benchmark": "binarytrees",
+            "mode": "interpreter",
+            "source": "experiments/roc/v0.1.0/candidates/binarytrees-process-workers/source.roc",
+            "source_sha256": "82712b93d93a796c53f0e74ac194ae32d8939ba0acf652c30d9eb4c9713d3457",
+            "plan": "experiments/roc/v0.1.0/candidates/binarytrees-process-workers/toolchain.json",
+            "plan_sha256": "bad33776616a35eceaca02b61b5a56ca3ac5eda50ff7a875ce2541e10f187488",
+            "report": "experiments/roc/v0.1.0/candidates/binarytrees-process-workers/full-interpreter/report.json",
+            "report_sha256": "1e33b21e7999b70e7e041dbcfe74ecbbd16161b4eff359cbbb75f3a720823388",
+            "seconds": 81.885686084,
+            "stdev_seconds": 3.2575409318818376,
+            "samples": [
+              77.773712042,
+              81.885686084,
+              84.206166917
+            ],
+            "loc": 81,
+            "formatted_loc": 81,
+            "source_bytes": 2440,
+            "gzip_bytes": 1053,
+            "public_dependencies": null,
+            "changes": "The uniformly boxed tree layout is retained. Each independent prescribed depth group runs in an owned Roc process. The parent builds the stretch tree and retains the long-lived tree across all worker computation, then traverses it after every join. Child diagnostic stderr is forwarded so allocation observations can cover the whole process tree.",
+            "x_saved_mech_interpreted": 8.181901620228743
+          },
+          "small": {
+            "name": "binarytrees-process-workers",
+            "benchmark": "binarytrees",
+            "mode": "interpreter",
+            "source": "experiments/roc/v0.1.0/candidates/binarytrees-process-workers/source.roc",
+            "source_sha256": "82712b93d93a796c53f0e74ac194ae32d8939ba0acf652c30d9eb4c9713d3457",
+            "plan": "experiments/roc/v0.1.0/candidates/binarytrees-process-workers/toolchain.json",
+            "plan_sha256": "bad33776616a35eceaca02b61b5a56ca3ac5eda50ff7a875ce2541e10f187488",
+            "report": "experiments/roc/v0.1.0/candidates/binarytrees-process-workers/full-interpreter/report.json",
+            "report_sha256": "1e33b21e7999b70e7e041dbcfe74ecbbd16161b4eff359cbbb75f3a720823388",
+            "seconds": 81.885686084,
+            "stdev_seconds": 3.2575409318818376,
+            "samples": [
+              77.773712042,
+              81.885686084,
+              84.206166917
+            ],
+            "loc": 81,
+            "formatted_loc": 81,
+            "source_bytes": 2440,
+            "gzip_bytes": 1053,
+            "public_dependencies": null,
+            "changes": "The uniformly boxed tree layout is retained. Each independent prescribed depth group runs in an owned Roc process. The parent builds the stretch tree and retains the long-lived tree across all worker computation, then traverses it after every join. Child diagnostic stderr is forwarded so allocation observations can cover the whole process tree.",
+            "x_saved_mech_interpreted": 8.181901620228743
+          }
         }
       },
       "saved_m3_mech_aot": {
@@ -1170,6 +1223,31 @@
       "public_dependencies": null,
       "changes": "The uniformly boxed tree layout is retained. Each independent prescribed depth group runs in an owned Roc process. The parent builds the stretch tree and retains the long-lived tree across all worker computation, then traverses it after every join. Child diagnostic stderr is forwarded so allocation observations can cover the whole process tree.",
       "x_saved_mech_aot": 8.917517668514126
+    },
+    {
+      "name": "binarytrees-process-workers",
+      "benchmark": "binarytrees",
+      "mode": "interpreter",
+      "source": "experiments/roc/v0.1.0/candidates/binarytrees-process-workers/source.roc",
+      "source_sha256": "82712b93d93a796c53f0e74ac194ae32d8939ba0acf652c30d9eb4c9713d3457",
+      "plan": "experiments/roc/v0.1.0/candidates/binarytrees-process-workers/toolchain.json",
+      "plan_sha256": "bad33776616a35eceaca02b61b5a56ca3ac5eda50ff7a875ce2541e10f187488",
+      "report": "experiments/roc/v0.1.0/candidates/binarytrees-process-workers/full-interpreter/report.json",
+      "report_sha256": "1e33b21e7999b70e7e041dbcfe74ecbbd16161b4eff359cbbb75f3a720823388",
+      "seconds": 81.885686084,
+      "stdev_seconds": 3.2575409318818376,
+      "samples": [
+        77.773712042,
+        81.885686084,
+        84.206166917
+      ],
+      "loc": 81,
+      "formatted_loc": 81,
+      "source_bytes": 2440,
+      "gzip_bytes": 1053,
+      "public_dependencies": null,
+      "changes": "The uniformly boxed tree layout is retained. Each independent prescribed depth group runs in an owned Roc process. The parent builds the stretch tree and retains the long-lived tree across all worker computation, then traverses it after every join. Child diagnostic stderr is forwarded so allocation observations can cover the whole process tree.",
+      "x_saved_mech_interpreted": 8.181901620228743
     },
     {
       "name": "binarytrees-recursive",
@@ -1984,7 +2062,8 @@
       "stages": {
         "build": "COMPILED_AWAITING_CONFORMANCE",
         "bounded": "PASSED",
-        "full-aot": "PASSED"
+        "full-aot": "PASSED",
+        "full-interpreter": "PASSED"
       }
     },
     {

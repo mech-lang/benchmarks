@@ -11,7 +11,7 @@ Each Roc time is the lowest median among the completed three-run cohorts for tha
 | Reverse complement | Pending | 0.2948 | — | — |
 | Fannkuch-redux | Pending | 61.8256 | — | — |
 | FASTA | Pending | 19.2467 | — | — |
-| Binary trees | Pending | 10.0081 | — | — |
+| Binary trees | [81.8857](candidates/binarytrees-process-workers/full-interpreter/report.json) | 10.0081 | 8.18× | [binarytrees-process-workers](candidates/binarytrees-process-workers/source.roc) |
 | Regex-redux | [1.0031](candidates/regexredux-native-library/full-interpreter/report.json) | 0.5706 | 1.76× | [regexredux-native-library](candidates/regexredux-native-library/source.roc) |
 | Pi digits | Pending | 0.4480 | — | — |
 
