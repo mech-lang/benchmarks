@@ -6,6 +6,7 @@
   "source_commit": "ab913a7cc0dbd4f04213d99f431c6d44e6578b00",
   "reference_data_sha256": "849fcdc53d5ccab6ce04c395fd76bec04a675c8767ff3aa138298566387304a7",
   "reference_data_revision": "57272952e3214b45591e13df7d3a009fa85b0407",
+  "mech_interpreter_receipt_sha256": "d47f4f1923180acc9452ed537c13e39f3077f7d3316eb8e0471441d48c3af970",
   "selection_rule": "Fastest and smallest are selected independently from complete, qualified, three-sample cohorts. These are best observed candidates, not a proof of global optimality.",
   "loc_rule": "Roc 0.1.0 formatter output; exclude blank and comment-only lines. No packed independent statements. General public dependencies are attributed separately.",
   "gzip_rule": "gzip level 9, mtime 0, complete application source; general public dependencies excluded and identified separately.",
@@ -35,6 +36,8 @@
               1.164857625,
               1.169342083
             ],
+            "stdin": null,
+            "workload_size": 50000000,
             "loc": 132,
             "formatted_loc": 132,
             "physical_lines": 144,
@@ -64,6 +67,8 @@
               2.822888042,
               2.831015333
             ],
+            "stdin": null,
+            "workload_size": 50000000,
             "loc": 86,
             "formatted_loc": 86,
             "physical_lines": 97,
@@ -92,6 +97,23 @@
               "loc": 132,
               "seconds": 1.167912542
             }
+          ],
+          "frontier_with_bindings": [
+            {
+              "name": "nbody-concise",
+              "application_and_binding_loc": 86,
+              "seconds": 2.824691709
+            },
+            {
+              "name": "nbody",
+              "application_and_binding_loc": 99,
+              "seconds": 2.402276042
+            },
+            {
+              "name": "nbody-unrolled",
+              "application_and_binding_loc": 132,
+              "seconds": 1.167912542
+            }
           ]
         },
         "interpreter": {
@@ -113,6 +135,8 @@
               664.744461,
               664.480256541
             ],
+            "stdin": null,
+            "workload_size": 50000000,
             "loc": 252,
             "formatted_loc": 252,
             "physical_lines": 262,
@@ -142,6 +166,8 @@
               664.744461,
               664.480256541
             ],
+            "stdin": null,
+            "workload_size": 50000000,
             "loc": 252,
             "formatted_loc": 252,
             "physical_lines": 262,
@@ -160,6 +186,13 @@
               "loc": 252,
               "seconds": 664.480256541
             }
+          ],
+          "frontier_with_bindings": [
+            {
+              "name": "nbody-scalar-locals",
+              "application_and_binding_loc": 252,
+              "seconds": 664.480256541
+            }
           ]
         }
       },
@@ -169,14 +202,32 @@
       },
       "saved_m3_mech_interpreted": {
         "program": "nbody:pairwise-mass-tails:resident",
-        "seconds": 16.023822834
+        "seconds": 16.023822834,
+        "source_sha256": "5551286c12ced7541ba11eba6d4d9ae0036ff9c5d2431fda0c71dd12555cc6aa",
+        "samples": [
+          16.023822834,
+          16.080767541,
+          16.018387875
+        ],
+        "report": "experiments/mech/interpreted-whole-process-v1/run-v1/report.json",
+        "workload_size": 50000000,
+        "stdin": null
       },
       "shortest_checked": {
         "name": "nbody-pair-fold",
         "source": "experiments/roc/v0.1.0/candidates/nbody-pair-fold/source.roc",
         "plan": "experiments/roc/v0.1.0/candidates/nbody-pair-fold/toolchain.json",
         "loc": 78,
-        "authored_binding_loc": 0
+        "authored_binding_loc": 0,
+        "application_and_binding_loc": 78
+      },
+      "shortest_checked_with_bindings": {
+        "name": "nbody-pair-fold",
+        "source": "experiments/roc/v0.1.0/candidates/nbody-pair-fold/source.roc",
+        "plan": "experiments/roc/v0.1.0/candidates/nbody-pair-fold/toolchain.json",
+        "loc": 78,
+        "authored_binding_loc": 0,
+        "application_and_binding_loc": 78
       }
     },
     {
@@ -203,6 +254,8 @@
               3.19501425,
               3.195280334
             ],
+            "stdin": null,
+            "workload_size": 16000,
             "loc": 93,
             "formatted_loc": 93,
             "physical_lines": 96,
@@ -232,6 +285,8 @@
               10.68053025,
               10.632204667
             ],
+            "stdin": null,
+            "workload_size": 16000,
             "loc": 48,
             "formatted_loc": 48,
             "physical_lines": 53,
@@ -265,6 +320,28 @@
               "loc": 93,
               "seconds": 3.195280334
             }
+          ],
+          "frontier_with_bindings": [
+            {
+              "name": "mandelbrot-concise",
+              "application_and_binding_loc": 48,
+              "seconds": 10.665657958
+            },
+            {
+              "name": "mandelbrot",
+              "application_and_binding_loc": 55,
+              "seconds": 10.592752708
+            },
+            {
+              "name": "mandelbrot-cached-squares",
+              "application_and_binding_loc": 56,
+              "seconds": 10.409574458
+            },
+            {
+              "name": "mandelbrot-process-workers-v2",
+              "application_and_binding_loc": 93,
+              "seconds": 3.195280334
+            }
           ]
         }
       },
@@ -274,14 +351,32 @@
       },
       "saved_m3_mech_interpreted": {
         "program": "mandelbrot:mech-program-simd-loop-fma:resident",
-        "seconds": 12.304360625
+        "seconds": 12.304360625,
+        "source_sha256": "c8131e57450a6c0387ce49074f98db3a5f5689575b9279de52192fea31110f90",
+        "samples": [
+          12.107019041,
+          12.334041458,
+          12.304360625
+        ],
+        "report": "experiments/mech/interpreted-whole-process-v1/run-v1/report.json",
+        "workload_size": 16000,
+        "stdin": null
       },
       "shortest_checked": {
         "name": "mandelbrot-packed-rows",
         "source": "experiments/roc/v0.1.0/candidates/mandelbrot-packed-rows/source.roc",
         "plan": "experiments/roc/v0.1.0/candidates/mandelbrot-packed-rows/toolchain.json",
         "loc": 32,
-        "authored_binding_loc": 0
+        "authored_binding_loc": 0,
+        "application_and_binding_loc": 32
+      },
+      "shortest_checked_with_bindings": {
+        "name": "mandelbrot-packed-rows",
+        "source": "experiments/roc/v0.1.0/candidates/mandelbrot-packed-rows/source.roc",
+        "plan": "experiments/roc/v0.1.0/candidates/mandelbrot-packed-rows/toolchain.json",
+        "loc": 32,
+        "authored_binding_loc": 0,
+        "application_and_binding_loc": 32
       }
     },
     {
@@ -308,6 +403,11 @@
               4.443355333,
               4.3821345
             ],
+            "stdin": {
+              "bytes": 254166745,
+              "sha256": "3fcf4f78104c8a65ef210fe1d469f4e473456c791225f2f1f9114f4986aa09fa"
+            },
+            "workload_size": 25000000,
             "loc": 168,
             "formatted_loc": 168,
             "physical_lines": 178,
@@ -337,6 +437,11 @@
               17.0140475,
               18.0880995
             ],
+            "stdin": {
+              "bytes": 254166745,
+              "sha256": "3fcf4f78104c8a65ef210fe1d469f4e473456c791225f2f1f9114f4986aa09fa"
+            },
+            "workload_size": 25000000,
             "loc": 127,
             "formatted_loc": 127,
             "physical_lines": 136,
@@ -365,6 +470,23 @@
               "loc": 168,
               "seconds": 4.443355333
             }
+          ],
+          "frontier_with_bindings": [
+            {
+              "name": "knucleotide-concise",
+              "application_and_binding_loc": 127,
+              "seconds": 17.582534833
+            },
+            {
+              "name": "knucleotide-local-map",
+              "application_and_binding_loc": 133,
+              "seconds": 12.743947708
+            },
+            {
+              "name": "knucleotide-process-workers-v2",
+              "application_and_binding_loc": 168,
+              "seconds": 4.443355333
+            }
           ]
         }
       },
@@ -374,14 +496,35 @@
       },
       "saved_m3_mech_interpreted": {
         "program": "knucleotide:mech-compact-final-std1-simd0-p4:resident",
-        "seconds": 0.696738417
+        "seconds": 0.696738417,
+        "source_sha256": "3a2f773f1ebc808cd6e7e430a2c9e85cb33ee234e8a44952210525620ab86139",
+        "samples": [
+          0.694948708,
+          0.758831292,
+          0.696738417
+        ],
+        "report": "experiments/mech/interpreted-whole-process-v1/run-v1/report.json",
+        "workload_size": 25000000,
+        "stdin": {
+          "bytes": 254166745,
+          "sha256": "3fcf4f78104c8a65ef210fe1d469f4e473456c791225f2f1f9114f4986aa09fa"
+        }
       },
       "shortest_checked": {
         "name": "knucleotide-record-fold",
         "source": "experiments/roc/v0.1.0/candidates/knucleotide-record-fold/source.roc",
         "plan": "experiments/roc/v0.1.0/candidates/knucleotide-record-fold/toolchain.json",
         "loc": 98,
-        "authored_binding_loc": 0
+        "authored_binding_loc": 0,
+        "application_and_binding_loc": 98
+      },
+      "shortest_checked_with_bindings": {
+        "name": "knucleotide-record-fold",
+        "source": "experiments/roc/v0.1.0/candidates/knucleotide-record-fold/source.roc",
+        "plan": "experiments/roc/v0.1.0/candidates/knucleotide-record-fold/toolchain.json",
+        "loc": 98,
+        "authored_binding_loc": 0,
+        "application_and_binding_loc": 98
       }
     },
     {
@@ -408,6 +551,8 @@
               0.795748,
               0.797864625
             ],
+            "stdin": null,
+            "workload_size": 5500,
             "loc": 70,
             "formatted_loc": 70,
             "physical_lines": 75,
@@ -437,6 +582,8 @@
               0.813270209,
               0.815793916
             ],
+            "stdin": null,
+            "workload_size": 5500,
             "loc": 55,
             "formatted_loc": 55,
             "physical_lines": 61,
@@ -465,6 +612,23 @@
               "loc": 70,
               "seconds": 0.795748
             }
+          ],
+          "frontier_with_bindings": [
+            {
+              "name": "spectralnorm-concise",
+              "application_and_binding_loc": 55,
+              "seconds": 0.815793916
+            },
+            {
+              "name": "spectralnorm",
+              "application_and_binding_loc": 62,
+              "seconds": 0.811228583
+            },
+            {
+              "name": "spectralnorm-recurrence",
+              "application_and_binding_loc": 70,
+              "seconds": 0.795748
+            }
           ]
         }
       },
@@ -474,14 +638,32 @@
       },
       "saved_m3_mech_interpreted": {
         "program": "spectralnorm:mech-integer-simd1-u4-r4-p8-g8:resident",
-        "seconds": 0.617069
+        "seconds": 0.617069,
+        "source_sha256": "eb5d5a828c795161f446aced3c71631591175df9b13d26257d0ea2de32e9c290",
+        "samples": [
+          0.644793958,
+          0.617069,
+          0.576627084
+        ],
+        "report": "experiments/mech/interpreted-whole-process-v1/run-v1/report.json",
+        "workload_size": 5500,
+        "stdin": null
       },
       "shortest_checked": {
         "name": "spectralnorm-row-fold",
         "source": "experiments/roc/v0.1.0/candidates/spectralnorm-row-fold/source.roc",
         "plan": "experiments/roc/v0.1.0/candidates/spectralnorm-row-fold/toolchain.json",
         "loc": 28,
-        "authored_binding_loc": 0
+        "authored_binding_loc": 0,
+        "application_and_binding_loc": 28
+      },
+      "shortest_checked_with_bindings": {
+        "name": "spectralnorm-row-fold",
+        "source": "experiments/roc/v0.1.0/candidates/spectralnorm-row-fold/source.roc",
+        "plan": "experiments/roc/v0.1.0/candidates/spectralnorm-row-fold/toolchain.json",
+        "loc": 28,
+        "authored_binding_loc": 0,
+        "application_and_binding_loc": 28
       }
     },
     {
@@ -508,6 +690,11 @@
               1.250767917,
               1.281422208
             ],
+            "stdin": {
+              "bytes": 254166745,
+              "sha256": "3fcf4f78104c8a65ef210fe1d469f4e473456c791225f2f1f9114f4986aa09fa"
+            },
+            "workload_size": 25000000,
             "loc": 82,
             "formatted_loc": 82,
             "physical_lines": 85,
@@ -537,6 +724,11 @@
               2.5559055,
               2.469666875
             ],
+            "stdin": {
+              "bytes": 254166745,
+              "sha256": "3fcf4f78104c8a65ef210fe1d469f4e473456c791225f2f1f9114f4986aa09fa"
+            },
+            "workload_size": 25000000,
             "loc": 61,
             "formatted_loc": 61,
             "physical_lines": 65,
@@ -565,6 +757,23 @@
               "loc": 82,
               "seconds": 1.256988791
             }
+          ],
+          "frontier_with_bindings": [
+            {
+              "name": "revcomp-translation-map",
+              "application_and_binding_loc": 61,
+              "seconds": 2.511151167
+            },
+            {
+              "name": "revcomp",
+              "application_and_binding_loc": 72,
+              "seconds": 1.524515417
+            },
+            {
+              "name": "revcomp-byte-scanner",
+              "application_and_binding_loc": 82,
+              "seconds": 1.256988791
+            }
           ]
         }
       },
@@ -574,14 +783,35 @@
       },
       "saved_m3_mech_interpreted": {
         "program": "revcomp:mech-revcomp-optimized:resident",
-        "seconds": 0.294769542
+        "seconds": 0.294769542,
+        "source_sha256": "7ca0b4ff377cc51f9104c4dd5c78a2db8c0bee5ec4690ab4f0685706fc46695d",
+        "samples": [
+          0.294769542,
+          0.296087209,
+          0.29021
+        ],
+        "report": "experiments/mech/interpreted-whole-process-v1/run-v1/report.json",
+        "workload_size": 25000000,
+        "stdin": {
+          "bytes": 254166745,
+          "sha256": "3fcf4f78104c8a65ef210fe1d469f4e473456c791225f2f1f9114f4986aa09fa"
+        }
       },
       "shortest_checked": {
         "name": "revcomp-chunks",
         "source": "experiments/roc/v0.1.0/candidates/revcomp-chunks/source.roc",
         "plan": "experiments/roc/v0.1.0/candidates/revcomp-chunks/toolchain.json",
         "loc": 57,
-        "authored_binding_loc": 0
+        "authored_binding_loc": 0,
+        "application_and_binding_loc": 57
+      },
+      "shortest_checked_with_bindings": {
+        "name": "revcomp-chunks",
+        "source": "experiments/roc/v0.1.0/candidates/revcomp-chunks/source.roc",
+        "plan": "experiments/roc/v0.1.0/candidates/revcomp-chunks/toolchain.json",
+        "loc": 57,
+        "authored_binding_loc": 0,
+        "application_and_binding_loc": 57
       }
     },
     {
@@ -608,6 +838,8 @@
               2.84281075,
               2.841169
             ],
+            "stdin": null,
+            "workload_size": 12,
             "loc": 231,
             "formatted_loc": 231,
             "physical_lines": 245,
@@ -637,6 +869,8 @@
               38.584259292,
               38.53397425
             ],
+            "stdin": null,
+            "workload_size": 12,
             "loc": 81,
             "formatted_loc": 81,
             "physical_lines": 90,
@@ -670,6 +904,28 @@
               "loc": 231,
               "seconds": 2.841169
             }
+          ],
+          "frontier_with_bindings": [
+            {
+              "name": "fannkuchredux-concise",
+              "application_and_binding_loc": 81,
+              "seconds": 38.53397425
+            },
+            {
+              "name": "fannkuchredux",
+              "application_and_binding_loc": 94,
+              "seconds": 37.168827792
+            },
+            {
+              "name": "fannkuchredux-vector",
+              "application_and_binding_loc": 171,
+              "seconds": 15.622908666
+            },
+            {
+              "name": "fannkuchredux-process-workers-v2",
+              "application_and_binding_loc": 231,
+              "seconds": 2.841169
+            }
           ]
         }
       },
@@ -679,14 +935,32 @@
       },
       "saved_m3_mech_interpreted": {
         "program": "fannkuchredux:mech-fannkuch-default:resident",
-        "seconds": 61.825631334
+        "seconds": 61.825631334,
+        "source_sha256": "0a5bee0d62631abf4f200489ddf9044c9b238f0c2dcd6a074c60ec93c90fdb8f",
+        "samples": [
+          59.827040292,
+          61.825631334,
+          64.10163025
+        ],
+        "report": "experiments/mech/interpreted-whole-process-v1/run-v1/report.json",
+        "workload_size": 12,
+        "stdin": null
       },
       "shortest_checked": {
         "name": "fannkuchredux-prefix-lists",
         "source": "experiments/roc/v0.1.0/candidates/fannkuchredux-prefix-lists/source.roc",
         "plan": "experiments/roc/v0.1.0/candidates/fannkuchredux-prefix-lists/toolchain.json",
         "loc": 43,
-        "authored_binding_loc": 0
+        "authored_binding_loc": 0,
+        "application_and_binding_loc": 43
+      },
+      "shortest_checked_with_bindings": {
+        "name": "fannkuchredux-prefix-lists",
+        "source": "experiments/roc/v0.1.0/candidates/fannkuchredux-prefix-lists/source.roc",
+        "plan": "experiments/roc/v0.1.0/candidates/fannkuchredux-prefix-lists/toolchain.json",
+        "loc": 43,
+        "authored_binding_loc": 0,
+        "application_and_binding_loc": 43
       }
     },
     {
@@ -713,6 +987,8 @@
               2.79292425,
               2.756807
             ],
+            "stdin": null,
+            "workload_size": 25000000,
             "loc": 83,
             "formatted_loc": 83,
             "physical_lines": 90,
@@ -742,6 +1018,8 @@
               2.89979275,
               2.833028375
             ],
+            "stdin": null,
+            "workload_size": 25000000,
             "loc": 73,
             "formatted_loc": 73,
             "physical_lines": 80,
@@ -765,6 +1043,18 @@
               "loc": 83,
               "seconds": 2.756807
             }
+          ],
+          "frontier_with_bindings": [
+            {
+              "name": "fasta-concise",
+              "application_and_binding_loc": 73,
+              "seconds": 2.833028375
+            },
+            {
+              "name": "fasta",
+              "application_and_binding_loc": 83,
+              "seconds": 2.756807
+            }
           ]
         }
       },
@@ -774,14 +1064,32 @@
       },
       "saved_m3_mech_interpreted": {
         "program": "fasta:mech-fasta-final-expanded-v2:resident",
-        "seconds": 19.246663542
+        "seconds": 19.246663542,
+        "source_sha256": "b98ea612ac4c7f93b266e00d799a254d1b17778fcb1584b10f9a39034f669602",
+        "samples": [
+          19.246663542,
+          19.17488075,
+          19.319627667
+        ],
+        "report": "experiments/mech/interpreted-whole-process-v1/run-v1/report.json",
+        "workload_size": 25000000,
+        "stdin": null
       },
       "shortest_checked": {
         "name": "fasta-buffered-lines",
         "source": "experiments/roc/v0.1.0/candidates/fasta-buffered-lines/source.roc",
         "plan": "experiments/roc/v0.1.0/candidates/fasta-buffered-lines/toolchain.json",
         "loc": 64,
-        "authored_binding_loc": 0
+        "authored_binding_loc": 0,
+        "application_and_binding_loc": 64
+      },
+      "shortest_checked_with_bindings": {
+        "name": "fasta-buffered-lines",
+        "source": "experiments/roc/v0.1.0/candidates/fasta-buffered-lines/source.roc",
+        "plan": "experiments/roc/v0.1.0/candidates/fasta-buffered-lines/toolchain.json",
+        "loc": 64,
+        "authored_binding_loc": 0,
+        "application_and_binding_loc": 64
       }
     },
     {
@@ -808,6 +1116,8 @@
               3.564873208,
               3.454522458
             ],
+            "stdin": null,
+            "workload_size": 21,
             "loc": 81,
             "formatted_loc": 81,
             "physical_lines": 87,
@@ -837,6 +1147,8 @@
               16.851520375,
               16.553300625
             ],
+            "stdin": null,
+            "workload_size": 21,
             "loc": 43,
             "formatted_loc": 43,
             "physical_lines": 49,
@@ -860,6 +1172,18 @@
               "loc": 81,
               "seconds": 3.517168916
             }
+          ],
+          "frontier_with_bindings": [
+            {
+              "name": "binarytrees-uniform-box",
+              "application_and_binding_loc": 43,
+              "seconds": 16.645092625
+            },
+            {
+              "name": "binarytrees-process-workers",
+              "application_and_binding_loc": 81,
+              "seconds": 3.517168916
+            }
           ]
         },
         "interpreter": {
@@ -881,6 +1205,8 @@
               81.885686084,
               84.206166917
             ],
+            "stdin": null,
+            "workload_size": 21,
             "loc": 81,
             "formatted_loc": 81,
             "physical_lines": 87,
@@ -910,6 +1236,8 @@
               81.885686084,
               84.206166917
             ],
+            "stdin": null,
+            "workload_size": 21,
             "loc": 81,
             "formatted_loc": 81,
             "physical_lines": 87,
@@ -928,6 +1256,13 @@
               "loc": 81,
               "seconds": 81.885686084
             }
+          ],
+          "frontier_with_bindings": [
+            {
+              "name": "binarytrees-process-workers",
+              "application_and_binding_loc": 81,
+              "seconds": 81.885686084
+            }
           ]
         }
       },
@@ -937,14 +1272,32 @@
       },
       "saved_m3_mech_interpreted": {
         "program": "binarytrees:mech-binarytrees-parallel:resident",
-        "seconds": 10.008148458
+        "seconds": 10.008148458,
+        "source_sha256": "61e30dc7a1dc570f164dbc2342b9192a0009c5477d3e46f491e53bc86e4d6b2f",
+        "samples": [
+          10.008148458,
+          10.312363625,
+          9.675502291
+        ],
+        "report": "experiments/mech/interpreted-whole-process-v1/run-v1/report.json",
+        "workload_size": 21,
+        "stdin": null
       },
       "shortest_checked": {
         "name": "binarytrees-iter",
         "source": "experiments/roc/v0.1.0/candidates/binarytrees-iter/source.roc",
         "plan": "experiments/roc/v0.1.0/candidates/binarytrees-iter/toolchain.json",
         "loc": 30,
-        "authored_binding_loc": 0
+        "authored_binding_loc": 0,
+        "application_and_binding_loc": 30
+      },
+      "shortest_checked_with_bindings": {
+        "name": "binarytrees-iter",
+        "source": "experiments/roc/v0.1.0/candidates/binarytrees-iter/source.roc",
+        "plan": "experiments/roc/v0.1.0/candidates/binarytrees-iter/toolchain.json",
+        "loc": 30,
+        "authored_binding_loc": 0,
+        "application_and_binding_loc": 30
       }
     },
     {
@@ -971,6 +1324,11 @@
               0.568644334,
               0.569942
             ],
+            "stdin": {
+              "bytes": 50833411,
+              "sha256": "97197f5957a12f8a859ba7edff6d97994daa18afacd77db21fa68c6f2e447e38"
+            },
+            "workload_size": 5000000,
             "loc": 33,
             "formatted_loc": 33,
             "physical_lines": 38,
@@ -1031,6 +1389,11 @@
               0.568644334,
               0.569942
             ],
+            "stdin": {
+              "bytes": 50833411,
+              "sha256": "97197f5957a12f8a859ba7edff6d97994daa18afacd77db21fa68c6f2e447e38"
+            },
+            "workload_size": 5000000,
             "loc": 33,
             "formatted_loc": 33,
             "physical_lines": 38,
@@ -1080,6 +1443,18 @@
               "loc": 33,
               "seconds": 0.569942
             }
+          ],
+          "frontier_with_bindings": [
+            {
+              "name": "regexredux-library",
+              "application_and_binding_loc": 34,
+              "seconds": 1.512530167
+            },
+            {
+              "name": "regexredux-native-library",
+              "application_and_binding_loc": 115,
+              "seconds": 0.569942
+            }
           ]
         },
         "interpreter": {
@@ -1101,6 +1476,11 @@
               1.044305375,
               1.003109666
             ],
+            "stdin": {
+              "bytes": 50833411,
+              "sha256": "97197f5957a12f8a859ba7edff6d97994daa18afacd77db21fa68c6f2e447e38"
+            },
+            "workload_size": 5000000,
             "loc": 33,
             "formatted_loc": 33,
             "physical_lines": 38,
@@ -1161,6 +1541,11 @@
               1.044305375,
               1.003109666
             ],
+            "stdin": {
+              "bytes": 50833411,
+              "sha256": "97197f5957a12f8a859ba7edff6d97994daa18afacd77db21fa68c6f2e447e38"
+            },
+            "workload_size": 5000000,
             "loc": 33,
             "formatted_loc": 33,
             "physical_lines": 38,
@@ -1210,6 +1595,13 @@
               "loc": 33,
               "seconds": 1.003109666
             }
+          ],
+          "frontier_with_bindings": [
+            {
+              "name": "regexredux-native-library",
+              "application_and_binding_loc": 115,
+              "seconds": 1.003109666
+            }
           ]
         }
       },
@@ -1219,7 +1611,19 @@
       },
       "saved_m3_mech_interpreted": {
         "program": "regexredux:mech-regex-final-reuse-signed:resident",
-        "seconds": 0.570617833
+        "seconds": 0.570617833,
+        "source_sha256": "69b4a43724aef3d161cae8ba29c683928027435b61bd0e270e9bd1d969a0741d",
+        "samples": [
+          0.570617833,
+          0.559911083,
+          0.621355458
+        ],
+        "report": "experiments/mech/interpreted-whole-process-v1/run-v1/report.json",
+        "workload_size": 5000000,
+        "stdin": {
+          "bytes": 50833411,
+          "sha256": "97197f5957a12f8a859ba7edff6d97994daa18afacd77db21fa68c6f2e447e38"
+        }
       },
       "shortest_checked": {
         "name": "regexredux-native-library",
@@ -1227,8 +1631,18 @@
         "plan": "experiments/roc/v0.1.0/candidates/regexredux-native-library/toolchain.json",
         "loc": 33,
         "authored_binding_loc": 82,
+        "application_and_binding_loc": 115,
         "interpreter_report": "experiments/roc/v0.1.0/candidates/regexredux-native-library/full-interpreter/report.json",
         "interpreter_seconds": 1.003109666
+      },
+      "shortest_checked_with_bindings": {
+        "name": "regexredux-library",
+        "source": "experiments/roc/v0.1.0/candidates/regexredux-library/source.roc",
+        "plan": "experiments/roc/v0.1.0/candidates/regexredux-library/toolchain.json",
+        "loc": 34,
+        "authored_binding_loc": 0,
+        "application_and_binding_loc": 34,
+        "failed_interpreter_report": "experiments/roc/v0.1.0/candidates/regexredux-library/full-interpreter/report.json"
       }
     },
     {
@@ -1255,6 +1669,8 @@
               0.596456667,
               0.596823625
             ],
+            "stdin": null,
+            "workload_size": 10000,
             "loc": 39,
             "formatted_loc": 39,
             "physical_lines": 41,
@@ -1322,6 +1738,8 @@
               0.596456667,
               0.596823625
             ],
+            "stdin": null,
+            "workload_size": 10000,
             "loc": 39,
             "formatted_loc": 39,
             "physical_lines": 41,
@@ -1378,6 +1796,13 @@
               "loc": 39,
               "seconds": 0.596823625
             }
+          ],
+          "frontier_with_bindings": [
+            {
+              "name": "pidigits-gmp",
+              "application_and_binding_loc": 140,
+              "seconds": 0.596823625
+            }
           ]
         },
         "interpreter": {
@@ -1399,6 +1824,8 @@
               1.224281042,
               1.215879417
             ],
+            "stdin": null,
+            "workload_size": 10000,
             "loc": 39,
             "formatted_loc": 39,
             "physical_lines": 41,
@@ -1466,6 +1893,8 @@
               1.224281042,
               1.215879417
             ],
+            "stdin": null,
+            "workload_size": 10000,
             "loc": 39,
             "formatted_loc": 39,
             "physical_lines": 41,
@@ -1522,6 +1951,13 @@
               "loc": 39,
               "seconds": 1.215879417
             }
+          ],
+          "frontier_with_bindings": [
+            {
+              "name": "pidigits-gmp",
+              "application_and_binding_loc": 140,
+              "seconds": 1.215879417
+            }
           ]
         }
       },
@@ -1531,7 +1967,16 @@
       },
       "saved_m3_mech_interpreted": {
         "program": "pidigits:mech-pi-final-advance-signed:resident",
-        "seconds": 0.447955375
+        "seconds": 0.447955375,
+        "source_sha256": "7079dab9ee52637f5397547adac3a37cf73eda17c290ae5d6593ef45f93eeb8e",
+        "samples": [
+          0.447955375,
+          0.452665125,
+          0.44766225
+        ],
+        "report": "experiments/mech/interpreted-whole-process-v1/run-v1/report.json",
+        "workload_size": 10000,
+        "stdin": null
       },
       "shortest_checked": {
         "name": "pidigits-gmp",
@@ -1539,6 +1984,17 @@
         "plan": "experiments/roc/v0.1.0/candidates/pidigits-gmp/toolchain.json",
         "loc": 39,
         "authored_binding_loc": 101,
+        "application_and_binding_loc": 140,
+        "interpreter_report": "experiments/roc/v0.1.0/candidates/pidigits-gmp/full-interpreter/report.json",
+        "interpreter_seconds": 1.215879417
+      },
+      "shortest_checked_with_bindings": {
+        "name": "pidigits-gmp",
+        "source": "experiments/roc/v0.1.0/candidates/pidigits-gmp/source.roc",
+        "plan": "experiments/roc/v0.1.0/candidates/pidigits-gmp/toolchain.json",
+        "loc": 39,
+        "authored_binding_loc": 101,
+        "application_and_binding_loc": 140,
         "interpreter_report": "experiments/roc/v0.1.0/candidates/pidigits-gmp/full-interpreter/report.json",
         "interpreter_seconds": 1.215879417
       }
@@ -1562,6 +2018,8 @@
         23.905504375,
         23.903238458
       ],
+      "stdin": null,
+      "workload_size": 21,
       "loc": 50,
       "formatted_loc": 50,
       "physical_lines": 56,
@@ -1591,6 +2049,8 @@
         37.168827792,
         36.88333725
       ],
+      "stdin": null,
+      "workload_size": 12,
       "loc": 94,
       "formatted_loc": 94,
       "physical_lines": 103,
@@ -1620,6 +2080,8 @@
         2.79292425,
         2.756807
       ],
+      "stdin": null,
+      "workload_size": 25000000,
       "loc": 83,
       "formatted_loc": 83,
       "physical_lines": 90,
@@ -1649,6 +2111,11 @@
         17.459092458,
         17.769150417
       ],
+      "stdin": {
+        "bytes": 254166745,
+        "sha256": "3fcf4f78104c8a65ef210fe1d469f4e473456c791225f2f1f9114f4986aa09fa"
+      },
+      "workload_size": 25000000,
       "loc": 136,
       "formatted_loc": 136,
       "physical_lines": 144,
@@ -1678,6 +2145,8 @@
         10.610213583,
         10.592752708
       ],
+      "stdin": null,
+      "workload_size": 16000,
       "loc": 55,
       "formatted_loc": 55,
       "physical_lines": 60,
@@ -1707,6 +2176,8 @@
         2.402276042,
         2.402588416
       ],
+      "stdin": null,
+      "workload_size": 50000000,
       "loc": 99,
       "formatted_loc": 99,
       "physical_lines": 110,
@@ -1736,6 +2207,8 @@
         15.297110583,
         15.480538709
       ],
+      "stdin": null,
+      "workload_size": 10000,
       "loc": 223,
       "formatted_loc": 223,
       "physical_lines": 248,
@@ -1765,6 +2238,11 @@
         34.017169333,
         34.015866416
       ],
+      "stdin": {
+        "bytes": 50833411,
+        "sha256": "97197f5957a12f8a859ba7edff6d97994daa18afacd77db21fa68c6f2e447e38"
+      },
+      "workload_size": 5000000,
       "loc": 297,
       "formatted_loc": 297,
       "physical_lines": 319,
@@ -1794,6 +2272,11 @@
         50.001121708,
         50.067947833
       ],
+      "stdin": {
+        "bytes": 50833411,
+        "sha256": "97197f5957a12f8a859ba7edff6d97994daa18afacd77db21fa68c6f2e447e38"
+      },
+      "workload_size": 5000000,
       "loc": 265,
       "formatted_loc": 265,
       "physical_lines": 284,
@@ -1823,6 +2306,11 @@
         1.578195167,
         1.522188042
       ],
+      "stdin": {
+        "bytes": 254166745,
+        "sha256": "3fcf4f78104c8a65ef210fe1d469f4e473456c791225f2f1f9114f4986aa09fa"
+      },
+      "workload_size": 25000000,
       "loc": 72,
       "formatted_loc": 72,
       "physical_lines": 75,
@@ -1852,6 +2340,8 @@
         0.811228583,
         0.812177792
       ],
+      "stdin": null,
+      "workload_size": 5500,
       "loc": 62,
       "formatted_loc": 62,
       "physical_lines": 68,
@@ -1881,6 +2371,8 @@
         24.565353042,
         24.562571791
       ],
+      "stdin": null,
+      "workload_size": 21,
       "loc": 43,
       "formatted_loc": 43,
       "physical_lines": 49,
@@ -1910,6 +2402,8 @@
         3.564873208,
         3.454522458
       ],
+      "stdin": null,
+      "workload_size": 21,
       "loc": 81,
       "formatted_loc": 81,
       "physical_lines": 87,
@@ -1939,6 +2433,8 @@
         81.885686084,
         84.206166917
       ],
+      "stdin": null,
+      "workload_size": 21,
       "loc": 81,
       "formatted_loc": 81,
       "physical_lines": 87,
@@ -1968,6 +2464,8 @@
         35.913407583,
         34.837728416
       ],
+      "stdin": null,
+      "workload_size": 21,
       "loc": 50,
       "formatted_loc": 50,
       "physical_lines": 56,
@@ -1997,6 +2495,8 @@
         16.851520375,
         16.553300625
       ],
+      "stdin": null,
+      "workload_size": 21,
       "loc": 43,
       "formatted_loc": 43,
       "physical_lines": 49,
@@ -2026,6 +2526,8 @@
         38.584259292,
         38.53397425
       ],
+      "stdin": null,
+      "workload_size": 12,
       "loc": 81,
       "formatted_loc": 81,
       "physical_lines": 90,
@@ -2055,6 +2557,8 @@
         2.84281075,
         2.841169
       ],
+      "stdin": null,
+      "workload_size": 12,
       "loc": 231,
       "formatted_loc": 231,
       "physical_lines": 245,
@@ -2084,6 +2588,8 @@
         15.622908666,
         15.509209417
       ],
+      "stdin": null,
+      "workload_size": 12,
       "loc": 171,
       "formatted_loc": 171,
       "physical_lines": 184,
@@ -2113,6 +2619,8 @@
         2.89979275,
         2.833028375
       ],
+      "stdin": null,
+      "workload_size": 25000000,
       "loc": 73,
       "formatted_loc": 73,
       "physical_lines": 80,
@@ -2142,6 +2650,11 @@
         17.0140475,
         18.0880995
       ],
+      "stdin": {
+        "bytes": 254166745,
+        "sha256": "3fcf4f78104c8a65ef210fe1d469f4e473456c791225f2f1f9114f4986aa09fa"
+      },
+      "workload_size": 25000000,
       "loc": 127,
       "formatted_loc": 127,
       "physical_lines": 136,
@@ -2171,6 +2684,11 @@
         11.778801459,
         12.743947708
       ],
+      "stdin": {
+        "bytes": 254166745,
+        "sha256": "3fcf4f78104c8a65ef210fe1d469f4e473456c791225f2f1f9114f4986aa09fa"
+      },
+      "workload_size": 25000000,
       "loc": 133,
       "formatted_loc": 133,
       "physical_lines": 141,
@@ -2200,6 +2718,11 @@
         4.443355333,
         4.3821345
       ],
+      "stdin": {
+        "bytes": 254166745,
+        "sha256": "3fcf4f78104c8a65ef210fe1d469f4e473456c791225f2f1f9114f4986aa09fa"
+      },
+      "workload_size": 25000000,
       "loc": 168,
       "formatted_loc": 168,
       "physical_lines": 178,
@@ -2229,6 +2752,8 @@
         10.409574458,
         10.308222875
       ],
+      "stdin": null,
+      "workload_size": 16000,
       "loc": 56,
       "formatted_loc": 56,
       "physical_lines": 58,
@@ -2258,6 +2783,8 @@
         10.68053025,
         10.632204667
       ],
+      "stdin": null,
+      "workload_size": 16000,
       "loc": 48,
       "formatted_loc": 48,
       "physical_lines": 53,
@@ -2287,6 +2814,8 @@
         3.19501425,
         3.195280334
       ],
+      "stdin": null,
+      "workload_size": 16000,
       "loc": 93,
       "formatted_loc": 93,
       "physical_lines": 96,
@@ -2316,6 +2845,8 @@
         2.822888042,
         2.831015333
       ],
+      "stdin": null,
+      "workload_size": 50000000,
       "loc": 86,
       "formatted_loc": 86,
       "physical_lines": 97,
@@ -2345,6 +2876,8 @@
         1.169171375,
         1.191808375
       ],
+      "stdin": null,
+      "workload_size": 50000000,
       "loc": 252,
       "formatted_loc": 252,
       "physical_lines": 262,
@@ -2374,6 +2907,8 @@
         664.744461,
         664.480256541
       ],
+      "stdin": null,
+      "workload_size": 50000000,
       "loc": 252,
       "formatted_loc": 252,
       "physical_lines": 262,
@@ -2403,6 +2938,8 @@
         1.164857625,
         1.169342083
       ],
+      "stdin": null,
+      "workload_size": 50000000,
       "loc": 132,
       "formatted_loc": 132,
       "physical_lines": 144,
@@ -2432,6 +2969,8 @@
         15.830973417,
         15.948668375
       ],
+      "stdin": null,
+      "workload_size": 10000,
       "loc": 207,
       "formatted_loc": 207,
       "physical_lines": 232,
@@ -2461,6 +3000,8 @@
         0.596456667,
         0.596823625
       ],
+      "stdin": null,
+      "workload_size": 10000,
       "loc": 39,
       "formatted_loc": 39,
       "physical_lines": 41,
@@ -2528,6 +3069,8 @@
         1.224281042,
         1.215879417
       ],
+      "stdin": null,
+      "workload_size": 10000,
       "loc": 39,
       "formatted_loc": 39,
       "physical_lines": 41,
@@ -2595,6 +3138,8 @@
         8.141622209,
         8.1474935
       ],
+      "stdin": null,
+      "workload_size": 10000,
       "loc": 267,
       "formatted_loc": 267,
       "physical_lines": 293,
@@ -2624,6 +3169,8 @@
         73.579397875,
         73.630475625
       ],
+      "stdin": null,
+      "workload_size": 10000,
       "loc": 248,
       "formatted_loc": 248,
       "physical_lines": 274,
@@ -2653,6 +3200,11 @@
         13.899616333,
         13.83714
       ],
+      "stdin": {
+        "bytes": 50833411,
+        "sha256": "97197f5957a12f8a859ba7edff6d97994daa18afacd77db21fa68c6f2e447e38"
+      },
+      "workload_size": 5000000,
       "loc": 81,
       "formatted_loc": 81,
       "physical_lines": 90,
@@ -2688,6 +3240,11 @@
         1.512530167,
         1.522140833
       ],
+      "stdin": {
+        "bytes": 50833411,
+        "sha256": "97197f5957a12f8a859ba7edff6d97994daa18afacd77db21fa68c6f2e447e38"
+      },
+      "workload_size": 5000000,
       "loc": 34,
       "formatted_loc": 34,
       "physical_lines": 38,
@@ -2722,6 +3279,11 @@
         62.759914875,
         62.92905025
       ],
+      "stdin": {
+        "bytes": 50833411,
+        "sha256": "97197f5957a12f8a859ba7edff6d97994daa18afacd77db21fa68c6f2e447e38"
+      },
+      "workload_size": 5000000,
       "loc": 35,
       "formatted_loc": 35,
       "physical_lines": 40,
@@ -2757,6 +3319,11 @@
         0.568644334,
         0.569942
       ],
+      "stdin": {
+        "bytes": 50833411,
+        "sha256": "97197f5957a12f8a859ba7edff6d97994daa18afacd77db21fa68c6f2e447e38"
+      },
+      "workload_size": 5000000,
       "loc": 33,
       "formatted_loc": 33,
       "physical_lines": 38,
@@ -2817,6 +3384,11 @@
         1.044305375,
         1.003109666
       ],
+      "stdin": {
+        "bytes": 50833411,
+        "sha256": "97197f5957a12f8a859ba7edff6d97994daa18afacd77db21fa68c6f2e447e38"
+      },
+      "workload_size": 5000000,
       "loc": 33,
       "formatted_loc": 33,
       "physical_lines": 38,
@@ -2877,6 +3449,11 @@
         1.250767917,
         1.281422208
       ],
+      "stdin": {
+        "bytes": 254166745,
+        "sha256": "3fcf4f78104c8a65ef210fe1d469f4e473456c791225f2f1f9114f4986aa09fa"
+      },
+      "workload_size": 25000000,
       "loc": 82,
       "formatted_loc": 82,
       "physical_lines": 85,
@@ -2906,6 +3483,11 @@
         1.645046708,
         1.568160084
       ],
+      "stdin": {
+        "bytes": 254166745,
+        "sha256": "3fcf4f78104c8a65ef210fe1d469f4e473456c791225f2f1f9114f4986aa09fa"
+      },
+      "workload_size": 25000000,
       "loc": 74,
       "formatted_loc": 74,
       "physical_lines": 77,
@@ -2935,6 +3517,11 @@
         2.5559055,
         2.469666875
       ],
+      "stdin": {
+        "bytes": 254166745,
+        "sha256": "3fcf4f78104c8a65ef210fe1d469f4e473456c791225f2f1f9114f4986aa09fa"
+      },
+      "workload_size": 25000000,
       "loc": 61,
       "formatted_loc": 61,
       "physical_lines": 65,
@@ -2964,6 +3551,8 @@
         0.813270209,
         0.815793916
       ],
+      "stdin": null,
+      "workload_size": 5500,
       "loc": 55,
       "formatted_loc": 55,
       "physical_lines": 61,
@@ -2993,6 +3582,8 @@
         0.795748,
         0.797864625
       ],
+      "stdin": null,
+      "workload_size": 5500,
       "loc": 70,
       "formatted_loc": 70,
       "physical_lines": 75,
@@ -3019,7 +3610,8 @@
       },
       "loc": 43,
       "plan": "experiments/roc/v0.1.0/candidates/binarytrees-concise/toolchain.json",
-      "authored_binding_loc": 0
+      "authored_binding_loc": 0,
+      "application_and_binding_loc": 43
     },
     {
       "name": "binarytrees-iter",
@@ -3032,7 +3624,8 @@
       },
       "loc": 30,
       "plan": "experiments/roc/v0.1.0/candidates/binarytrees-iter/toolchain.json",
-      "authored_binding_loc": 0
+      "authored_binding_loc": 0,
+      "application_and_binding_loc": 30
     },
     {
       "name": "binarytrees-process-workers",
@@ -3047,7 +3640,8 @@
       },
       "loc": 81,
       "plan": "experiments/roc/v0.1.0/candidates/binarytrees-process-workers/toolchain.json",
-      "authored_binding_loc": 0
+      "authored_binding_loc": 0,
+      "application_and_binding_loc": 81
     },
     {
       "name": "binarytrees-recursive",
@@ -3061,7 +3655,8 @@
       },
       "loc": 50,
       "plan": "experiments/roc/v0.1.0/candidates/binarytrees-recursive/toolchain.json",
-      "authored_binding_loc": 0
+      "authored_binding_loc": 0,
+      "application_and_binding_loc": 50
     },
     {
       "name": "binarytrees-uniform-box",
@@ -3075,7 +3670,8 @@
       },
       "loc": 43,
       "plan": "experiments/roc/v0.1.0/candidates/binarytrees-uniform-box/toolchain.json",
-      "authored_binding_loc": 0
+      "authored_binding_loc": 0,
+      "application_and_binding_loc": 43
     },
     {
       "name": "fannkuchredux-concise",
@@ -3089,7 +3685,8 @@
       },
       "loc": 81,
       "plan": "experiments/roc/v0.1.0/candidates/fannkuchredux-concise/toolchain.json",
-      "authored_binding_loc": 0
+      "authored_binding_loc": 0,
+      "application_and_binding_loc": 81
     },
     {
       "name": "fannkuchredux-prefix-lists",
@@ -3102,7 +3699,8 @@
       },
       "loc": 43,
       "plan": "experiments/roc/v0.1.0/candidates/fannkuchredux-prefix-lists/toolchain.json",
-      "authored_binding_loc": 0
+      "authored_binding_loc": 0,
+      "application_and_binding_loc": 43
     },
     {
       "name": "fannkuchredux-process-workers",
@@ -3125,7 +3723,8 @@
       },
       "loc": 231,
       "plan": "experiments/roc/v0.1.0/candidates/fannkuchredux-process-workers-v2/toolchain.json",
-      "authored_binding_loc": 0
+      "authored_binding_loc": 0,
+      "application_and_binding_loc": 231
     },
     {
       "name": "fannkuchredux-vector",
@@ -3139,7 +3738,8 @@
       },
       "loc": 171,
       "plan": "experiments/roc/v0.1.0/candidates/fannkuchredux-vector/toolchain.json",
-      "authored_binding_loc": 0
+      "authored_binding_loc": 0,
+      "application_and_binding_loc": 171
     },
     {
       "name": "fasta-buffered-lines",
@@ -3152,7 +3752,8 @@
       },
       "loc": 64,
       "plan": "experiments/roc/v0.1.0/candidates/fasta-buffered-lines/toolchain.json",
-      "authored_binding_loc": 0
+      "authored_binding_loc": 0,
+      "application_and_binding_loc": 64
     },
     {
       "name": "fasta-concise",
@@ -3166,7 +3767,8 @@
       },
       "loc": 73,
       "plan": "experiments/roc/v0.1.0/candidates/fasta-concise/toolchain.json",
-      "authored_binding_loc": 0
+      "authored_binding_loc": 0,
+      "application_and_binding_loc": 73
     },
     {
       "name": "fasta-distribution-table",
@@ -3186,6 +3788,15 @@
       }
     },
     {
+      "name": "fasta-threshold-tree",
+      "benchmark": "fasta",
+      "source": "experiments/roc/v0.1.0/candidates/fasta-threshold-tree/source.roc",
+      "source_sha256": "12876ac63bd5d07f167bc137a6d0bdd34b836f70a54da769beb7b51a8674bd65",
+      "stages": {
+        "build": "BUILD_FAILED"
+      }
+    },
+    {
       "name": "knucleotide-concise",
       "benchmark": "knucleotide",
       "source": "experiments/roc/v0.1.0/candidates/knucleotide-concise/source.roc",
@@ -3197,7 +3808,8 @@
       },
       "loc": 127,
       "plan": "experiments/roc/v0.1.0/candidates/knucleotide-concise/toolchain.json",
-      "authored_binding_loc": 0
+      "authored_binding_loc": 0,
+      "application_and_binding_loc": 127
     },
     {
       "name": "knucleotide-local-map",
@@ -3211,7 +3823,8 @@
       },
       "loc": 133,
       "plan": "experiments/roc/v0.1.0/candidates/knucleotide-local-map/toolchain.json",
-      "authored_binding_loc": 0
+      "authored_binding_loc": 0,
+      "application_and_binding_loc": 133
     },
     {
       "name": "knucleotide-process-workers",
@@ -3235,7 +3848,8 @@
       },
       "loc": 168,
       "plan": "experiments/roc/v0.1.0/candidates/knucleotide-process-workers-v2/toolchain.json",
-      "authored_binding_loc": 0
+      "authored_binding_loc": 0,
+      "application_and_binding_loc": 168
     },
     {
       "name": "knucleotide-record-fold",
@@ -3248,7 +3862,8 @@
       },
       "loc": 98,
       "plan": "experiments/roc/v0.1.0/candidates/knucleotide-record-fold/toolchain.json",
-      "authored_binding_loc": 0
+      "authored_binding_loc": 0,
+      "application_and_binding_loc": 98
     },
     {
       "name": "mandelbrot-cached-squares",
@@ -3262,7 +3877,8 @@
       },
       "loc": 56,
       "plan": "experiments/roc/v0.1.0/candidates/mandelbrot-cached-squares/toolchain.json",
-      "authored_binding_loc": 0
+      "authored_binding_loc": 0,
+      "application_and_binding_loc": 56
     },
     {
       "name": "mandelbrot-concise",
@@ -3276,7 +3892,18 @@
       },
       "loc": 48,
       "plan": "experiments/roc/v0.1.0/candidates/mandelbrot-concise/toolchain.json",
-      "authored_binding_loc": 0
+      "authored_binding_loc": 0,
+      "application_and_binding_loc": 48
+    },
+    {
+      "name": "mandelbrot-interleaved-rows",
+      "benchmark": "mandelbrot",
+      "source": "experiments/roc/v0.1.0/candidates/mandelbrot-interleaved-rows/source.roc",
+      "source_sha256": "925e58f7d7876942735f1b711ebdf6fd26fad3236a4aaa467dfef8c8a41433ae",
+      "stages": {
+        "build": "COMPILED_AWAITING_CONFORMANCE",
+        "bounded": "RUNNING"
+      }
     },
     {
       "name": "mandelbrot-packed-rows",
@@ -3289,7 +3916,8 @@
       },
       "loc": 32,
       "plan": "experiments/roc/v0.1.0/candidates/mandelbrot-packed-rows/toolchain.json",
-      "authored_binding_loc": 0
+      "authored_binding_loc": 0,
+      "application_and_binding_loc": 32
     },
     {
       "name": "mandelbrot-process-workers",
@@ -3313,7 +3941,8 @@
       },
       "loc": 93,
       "plan": "experiments/roc/v0.1.0/candidates/mandelbrot-process-workers-v2/toolchain.json",
-      "authored_binding_loc": 0
+      "authored_binding_loc": 0,
+      "application_and_binding_loc": 93
     },
     {
       "name": "nbody-concise",
@@ -3327,7 +3956,8 @@
       },
       "loc": 86,
       "plan": "experiments/roc/v0.1.0/candidates/nbody-concise/toolchain.json",
-      "authored_binding_loc": 0
+      "authored_binding_loc": 0,
+      "application_and_binding_loc": 86
     },
     {
       "name": "nbody-pair-fold",
@@ -3340,7 +3970,8 @@
       },
       "loc": 78,
       "plan": "experiments/roc/v0.1.0/candidates/nbody-pair-fold/toolchain.json",
-      "authored_binding_loc": 0
+      "authored_binding_loc": 0,
+      "application_and_binding_loc": 78
     },
     {
       "name": "nbody-scalar-locals",
@@ -3355,7 +3986,8 @@
       },
       "loc": 252,
       "plan": "experiments/roc/v0.1.0/candidates/nbody-scalar-locals/toolchain.json",
-      "authored_binding_loc": 0
+      "authored_binding_loc": 0,
+      "application_and_binding_loc": 252
     },
     {
       "name": "nbody-unrolled",
@@ -3369,7 +4001,8 @@
       },
       "loc": 132,
       "plan": "experiments/roc/v0.1.0/candidates/nbody-unrolled/toolchain.json",
-      "authored_binding_loc": 0
+      "authored_binding_loc": 0,
+      "application_and_binding_loc": 132
     },
     {
       "name": "pidigits-concise",
@@ -3383,7 +4016,8 @@
       },
       "loc": 207,
       "plan": "experiments/roc/v0.1.0/candidates/pidigits-concise/toolchain.json",
-      "authored_binding_loc": 0
+      "authored_binding_loc": 0,
+      "application_and_binding_loc": 207
     },
     {
       "name": "pidigits-gmp",
@@ -3398,7 +4032,8 @@
       },
       "loc": 39,
       "plan": "experiments/roc/v0.1.0/candidates/pidigits-gmp/toolchain.json",
-      "authored_binding_loc": 101
+      "authored_binding_loc": 101,
+      "application_and_binding_loc": 140
     },
     {
       "name": "pidigits-word-division",
@@ -3412,7 +4047,8 @@
       },
       "loc": 267,
       "plan": "experiments/roc/v0.1.0/candidates/pidigits-word-division/toolchain.json",
-      "authored_binding_loc": 0
+      "authored_binding_loc": 0,
+      "application_and_binding_loc": 267
     },
     {
       "name": "pidigits-word64",
@@ -3426,7 +4062,8 @@
       },
       "loc": 248,
       "plan": "experiments/roc/v0.1.0/candidates/pidigits-word64/toolchain.json",
-      "authored_binding_loc": 0
+      "authored_binding_loc": 0,
+      "application_and_binding_loc": 248
     },
     {
       "name": "regexredux-dfa-streaming",
@@ -3440,7 +4077,8 @@
       },
       "loc": 81,
       "plan": "experiments/roc/v0.1.0/candidates/regexredux-dfa-streaming/toolchain.json",
-      "authored_binding_loc": 0
+      "authored_binding_loc": 0,
+      "application_and_binding_loc": 81
     },
     {
       "name": "regexredux-library",
@@ -3455,7 +4093,8 @@
       },
       "loc": 34,
       "plan": "experiments/roc/v0.1.0/candidates/regexredux-library/toolchain.json",
-      "authored_binding_loc": 0
+      "authored_binding_loc": 0,
+      "application_and_binding_loc": 34
     },
     {
       "name": "regexredux-library-dfa",
@@ -3469,7 +4108,8 @@
       },
       "loc": 35,
       "plan": "experiments/roc/v0.1.0/candidates/regexredux-library-dfa/toolchain.json",
-      "authored_binding_loc": 0
+      "authored_binding_loc": 0,
+      "application_and_binding_loc": 35
     },
     {
       "name": "regexredux-native-library",
@@ -3484,7 +4124,8 @@
       },
       "loc": 33,
       "plan": "experiments/roc/v0.1.0/candidates/regexredux-native-library/toolchain.json",
-      "authored_binding_loc": 82
+      "authored_binding_loc": 82,
+      "application_and_binding_loc": 115
     },
     {
       "name": "revcomp-byte-scanner",
@@ -3494,11 +4135,13 @@
       "stages": {
         "build": "COMPILED_AWAITING_CONFORMANCE",
         "bounded": "PASSED",
-        "full-aot": "PASSED"
+        "full-aot": "PASSED",
+        "full-interpreter": "FAILED"
       },
       "loc": 82,
       "plan": "experiments/roc/v0.1.0/candidates/revcomp-byte-scanner/toolchain.json",
-      "authored_binding_loc": 0
+      "authored_binding_loc": 0,
+      "application_and_binding_loc": 82
     },
     {
       "name": "revcomp-chunks",
@@ -3511,7 +4154,8 @@
       },
       "loc": 57,
       "plan": "experiments/roc/v0.1.0/candidates/revcomp-chunks/toolchain.json",
-      "authored_binding_loc": 0
+      "authored_binding_loc": 0,
+      "application_and_binding_loc": 57
     },
     {
       "name": "revcomp-concise",
@@ -3525,7 +4169,8 @@
       },
       "loc": 74,
       "plan": "experiments/roc/v0.1.0/candidates/revcomp-concise/toolchain.json",
-      "authored_binding_loc": 0
+      "authored_binding_loc": 0,
+      "application_and_binding_loc": 74
     },
     {
       "name": "revcomp-translation-map",
@@ -3539,7 +4184,22 @@
       },
       "loc": 61,
       "plan": "experiments/roc/v0.1.0/candidates/revcomp-translation-map/toolchain.json",
-      "authored_binding_loc": 0
+      "authored_binding_loc": 0,
+      "application_and_binding_loc": 61
+    },
+    {
+      "name": "revcomp-vector-translation",
+      "benchmark": "revcomp",
+      "source": "experiments/roc/v0.1.0/candidates/revcomp-vector-translation/source.roc",
+      "source_sha256": "2af0e753f61fedf40f3e9e0d1ef7ea21faa885cd1048a678ba891d38175df75f",
+      "stages": {
+        "build": "COMPILED_AWAITING_CONFORMANCE",
+        "bounded": "PASSED"
+      },
+      "loc": 87,
+      "plan": "experiments/roc/v0.1.0/candidates/revcomp-vector-translation/toolchain.json",
+      "authored_binding_loc": 0,
+      "application_and_binding_loc": 87
     },
     {
       "name": "spectralnorm-concise",
@@ -3553,7 +4213,8 @@
       },
       "loc": 55,
       "plan": "experiments/roc/v0.1.0/candidates/spectralnorm-concise/toolchain.json",
-      "authored_binding_loc": 0
+      "authored_binding_loc": 0,
+      "application_and_binding_loc": 55
     },
     {
       "name": "spectralnorm-recurrence",
@@ -3567,7 +4228,8 @@
       },
       "loc": 70,
       "plan": "experiments/roc/v0.1.0/candidates/spectralnorm-recurrence/toolchain.json",
-      "authored_binding_loc": 0
+      "authored_binding_loc": 0,
+      "application_and_binding_loc": 70
     },
     {
       "name": "spectralnorm-row-fold",
@@ -3580,7 +4242,8 @@
       },
       "loc": 28,
       "plan": "experiments/roc/v0.1.0/candidates/spectralnorm-row-fold/toolchain.json",
-      "authored_binding_loc": 0
+      "authored_binding_loc": 0,
+      "application_and_binding_loc": 28
     }
   ]
 }
