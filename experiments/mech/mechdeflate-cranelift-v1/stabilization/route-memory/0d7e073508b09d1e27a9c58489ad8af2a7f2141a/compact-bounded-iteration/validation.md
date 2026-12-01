@@ -4,4 +4,6 @@ The six bounded-iteration tests passed at compiler commit `0d7e073508b09d1e27a9c
 
 The eight genuine parent witnesses were rebuilt at `8e1ab45266de55b5aff869bc40133595cba55d39`. Their object and bytecode hashes match the pinned receipts in each artifact form. [Parent verification](checks/parent-hash-verification.log)
 
-This revision contains the executed bounded-iteration cases, the original parent objects and the candidate v2 objects. The candidate runtime’s old-object runs and the remaining validation and encoder census are in progress. [Artifacts](artifacts)
+The candidate runtime linked and executed both sets of original parent objects. The candidate compiler then re-emitted all eight witnesses from each artifact form. Each object and its bound v1 contract matched its original. The signed, unsigned and read-only paths retained zero allocation attempts. [Compatibility log](checks/v1.log)
+
+The remaining focused checks and encoder census are in progress. [Artifacts](artifacts)
