@@ -68,14 +68,16 @@ def main():
             if path.exists():rows.extend(collect(plan_path,path,mode))
     summaries=[]
     for benchmark in reference['benchmarks']:
-        group=next(g for g in benchmark['groups'] if g['language']=='mech')
-        peer=reference['programs'][group['fast']]
         summary=dict(benchmark=benchmark['key'],title=benchmark['title'],workload=benchmark['workload'],
-                     saved_m3_mech_aot=dict(program=group['fast'],seconds=peer['seconds']),modes={})
-        for mode in ['aot','interpreter']:
+                     modes={})
+        for mode,language,execution in [('aot','mech','aot'),('interpreter','mech-resident','interpreted')]:
+            group=next(g for g in benchmark['groups'] if g['language']==language)
+            peer=reference['programs'][group['fast']]
+            assert peer['execution_mode']==execution
+            summary['saved_m3_mech_'+execution]=dict(program=group['fast'],seconds=peer['seconds'])
             candidates=[p for p in rows if p['benchmark']==benchmark['key'] and p['mode']==mode]
             if not candidates:continue
-            for candidate in candidates:candidate['x_saved_mech_aot']=candidate['seconds']/peer['seconds']
+            for candidate in candidates:candidate['x_saved_mech_'+execution]=candidate['seconds']/peer['seconds']
             fastest=min(candidates,key=lambda p:(p['seconds'],p['loc'],p['name']))
             smallest=min(candidates,key=lambda p:(p['loc'],p['seconds'],p['name']))
             summary['modes'][mode]=dict(candidates=len(candidates),fast=fastest,small=smallest)

@@ -4,8 +4,9 @@ This campaign measures the ten standard full workloads in two Roc execution
 modes. The LLVM AOT programs are built with `roc build --opt=speed`. The
 interpreter uses `roc run --opt=interpreter --no-cache`; all source loading,
 checking and interpreter preparation are inside each fresh-process timer.
-Eleven implementations are retained because regex-redux has both a simple
-matcher and a general AST-derived first-byte-filter variant.
+The initial eleven implementations include two handwritten regex matchers.
+The candidate pool also includes public regex libraries and variants tuned for
+speed or source length.
 
 The compiler is the immutable [Roc 0.1.0 release](https://github.com/roc-lang/roc/releases/tag/0.1.0),
 revision `ee835686f9eae076bee7422c26e7cf8deb20aa0e`. Its Apple Silicon release
@@ -22,11 +23,14 @@ attributions remain attached to the parent profiles. The suite license applies
 to locally authored changes; retained upstream attribution limitations are not
 reclassified by this campaign.
 
-All workload algorithms remain in Roc. The standard basic-cli platform supplies
-process arguments, allocation and general input/output only. Arbitrary-precision
-integer arithmetic and the general ASCII regex matcher are included in the
-application source and line counts. Regex-redux uses the specified case-sensitive
-patterns, nine independent searches and five ordered replacements. FASTA record
+Roc expresses each workload. The initial ports include their arbitrary-precision
+integer arithmetic and ASCII regex matcher in application LOC. The regex library
+candidates use either the public pure-Roc RE# or DFA packages, or a native
+binding to Rust’s byte regex library. The native binding adds generic count and
+literal replacement operations to basic-cli. Its source, dependency versions,
+and build instructions are recorded in the [platform directory](native-regex-platform/).
+Regex-redux uses the specified case-sensitive patterns, nine independent searches
+and five ordered replacements. FASTA record
 handling recognizes CR, LF and CRLF boundaries, comments and the exact THREE
 record token. Fannkuch retains rotation-order enumeration, full prefix flips,
 alternating checksum and maximum; its empty-permutation case is defined.

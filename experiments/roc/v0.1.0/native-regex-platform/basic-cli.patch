@@ -1,0 +1,147 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index 074d96d..3f2bb6c 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -17,6 +17,15 @@ version = "2.0.1"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
+ 
++[[package]]
++name = "aho-corasick"
++version = "1.1.4"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "ddd31a130427c27518df266943a5308ed92d4b226cc639f5a8f1002816174301"
++dependencies = [
++ "memchr",
++]
++
+ [[package]]
+ name = "backtrace"
+ version = "0.3.75"
+@@ -370,9 +379,9 @@ checksum = "df1d3c3b53da64cf5760482273a98e575c651a67eec7f77df96b5b642de8f039"
+ 
+ [[package]]
+ name = "memchr"
+-version = "2.7.4"
++version = "2.8.3"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "78ca9ab1a0babb1e7d5695e3530886289c18cf2f87ec19a575a0abdce112e3a3"
++checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
+ 
+ [[package]]
+ name = "mimalloc"
+@@ -486,6 +495,35 @@ version = "5.3.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "69cdb34c158ceb288df11e18b4bd39de994f6657d83847bdffdbd7f346754b0f"
+ 
++[[package]]
++name = "regex"
++version = "1.13.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "f020237b6c8eed93db2e2cb53c00c60a8e1bc73da7d073199a1180401450218d"
++dependencies = [
++ "aho-corasick",
++ "memchr",
++ "regex-automata",
++ "regex-syntax",
++]
++
++[[package]]
++name = "regex-automata"
++version = "0.4.16"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "8fcfdb36bda0c880c5931cdc7a2bcdc8ba4556847b9d912bca70bc94708711ad"
++dependencies = [
++ "aho-corasick",
++ "memchr",
++ "regex-syntax",
++]
++
++[[package]]
++name = "regex-syntax"
++version = "0.8.11"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "d6f6ff9a378485b298a5286656da665ba74413d36db0979633275d2e708145d4"
++
+ [[package]]
+ name = "ring"
+ version = "0.17.14"
+@@ -514,6 +552,7 @@ dependencies = [
+  "libsqlite3-sys",
+  "mimalloc",
+  "process-wrap",
++ "regex",
+  "rustls",
+  "same-file",
+  "socket2",
+diff --git a/Cargo.toml b/Cargo.toml
+index f5fadf7..4654015 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -15,6 +15,7 @@ crate-type = ["staticlib"]
+ unexpected_cfgs = { level = "warn", check-cfg = ["cfg(no_roc_std_helpers)"] }
+ 
+ [dependencies]
++regex = "=1.13.1"
+ getrandom = "=0.2.16"
+ libc = "=0.2.180"
+ tempfile = "=3.23.0"
+diff --git a/platform/main.roc b/platform/main.roc
+index 7d96d27..953f7ef 100644
+--- a/platform/main.roc
++++ b/platform/main.roc
+@@ -6,7 +6,7 @@ platform ""
+ 		## launcher-supplied program name is available from Env.program_name!.
+ 		main! : List(OsStr) => Try({}, [Exit(I32), Interrupted, ..])
+ 	}
+-	exposes [Cmd, Duration, Env, File, Http, IOErr, Locale, Monotonic, OsStr, Path, Random, Signal, Sleep, Sqlite, Stderr, Stdin, Stdout, System, Tcp, Tty, UnixSocket, Url, Utc]
++	exposes [Cmd, Duration, Env, File, Http, IOErr, Locale, Monotonic, NativeRegex, OsStr, Path, Random, Signal, Sleep, Sqlite, Stderr, Stdin, Stdout, System, Tcp, Tty, UnixSocket, Url, Utc]
+ 	packages {
+ 		# HTTP data types (Method, Request, Response) come from the shared
+ 		# roc-lang/http package so apps and other packages using it see the same
+@@ -135,6 +135,8 @@ platform ""
+ 		"hosted_unix_socket_read_up_to": Host.unix_socket_read_up_to!,
+ 		"hosted_unix_socket_write": Host.unix_socket_write!,
+ 		"hosted_utc_now": Host.utc_now!,
++		"hosted_regex_count": NativeRegex.count!,
++		"hosted_regex_replace_all": NativeRegex.replace_all!,
+ 	}
+ 	targets: {
+ 		inputs_dir: "targets/",
+@@ -155,6 +157,7 @@ import IOErr
+ import InternalSqlite
+ import Locale
+ import Monotonic
++import NativeRegex
+ import OsStr
+ import Path
+ import Random
+diff --git a/src/cmd.rs b/src/cmd.rs
+index e8b78c9..9835769 100644
+--- a/src/cmd.rs
++++ b/src/cmd.rs
+@@ -31,9 +31,9 @@ type ChildUnitResultTag = HostChildKillResultTag;
+ 
+ // Generated aliases for the error-only [Failed(IOErr), Interrupted] result
+ // of Host.cmd_exec!, kept independent of the generator's numbered type name.
+-type ExecFailure = FailedOrInterrupted;
+-type ExecFailureTag = FailedOrInterruptedTag;
+-type ExecFailurePayload = FailedOrInterruptedPayload;
++type ExecFailure = HostCmdExec;
++type ExecFailureTag = HostCmdExecTag;
++type ExecFailurePayload = HostCmdExecPayload;
+ 
+ fn take_arg_list(
+     list: &RocList<NativeOsStr>,
+diff --git a/src/lib.rs b/src/lib.rs
+index 7372677..f2f8e55 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -21,6 +21,7 @@ mod file_writer;
+ mod filesystem;
+ mod http;
+ mod listener;
++mod native_regex;
+ mod native_stdio;
+ mod process_service;
+ mod resources;

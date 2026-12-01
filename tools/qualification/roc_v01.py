@@ -44,9 +44,11 @@ def atom(path, value):
 
 def pins(plan):
     assert sha(plan['compiler']) == plan['compiler_sha256'], 'Compiler bytes changed'
-    for profile in plan['profiles'] + plan.get('dependencies', []):
-        assert sha(ROOT/profile['source']) == profile['source_sha256'], profile['source']
-    return {p['source']:p['source_sha256'] for p in plan['profiles'] + plan.get('dependencies', [])}
+    expected = {p['source']:p['source_sha256'] for p in plan['profiles'] + plan.get('dependencies', [])}
+    expected.update({p['path']:p['sha256'] for p in plan.get('runtime_artifacts', [])})
+    for path,digest in expected.items():
+        assert sha(ROOT/path)==digest, path
+    return expected
 
 
 def binary_directory(plan):

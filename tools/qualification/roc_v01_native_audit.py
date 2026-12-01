@@ -102,7 +102,9 @@ def main():
                     sha256=r.sha(folder/'bounded/report.json'),processes=len(bounded['cases'])),
                     review={profile['benchmark']:baseline['review'][profile['benchmark']]},
                     changes=profile.get('changes'),native_benchmark_kernels=False)
-        if profile['benchmark']=='regexredux' and plan.get('regex_library'):
+        if profile['benchmark']=='regexredux' and plan.get('regex_library',{}).get('execution')=='compiled Rust':
+            review['review']['regexredux']='Roc reads the full input and supplies every pattern and replacement. Two in-process calls expose general byte-regex counting and literal replacement via Rust regex. The host has no workload patterns or control flow. Roc runs the cleaner, nine separate counts, and five ordered substitutions. Both execution modes passed the shared regex cases.'
+        elif profile['benchmark']=='regexredux' and plan.get('regex_library'):
             review['review']['regexredux']='Pinned, unchanged public pure-Roc regex library. Complete cleaning, nine independent case-sensitive non-overlapping counts, and five complete ordered literal substitutions. General DFA/Pike matching; no native regex benchmark kernel. All shared regex conformance cases passed in both modes.'
         if profile['benchmark']=='binarytrees':
             review['allocation_witness']=dict(path=str((folder/'allocation-check/report.json').relative_to(r.ROOT)),sha256=r.sha(folder/'allocation-check/report.json'))
