@@ -42,6 +42,11 @@ version. Platform/runtime source is excluded, as it is for other languages.
 
 ## Qualification and measurement
 
+The [interpreter results](interpreted-results.md) compare each completed Roc
+cohort with the saved whole-process Mech interpreter timing. The
+[serial queue](../../../tools/qualification/roc_v01_interpreted.py) runs the
+qualified candidates and reuses completed observations.
+
 The shared 149-case corpus covers all ten workloads, small/edge inputs and
 invalid-IUPAC rejection. Both regex implementations are tested separately,
 giving 312 fresh processes across the two modes. Successful outputs require
@@ -59,7 +64,7 @@ validation are outside timing. Fresh-process timing includes complete output to
 a regular file, flushing and shutdown. Large verified outputs are removed after
 validation; byte counts and SHA-256 receipts remain.
 
-The controller is [roc_v01.py](../../../../tools/qualification/roc_v01.py).
+The controller is [roc_v01.py](../../../tools/qualification/roc_v01.py).
 `build/report.json` records native builds. `bounded/report.json` records
 conformance. Full measurement reports remain separate from those prerequisite
 checks; successful compilation or bounded execution alone is not a timing.

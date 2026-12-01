@@ -14,6 +14,30 @@ def count_lines(text):
     return sum(bool(line.strip()) and not line.lstrip().startswith('#') for line in text.splitlines())
 
 
+def write_interpreted_results(benchmarks, reference_revision):
+    text = ['# Roc 0.1.0 interpreted benchmarks on Apple M3', '',
+            'Each Roc time is the lowest median among the completed three-run cohorts for that workload. '
+            'Both interpreters include startup, source preparation, execution, output and shutdown. '
+            'The multiple is Roc seconds divided by Mech interpreted seconds.', '',
+            '| Workload | Roc interpreted (s) | Mech interpreted (s) | Roc / Mech | Roc implementation |',
+            '|---|---:|---:|---:|---|']
+    for bench in benchmarks:
+        peer = bench['saved_m3_mech_interpreted']['seconds']
+        mode = bench['modes'].get('interpreter')
+        if not mode:
+            text.append(f"| {bench['title']} | Pending | {peer:.4f} | — | — |")
+            continue
+        best = mode['fast']
+        source = (r.ROOT/best['source']).relative_to(r.HERE).as_posix()
+        receipt = (r.ROOT/best['report']).relative_to(r.HERE).as_posix()
+        text.append(f"| {bench['title']} | [{best['seconds']:.4f}]({receipt}) | {peer:.4f} "
+                    f"| {best['x_saved_mech_interpreted']:.2f}× | [{best['name']}]({source}) |")
+    text += ['', f'[Mech interpreted reference measurements](https://github.com/mech-lang/benchmarks/blob/'
+             f'{reference_revision}/experiments/mech/interpreted-whole-process-v1/run-v1/report.json) · '
+             '[All qualified variants and individual observations](optimization-audit.json)', '']
+    (r.HERE/'interpreted-results.md').write_text('\n'.join(text))
+
+
 def collect(plan_path,full_path,mode):
     plan=json.loads(plan_path.read_text())
     report=json.loads(full_path.read_text())
@@ -94,6 +118,7 @@ def main():
     if native_complete:report['status']='NATIVE_COMPLETE_INTERPRETED_FULL_PENDING'
     if interpreter_complete and native_complete:report['status']='COMPLETE_MEASURED_POOL'
     r.atom(r.HERE/'optimization-audit.json',report)
+    write_interpreted_results(summaries, reference_revision)
     print(report['status'],len(rows),'qualified mode/source profiles',flush=True)
     for row in summaries:
         if 'aot' not in row['modes']:continue
