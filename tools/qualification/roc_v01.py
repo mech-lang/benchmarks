@@ -44,17 +44,31 @@ def atom(path, value):
 
 def pins(plan):
     assert sha(plan['compiler']) == plan['compiler_sha256'], 'Compiler bytes changed'
-    for profile in plan['profiles']:
+    for profile in plan['profiles'] + plan.get('dependencies', []):
         assert sha(ROOT/profile['source']) == profile['source_sha256'], profile['source']
-    return {p['source']:p['source_sha256'] for p in plan['profiles']}
+    return {p['source']:p['source_sha256'] for p in plan['profiles'] + plan.get('dependencies', [])}
+
+
+def binary_directory(plan):
+    return Path(plan.get('binary_directory', HERE/'.build/bin'))
 
 
 def competitors():
     forbidden = {'cargo', 'rustc', 'rustdoc', 'clang', 'clang++', 'cc', 'cc1', 'gcc', 'zig',
                  'hyperfine', 'roc', 'lean', 'lake', 'julia', 'luau-host', 'luau-regex', 'luau-bigint'}
     rows = subprocess.check_output(['/bin/ps','-axo','pid,comm'], text=True).splitlines()[1:]
-    return [line.strip() for line in rows if len(line.split(maxsplit=1)) == 2
-            and Path(line.split(maxsplit=1)[1]).name in forbidden]
+    arguments = subprocess.check_output(['/bin/ps','-ww','-axo','pid,args'], text=True).splitlines()[1:]
+    commands = {int(f[0]):f[1] for line in arguments if len(f:=line.split(maxsplit=1))==2}
+    busy=[]
+    for line in rows:
+        fields=line.split(maxsplit=1)
+        if len(fields)<2 or int(fields[0])==os.getpid():continue
+        executable=fields[1]
+        command=commands.get(int(fields[0]),executable)
+        if (Path(executable).name in forbidden or executable.startswith('/private/tmp/mech-')
+                or '/private/tmp/mech-polybench' in command):
+            busy.append(line.strip())
+    return busy
 
 
 def power():
@@ -107,9 +121,10 @@ def environment(plan):
 
 def command(plan, profile, mode, n):
     if mode == 'aot':
-        result=[str(HERE/'.build/bin'/profile['name'])]
+        result=[str(binary_directory(plan)/profile['name'])]
     else:
         result=[plan['compiler'],'run','--opt=interpreter','--no-cache','--no-color','--jobs=1',str(ROOT/profile['source'])]
+    result.extend(profile.get('mode_arguments',{}).get(mode,[]))
     if profile['benchmark'] not in STDIN:
         result.append(str(n))  # Roc passes a literal '--' through as an application argument.
     return result
@@ -117,17 +132,17 @@ def command(plan, profile, mode, n):
 
 def build(args,plan):
     report=dict(schema='roc-build.v1',status='RUNNING',started_utc=now(),
-                toolchain_sha256=sha(HERE/'toolchain.json'),sources=pins(plan),commands=[],artifacts={},
+                toolchain_sha256=sha(args.plan),sources=pins(plan),commands=[],artifacts={},
                 controller_sha256=sha(__file__),benchmark_samples=0)
     args.output.mkdir(parents=True,exist_ok=False)
-    binary_directory=HERE/'.build/bin';binary_directory.mkdir(parents=True,exist_ok=True)
+    binaries=binary_directory(plan);binaries.mkdir(parents=True,exist_ok=True)
     with Path('/tmp/mech-clbg-timing.lock').open('a+') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         report['common_mutex_inode']=os.fstat(lock.fileno()).st_ino
         for profile in plan['profiles']:
             if args.programs and profile['name'] not in args.programs:continue
             assert not competitors(), 'A compiler or benchmark is already active'
-            executable=binary_directory/profile['name']
+            executable=binaries/profile['name']
             argv=[plan['compiler'],'build','--opt=speed','--jobs=1','--output='+str(executable),str(ROOT/profile['source'])]
             atom(args.output/'report.json',report)
             record=execute(argv,environment(plan),Path('/dev/null'),args.output/profile['name'],args.timeout)
@@ -150,10 +165,10 @@ def run(args,plan):
     profiles=[p for p in plan['profiles'] if not args.programs or p['name'] in args.programs]
     assert profiles
     for p in profiles:
-        assert sha(HERE/'.build/bin'/p['name'])==built['artifacts'][p['name']]['sha256']
+        assert sha(binary_directory(plan)/p['name'])==built['artifacts'][p['name']]['sha256']
     manifest=json.loads((CORPUS/'manifest.json').read_text())
     report=dict(schema='roc-execution.v1',status='RUNNING',stage=args.stage,started_utc=now(),
-                toolchain_sha256=sha(HERE/'toolchain.json'),sources=pins(plan),cases=[],active=None,
+                toolchain_sha256=sha(args.plan),sources=pins(plan),cases=[],active=None,
                 controller_sha256=sha(__file__),build_report=dict(path=str(build_path.relative_to(ROOT)),sha256=sha(build_path)),
                 timing_boundary=BOUNDARY,benchmark_samples=0,timing_processes_serial=True,chart_admission=False,
                 host=dict(hardware=subprocess.check_output(['/usr/sbin/sysctl','-n','machdep.cpu.brand_string'],text=True).strip(),
@@ -199,7 +214,7 @@ def run(args,plan):
         report['common_mutex_inode']=os.fstat(lock.fileno()).st_ino
         for p,mode,case in cases[len(report['cases']):]:
             assert pins(plan)==report['sources']
-            assert sha(HERE/'.build/bin'/p['name'])==built['artifacts'][p['name']]['sha256']
+            assert sha(binary_directory(plan)/p['name'])==built['artifacts'][p['name']]['sha256']
             busy=competitors();assert not busy,busy
             before=power();assert 'AC Power' in before['supply'] and 'lowpowermode' in before['settings']
             assert all('0' in line for line in before['settings'].splitlines() if 'lowpowermode' in line)
@@ -260,6 +275,7 @@ def run(args,plan):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--stage',choices=['build','bounded','full'],required=True)
+    parser.add_argument('--plan',type=Path,default=HERE/'toolchain.json')
     parser.add_argument('--output',type=Path,required=True)
     parser.add_argument('--build-report',type=Path,default=HERE/'build/report.json')
     parser.add_argument('--bounded-report',type=Path,default=HERE/'bounded/report.json')
@@ -272,7 +288,11 @@ def main():
     parser.add_argument('--input-large',type=Path)
     parser.add_argument('--input-regex',type=Path)
     args=parser.parse_args();args.output=args.output.resolve()
-    plan=json.loads((HERE/'toolchain.json').read_text());pins(plan)
+    for field in ['build_report','bounded_report','work_review','input_large','input_regex']:
+        value=getattr(args,field)
+        if value is not None:setattr(args,field,value.resolve())
+    args.plan=args.plan.resolve()
+    plan=json.loads(args.plan.read_text());pins(plan)
     if args.stage=='build':build(args,plan)
     else:run(args,plan)
 
