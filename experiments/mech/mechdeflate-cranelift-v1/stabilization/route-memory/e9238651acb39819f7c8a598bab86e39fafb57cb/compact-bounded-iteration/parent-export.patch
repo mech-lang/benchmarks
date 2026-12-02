@@ -1,0 +1,28 @@
+diff --git a/hosts/gpu/tests/support/compact_checked_invocation.rs b/hosts/gpu/tests/support/compact_checked_invocation.rs
+index 2abb7d0bf..ee90a15e1 100644
+--- a/hosts/gpu/tests/support/compact_checked_invocation.rs
++++ b/hosts/gpu/tests/support/compact_checked_invocation.rs
+@@ -186,6 +186,13 @@ fn linked_source_and_decoded_checked_calls() {
+             }
+             let path = host.project().join(format!("{name}.o"));
+             fs::write(&path, object.object_bytes()).unwrap();
++            if let Some(dir) = std::env::var_os("MECH_TEST_COMPACT_EXPORT") {
++                let dir = std::path::PathBuf::from(dir).join(form);
++                fs::create_dir_all(&dir).unwrap();
++                fs::copy(&path, dir.join(format!("{name}.o"))).unwrap();
++                fs::write(dir.join(format!("{name}.mbc")),
++                    mech_engine::encode_program_artifact_bytecode_v1(artifact).unwrap()).unwrap();
++            }
+             if cfg!(target_os = "macos") {
+                 let output = Command::new("nm")
+                     .args(["-gUj"])
+@@ -199,6 +206,9 @@ fn linked_source_and_decoded_checked_calls() {
+                 );
+             }
+         }
++        if let Some(dir) = std::env::var_os("MECH_TEST_COMPACT_EXPORT") {
++            fs::write(std::path::PathBuf::from(dir).join(form).join("origins.rs"), &origins).unwrap();
++        }
+         fs::write(host.project().join("src/origins.rs"), origins).unwrap();
+         host.run(form);
+     }
