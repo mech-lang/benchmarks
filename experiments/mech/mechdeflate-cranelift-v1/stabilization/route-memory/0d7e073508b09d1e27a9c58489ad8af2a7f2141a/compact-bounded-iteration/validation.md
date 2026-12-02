@@ -69,7 +69,7 @@ The implementation tested on the M1 is `0d7e073508b09d1e27a9c58489ad8af2a7f2141a
 
 The 28-block call allocated 4,736,641 bytes physically, freed 2,377,201 before returning and freed the remaining 2,359,440 on output drop. All stored streams inflated to the original bytes. The seven-byte controls covered partial and exact chunks and a canonical-empty output.
 
-Under account pressure, the 65,535-byte control retained a 65,540-byte backing. The 65,536-byte call failed at source site 44 with native status `0x19402`. It allocated and freed 66,772 physical bytes, preserved the prior output and debited 2,000,438 work units once. Account use stayed at 8,256,416 bytes throughout the failed call. Releasing pressure allowed the same program, meter and account to produce 65,546 bytes. All accounts ended at zero.
+Under account pressure, the 65,535-byte control retained a 65,540-byte backing. The 65,536-byte call failed at source site 44 with native status `0x19402`. It allocated and freed 66,772 physical bytes, preserved the prior output and debited 2,000,438 work units once. The account used 8,256,416 bytes immediately before the call and returned to that balance on failure. Releasing pressure allowed the same program, meter and account to produce 65,546 bytes. All accounts ended at zero.
 
 The eight format-1 objects rebuilt at the pinned parent matched the recorded hashes in both artifact forms. The candidate re-emitted identical object and contract bytes and linked the original objects into its own runtime-only host. The scalar and read-only cases recorded zero allocation attempts. The legacy append diagnostic reproduced its pinned object hash.
 
