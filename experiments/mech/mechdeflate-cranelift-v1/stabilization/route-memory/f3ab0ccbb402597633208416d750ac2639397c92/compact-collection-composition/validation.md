@@ -6,4 +6,4 @@ The v4 and v5 compatibility runs executed 52 original objects and reproduced all
 
 The v3 selection also passed, reproducing all 50 files after linking its original objects. The canonical census has 121 eligible builder layouts and 107 collection occurrences that still require enclosing Tail progress. Canonical counts match the parent. Peak RSS for the complete destination selection was 2.90 GiB. [Inventory](encoder-admission-inventory.json) · [Destination checks](checks/destinations.log)
 
-The remaining v1 and v2 runs and the focused library checks are in progress.
+All 90 original v1–v5 objects have now executed, and all 258 historical artifact files match the frozen receipt byte for byte. The bounded-memory selection and final library and repository checks are in progress. [v1 results](checks/finite.log) · [v2 results](checks/iteration.log)
