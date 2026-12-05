@@ -1,0 +1,14 @@
+# Checked per-activation byte-table update
+
+The stored and optimal level-12 entry paths are alternatives. The checked planner classifies reachable Tail regions separately from the discovery of collection cursors. It binds the sampler to its sibling materialized initializer and keeps its bounds local to one invocation of the sampler.
+
+| Obligation | Relation in the pinned lowering |
+| --- | --- |
+| Initializer | Builder 9 begins at 338, generator 11 has header 343, guard 347 and push 349, and the builder finishes at 339. The inclusive range visits 0 through 256. The guard pushes exactly for the first 256 values, so the finished row has 256 initialized zero bytes. |
+| Progress | Tail 12 receives cursor zero in lane 4 and the bounded count in lane 3. The true count arm writes once, executes checked index + 1 at 403, and transfers the updated carrier on 363 → 362. The false arm returns its current row at 365 → 410 without a write. The cap comes from the checked comparison and its two successful cap producers at 356 and 359. |
+| Read and write | Checked at + index is at 378. The successful read compares the offset to the stable input's initialized length, forms a one-based selector, and widens a U8. The other arm contributes literal zero. The resulting checked byte + 1 at 392 gives 1 through 256 for the indexed replacement at 393. The length remains invariant. The uncapped offset addition, its failure origin, and the bounds and exclusivity checks retain their existing behavior. |
+| Owner transfer | Row value 1570 goes from the initializer into the fresh carrier. Value 1596 from the write is the active result and the current row is the terminal result. Exit 410 transfers the row into value 1577. The seed pack at 411 forwards the row to Tail 13 for its count. The planner records the pack and the indexed read and uses existing last-use and frame facts. A possible replacement allocation and its initialized-byte copy stay charged to the active path. |
+
+The local cost records the initializer's 257 cursor visits and 256 pushes. A sampler activation has at most 4,096 active visits and indexed writes, plus one terminal visit. A replacement can allocate retained initializer capacity and copy at most 256 initialized bytes while the earlier owner is still live. The bound grants no early reuse or retirement of a live alias. Whole-entry ownership and branch composition, parent frequency and selected machine costs still require proof.
+
+The outer scan dependency remains at edge 2158 → 2481 in the verified previous trace. The nonzero packed skip state must prove that its decoded count is at most input_length − next_position. The outstanding relation concerns the enclosing scan and its cache writes. See the [previous canonical trace](../checked-tail-scan-composition/encoder-progress.md).

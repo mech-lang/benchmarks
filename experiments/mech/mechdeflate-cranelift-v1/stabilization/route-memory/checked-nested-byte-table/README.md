@@ -1,0 +1,7 @@
+# Checked nested byte-table planning on Apple M1
+
+The compiler candidate is b4078524feb8f052a2fef9ba7b0e2ba567d90616 (tree d61c1b87b610b1281dce62bc94a2b82a894031b6). The limits regression is the separate first commit, 5bc6f7be1cfc8cb25940e246929f02b0297b7603. [Compiler comparison](https://github.com/mech-lang/mech/compare/0be1b1121063bf40b82f0e67485a7d450fe9899b...b4078524feb8f052a2fef9ba7b0e2ba567d90616).
+
+The focused standard Cargo selection passed all three integration tests. It exercised the production checked planner and the separate canonical JIT in source and independently decoded form. Both forms certified the isolated sampler, refused both invalid variants, matched every byte in the mark table, recovered from the checked offset overflow, and retained the earlier table through a live alias. The tests also verified the downstream count, the 511/512 dispatch, and the renamed cap-eight variant. [Commands, planner decisions, and JIT results](checks/checked-nested-byte-table.log).
+
+The frozen encoder's canonical mapping and the outstanding enclosing skip dependency are in [the sampler proof notes](sampler-proof.md). The candidate's standard release CLI, exact encoder invocation, snapshot regression, and previous standard test selections are still in progress. The completed prior receipt and its original objects remain in [the sealed previous round](https://github.com/mech-lang/benchmarks/tree/9ca2056f7d0dafa5c5906758a29a148149b99dab/experiments/mech/mechdeflate-cranelift-v1/stabilization/route-memory/checked-tail-scan-composition).
