@@ -1,0 +1,11 @@
+# M1 checked byte-table reduction
+
+The sampler and reduction are local checked planning obligations. The sampler proof permits indexed replacement only at its derived write site on active paths, across all element types, and permits zero replacements on the terminal path. The sampler row is attributed to a reader only when the initial carrier is the sampler result, every continuation forwards the same row, and the reader consumes that carrier lane. The independent JIT cases exercise live aliases and a reader which first reads after replacing its row. [Focused planner and execution results](checks/checked-nested-byte-table.log)
+
+The reduction proves a checked unit increment and an accumulator update by the guarded U8 value or the zero fallback. The frozen sampler supplies a row of length 256, giving 256 reads, 256 increments, and one terminal visit without a read. The proof uses the general U8 sum ceiling of 65,280 from a zero seed. The JIT witnesses include a row with one value of two, the maximum U8 sum, and a short row with zero fallback. Whole-entry ownership and branch composition, enclosing activation counts, and selected-machine work still require proofs.
+
+## Frozen level-12 build
+
+The [before record](checks/encoder-before.stderr) is an exact copy of the previous published refusal at `414 → 413`. The [after record](checks/encoder-after.stderr) keeps the new command's entire admission inventory. The next open loop is the per-block scan, Tail 14 at `476 → 475` (node 0, source block 33, local 7). It is called by `optimal-collect-block` at encoder line 643. Its nonzero-skip edge `2158 → 2481` still needs the relation `decoded_skip ≤ input_length − next_position`. The cache-to-skip invariant, repeated parent activations and whole-entry work were outside this round. The CLI refused before machine-code selection. The [fresh output directory had no artifacts](checks/encoder-output-paths.json), so independent archive consumption and the three M1 timing sessions were held at the archive gate. [Pinned source and cache-to-skip trace](../checked-tail-scan-composition/encoder-progress.md)
+
+The compiler is `c36a3306f2ffbc26e36a9c8c2bdfa3412d3a9c32`. The 6 focused tests and limits-snapshot regression passed. The standard linked and unit regressions and the final offline verifier receipt are pending. [Commands and logs](checks/)
