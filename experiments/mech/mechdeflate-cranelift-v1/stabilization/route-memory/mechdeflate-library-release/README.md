@@ -6,4 +6,6 @@ The first run used the corrected compiler's checked emitter directly with the re
 
 The three new regression programs ran through the existing linked public runtime from source and independently decoded bytecode. The compiler correction is `8fd7ad10821c53fbeeff4a95fa2f641edbd94b5f`. [Correction review](https://github.com/mech-lang/mech/pull/1019#issuecomment-7432948832)
 
+The published historical CLI rebuilt the promoted source with all five profiles selected. The diagnostic object and metadata matched the frozen SHA-256 pins. Source bytecode differed at serialization. The canonical source root changed the four nominal-enum identities, the numbering of two enum schemas and the qualified root output name. The object and native metadata were byte-identical despite these changes. The historical comparison and field-level differences are under `diagnostic-historical-cli/`. [Historical compiler receipt](https://github.com/mech-lang/benchmarks/tree/73e8e4ebfa841cd0c2ad288c06c3cf1e8e339a77/experiments/mech/mechdeflate-cranelift-v1/stabilization/route-memory/7efb71ff5fcc528c9711df525d422b69bf7dbf6d/compiler-profile-package-m1)
+
 The release CLI, retained-object compatibility and independent C package qualification are in progress. The encoder has no qualified static archive and the 81 fixtures and 12 Silesia files have no new timing results.
