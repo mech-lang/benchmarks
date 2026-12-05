@@ -1,0 +1,1 @@
+cc -std=c11 -Wall -Wextra -Werror -I/private/tmp/checked-tail-scan-round.wWdsLv/moved-two-scans/include consumer.c /private/tmp/checked-tail-scan-round.wWdsLv/moved-two-scans/lib/libmultiple_tails.a -liconv -lresolv -Wl\,-map\,consumer.map -o consumer

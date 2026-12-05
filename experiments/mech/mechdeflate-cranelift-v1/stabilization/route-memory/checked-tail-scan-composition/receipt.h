@@ -1,0 +1,2 @@
+#define WORK UINT64_C(278592)
+#define RANGE_ORIGIN UINT64_C(82)

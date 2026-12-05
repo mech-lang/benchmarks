@@ -1,0 +1,1 @@
+shasum -a 256 /private/tmp/checked-tail-scan-round.wWdsLv/moved-two-scans/lib/libmultiple_tails.a /private/tmp/checked-tail-scan-round.wWdsLv/moved-two-scans/include/multiple_tails.h /private/tmp/checked-tail-scan-round.wWdsLv/moved-two-scans/manifest.json consumer.map consumer
