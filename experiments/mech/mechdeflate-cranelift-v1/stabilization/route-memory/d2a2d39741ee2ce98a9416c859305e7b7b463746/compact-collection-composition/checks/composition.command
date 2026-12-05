@@ -1,0 +1,1 @@
+env -u MECH_INLINE_OWNER_RECORDS CARGO_BUILD_JOBS=1 CARGO_TARGET_DIR=<release-target> cargo +nightly-2026-03-03 test --release --locked --offline -p mech-gpu --no-default-features --features canonical-native-program --test canonical_artifact_program compact_checked_composition -- --test-threads=1 --nocapture
