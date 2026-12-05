@@ -1,0 +1,28 @@
+# Level-12 encoder control flow and cursor obligation
+
+The saved entry selects the stored path for input length at most seven and the optimal path for longer input (`libraries/mechdeflate/mechdeflate.mec:2716–2719`). These alternatives do not form a straight-line sequence. In the frozen inventory, the stored Tail (root 0) has a bounded payload span of 65,535. All 16 Tail-enclosed collections belong to the region rooted at optimal Tail 10, whose backedge is 278 → 277.
+
+The checkpoint's actual product command refused with “checked countdown composition admits only one outermost Tail” before profile selection. Its separate numeric-phase inventory reports “numeric phase contains a non-Tail child” for root 10. These describe two distinct gates. The candidate static-library command's exit, output, and first reported gate are recorded separately under `checks/encoder.*`.
+
+The IDs below refer to the pinned encoder's canonical lowering, before profile selection. See `encoder-plan-excerpt.txt` for the matching actions and origins.
+
+| Source | Lowered path |
+| --- | --- |
+| Optimal entry and initial position, lines 2688–2706 | The initial outer carrier pack is at 275, with constant zero `v1008` in the position lane. Tail 10 enters via 276 into header 277 and projects position `v1543` from carrier `v1531` at 291. |
+| Sampling within `optimal-minimum-match`, lines 456–471 and 642 | `optimal-sample-used` is Tail 12, nested under Tail 10. The seed pack is at 360 and the canonical origin is node 0, source block 39, local 4. Its entry is 361, header 362 and latch 363. It carries the sampled row, input, start, count, and index. |
+| Begin the per-block scan, lines 640–643 | The block loop receives current outer position `v1543` in pack 473, with zero skip. Tail 14 initializes at 474, enters header 475 and projects inner position `v1638` at 485. |
+| Advance by one, lines 539–577 | At 2139, a wrapping add takes `v1638` and one to `v2622`. The record packed at 2141 retains it and the projection at 2150 exposes it as `v2633`. |
+| Outstanding skip, lines 623–637 | The packed skip state is `v2637`, tested against zero at 2155. Edge 2158 → 2481 (nonzero) supplies true for `keep-going` without the ordinary limit check. Blocks 2498–2499 forward `v2633` and skip in `v2816` / `v1631` to latch 476 → 475. |
+| Ordinary completion, lines 584–590 and 624–638 | The zero-skip arm computes `keep-going` with the maximum block end and cache limit. The completion edge 2496 → 2501 flows to `optimal-finish-block`. The ordinary endpoint is copied from `v2633` into `v2821` at 2513. |
+| Rewind, lines 592–607 and 677–680 | Blocks 2503–2505 combine the changed and prior-check flags. On rewind, 2510 copies the prior checkpoint into endpoint `v2821` and Tail 25 walks the cache (2520 → 2521, backedge 2522 → 2521). The final record at 2776 retains scanned `v2633` as `next-position` on both branches. It returns through 2777–2779 into `v1629`, independently of the adjusted block endpoint and cache. |
+| Outer continuation, lines 2651–2669 | Block 8171 projects `v5657`, the scanned `next-position`, and 8188 obtains input length `v5674`. Blocks 8189 and 8192 test equality. Non-equality takes 8197 to carrier pack 8200, copied to `v1532` at 8201 and through latch 278 → 277. |
+
+## Progress argument and missing fact
+
+Let `N` be the initialized length of the unchanged input and `p` the position at the start of an inner activation. The entry positions the outer cursor at zero on the `N > 7` branch. A block starts the inner scan at that cursor with skip zero. To justify each successful scan step, maintain `p < N` and `0 ≤ skip_count ≤ N − p`. Then the wrapping increment is exactly `p + 1` and stays at or below `N`.
+
+On the searching path, `best` is zero when the returned pointer did not advance. Otherwise it is the match length in the newly appended cache entry. The source bound comes from the matchfinder limit `min(N − p, 258)`: `bt-advance` calls the short recorder and bounded search only for a limit of at least five. The short recorder writes length three. The search visits a step only with length below the limit and passes that limit into `extend-length` before writing the entry. The first new nonzero skip is `best − 1` and therefore fits `N − (p + 1)`. When already skipping, the step decrements the prior positive skip, preserving the same bound. Packing that limited skip above the low 32-bit match record preserves the decoded count.
+
+The first missing cursor fact is on edge **2158 → 2481**. The nonzero state `v2637` must imply `0 < decoded_skip(v2637) ≤ N − v2633` there. Proving it requires a relation across the matchfinder's returned cache pointer and the low bits of the entry last written, alongside the inductive bound for the already-skipping path. The nonzero branch alone supplies no input upper bound. With that relation, the skip continuation starts the next activation strictly below `N`. The zero-skip continuation also starts below `N` because it requires `next-position < maximum-end ≤ N`.
+
+Each successful block scan takes at least one forward step. Rewind changes the block endpoint and cache and preserves the scanned cursor sent back to the outer controller. The carried block begin remains at or before the scanned cursor, which also establishes the premise of the next maximum-end calculation. Consequently the proof needs `old_position < v5657 ≤ v5674` on success, and the equality test then implies `v5657 < v5674` on the outer latch. The current compiler does not certify the cache-to-skip relation. This analysis identifies a missing proof obligation. It found no reachable violation.
