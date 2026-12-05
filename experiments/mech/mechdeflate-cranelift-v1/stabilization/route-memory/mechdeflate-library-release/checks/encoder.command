@@ -1,0 +1,1 @@
+/private/tmp/mech-marker-fix.BvVx2R/target/release/mech --no-config build libraries/mechdeflate/mechdeflate.mec --backend cranelift --emit compact-library --compiler-config libraries/mechdeflate/compiler.mcfg --native-compile-limits libraries/mechdeflate/native-compile-limits.json --out /private/tmp/mech-marker-fix.BvVx2R/release-dist/mechdeflate 

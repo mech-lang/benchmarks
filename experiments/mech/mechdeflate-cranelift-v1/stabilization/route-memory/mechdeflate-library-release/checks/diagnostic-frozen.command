@@ -1,0 +1,1 @@
+/private/tmp/mech-marker-fix.BvVx2R/target/release/mech --no-config build /private/tmp/mech-marker-fix.BvVx2R/release-dist/frozen-encoder.mecb --backend cranelift --emit compact-artifact --compiler-config libraries/mechdeflate/compiler.mcfg --out /private/tmp/mech-marker-fix.BvVx2R/release-dist/encoder-frozen 
