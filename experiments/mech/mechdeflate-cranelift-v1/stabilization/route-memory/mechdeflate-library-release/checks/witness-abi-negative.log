@@ -1,0 +1,8 @@
+ar -p /private/tmp/mech-marker-fix.BvVx2R/release-dist/independent-c11/package/lib/libmechdeflate.a program.o
+runtime_abi_offset=4824 wrong_module_sha256=8e68e48e635980690c3f71d36e9733561adf58dc406fe23577f77a25c1459f0b
+ar -d runtime.a program.o
+libtool -static -o negative.a runtime.a program.o
+cc -std=c11 -Wall -Wextra -Werror -I /private/tmp/mech-marker-fix.BvVx2R/release-dist/independent-c11/package/include /private/tmp/mech-marker-fix.BvVx2R/release-evidence/abi-negative.c negative.a -liconv -lresolv -Wl,-map,negative.map -o negative
+ld: warning: no platform load command found in '/private/tmp/mech-marker-fix.BvVx2R/release-dist/negative-binding/negative.a[613](program.o)', assuming: macOS
+./negative
+Versioned module with a different runtime fingerprint rejected before binding

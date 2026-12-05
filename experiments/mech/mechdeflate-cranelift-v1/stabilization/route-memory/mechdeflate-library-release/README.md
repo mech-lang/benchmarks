@@ -13,4 +13,40 @@ The candidate is available at `978043b621d45523ae5434a80e73373b987bae32`, tree `
 
 The optimized CLI built on Apple M1 in 66m 29s using the locked full-catalog release command. Its SHA-256 is `c4170d5bdda30c9fc9a812eb71172d5d46903142a6c256be9af5c3ce58ecaaeb`. The source route passed its retained canonical source catalog from `mech_stdlib::source_catalog` to the compiler. Both diagnostic modes selected all five saved profiles. The source route matched the native object and metadata pins and reproduced the same source bytecode as the historical CLI. The separate frozen-bytecode replay matched all three historical pins. The detailed comparison and provenance are under `diagnostic-candidate/`.
 
-The candidate's checked library command reproduced the exact refusal for the 56-Tail encoder and for the 325-byte two-Tail reproducer. Both refused before profile selection and published no package. Retained v3 and v4 also passed. The remaining work covers retained v5–v6 replay and the independent C witness package. The encoder has no qualified static archive and the 81 fixtures and 12 Silesia files have no new timing results.
+The candidate's checked library command reproduced the exact refusal for the 56-Tail encoder and for the 325-byte two-Tail reproducer. Both refused before profile selection and published no package. At the default limits the candidate CLI reported 8,223 iteration blocks required and 4,096 allowed. Raising only that dimension to 16,384 exposed the same semantic refusal. The exact encoder has two outermost Tails, 54 nested Tails and 25 collection loops. The next design increment is a compositional progress and ownership proof for two bounded Tail activations feeding a byte-row result. The nested activations in the full encoder still need their own resource proof.
+
+## Stored-block package witness
+
+The normal candidate CLI compiled the supported two-row stored-block witness and published the verified header, archive and manifest for Apple arm64. The package uses 12 inline owner records and mimalloc 2.1.7. Its compiled module uses transport version 2 and work contract version 3. The package compiler used the witness's two existing stored-block settings. The exact level-12 encoder's five profiles were verified in the diagnostic and never reached selection in the refused checked build.
+
+From this evidence directory, extract the moved package and build the independent C11 consumer. The consumer uses system zlib to check raw DEFLATE inflation.
+
+```sh
+tar -xzf stored-witness/stored-witness.tar.gz
+cc -std=c11 -Wall -Wextra -Werror -Istored-witness/include consumer.c \
+  stored-witness/lib/libmechdeflate.a -liconv -lresolv -lz \
+  -Wl,-map,consumer.map -o consumer
+./consumer
+python3 -B verify-checkpoint.py stored-witness
+```
+
+The consumer verified empty, short and compressible input, initialized prefix bytes with spare capacity, separate live backing and prior-result prefix reuse, output preservation and same-context recovery, and result release after context destruction. It measured a 67,426-unit work requirement for the dense test and verified denial at 67,425 units. The native backing denial was status 103,426 at site 59 with the prior 64-byte capacity still retained. A one-byte change to a copy of the genuine module's runtime fingerprint was rejected at context creation. The unmodified linked archive and public entry points are identified in the receipts and link map. Apple ld warned that the Cranelift object has no platform load command and inferred macOS.
+
+## Rebuild on Apple arm64
+
+Build the CLI at the product commit with the locked toolchain:
+
+```sh
+cargo +nightly-2026-03-03 build --release --locked --offline -p mech \
+  --no-default-features --features full_compiler,cranelift_build --bin mech
+mkdir -p dist
+target/release/mech --no-config build libraries/mechdeflate/mechdeflate.mec \
+  --backend cranelift --emit compact-library \
+  --compiler-config libraries/mechdeflate/compiler.mcfg \
+  --native-compile-limits libraries/mechdeflate/native-compile-limits.json \
+  --out dist/mechdeflate
+```
+
+Use the same command with the extracted witness's `source/mechdeflate.mec`, `compiler.mcfg`, and `native-compile-limits.json` for the supported package. Choose a fresh output directory. The standard encoder command above reproduces the admission refusal.
+
+All 106 retained v1–v6 objects and the original four v7 programs executed in both forms against the candidate runtime. Both countdown admission selections, 22 checked-entry tests, and 22 invocation tests passed. The scripts and logs record the actual optimized dependency fingerprints used for the focused Rust selections. The encoder has no qualified static archive and the 81 fixtures and 12 Silesia files have no new timing results.
