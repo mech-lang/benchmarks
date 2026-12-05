@@ -1,0 +1,8 @@
++> sequence
+scan(xs<[u8]>, remaining<u64>, total<u64>) => (out<u64>) :=
+  row := [x | x <- xs, x != 0u8]
+  n := total + sequence/length(row)
+  out := ((remaining == 0u64)? | true => n | false => scan(xs, remaining - 1u64, n)).
+a := scan(input<[u8]>, 2u64, 0u64)
+b := scan(output<[u8]>, 1u64, 0u64)
+[7u8 | x <- 0u64..(a + b)]
