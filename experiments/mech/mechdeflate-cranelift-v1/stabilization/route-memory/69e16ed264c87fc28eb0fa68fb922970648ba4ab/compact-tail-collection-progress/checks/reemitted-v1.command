@@ -1,0 +1,1 @@
+env MECH_TEST_COMPACT_EXPORT=/private/tmp/mech-marker-fix.BvVx2R/v7-reemitted/candidate-v1 /private/tmp/mech-marker-fix.BvVx2R/target/release/deps/canonical_artifact_program-dab1482905f83d94 compact_checked_invocation::linked_source_and_decoded_checked_calls --exact --test-threads=1 --nocapture

@@ -1,0 +1,1 @@
+python3 /private/tmp/mech-marker-fix.BvVx2R/v7-compatibility.py /private/tmp/mech-marker-fix.BvVx2R/benchmarks/experiments/mech/mechdeflate-cranelift-v1/stabilization/route-memory/f3ab0ccbb402597633208416d750ac2639397c92/compact-collection-composition /private/tmp/mech-marker-fix.BvVx2R/v7-reemitted /private/tmp/mech-marker-fix.BvVx2R/v7-receipts compare

@@ -1,0 +1,1 @@
+/private/tmp/mech-marker-fix.BvVx2R/target/release/deps/canonical_artifact_program-dab1482905f83d94 compact_checked_composition::rejects_dependent_sources_and_returned_child_rows --exact --test-threads=1 --nocapture

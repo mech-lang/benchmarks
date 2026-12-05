@@ -1,0 +1,1 @@
+env CARGO_TARGET_DIR=/private/tmp/mech-marker-fix.BvVx2R/v7-link-target RUSTFLAGS=-D\ warnings cargo +nightly-2026-03-03 check --locked --offline -p mech-gpu --no-default-features --features canonical-native-program-runtime --lib

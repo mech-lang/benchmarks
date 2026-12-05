@@ -1,0 +1,1 @@
+env MECH_TEST_COMPACT_TYPED_COLLECTIONS_EXPORT=/private/tmp/mech-marker-fix.BvVx2R/v7-reemitted/candidate-v5 /private/tmp/mech-marker-fix.BvVx2R/target/release/deps/canonical_artifact_program-dab1482905f83d94 compact_checked_typed_collections::linked_unsigned_rows_from_source_and_decoded_bytecode --exact --test-threads=1 --nocapture

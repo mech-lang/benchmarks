@@ -1,0 +1,1 @@
+env MECH_TEST_COMPACT_INVENTORY=/private/tmp/mech-marker-fix.BvVx2R/v7-receipts/encoder-admission-inventory.json /private/tmp/mech-marker-fix.BvVx2R/target/release/deps/canonical_artifact_program-dab1482905f83d94 compact_checked_destinations::inventory::full_encoder_canonical_admission_inventory --exact --test-threads=1 --nocapture
