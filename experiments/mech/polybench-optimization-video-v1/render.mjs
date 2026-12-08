@@ -157,6 +157,8 @@ try {
   const captionLeadFrames = atPlaybackRate(3);
   const captionDrawFrames = atPlaybackRate(12);
   const captionAnimationFrames = captionLeadFrames + captionDrawFrames;
+  const underlineFadeFrames = atPlaybackRate(8);
+  const fadeUnderline = frame => 1 - Math.max(0, Math.min(frame / underlineFadeFrames, 1));
   const boundaryLead = captionAnimationFrames + atPlaybackRate(4);
   const zoomFrames = atPlaybackRate(24);
   const finalZoomHold = atPlaybackRate(8);
@@ -196,9 +198,11 @@ try {
   const highlightStart = beforeFrame[last] + successCaptionFrames;
   const zoomOutStart = highlightStart + highlightFrames;
   const captionStartFrames = [0, ...markerFrames.map(i => beforeFrame[i]), beforeFrame[last]];
+  const openingFadeStart = beforeFrame[1];
+  const underlineFadeStartFrames = [openingFadeStart, ...markerFrames.map(i => beforeFrame[i] + boundaryLead), highlightStart];
   fs.writeFileSync(directory + 'timing.json', JSON.stringify({
     width, height, fps, frameCount, checkpoints: events.length, markerFrames,
-    captionStartFrames, captionLeadFrames, captionDrawFrames,
+    captionStartFrames, captionLeadFrames, captionDrawFrames, underlineFadeStartFrames, underlineFadeFrames,
     highlightStartSecond: highlightStart / fps,
     highlightReviewSecond: (zoomOutStart - 1) / fps,
     zoomOutStartSecond: zoomOutStart / fps,
@@ -250,14 +254,17 @@ try {
     'Optimization proceeds across both partitions.',
   ];
   const successCaption = 'All 30 benchmarks achieve C parity, with 95% confidence intervals entirely below 1×.';
-  async function capture(i, blend = 1, overview = false, captionProgress = null, confidence = 0, highlight = null) {
-    const args = JSON.stringify([i, blend, overview, captionProgress, confidence]);
+  async function capture(i, {highlight = null, ...options} = {}) {
+    const {blend = 1, overview = false, captionProgress = null, underlineOpacity = 1, confidence = 0} = options;
+    const args = JSON.stringify([i, options]);
     const state = await evaluate('window.renderVideoFrame(...' + args + ')');
     const paused = captionProgress !== null;
     if (paused) {
       assert(Math.abs(state.underlineProgress - captionProgress) < 1e-6, 'Incorrect caption underline length');
+      assert(Math.abs(state.underlineOpacity - underlineOpacity) < 1e-6, 'Incorrect caption underline opacity');
     } else {
       assert.equal(state.underlineProgress, null);
+      assert.equal(state.underlineOpacity, null);
     }
     if (confidence) {
       assert.equal(i, last);
@@ -352,13 +359,16 @@ try {
     }
     if (!bottomAnchors) bottomAnchors = state.bottom;
     assert.deepEqual(state.bottom, bottomAnchors, 'Bottom text shifted at checkpoint ' + i);
-    assert(!state.work.includes('/30'));
     const seconds = decision ? data.milestoneWorkSeconds[marker] : data.workSeconds[snapshot];
     const elapsed = new Intl.NumberFormat('en-US',{minimumFractionDigits:1,maximumFractionDigits:1}).format(seconds/3600);
-    assert.equal(state.work, 'Elapsed Time: ' + elapsed + 'h');
+    assert.equal(state.work, elapsed + 'h');
+    assert.equal(state.workX, state.x, 'Elapsed time must follow the sweep line');
+    assert.equal(state.workFontSize, 16);
+    assert.equal(state.captionFontSize, 23);
+    assert(state.captionAboveCheckpoint, 'Caption overlaps the checkpoint line');
     const caption = i === last ? successCaption : phaseCaptions[phase];
     assert.equal(state.caption, paused ? caption : null);
-    assert.deepEqual(state.checkpoint, paused ? null : {
+    assert.deepEqual(state.checkpoint, {
       ordinal: '#' + String(snapshot + 1).padStart(3, '0'),
       sha: data.receipts[snapshot][4].slice(0, 10),
       message: data.messages[snapshot]
@@ -405,7 +415,7 @@ try {
     if (highlight !== null) {
       assert.equal(i, last);
       assert(!overview && !confidence && blend === 1);
-      assert.equal(captionProgress, 1, 'Keep the success caption underlined during the dot cascade');
+      assert.equal(captionProgress, 1, 'Keep the success caption visible during the dot cascade');
       if (highlight === 0) assert.equal(previous?.captionProgress, 1, 'Finish the underline before the first dot');
       const points = await evaluate('window.drawFinalBenchmarkDots(' +
         [highlight, dotStaggerFrames, dotPulseFrames].join(',') + ')');
@@ -423,7 +433,9 @@ try {
     const {data: png} = await step('Page.captureScreenshot', {format:'png', captureBeyondViewport:false});
     return Buffer.from(png,'base64');
   }
-  const captureHighlight = frame => capture(last, 1, false, 1, 0, frame);
+  const captureHighlight = frame => capture(last, {
+    captionProgress: 1, underlineOpacity: fadeUnderline(frame), highlight: frame
+  });
   const size = await evaluate(`(() => {
     const root = document.getElementById('polybench-video');
     const heading = root.querySelector('.pb-heading');
@@ -448,29 +460,36 @@ try {
     'The title and subtitle must each fit on one line: ' + JSON.stringify(size));
   assert(size.figure >= 600 && size.panels.every(bottom=>bottom < height-45), JSON.stringify(size));
   if (preview) {
-    fs.writeFileSync(directory + 'check-intro.png', await capture(0, 1, false, 0));
-    fs.writeFileSync(directory + 'check-intro-underline.png', await capture(0, 1, false, .5));
-    fs.writeFileSync(directory + 'check-intro-complete.png', await capture(0, 1, false, 1));
+    fs.writeFileSync(directory + 'check-intro.png', await capture(0, {captionProgress: 0}));
+    fs.writeFileSync(directory + 'check-intro-underline.png', await capture(0, {captionProgress: .5}));
+    fs.writeFileSync(directory + 'check-intro-complete.png', await capture(0, {captionProgress: 1}));
+    fs.writeFileSync(directory + 'check-intro-fade.png', await capture(2, {captionProgress: 1, underlineOpacity: .5}));
     for (const i of reviewFrames) {
       const marker = markerFrames.indexOf(i);
       if (marker >= 0) {
-        fs.writeFileSync(directory + 'check-' + i + '-before.png', await capture(i, 0, false, 0));
-        fs.writeFileSync(directory + 'check-' + i + '-underlined.png', await capture(i, 0, false, 1));
-        fs.writeFileSync(directory + 'check-' + i + '-zoom.png', await capture(i, .5, false, 1));
+        fs.writeFileSync(directory + 'check-' + i + '-before.png', await capture(i, {blend: 0, captionProgress: 0}));
+        fs.writeFileSync(directory + 'check-' + i + '-underlined.png', await capture(i, {blend: 0, captionProgress: 1}));
+        fs.writeFileSync(directory + 'check-' + i + '-zoom.png', await capture(i, {
+          blend: .5, captionProgress: 1, underlineOpacity: fadeUnderline(Math.floor(zoomFrames / 2) - 1)
+        }));
         const reviewName = decisions.has(marker) ? 'check-decision-' : 'check-pause-';
-        fs.writeFileSync(directory + reviewName + i + '.png', await capture(i, 1, false, 1));
+        fs.writeFileSync(directory + reviewName + i + '.png', await capture(i, {captionProgress: 1, underlineOpacity: 0}));
       }
       fs.writeFileSync(directory + 'check-' + i + '.png', await capture(i));
     }
-    fs.writeFileSync(directory + 'check-confidence.png', await capture(last, 1, false, null, data.names.length));
-    fs.writeFileSync(directory + 'check-final-caption-start.png', await capture(last, 1, false, 0));
-    fs.writeFileSync(directory + 'check-final-caption-underline.png', await capture(last, 1, false, .5));
-    fs.writeFileSync(directory + 'check-final-caption.png', await capture(last, 1, false, 1));
+    fs.writeFileSync(directory + 'check-confidence.png', await capture(last, {confidence: data.names.length}));
+    fs.writeFileSync(directory + 'check-final-caption-start.png', await capture(last, {captionProgress: 0}));
+    fs.writeFileSync(directory + 'check-final-caption-underline.png', await capture(last, {captionProgress: .5}));
+    fs.writeFileSync(directory + 'check-final-caption.png', await capture(last, {captionProgress: 1}));
     fs.writeFileSync(directory + 'check-dot-cascade-start.png', await captureHighlight(0));
     fs.writeFileSync(directory + 'check-dot-cascade.png', await captureHighlight(Math.floor(dotSequenceFrames / 2)));
     fs.writeFileSync(directory + 'check-final-dots.png', await captureHighlight(dotSequenceFrames));
-    fs.writeFileSync(directory + 'check-overview-mid.png', await capture(last, .5, true, 1));
-    fs.writeFileSync(directory + 'check-overview-end.png', await capture(last, 1, true, 1));
+    fs.writeFileSync(directory + 'check-overview-mid.png', await capture(last, {
+      blend: .5, overview: true, captionProgress: 1, underlineOpacity: 0
+    }));
+    fs.writeFileSync(directory + 'check-overview-end.png', await capture(last, {
+      overview: true, captionProgress: 1, underlineOpacity: 0
+    }));
     console.log('Checked 30 ratios, tick placement, and the final overview.', reviewFrames, size);
   } else {
     const output = directory + 'polybench-optimization.mp4';
@@ -494,24 +513,34 @@ try {
       }
       await submit(await captureCaption(1), hold + 1);
     }
-    await submitCaption(progress => capture(0, 1, false, progress), introFrames);
+    await submitCaption(captionProgress => capture(0, {captionProgress}), introFrames);
     for (let i = 0; i < events.length; i++) {
       if (markerFrames.includes(i)) {
-        await submitCaption(progress => capture(i, 0, false, progress), boundaryLead);
+        await submitCaption(captionProgress => capture(i, {blend: 0, captionProgress}), boundaryLead);
         for (let n = 1; n <= zoomFrames; n++) {
           const hold = n === zoomFrames ? finalZoomHold : 0;
-          await submit(await capture(i, n / zoomFrames, false, 1), 1 + hold);
+          await submit(await capture(i, {
+            blend: n / zoomFrames, captionProgress: 1, underlineOpacity: fadeUnderline(n - 1)
+          }), 1 + hold);
         }
         await submit(await capture(i), ordinaryFrames[i]);
       } else if (i === last) {
-        await submitCaption(progress => capture(i, 1, false, progress), successCaptionFrames);
+        await submitCaption(captionProgress => capture(i, {captionProgress}), successCaptionFrames);
         for (let frame = 0; frame < dotSequenceFrames; frame++) {
           await submit(await captureHighlight(frame), 1);
         }
         await submit(await captureHighlight(dotSequenceFrames), finalDotHold);
         for (let n = 1; n <= zoomOutFrames; n++) {
           const hold = n === zoomOutFrames ? overviewHold : 0;
-          await submit(await capture(i, n / zoomOutFrames, true, 1), 1 + hold);
+          await submit(await capture(i, {
+            blend: n / zoomOutFrames, overview: true, captionProgress: 1, underlineOpacity: 0
+          }), 1 + hold);
+        }
+      } else if (beforeFrame[i] < openingFadeStart + underlineFadeFrames) {
+        for (let frame = 0; frame < frames[i]; frame++) {
+          const underlineOpacity = fadeUnderline(beforeFrame[i] + frame - openingFadeStart);
+          const captionProgress = underlineOpacity > 0 ? 1 : null;
+          await submit(await capture(i, {captionProgress, underlineOpacity}), 1);
         }
       } else {
         await submit(await capture(i), frames[i]);
