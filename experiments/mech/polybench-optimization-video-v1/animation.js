@@ -329,7 +329,7 @@
       const average = e[5] ? [e[8], e[7]] : [e[7], e[8]];
       return {
         x: x(plotted[i]), marks, average: average.map((v) => v == null ? null : y(v)),
-        fullSet: y(fullSetRatios[i]), era: e[4], major: stableKinds.has(data.kinds[e[6]])
+        era: e[4], major: stableKinds.has(data.kinds[e[6]])
       };
     });
     if (paint) draw(frame, currentPeek < 0 ? frame : currentPeek, decisionFrame);
@@ -371,13 +371,11 @@
           connect(individualPaths[cohort], lastMark[key], row, y);
           lastMark[key] = { row, y };
         }
-        if (!isFullSet(i)) {
-          for (let cohort = 0; cohort < 2; cohort++) {
-            const y = row.average[cohort];
-            if (y === null) continue;
-            connect(averagePaths[cohort], lastAverage[cohort], row, y);
-            lastAverage[cohort] = { row, y };
-          }
+        for (let partition = 0; partition < 2; partition++) {
+          const y = row.average[partition];
+          if (y === null) continue;
+          connect(averagePaths[partition], lastAverage[partition], row, y);
+          lastAverage[partition] = { row, y };
         }
       }
       for (let partition = 0; partition < 2; partition++) {
@@ -409,26 +407,12 @@
         for (let i = 0; i <= index; i++) {
           const row = coordinates[i];
           const y = row.average[partition];
-          if (!isFullSet(i) && row.era === era && y !== null) {
+          if (row.era === era && y !== null) {
             dot(row.x, y, row.major ? 2.3 : 1.7);
           }
         }
         context.fill();
       }
-    }
-    if (isFullSet(index, decision)) {
-      const seed = coordinates[fullSetBoundary.snapshot];
-      context.setLineDash([]);
-      context.strokeStyle = foreground;
-      context.globalAlpha = .96;
-      context.lineWidth = 3.2;
-      context.beginPath();
-      context.moveTo(geometry.x(fullSetBoundary.position), seed.fullSet);
-      for (let i = fullSetBoundary.checkpoint; i <= index; i++) {
-        const row = coordinates[i];
-        context.lineTo(row.x, row.fullSet);
-      }
-      context.stroke();
     }
     context.globalAlpha = .42;
     context.strokeStyle = foreground;
@@ -444,15 +428,15 @@
     context.stroke();
     context.setLineDash([]);
     context.globalAlpha = 1;
-    const fullSet = isFullSet(inspected, decision);
-    const activeMeans = fullSet
-      ? [[foreground, current.fullSet]]
-      : current.average.map((y, partition) => [colors[partition], y]);
-    for (const [color, y] of activeMeans) {
+    const [meanA, meanB] = current.average;
+    // Keep both colors visible when the measured endpoints nearly coincide.
+    const meanRadii = meanA !== null && meanB !== null && Math.abs(meanA - meanB) < 4
+      ? [5, 2.6] : [4, 4];
+    for (const [partition, y] of current.average.entries()) {
       if (y === null) continue;
-      context.fillStyle = color;
+      context.fillStyle = colors[partition];
       context.beginPath();
-      dot(fullSet ? scanX : current.x, y, 4);
+      dot(scanX, y, meanRadii[partition]);
       context.fill();
     }
     // A triangle marks a sampled benchmark that is above the current zoom window.
@@ -524,7 +508,7 @@
     return spark;
   }
 
-  function updateTable(e, index, labels, fullSet) {
+  function updateTable(e, index, labels) {
     const sets = [[], []];
     let wins = 0;
     // Preserve the displayed criteria for the measured checkpoint while
@@ -546,8 +530,7 @@
     for (const [partition, set] of sets.entries()) {
       set.sort((a, b) => alphabetic.compare(a.name, b.name));
       tableHeadings[partition].querySelector('h3').textContent = labels[partition];
-      setMeans[partition].hidden = fullSet;
-      setMeans[partition].textContent = fullSet ? '' : display(e[7 + (partition ^ e[5])]);
+      setMeans[partition].textContent = display(e[7 + (partition ^ e[5])]);
       const rows = set.map(({ key, name, ratio, passing }) => {
         const row = document.createElement('div');
         row.className = 'pv-benchmark pv-columns';
@@ -582,7 +565,7 @@
     label.textContent = data.messages[index];
     const receipt = data.receipts[index];
     const detail = receipt[2] + ' · 30/30 timed';
-    updateTable(e, index, labels, fullSet);
+    updateTable(e, index, labels);
     shaReadout.textContent = receipt[4].slice(0, 10);
     evidence.href = sourceBase(receipt[0]) + encodeURI(receipt[1]);
     evidence.dataset.tooltip = (e[1] ? 'Published ' : 'Recorded ') + dateTime.format(absolute(e[0]));
@@ -600,9 +583,8 @@
         + ' · ' + (sample === null ? 'No timing in this result' : display(sample) + ' C');
     }
     if (announce) {
-      const meanSummary = fullSet
-        ? 'Full Set ' + display(fullSetRatios[index])
-        : labels.map((name, partition) => name + ' ' + display(e[7 + (partition ^ e[5])])).join(', ');
+      const meanSummary = labels.map((name, partition) =>
+        name + ' ' + display(e[7 + (partition ^ e[5])])).join(', ');
       announcement.textContent = when.textContent + ', ' + label.textContent + '. ' + detail + '. ' + meanSummary;
     }
   }

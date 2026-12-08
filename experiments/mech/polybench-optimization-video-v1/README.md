@@ -27,7 +27,7 @@ frames over 49.57 seconds.
 The reference Mech-palette video was rendered on macOS 26.2 (arm64) with
 Node.js 26.13.0, Chrome 158.0.8127.108, and Apple Swift 5.10.
 Its SHA-256 is
-`6f9c5239cd04cb920fa3675428acb481d9b2622288ffd241dd92e8e015945dd0`.
+`09a48e1ed50c5a88fb220b41a2729a75ba6fb0d48158d2c26d10e84dbb55b8c7`.
 
 Preview the milestone and final frames without encoding a video:
 
@@ -52,8 +52,9 @@ node experiments/mech/polybench-optimization-video-v1/render.mjs --palette origi
   maps the published Mech colors to the video. The default uses the blog's
   dark canvas and cream text, blue for Partition A, coral for Partition B,
   gold for milestones, and green for parity. The role labels change at the
-  swap. The Full Set view labels both partitions as Optimization and plots
-  the combined geometric mean in cream. [Mech palette](https://mech-lang.org/benchmarks/mech-palette.css)
+  swap. The Full Set view labels both partitions as Optimization and shows
+  each partition's geometric mean in its color. The summary gives the combined
+  full-set ratio. [Mech palette](https://mech-lang.org/benchmarks/mech-palette.css)
   · [Blog stylesheet](https://mech-lang.org/css/blog.css)
 - [render.mjs](render.mjs) schedules the frames in headless Chrome.
   [encode.swift](encode.swift) writes the H.264 stream and

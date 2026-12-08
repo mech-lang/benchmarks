@@ -231,7 +231,7 @@ try {
     const fullSet = i >= fullSetStart;
     const labels = ['Partition A', 'Partition B'].map((name, partition) =>
       name + ' (' + (fullSet || (partition ^ reversed) === 0 ? 'Optimization' : 'Holdout') + ')');
-    assert.deepEqual(state.meanColumns, fullSet ? [] : [0,1].map(partition =>
+    assert.deepEqual(state.meanColumns, [0,1].map(partition =>
       format.format(events[snapshot][7 + (partition ^ events[snapshot][5])]) + '×'));
     assert.deepEqual(state.tableLabels, labels);
     assert.deepEqual(state.legendText, labels);
