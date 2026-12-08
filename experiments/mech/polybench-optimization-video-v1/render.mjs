@@ -208,6 +208,12 @@ try {
     .reduce((sum, ratio) => sum + Math.log(ratio), 0) / 30);
   const initial = new Set(data.original);
   const collator = new Intl.Collator('en-US', { numeric: true, sensitivity: 'base' });
+  const phaseCaptions = [
+    'The PolyBench MINI corpus is split into optimization and holdout sets.',
+    'A thin host replaces the managed host, reducing call overhead.',
+    'The two partitions swap optimization and holdout roles.',
+    'Optimization proceeds across both partitions.',
+  ];
   async function capture(i, blend = 1, overview = false, decision = false) {
     const state = await evaluate('window.renderVideoFrame(' + [i, blend, overview, decision].join(',') + ')');
     const marker = markerFrames.indexOf(i);
@@ -292,11 +298,8 @@ try {
     const seconds = decision ? data.milestoneWorkSeconds[marker] : data.workSeconds[i];
     const elapsed = new Intl.NumberFormat('en-US',{minimumFractionDigits:1,maximumFractionDigits:1}).format(seconds/3600);
     assert.equal(state.work, 'Elapsed Time: ' + elapsed + 'h');
-    const sha = data.receipts[snapshot][4];
-    assert.equal(state.sha, sha.slice(0,10));
-    assert.equal(state.ordinal, '#' + String(snapshot+1).padStart(3,'0'));
-    assert.equal(state.label, data.messages[snapshot]);
-    assert(state.metadataFits, 'Checkpoint text is clipped or split: ' + state.label);
+    assert.equal(state.caption, phaseCaptions[phase]);
+    assert(state.captionFits, 'Phase caption is clipped: ' + state.caption);
     if (blend === 1) {
       const labels = [Math.round(work[starts[to]]/3600), ...top[to].hours, Math.round(work.at(-1)/3600)].map(String);
       assert.equal(state.xTicks[0], labels[0]);

@@ -11,8 +11,7 @@
   const selector = query('[data-benchmark]');
   const legendLabels = [...root.querySelectorAll('[data-partition-label]')];
   const when = query('[data-time]');
-  const label = query('[data-label]');
-  const ordinal = query('[data-ordinal]');
+  const phaseCaption = query('[data-phase-caption]');
   const workValue = query('[data-work-value]');
   const selectedValue = query('[data-selected]');
   const evidence = query('[data-source]');
@@ -40,13 +39,18 @@
   });
   const winsReadout = query('[data-wins]');
   const winsLabel = query('[data-wins-label]');
-  const shaReadout = query('[data-sha]');
   const alphabetic = new Intl.Collator('en-US', { numeric: true, sensitivity: 'base' });
   const dateTime = new Intl.DateTimeFormat('en-US', {
     ...east, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short'
   });
   const roleNames = ['Optimization', 'Holdout'];
   const partitionNames = ['Partition A', 'Partition B'];
+  const phaseCaptions = [
+    'The PolyBench MINI corpus is split into optimization and holdout sets.',
+    'A thin host replaces the managed host, reducing call overhead.',
+    'The two partitions swap optimization and holdout roles.',
+    'Optimization proceeds across both partitions.',
+  ];
   const sourceBase = (revision) => 'https://github.com/mech-lang/mech/blob/' + revision + '/' + data.sourceRoot + '/';
   const named = {
     'atax': 'ATAX', 'bicg': 'BiCG', 'fdtd-2d': 'FDTD 2D', 'gemm': 'GEMM', 'gemver': 'GEMVER',
@@ -88,6 +92,7 @@
     return plotted[before] + fraction * (plotted[after] - plotted[before]);
   }
   const boundaryCheckpoints = data.milestones.map(([offset]) => lowerBound(events, offset, event => event[0]));
+  const phaseAt = index => boundaryCheckpoints.filter(boundary => index >= boundary).length;
   const boundaries = boundaryCheckpoints.map((checkpoint, index) => {
     const decision = data.decisionMilestones.includes(index);
     const seconds = decision ? data.milestoneWorkSeconds[index] : work[checkpoint];
@@ -115,7 +120,7 @@
   let view = { from: 0, to: 0, progress: 1, left: 0, logTop: cameras[0].logTop };
 
   function setCamera(index, progress, overview) {
-    const phase = boundaryCheckpoints.reduce((count, boundary) => count + Number(index >= boundary), 0);
+    const phase = phaseAt(index);
     const from = !overview && progress < 1 && boundaryCheckpoints[phase - 1] === index ? phase - 1 : phase;
     const to = overview ? 0 : phase;
     const eased = progress * progress * (3 - 2 * progress);
@@ -561,12 +566,10 @@
     const labels = partitionNames.map((name, partition) =>
       name + ' (' + roleNames[fullSet ? 0 : partition ^ split] + ')');
     workValue.textContent = workedHours.format((decision?.seconds ?? work[index]) / 3600);
-    ordinal.textContent = '#' + String(index + 1).padStart(3, '0');
-    label.textContent = data.messages[index];
+    phaseCaption.textContent = phaseCaptions[phaseAt(decision?.checkpoint ?? index)];
     const receipt = data.receipts[index];
     const detail = receipt[2] + ' · 30/30 timed';
     updateTable(e, index, labels);
-    shaReadout.textContent = receipt[4].slice(0, 10);
     evidence.href = sourceBase(receipt[0]) + encodeURI(receipt[1]);
     evidence.dataset.tooltip = (e[1] ? 'Published ' : 'Recorded ') + dateTime.format(absolute(e[0]));
     evidence.setAttribute('aria-label', 'Evidence for ' + data.labels[e[2]]);
@@ -585,7 +588,7 @@
     if (announce) {
       const meanSummary = labels.map((name, partition) =>
         name + ' ' + display(e[7 + (partition ^ e[5])])).join(', ');
-      announcement.textContent = when.textContent + ', ' + label.textContent + '. ' + detail + '. ' + meanSummary;
+      announcement.textContent = when.textContent + '. ' + phaseCaption.textContent + ' ' + detail + '. ' + meanSummary;
     }
   }
 
@@ -683,7 +686,7 @@
       tableColors: visibleHeadings.map(node => getComputedStyle(node).borderTopColor),
       legendColors: visibleLegend.map(node => getComputedStyle(node.querySelector('.pb-swatch')).backgroundColor),
       work: when.textContent,
-      label: label.textContent,
+      caption: phaseCaption.textContent,
       wins: winsReadout.textContent,
       winsLabel: winsLabel.textContent,
       progress: [Number(parityProgress.getAttribute('aria-valuenow')), parityNotches.length],
@@ -699,7 +702,7 @@
         strokes: [...spark.querySelectorAll('.pv-spark-line')].map(line => getComputedStyle(line).stroke),
         endpoint: getComputedStyle(spark.querySelector('.pv-spark-dot')).fill
       })),
-      bottom: [when, ordinal, shaReadout, label].map(node => {
+      bottom: [when, phaseCaption].map(node => {
         const { x, y } = node.getBoundingClientRect();
         return [x, y];
       }),
@@ -716,11 +719,8 @@
       fullSetLabel: query('[data-full-set-label]').textContent,
       fullSetLabelSize: parseFloat(getComputedStyle(query('[data-full-set-label]')).fontSize),
       rows: groupTables.map(table => [...table.children].map(row => Number(row.dataset.key))),
-      sha: shaReadout.textContent,
       phaseMarkers: boundaryMarkers.map(marker => marker.classList.contains('is-active')),
-      ordinal: ordinal.textContent,
-      metadataFits: label.scrollWidth <= label.clientWidth + 1 &&
-        [ordinal,shaReadout,label].every(node => node.parentNode === query('.pv-checkpoint')),
+      captionFits: phaseCaption.scrollWidth <= phaseCaption.clientWidth + 1,
       xTicks: [...root.querySelectorAll('.pv-x-tick')].map(node => node.textContent),
       tickLabelXs: [...root.querySelectorAll('.pv-x-tick')].map(node => Number(node.getAttribute('x'))),
       tickMarks: [...root.querySelectorAll('.pv-x-mark')].map(node => ({

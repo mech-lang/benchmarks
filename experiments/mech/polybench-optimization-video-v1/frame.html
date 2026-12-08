@@ -58,11 +58,7 @@ svg { display: block; max-width: 100%; height: auto; }
   </div>
   <div class="pb-readout">
     <div class="pv-elapsed tabular-nums" data-time>Elapsed Time: <span data-work-value></span>h</div>
-    <div class="pv-checkpoint">
-      <span class="pv-ordinal tabular-nums" data-ordinal></span>
-      <span class="pv-sha" data-sha></span>
-      <div class="pb-what" data-label></div>
-    </div>
+    <p class="pv-phase-caption" data-phase-caption></p>
     <a class="text-small" data-source target="_blank" rel="noopener">Evidence</a>
     <div class="text-small text-muted" data-selected hidden></div>
     <span class="sr-only" aria-live="polite" data-live></span>
@@ -138,7 +134,6 @@ svg { display: block; max-width: 100%; height: auto; }
   #polybench-video .pb-controls label { min-width: 0; }
   #polybench-video .pb-controls label > span { display: block; }
   #polybench-video .pb-readout { min-width: 0; }
-  #polybench-video .pb-what { overflow-wrap: anywhere; }
   #polybench-video .pb-notes { max-width: 74ch; }
   #polybench-video .pb-when a { color: var(--foreground); }
   @media (max-width: 420px) {
@@ -192,19 +187,12 @@ body { margin: 0; }
 }
 #polybench-video .pv-elapsed { font-size:23px; white-space:nowrap; }
 #polybench-video .pv-elapsed [data-work-value] { display:inline-block; width:5.4ch; text-align:right; }
-#polybench-video .pv-checkpoint {
-  display:grid;
-  grid-template-columns:45px 105px minmax(0,1fr);
-  align-items:baseline;
-  gap:12px;
-  height:26px;
-}
-#polybench-video .pv-ordinal { color:var(--muted-foreground); font-size:17px; }
-#polybench-video .pb-what {
-  font-size:18px;
-  overflow:hidden;
-  white-space:nowrap;
-  text-overflow:ellipsis;
+#polybench-video .pv-phase-caption {
+  min-width: 0;
+  margin: 0;
+  font-size: 20px;
+  line-height: 26px;
+  white-space: nowrap;
 }
 #polybench-video .pb-events, #polybench-video .pb-controls, #polybench-video [data-source] { display: none; }
 #polybench-video .pv-snapshot {
@@ -287,12 +275,6 @@ body { margin: 0; }
 }
 #polybench-video .pv-set-heading[data-partition="1"] { border-color: var(--pb-partition-b); }
 #polybench-video .pv-set-heading strong { font-size: 22px; white-space: nowrap; }
-#polybench-video .pv-sha {
-  color: var(--muted-foreground);
-  font-family: ui-monospace, Menlo, monospace;
-  font-size: 16px;
-  white-space: nowrap;
-}
 </style>
 <script type="application/json" id="polybench-video-data"><!-- TIMING_DATA --></script>
 <script><!-- ANIMATION_CODE --></script>
