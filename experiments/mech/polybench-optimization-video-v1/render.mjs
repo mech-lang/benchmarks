@@ -154,7 +154,10 @@ try {
   const frames = events.map((_, i) => atPlaybackRate(i >= fullSetStart-1 && i < last ? 18 : 4));
   const ordinaryFrames = [...frames];
   const introFrames = 2 * fps;
-  const boundaryLead = atPlaybackRate(4);
+  const captionLeadFrames = atPlaybackRate(3);
+  const captionDrawFrames = atPlaybackRate(12);
+  const captionAnimationFrames = captionLeadFrames + captionDrawFrames;
+  const boundaryLead = captionAnimationFrames + atPlaybackRate(4);
   const zoomFrames = atPlaybackRate(24);
   const finalZoomHold = atPlaybackRate(8);
   const boundaryFrames = boundaryLead + zoomFrames + finalZoomHold;
@@ -176,8 +179,8 @@ try {
   const dotStaggerFrames = atPlaybackRate(1);
   const dotPulseFrames = atPlaybackRate(3);
   const dotSequenceFrames = (data.names.length - 1) * dotStaggerFrames + dotPulseFrames;
-  const dotHold = atPlaybackRate(15);
-  const highlightFrames = dotSequenceFrames + dotHold;
+  const successCaptionFrames = captionAnimationFrames + atPlaybackRate(15);
+  const highlightFrames = dotSequenceFrames + successCaptionFrames;
   const finalDotOrder = [...finalRatios.keys()].sort((a, b) => finalRatios.get(b) - finalRatios.get(a) || a - b);
   const zoomOutFrames = atPlaybackRate(30);
   const overviewHold = atPlaybackRate(75);
@@ -192,8 +195,10 @@ try {
     fullSetStart+1, last, ...longest])].sort((a,b)=>a-b);
   const highlightStart = beforeFrame[last] + finalDetailHold;
   const zoomOutStart = highlightStart + highlightFrames;
+  const captionStartFrames = [0, ...markerFrames.map(i => beforeFrame[i]), highlightStart + dotSequenceFrames];
   fs.writeFileSync(directory + 'timing.json', JSON.stringify({
     width, height, fps, frameCount, checkpoints: events.length, markerFrames,
+    captionStartFrames, captionLeadFrames, captionDrawFrames,
     highlightStartSecond: highlightStart / fps,
     highlightReviewSecond: (zoomOutStart - 1) / fps,
     zoomOutStartSecond: zoomOutStart / fps,
@@ -244,8 +249,16 @@ try {
     'The two partitions swap optimization and holdout roles.',
     'Optimization proceeds across both partitions.',
   ];
-  async function capture(i, blend = 1, overview = false, paused = false, confidence = 0, highlight = null) {
-    const state = await evaluate('window.renderVideoFrame(' + [i, blend, overview, paused, confidence].join(',') + ')');
+  const successCaption = 'All 30 benchmarks achieve C parity, with 95% confidence intervals entirely below 1×.';
+  async function capture(i, blend = 1, overview = false, captionProgress = null, confidence = 0, highlight = null) {
+    const args = JSON.stringify([i, blend, overview, captionProgress, confidence]);
+    const state = await evaluate('window.renderVideoFrame(...' + args + ')');
+    const paused = captionProgress !== null;
+    if (paused) {
+      assert(Math.abs(state.underlineProgress - captionProgress) < 1e-6, 'Incorrect caption underline length');
+    } else {
+      assert.equal(state.underlineProgress, null);
+    }
     if (confidence) {
       assert.equal(i, last);
       assert.equal(state.confidence.rows.length, confidence);
@@ -259,8 +272,9 @@ try {
       assert.equal(state.confidence, null);
     }
     const marker = markerFrames.indexOf(i);
-    const decision = paused && decisions.has(marker);
-    const snapshot = decision ? i-1 : i;
+    const beforeBoundary = paused && marker >= 0 && blend === 0;
+    const decision = paused && !beforeBoundary && decisions.has(marker);
+    const snapshot = beforeBoundary || decision ? i - 1 : i;
     const phase = markerFrames.filter(start => start <= i).length;
     const from = !overview && blend < 1 ? phase - 1 : phase;
     const to = overview ? 0 : phase;
@@ -271,13 +285,13 @@ try {
     assert.deepEqual([state.camera.from,state.camera.to],[from,to]);
     assert(Math.abs(state.camera.left - cameraLeft) < 1e-8);
     assert(Math.abs(state.camera.upper/cameraTop - 1) < 1e-8);
-    const scan = decision ? markerPositions[marker] : plots[i];
+    const scan = decision ? markerPositions[marker] : plots[snapshot];
     const expectedX = state.plotLeft + (state.plotRight - state.plotLeft)*(scan-cameraLeft)/(1-cameraLeft);
     assert(Math.abs(state.x - expectedX) < 1e-6, 'Incorrect scan position during zoom');
     assert.deepEqual(state.count, [15,15]);
     assert.equal(state.cohortRow, false);
-    const reversed = events[i][5];
-    const fullSet = i >= fullSetStart;
+    const reversed = events[decision ? i : snapshot][5];
+    const fullSet = decision || snapshot >= fullSetStart;
     const labels = ['Partition A', 'Partition B'].map((name, partition) =>
       name + ' (' + (fullSet || (partition ^ reversed) === 0 ? 'Optimization' : 'Holdout') + ')');
     assert.deepEqual(state.meanColumns, [0,1].map(partition =>
@@ -289,7 +303,8 @@ try {
     assert.deepEqual(state.legendColors, partitionColors);
     if (!legendAnchors) legendAnchors = state.legendAnchors;
     assert.deepEqual(state.legendAnchors, legendAnchors, 'Partition labels shifted');
-    assert.deepEqual(state.phaseMarkers, markerFrames.map((frame, k) => frame === i && (decision || !decisions.has(k))));
+    assert.deepEqual(state.phaseMarkers, markerFrames.map((frame, k) =>
+      frame === i && (beforeBoundary || decision || !decisions.has(k))));
     assert.deepEqual(state.visiblePhases, markerPositions.flatMap((position, k) => position + 1e-9 >= cameraLeft ? [k] : []));
     assert.equal(state.phaseLabels.length, state.visiblePhases.length);
     for (const [mark, [x,y,width]] of state.phaseLabels.entries()) {
@@ -338,10 +353,11 @@ try {
     if (!bottomAnchors) bottomAnchors = state.bottom;
     assert.deepEqual(state.bottom, bottomAnchors, 'Bottom text shifted at checkpoint ' + i);
     assert(!state.work.includes('/30'));
-    const seconds = decision ? data.milestoneWorkSeconds[marker] : data.workSeconds[i];
+    const seconds = decision ? data.milestoneWorkSeconds[marker] : data.workSeconds[snapshot];
     const elapsed = new Intl.NumberFormat('en-US',{minimumFractionDigits:1,maximumFractionDigits:1}).format(seconds/3600);
     assert.equal(state.work, 'Elapsed Time: ' + elapsed + 'h');
-    assert.equal(state.caption, paused ? phaseCaptions[phase] : null);
+    const caption = i === last ? successCaption : phaseCaptions[phase];
+    assert.equal(state.caption, paused ? caption : null);
     assert.deepEqual(state.checkpoint, paused ? null : {
       ordinal: '#' + String(snapshot + 1).padStart(3, '0'),
       sha: data.receipts[snapshot][4].slice(0, 10),
@@ -375,16 +391,25 @@ try {
         assert(i === last && Math.abs(state.x - previous.x) < 1e-8);
         assert(state.camera.left < previous.cameraLeft && state.camera.upper > previous.cameraTop);
         assert.equal(state.wins, winCount + '/30');
+        assert.equal(previous.captionProgress, 1, 'Complete the success underline before zooming out');
+      } else if (previous.beforeBoundary && !beforeBoundary) {
+        assert.equal(previous.captionProgress, 1, 'Complete the milestone underline before advancing');
+      } else if (i === 0 && !paused && previous.captionProgress !== null) {
+        assert.equal(previous.captionProgress, 1, 'Complete the opening underline before playback');
       } else if (decision !== previous.decision) {
         assert(!decision && state.x > previous.x, 'First new compiler result must follow the Full Set marker');
       } else if (blend > previous.blend) {
         assert(state.x < previous.x, 'The boundary should slide left as the zoom advances');
       }
     }
-    previous = {i,phase,decision,x:state.x,blend,cameraLeft:state.camera.left,cameraTop:state.camera.upper};
+    previous = {
+      i, phase, decision, beforeBoundary, captionProgress, blend, x: state.x,
+      cameraLeft: state.camera.left, cameraTop: state.camera.upper
+    };
     if (highlight !== null) {
       assert.equal(i, last);
-      assert(!overview && !paused && !confidence && blend === 1);
+      assert(!overview && !confidence && blend === 1);
+      if (paused) assert.equal(highlight, dotSequenceFrames, 'Finish the dot cascade before the success caption');
       const points = await evaluate('window.drawFinalBenchmarkDots(' +
         [highlight, dotStaggerFrames, dotPulseFrames].join(',') + ')');
       const count = Math.min(data.names.length, Math.floor(highlight / dotStaggerFrames) + 1);
@@ -397,7 +422,7 @@ try {
     const {data: png} = await step('Page.captureScreenshot', {format:'png', captureBeyondViewport:false});
     return Buffer.from(png,'base64');
   }
-  const captureHighlight = frame => capture(last, 1, false, false, 0, frame);
+  const captureHighlight = (frame, captionProgress = null) => capture(last, 1, false, captionProgress, 0, frame);
   const size = await evaluate(`(() => {
     const root = document.getElementById('polybench-video');
     const heading = root.querySelector('.pb-heading');
@@ -422,22 +447,27 @@ try {
     'The title and subtitle must each fit on one line: ' + JSON.stringify(size));
   assert(size.figure >= 600 && size.panels.every(bottom=>bottom < height-45), JSON.stringify(size));
   if (preview) {
-    fs.writeFileSync(directory + 'check-intro.png', await capture(0, 1, false, true));
+    fs.writeFileSync(directory + 'check-intro.png', await capture(0, 1, false, 0));
+    fs.writeFileSync(directory + 'check-intro-underline.png', await capture(0, 1, false, .5));
+    fs.writeFileSync(directory + 'check-intro-complete.png', await capture(0, 1, false, 1));
     for (const i of reviewFrames) {
       const marker = markerFrames.indexOf(i);
       if (marker >= 0) {
-        fs.writeFileSync(directory + 'check-' + i + '-before.png', await capture(i, 0, false, true));
-        fs.writeFileSync(directory + 'check-' + i + '-zoom.png', await capture(i, .5, false, true));
+        fs.writeFileSync(directory + 'check-' + i + '-before.png', await capture(i, 0, false, 0));
+        fs.writeFileSync(directory + 'check-' + i + '-underlined.png', await capture(i, 0, false, 1));
+        fs.writeFileSync(directory + 'check-' + i + '-zoom.png', await capture(i, .5, false, 1));
         const reviewName = decisions.has(marker) ? 'check-decision-' : 'check-pause-';
-        fs.writeFileSync(directory + reviewName + i + '.png', await capture(i, 1, false, true));
+        fs.writeFileSync(directory + reviewName + i + '.png', await capture(i, 1, false, 1));
       }
       fs.writeFileSync(directory + 'check-' + i + '.png', await capture(i));
     }
-    fs.writeFileSync(directory + 'check-confidence.png', await capture(last, 1, false, false, data.names.length));
+    fs.writeFileSync(directory + 'check-confidence.png', await capture(last, 1, false, null, data.names.length));
     fs.writeFileSync(directory + 'check-dot-cascade.png', await captureHighlight(Math.floor(dotSequenceFrames / 2)));
     fs.writeFileSync(directory + 'check-final-dots.png', await captureHighlight(dotSequenceFrames));
-    fs.writeFileSync(directory+'check-overview-mid.png', await capture(last,.5,true));
-    fs.writeFileSync(directory+'check-overview-end.png', await capture(last,1,true));
+    fs.writeFileSync(directory + 'check-final-caption-underline.png', await captureHighlight(dotSequenceFrames, .5));
+    fs.writeFileSync(directory + 'check-final-caption.png', await captureHighlight(dotSequenceFrames, 1));
+    fs.writeFileSync(directory + 'check-overview-mid.png', await capture(last, .5, true, 1));
+    fs.writeFileSync(directory + 'check-overview-end.png', await capture(last, 1, true, 1));
     console.log('Checked 30 ratios, tick placement, and the final overview.', reviewFrames, size);
   } else {
     const output = directory + 'polybench-optimization.mp4';
@@ -452,13 +482,22 @@ try {
         await Promise.race([once(encoder.stdin,'drain'), done.then(([code]) => { throw new Error('Encoder exited ' + code); })]);
       }
     }
-    await submit(await capture(0, 1, false, true), introFrames);
+    async function submitCaption(captureCaption, count) {
+      const hold = count - captionAnimationFrames;
+      assert(hold > 0, 'Allow time to read the underlined caption');
+      await submit(await captureCaption(0), captionLeadFrames);
+      for (let step = 1; step < captionDrawFrames; step++) {
+        await submit(await captureCaption(step / captionDrawFrames), 1);
+      }
+      await submit(await captureCaption(1), hold + 1);
+    }
+    await submitCaption(progress => capture(0, 1, false, progress), introFrames);
     for (let i = 0; i < events.length; i++) {
       if (markerFrames.includes(i)) {
-        await submit(await capture(i, 0, false, true), boundaryLead);
+        await submitCaption(progress => capture(i, 0, false, progress), boundaryLead);
         for (let n = 1; n <= zoomFrames; n++) {
           const hold = n === zoomFrames ? finalZoomHold : 0;
-          await submit(await capture(i, n / zoomFrames, false, true), 1 + hold);
+          await submit(await capture(i, n / zoomFrames, false, 1), 1 + hold);
         }
         await submit(await capture(i), ordinaryFrames[i]);
       } else if (i === last) {
@@ -466,10 +505,10 @@ try {
         for (let frame = 0; frame < dotSequenceFrames; frame++) {
           await submit(await captureHighlight(frame), 1);
         }
-        await submit(await captureHighlight(dotSequenceFrames), dotHold);
+        await submitCaption(progress => captureHighlight(dotSequenceFrames, progress), successCaptionFrames);
         for (let n = 1; n <= zoomOutFrames; n++) {
           const hold = n === zoomOutFrames ? overviewHold : 0;
-          await submit(await capture(i,n/zoomOutFrames,true), 1 + hold);
+          await submit(await capture(i, n / zoomOutFrames, true, 1), 1 + hold);
         }
       } else {
         await submit(await capture(i), frames[i]);

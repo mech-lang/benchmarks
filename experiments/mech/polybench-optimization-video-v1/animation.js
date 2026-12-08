@@ -57,6 +57,7 @@
     'The two partitions swap optimization and holdout roles.',
     'Optimization proceeds across both partitions.',
   ];
+  const successCaption = 'All 30 benchmarks achieve C parity, with 95% confidence intervals entirely below 1×.';
   const sourceBase = (revision) => 'https://github.com/mech-lang/mech/blob/' + revision + '/' + data.sourceRoot + '/';
   const named = {
     'atax': 'ATAX', 'bicg': 'BiCG', 'fdtd-2d': 'FDTD 2D', 'gemm': 'GEMM', 'gemver': 'GEMVER',
@@ -620,16 +621,16 @@
     }
   }
 
-  function inspect(index, announce = false, decision = null, paused = false) {
+  function inspect(index, announce = false, decision = null, caption = null) {
     const e = events[index];
     const split = decision?.split ?? e[5];
     const fullSet = isFullSet(index, decision);
     const labels = partitionNames.map((name, partition) =>
       name + ' (' + roleNames[fullSet ? 0 : partition ^ split] + ')');
     workValue.textContent = workedHours.format((decision?.seconds ?? work[index]) / 3600);
-    phaseCaption.hidden = !paused;
-    commitReadout.hidden = paused;
-    phaseCaption.textContent = phaseCaptions[phaseAt(decision?.checkpoint ?? index)];
+    phaseCaption.hidden = caption === null;
+    commitReadout.hidden = caption !== null;
+    phaseCaption.textContent = caption;
     const receipt = data.receipts[index];
     commitOrdinal.textContent = '#' + String(index + 1).padStart(3, '0');
     commitSha.textContent = receipt[4].slice(0, 10);
@@ -654,12 +655,12 @@
     if (announce) {
       const meanSummary = labels.map((name, partition) =>
         name + ' ' + display(e[7 + (partition ^ e[5])])).join(', ');
-      const description = paused ? phaseCaption.textContent : commitMessage.textContent + '.';
+      const description = caption ?? (commitMessage.textContent + '.');
       announcement.textContent = when.textContent + '. ' + description + ' ' + detail + '. ' + meanSummary;
     }
   }
 
-  function seek(index, announce = false, decision = null, paused = false) {
+  function seek(index, announce = false, decision = null, caption = null) {
     frame = Math.max(0, Math.min(index, events.length - 1));
     decisionFrame = decision;
     currentPeek = -1;
@@ -668,7 +669,7 @@
     slider.setAttribute('aria-valuetext', hours(work[frame]) + ' worked, result ' + (frame + 1) + ' of ' + events.length);
     draw(frame, frame, decision);
     highlightBoundary(frame, decision);
-    inspect(frame, announce, decision, paused);
+    inspect(frame, announce, decision, caption);
   }
 
   const runTime = 37000;
@@ -767,11 +768,17 @@
     return drawn;
   };
 
-  window.renderVideoFrame = (index, zoom = 1, overview = false, paused = false, confidence = 0) => {
+  window.renderVideoFrame = (index, zoom = 1, overview = false, captionProgress = null, confidence = 0) => {
+    const paused = captionProgress !== null;
     const boundary = boundaryAt.get(index);
-    const decision = paused && boundary?.decision ? boundary : null;
+    const beforeBoundary = paused && boundary !== undefined && zoom === 0;
+    const decision = paused && !beforeBoundary && boundary?.decision ? boundary : null;
+    const snapshot = beforeBoundary ? index - 1 : (decision?.snapshot ?? index);
+    const caption = index === events.length - 1 ? successCaption : phaseCaptions[phaseAt(index)];
     setCamera(index, zoom, overview);
-    seek(decision?.snapshot ?? index, false, decision, paused);
+    seek(snapshot, false, decision, paused ? caption : null);
+    if (beforeBoundary) highlightBoundary(index, boundary);
+    phaseCaption.style.setProperty('--underline-progress', captionProgress ?? 0);
     showConfidence(confidence);
     const visible = elements => elements.filter(node => node.getClientRects().length > 0);
     const visibleLegend = visible(legendItems);
@@ -804,6 +811,7 @@
       legendColors: visibleLegend.map(node => getComputedStyle(node.querySelector('.pb-swatch')).backgroundColor),
       work: when.textContent,
       caption: phaseCaption.getClientRects().length ? phaseCaption.textContent : null,
+      underlineProgress: paused ? new DOMMatrixReadOnly(getComputedStyle(phaseCaption, '::after').transform).a : null,
       checkpoint: commitReadout.getClientRects().length ? {
         ordinal: commitOrdinal.textContent,
         sha: commitSha.textContent,
@@ -867,6 +875,6 @@
       x: Number(sweepHead.getAttribute('cx'))
     };
   };
-  seek(0, false, null, true);
+  seek(0, false, null, phaseCaptions[0]);
   layout();
 })();

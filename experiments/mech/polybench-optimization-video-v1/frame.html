@@ -235,14 +235,22 @@ body { margin: 0; }
   white-space: nowrap;
 }
 #polybench-video .pv-phase-caption {
-  min-width: 0;
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
   margin: 0;
   font-size: 20px;
   line-height: 26px;
   white-space: nowrap;
-  text-decoration: underline 3px var(--active-boundary);
-  text-decoration-skip-ink: none;
-  text-underline-offset: 4px;
+}
+#polybench-video .pv-phase-caption::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 3px;
+  background: var(--active-boundary);
+  transform: scaleX(var(--underline-progress, 0));
+  transform-origin: left center;
 }
 #polybench-video .pb-events, #polybench-video .pb-controls, #polybench-video [data-source] { display: none; }
 #polybench-video .pv-snapshot {
