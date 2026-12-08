@@ -11,7 +11,12 @@
   const selector = query('[data-benchmark]');
   const legendLabels = [...root.querySelectorAll('[data-partition-label]')];
   const when = query('[data-time]');
+  const footerDetail = query('[data-footer-detail]');
   const phaseCaption = query('[data-phase-caption]');
+  const commitReadout = query('[data-commit-readout]');
+  const commitOrdinal = query('[data-commit-ordinal]');
+  const commitSha = query('[data-commit-sha]');
+  const commitMessage = query('[data-commit-message]');
   const workValue = query('[data-work-value]');
   const selectedValue = query('[data-selected]');
   const evidence = query('[data-source]');
@@ -559,15 +564,20 @@
     }
   }
 
-  function inspect(index, announce = false, decision = null) {
+  function inspect(index, announce = false, decision = null, paused = false) {
     const e = events[index];
     const split = decision?.split ?? e[5];
     const fullSet = isFullSet(index, decision);
     const labels = partitionNames.map((name, partition) =>
       name + ' (' + roleNames[fullSet ? 0 : partition ^ split] + ')');
     workValue.textContent = workedHours.format((decision?.seconds ?? work[index]) / 3600);
+    phaseCaption.hidden = !paused;
+    commitReadout.hidden = paused;
     phaseCaption.textContent = phaseCaptions[phaseAt(decision?.checkpoint ?? index)];
     const receipt = data.receipts[index];
+    commitOrdinal.textContent = '#' + String(index + 1).padStart(3, '0');
+    commitSha.textContent = receipt[4].slice(0, 10);
+    commitMessage.textContent = data.messages[index];
     const detail = receipt[2] + ' · 30/30 timed';
     updateTable(e, index, labels);
     evidence.href = sourceBase(receipt[0]) + encodeURI(receipt[1]);
@@ -588,11 +598,12 @@
     if (announce) {
       const meanSummary = labels.map((name, partition) =>
         name + ' ' + display(e[7 + (partition ^ e[5])])).join(', ');
-      announcement.textContent = when.textContent + '. ' + phaseCaption.textContent + ' ' + detail + '. ' + meanSummary;
+      const description = paused ? phaseCaption.textContent : commitMessage.textContent + '.';
+      announcement.textContent = when.textContent + '. ' + description + ' ' + detail + '. ' + meanSummary;
     }
   }
 
-  function seek(index, announce = false, decision = null) {
+  function seek(index, announce = false, decision = null, paused = false) {
     frame = Math.max(0, Math.min(index, events.length - 1));
     decisionFrame = decision;
     currentPeek = -1;
@@ -601,7 +612,7 @@
     slider.setAttribute('aria-valuetext', hours(work[frame]) + ' worked, result ' + (frame + 1) + ' of ' + events.length);
     draw(frame, frame, decision);
     highlightBoundary(frame, decision);
-    inspect(frame, announce, decision);
+    inspect(frame, announce, decision, paused);
   }
 
   const runTime = 37000;
@@ -625,6 +636,7 @@
   play.addEventListener('click', () => {
     if (queued) return stop();
     if (frame === events.length - 1) seek(0);
+    else inspect(frame);
     playedAt = performance.now();
     elapsedStart = pace[frame] * runTime;
     play.textContent = 'Pause';
@@ -664,10 +676,11 @@
   const observer = new ResizeObserver(layout);
   observer.observe(figure);
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', layout);
-  window.renderVideoFrame = (index, zoom = 1, overview = false, showDecision = false) => {
-    const decision = showDecision ? boundaryAt.get(index) : null;
+  window.renderVideoFrame = (index, zoom = 1, overview = false, paused = false) => {
+    const boundary = boundaryAt.get(index);
+    const decision = paused && boundary?.decision ? boundary : null;
     setCamera(index, zoom, overview);
-    seek(decision?.snapshot ?? index, false, decision);
+    seek(decision?.snapshot ?? index, false, decision, paused);
     const visible = elements => elements.filter(node => node.getClientRects().length > 0);
     const visibleLegend = visible(legendItems);
     const visibleHeadings = visible(tableHeadings);
@@ -686,7 +699,12 @@
       tableColors: visibleHeadings.map(node => getComputedStyle(node).borderTopColor),
       legendColors: visibleLegend.map(node => getComputedStyle(node.querySelector('.pb-swatch')).backgroundColor),
       work: when.textContent,
-      caption: phaseCaption.textContent,
+      caption: phaseCaption.getClientRects().length ? phaseCaption.textContent : null,
+      checkpoint: commitReadout.getClientRects().length ? {
+        ordinal: commitOrdinal.textContent,
+        sha: commitSha.textContent,
+        message: commitMessage.textContent
+      } : null,
       wins: winsReadout.textContent,
       winsLabel: winsLabel.textContent,
       progress: [Number(parityProgress.getAttribute('aria-valuenow')), parityNotches.length],
@@ -702,7 +720,7 @@
         strokes: [...spark.querySelectorAll('.pv-spark-line')].map(line => getComputedStyle(line).stroke),
         endpoint: getComputedStyle(spark.querySelector('.pv-spark-dot')).fill
       })),
-      bottom: [when, phaseCaption].map(node => {
+      bottom: [when, footerDetail].map(node => {
         const { x, y } = node.getBoundingClientRect();
         return [x, y];
       }),
@@ -720,7 +738,8 @@
       fullSetLabelSize: parseFloat(getComputedStyle(query('[data-full-set-label]')).fontSize),
       rows: groupTables.map(table => [...table.children].map(row => Number(row.dataset.key))),
       phaseMarkers: boundaryMarkers.map(marker => marker.classList.contains('is-active')),
-      captionFits: phaseCaption.scrollWidth <= phaseCaption.clientWidth + 1,
+      footerFits: [phaseCaption, commitMessage].every(node =>
+        !node.getClientRects().length || node.scrollWidth <= node.clientWidth + 1),
       xTicks: [...root.querySelectorAll('.pv-x-tick')].map(node => node.textContent),
       tickLabelXs: [...root.querySelectorAll('.pv-x-tick')].map(node => Number(node.getAttribute('x'))),
       tickMarks: [...root.querySelectorAll('.pv-x-mark')].map(node => ({
@@ -744,6 +763,6 @@
       x: Number(sweepHead.getAttribute('cx'))
     };
   };
-  seek(0);
+  seek(0, false, null, true);
   layout();
 })();

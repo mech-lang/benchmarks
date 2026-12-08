@@ -135,11 +135,13 @@ try {
   assert(events.slice(markerFrames[1], fullSetStart).every(event => event[5] === 1));
   const frames = events.map((_, i) => atPlaybackRate(i >= fullSetStart-1 && i < last ? 18 : 4));
   const ordinaryFrames = [...frames];
+  const introFrames = 2 * fps;
   const boundaryLead = atPlaybackRate(4);
   const zoomFrames = atPlaybackRate(24);
   const finalZoomHold = atPlaybackRate(8);
-  for (const [phase, boundary] of markerFrames.entries()) {
-    frames[boundary] += zoomFrames + finalZoomHold + (decisions.has(phase) ? boundaryLead : 0);
+  const boundaryFrames = boundaryLead + zoomFrames + finalZoomHold;
+  for (const boundary of markerFrames) {
+    frames[boundary] += boundaryFrames;
   }
   const starts = [0, ...markerFrames.map((checkpoint, phase) => checkpoint - Number(decisions.has(phase)))];
   const work = data.workSeconds;
@@ -156,8 +158,8 @@ try {
   const zoomOutFrames = atPlaybackRate(30);
   const overviewHold = atPlaybackRate(75);
   frames[last] = finalDetailHold + zoomOutFrames + overviewHold;
-  const frameCount = frames.reduce((sum, next) => sum + next, 0);
-  const beforeFrame = [0];
+  const frameCount = frames.reduce((sum, next) => sum + next, introFrames);
+  const beforeFrame = [introFrames];
   for (const count of frames) beforeFrame.push(beforeFrame.at(-1) + count);
   const pairedStart = data.receipts.findIndex(row => row[2] === 'Archived paired compiled entry');
   const longest = data.messages.map((message,i) => [message.length,i]).sort((a,b)=>b[0]-a[0]).slice(0,3).map(entry=>entry[1]);
@@ -168,8 +170,7 @@ try {
     width, height, fps, frameCount, checkpoints: events.length, markerFrames,
     reviewFrames: [...reviewFrames, 1000+last, 2000+last, ...decisionFrames.map(i => 3000+i)],
     reviewSeconds: [
-      ...reviewFrames.map(i => (beforeFrame[i] + (decisionFrames.includes(i) ? boundaryLead + zoomFrames + finalZoomHold + 1
-        : markerFrames.includes(i) ? boundaryLead + zoomFrames : 1)) / fps),
+      ...reviewFrames.map(i => (beforeFrame[i] + Number(markerFrames.includes(i)) * boundaryFrames + 1) / fps),
       (beforeFrame[last] + finalDetailHold + Math.floor(zoomOutFrames/2) - 1) / fps,
       (beforeFrame[last] + finalDetailHold + zoomOutFrames + 1) / fps,
       ...decisionFrames.map(i => (beforeFrame[i] + boundaryLead + zoomFrames) / fps)
@@ -214,9 +215,10 @@ try {
     'The two partitions swap optimization and holdout roles.',
     'Optimization proceeds across both partitions.',
   ];
-  async function capture(i, blend = 1, overview = false, decision = false) {
-    const state = await evaluate('window.renderVideoFrame(' + [i, blend, overview, decision].join(',') + ')');
+  async function capture(i, blend = 1, overview = false, paused = false) {
+    const state = await evaluate('window.renderVideoFrame(' + [i, blend, overview, paused].join(',') + ')');
     const marker = markerFrames.indexOf(i);
+    const decision = paused && decisions.has(marker);
     const snapshot = decision ? i-1 : i;
     const phase = markerFrames.filter(start => start <= i).length;
     const from = !overview && blend < 1 ? phase - 1 : phase;
@@ -298,8 +300,13 @@ try {
     const seconds = decision ? data.milestoneWorkSeconds[marker] : data.workSeconds[i];
     const elapsed = new Intl.NumberFormat('en-US',{minimumFractionDigits:1,maximumFractionDigits:1}).format(seconds/3600);
     assert.equal(state.work, 'Elapsed Time: ' + elapsed + 'h');
-    assert.equal(state.caption, phaseCaptions[phase]);
-    assert(state.captionFits, 'Phase caption is clipped: ' + state.caption);
+    assert.equal(state.caption, paused ? phaseCaptions[phase] : null);
+    assert.deepEqual(state.checkpoint, paused ? null : {
+      ordinal: '#' + String(snapshot + 1).padStart(3, '0'),
+      sha: data.receipts[snapshot][4].slice(0, 10),
+      message: data.messages[snapshot]
+    });
+    assert(state.footerFits, 'Footer is clipped at checkpoint ' + i);
     if (blend === 1) {
       const labels = [Math.round(work[starts[to]]/3600), ...top[to].hours, Math.round(work.at(-1)/3600)].map(String);
       assert.equal(state.xTicks[0], labels[0]);
@@ -361,13 +368,14 @@ try {
     'The title and subtitle must each fit on one line: ' + JSON.stringify(size));
   assert(size.figure >= 600 && size.panels.every(bottom=>bottom < height-45), JSON.stringify(size));
   if (preview) {
+    fs.writeFileSync(directory + 'check-intro.png', await capture(0, 1, false, true));
     for (const i of reviewFrames) {
       const marker = markerFrames.indexOf(i);
       if (marker >= 0) {
-        const decision = decisions.has(marker);
-        fs.writeFileSync(directory + 'check-' + i + '-before.png', await capture(i, 0, false, decision));
-        fs.writeFileSync(directory + 'check-' + i + '-zoom.png', await capture(i, .5, false, decision));
-        if (decision) fs.writeFileSync(directory + 'check-decision-' + i + '.png', await capture(i, 1, false, true));
+        fs.writeFileSync(directory + 'check-' + i + '-before.png', await capture(i, 0, false, true));
+        fs.writeFileSync(directory + 'check-' + i + '-zoom.png', await capture(i, .5, false, true));
+        const reviewName = decisions.has(marker) ? 'check-decision-' : 'check-pause-';
+        fs.writeFileSync(directory + reviewName + i + '.png', await capture(i, 1, false, true));
       }
       fs.writeFileSync(directory + 'check-' + i + '.png', await capture(i));
     }
@@ -387,16 +395,15 @@ try {
         await Promise.race([once(encoder.stdin,'drain'), done.then(([code]) => { throw new Error('Encoder exited ' + code); })]);
       }
     }
+    await submit(await capture(0, 1, false, true), introFrames);
     for (let i = 0; i < events.length; i++) {
-      const marker = markerFrames.indexOf(i);
-      if (marker >= 0) {
-        const decision = decisions.has(marker);
-        await submit(await capture(i, 0, false, decision), boundaryLead);
+      if (markerFrames.includes(i)) {
+        await submit(await capture(i, 0, false, true), boundaryLead);
         for (let n = 1; n <= zoomFrames; n++) {
           const hold = n === zoomFrames ? finalZoomHold : 0;
-          await submit(await capture(i, n / zoomFrames, false, decision), 1 + hold);
+          await submit(await capture(i, n / zoomFrames, false, true), 1 + hold);
         }
-        if (decision) await submit(await capture(i),ordinaryFrames[i]);
+        await submit(await capture(i), ordinaryFrames[i]);
       } else if (i === last) {
         await submit(await capture(i), finalDetailHold);
         for (let n = 1; n <= zoomOutFrames; n++) {

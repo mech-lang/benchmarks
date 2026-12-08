@@ -58,7 +58,14 @@ svg { display: block; max-width: 100%; height: auto; }
   </div>
   <div class="pb-readout">
     <div class="pv-elapsed tabular-nums" data-time>Elapsed Time: <span data-work-value></span>h</div>
-    <p class="pv-phase-caption" data-phase-caption></p>
+    <div class="pv-footer-detail" data-footer-detail>
+      <p class="pv-phase-caption" data-phase-caption></p>
+      <div class="pv-checkpoint" data-commit-readout hidden>
+        <span class="pv-ordinal tabular-nums" data-commit-ordinal></span>
+        <span class="pv-sha" data-commit-sha></span>
+        <span class="pv-commit-message" data-commit-message></span>
+      </div>
+    </div>
     <a class="text-small" data-source target="_blank" rel="noopener">Evidence</a>
     <div class="text-small text-muted" data-selected hidden></div>
     <span class="sr-only" aria-live="polite" data-live></span>
@@ -187,6 +194,28 @@ body { margin: 0; }
 }
 #polybench-video .pv-elapsed { font-size:23px; white-space:nowrap; }
 #polybench-video .pv-elapsed [data-work-value] { display:inline-block; width:5.4ch; text-align:right; }
+#polybench-video .pv-footer-detail { height: 26px; min-width: 0; }
+#polybench-video .pv-footer-detail [hidden] { display: none; }
+#polybench-video .pv-checkpoint {
+  display: grid;
+  grid-template-columns: 45px 105px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 12px;
+  height: 26px;
+}
+#polybench-video .pv-ordinal { color: var(--muted-foreground); font-size: 17px; }
+#polybench-video .pv-sha {
+  color: var(--muted-foreground);
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 16px;
+  white-space: nowrap;
+}
+#polybench-video .pv-commit-message {
+  font-size: 18px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 #polybench-video .pv-phase-caption {
   min-width: 0;
   margin: 0;
