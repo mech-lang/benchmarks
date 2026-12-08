@@ -175,16 +175,16 @@ try {
     assert(fraction > 0 && fraction < 1);
     return plots[i-1] + fraction * (plots[i] - plots[i-1]);
   });
-  const finalDetailHold = atPlaybackRate(24);
+  const successCaptionFrames = captionAnimationFrames + atPlaybackRate(15);
   const dotStaggerFrames = atPlaybackRate(1);
   const dotPulseFrames = atPlaybackRate(3);
   const dotSequenceFrames = (data.names.length - 1) * dotStaggerFrames + dotPulseFrames;
-  const successCaptionFrames = captionAnimationFrames + atPlaybackRate(15);
-  const highlightFrames = dotSequenceFrames + successCaptionFrames;
+  const finalDotHold = atPlaybackRate(24);
+  const highlightFrames = dotSequenceFrames + finalDotHold;
   const finalDotOrder = [...finalRatios.keys()].sort((a, b) => finalRatios.get(b) - finalRatios.get(a) || a - b);
   const zoomOutFrames = atPlaybackRate(30);
   const overviewHold = atPlaybackRate(75);
-  frames[last] = finalDetailHold + highlightFrames + zoomOutFrames + overviewHold;
+  frames[last] = successCaptionFrames + highlightFrames + zoomOutFrames + overviewHold;
   const frameCount = frames.reduce((sum, next) => sum + next, introFrames);
   const beforeFrame = [introFrames];
   for (const count of frames) beforeFrame.push(beforeFrame.at(-1) + count);
@@ -193,9 +193,9 @@ try {
   const reviewFrames = [...new Set([0, markerFrames[0]-1, markerFrames[0], pairedStart, pairedStart+24, markerFrames[1],
     Math.round((markerFrames[1] + fullSetStart) / 2), fullSetStart-1, fullSetStart,
     fullSetStart+1, last, ...longest])].sort((a,b)=>a-b);
-  const highlightStart = beforeFrame[last] + finalDetailHold;
+  const highlightStart = beforeFrame[last] + successCaptionFrames;
   const zoomOutStart = highlightStart + highlightFrames;
-  const captionStartFrames = [0, ...markerFrames.map(i => beforeFrame[i]), highlightStart + dotSequenceFrames];
+  const captionStartFrames = [0, ...markerFrames.map(i => beforeFrame[i]), beforeFrame[last]];
   fs.writeFileSync(directory + 'timing.json', JSON.stringify({
     width, height, fps, frameCount, checkpoints: events.length, markerFrames,
     captionStartFrames, captionLeadFrames, captionDrawFrames,
@@ -402,14 +402,11 @@ try {
         assert(state.x < previous.x, 'The boundary should slide left as the zoom advances');
       }
     }
-    previous = {
-      i, phase, decision, beforeBoundary, captionProgress, blend, x: state.x,
-      cameraLeft: state.camera.left, cameraTop: state.camera.upper
-    };
     if (highlight !== null) {
       assert.equal(i, last);
       assert(!overview && !confidence && blend === 1);
-      if (paused) assert.equal(highlight, dotSequenceFrames, 'Finish the dot cascade before the success caption');
+      assert.equal(captionProgress, 1, 'Keep the success caption underlined during the dot cascade');
+      if (highlight === 0) assert.equal(previous?.captionProgress, 1, 'Finish the underline before the first dot');
       const points = await evaluate('window.drawFinalBenchmarkDots(' +
         [highlight, dotStaggerFrames, dotPulseFrames].join(',') + ')');
       const count = Math.min(data.names.length, Math.floor(highlight / dotStaggerFrames) + 1);
@@ -419,10 +416,14 @@ try {
         assert(Number.isFinite(point.y) && (index === 0 || point.y >= points[index - 1].y));
       }
     }
+    previous = {
+      i, phase, decision, beforeBoundary, captionProgress, blend, x: state.x,
+      cameraLeft: state.camera.left, cameraTop: state.camera.upper
+    };
     const {data: png} = await step('Page.captureScreenshot', {format:'png', captureBeyondViewport:false});
     return Buffer.from(png,'base64');
   }
-  const captureHighlight = (frame, captionProgress = null) => capture(last, 1, false, captionProgress, 0, frame);
+  const captureHighlight = frame => capture(last, 1, false, 1, 0, frame);
   const size = await evaluate(`(() => {
     const root = document.getElementById('polybench-video');
     const heading = root.querySelector('.pb-heading');
@@ -462,10 +463,12 @@ try {
       fs.writeFileSync(directory + 'check-' + i + '.png', await capture(i));
     }
     fs.writeFileSync(directory + 'check-confidence.png', await capture(last, 1, false, null, data.names.length));
+    fs.writeFileSync(directory + 'check-final-caption-start.png', await capture(last, 1, false, 0));
+    fs.writeFileSync(directory + 'check-final-caption-underline.png', await capture(last, 1, false, .5));
+    fs.writeFileSync(directory + 'check-final-caption.png', await capture(last, 1, false, 1));
+    fs.writeFileSync(directory + 'check-dot-cascade-start.png', await captureHighlight(0));
     fs.writeFileSync(directory + 'check-dot-cascade.png', await captureHighlight(Math.floor(dotSequenceFrames / 2)));
     fs.writeFileSync(directory + 'check-final-dots.png', await captureHighlight(dotSequenceFrames));
-    fs.writeFileSync(directory + 'check-final-caption-underline.png', await captureHighlight(dotSequenceFrames, .5));
-    fs.writeFileSync(directory + 'check-final-caption.png', await captureHighlight(dotSequenceFrames, 1));
     fs.writeFileSync(directory + 'check-overview-mid.png', await capture(last, .5, true, 1));
     fs.writeFileSync(directory + 'check-overview-end.png', await capture(last, 1, true, 1));
     console.log('Checked 30 ratios, tick placement, and the final overview.', reviewFrames, size);
@@ -501,11 +504,11 @@ try {
         }
         await submit(await capture(i), ordinaryFrames[i]);
       } else if (i === last) {
-        await submit(await capture(i), finalDetailHold);
+        await submitCaption(progress => capture(i, 1, false, progress), successCaptionFrames);
         for (let frame = 0; frame < dotSequenceFrames; frame++) {
           await submit(await captureHighlight(frame), 1);
         }
-        await submitCaption(progress => captureHighlight(dotSequenceFrames, progress), successCaptionFrames);
+        await submit(await captureHighlight(dotSequenceFrames), finalDotHold);
         for (let n = 1; n <= zoomOutFrames; n++) {
           const hold = n === zoomOutFrames ? overviewHold : 0;
           await submit(await capture(i, n / zoomOutFrames, true, 1), 1 + hold);
