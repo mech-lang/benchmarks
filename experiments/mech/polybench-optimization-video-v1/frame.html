@@ -49,6 +49,8 @@ svg { display: block; max-width: 100%; height: auto; }
   <div class="pb-figure">
     <canvas role="img" aria-label="Logarithmic Mech to C ratios by hours worked for all 30 benchmarks, with long gaps between reports collapsed. Blue identifies Partition A and coral identifies Partition B. The labels show their roles at the current checkpoint. A horizontal line marks C parity. Use the timeline and benchmark controls to inspect results."></canvas>
     <svg class="pb-axes" aria-hidden="true"></svg>
+    <svg class="pv-confidence" role="img"
+      aria-label="Individual 95% confidence intervals for the final compiled-entry results" hidden></svg>
   </div>
   <div class="pb-events viz-row" aria-label="Timing and set changes"></div>
   <div class="pb-controls viz-row">
@@ -185,6 +187,22 @@ body { margin: 0; }
 #polybench-video .pb-swatch { height: 5px; }
 #polybench-video .pb-figure { grid-area: figure; width: 100%; height: 100%; min-height: 0; }
 #polybench-video .pb-axes .text-small { font-size: 20px; }
+#polybench-video .pv-confidence {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--background);
+  pointer-events: none;
+}
+#polybench-video .pv-confidence[hidden] { display: none; }
+#polybench-video .pv-confidence text { fill: var(--foreground); font-size: 16px; }
+#polybench-video .pv-confidence .pv-confidence-title { font-size: 24px; font-weight: 500; }
+#polybench-video .pv-confidence .pv-confidence-axis { fill: var(--muted-foreground); }
+#polybench-video .pv-confidence-row[data-partition="0"] { color: var(--pb-partition-a); }
+#polybench-video .pv-confidence-row[data-partition="1"] { color: var(--pb-partition-b); }
+#polybench-video .pv-confidence-interval { stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
+#polybench-video .pv-confidence-point { fill: currentColor; }
 #polybench-video .pb-readout {
   grid-area: readout;
   display: grid;

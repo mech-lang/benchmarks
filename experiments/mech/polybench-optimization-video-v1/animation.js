@@ -5,6 +5,7 @@
   const canvas = query('canvas');
   const context = canvas.getContext('2d');
   const axes = query('.pb-axes');
+  const confidencePlot = query('.pv-confidence');
   const figure = query('.pb-figure');
   const slider = query('[data-position]');
   const play = query('[data-play]');
@@ -71,6 +72,9 @@
   const display = (v) => v == null ? '—' : ratios.format(v) + '×';
   const partitionA = new Set(data.original);
   const partitionOf = (id) => partitionA.has(id) ? 0 : 1;
+  const confidenceResults = data.names.map((name, key) => ({
+    key, label: titleFor(name), ...data.finalEntryConfidence.benchmarks[name]
+  })).sort((a, b) => alphabetic.compare(a.label, b.label));
   const stableKinds = new Set(data.kinds);
   const work = data.workSeconds;
   const maximumTime = work[work.length - 1];
@@ -198,12 +202,64 @@
   }
 
   const svgNS = 'http://www.w3.org/2000/svg';
-  function svg(name, config, text) {
+  function svg(name, config, text, parent = axes) {
     const element = document.createElementNS(svgNS, name);
     for (const [key, value] of Object.entries(config)) element.setAttribute(key, value);
     if (text !== undefined) element.textContent = text;
-    axes.append(element);
+    parent.append(element);
     return element;
+  }
+
+  function showConfidence(count) {
+    confidencePlot.toggleAttribute('hidden', count === 0);
+    if (!count) return;
+    const { width, height } = geometry;
+    const left = 152;
+    const right = width - 16;
+    const top = 59;
+    const bottom = height - 62;
+    const firstTick = Math.floor(Math.min(...confidenceResults.map(row => row.lower)) * 10);
+    const minimum = firstTick / 10;
+    const x = ratio => left + (right - left) * (ratio - minimum) / (1.02 - minimum);
+
+    confidencePlot.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
+    confidencePlot.replaceChildren();
+    const label = (text, x, y, anchor, className, parent = confidencePlot) =>
+      svg('text', { x, y, 'text-anchor': anchor, class: className }, text, parent);
+    const line = (x1, y1, x2, y2, attributes, parent = confidencePlot) =>
+      svg('line', { x1, y1, x2, y2, ...attributes }, undefined, parent);
+    const grid = { stroke: 'var(--border)', 'stroke-width': 1 };
+
+    label('95% confidence intervals', 0, 27, 'start', 'pv-confidence-title');
+    label('C parity', x(1), top - 12, 'end', '');
+    line(left, bottom, right, bottom, grid);
+    for (let tick = firstTick; tick <= 10; tick++) {
+      const value = tick / 10;
+      const px = x(value);
+      const style = tick === 10 ? {
+        class: 'pv-confidence-parity', stroke: 'var(--muted-foreground)',
+        'stroke-width': 1.5, 'stroke-dasharray': '5 4'
+      } : grid;
+      line(px, top, px, bottom, style);
+      label((tick === 10 ? '1' : value.toFixed(1)) + '×', px, bottom + 23, 'middle', 'pv-confidence-axis');
+    }
+    label('Mech/C (compiled entry)', (left + right) / 2, height - 10, 'middle', 'pv-confidence-axis');
+
+    const intervalStyle = { class: 'pv-confidence-interval' };
+    const rowHeight = (bottom - top) / confidenceResults.length;
+    for (const [row, result] of confidenceResults.slice(0, count).entries()) {
+      const group = svg('g', {
+        class: 'pv-confidence-row', 'data-key': result.key, 'data-partition': partitionOf(result.key)
+      }, undefined, confidencePlot);
+      const y = top + (row + 0.5) * rowHeight;
+      const low = x(result.lower);
+      const high = x(result.upper);
+      label(result.label, left - 15, y + 5, 'end', '', group);
+      line(low, y, high, y, intervalStyle, group);
+      line(low, y - 3, low, y + 3, intervalStyle, group);
+      line(high, y - 3, high, y + 3, intervalStyle, group);
+      svg('circle', { cx: x(result.estimate), cy: y, r: 4, class: 'pv-confidence-point' }, undefined, group);
+    }
   }
 
   function activeBoundary(index, decision) {
@@ -676,15 +732,28 @@
   const observer = new ResizeObserver(layout);
   observer.observe(figure);
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', layout);
-  window.renderVideoFrame = (index, zoom = 1, overview = false, paused = false) => {
+  window.renderVideoFrame = (index, zoom = 1, overview = false, paused = false, confidence = 0) => {
     const boundary = boundaryAt.get(index);
     const decision = paused && boundary?.decision ? boundary : null;
     setCamera(index, zoom, overview);
     seek(decision?.snapshot ?? index, false, decision, paused);
+    showConfidence(confidence);
     const visible = elements => elements.filter(node => node.getClientRects().length > 0);
     const visibleLegend = visible(legendItems);
     const visibleHeadings = visible(tableHeadings);
     return {
+      confidence: confidencePlot.hasAttribute('hidden') ? null : {
+        parityX: Number(confidencePlot.querySelector('.pv-confidence-parity').getAttribute('x1')),
+        rows: [...confidencePlot.querySelectorAll('.pv-confidence-row')].map(row => {
+          const interval = row.querySelector('.pv-confidence-interval');
+          return {
+            key: Number(row.dataset.key),
+            lower: Number(interval.getAttribute('x1')),
+            upper: Number(interval.getAttribute('x2')),
+            estimate: Number(row.querySelector('circle').getAttribute('cx'))
+          };
+        })
+      },
       count: groupTables.map(table => table.children.length),
       legendText: visibleLegend.map(node => node.textContent),
       tableLabels: visibleHeadings.map(node => node.querySelector('h3').textContent),

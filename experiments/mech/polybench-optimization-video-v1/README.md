@@ -21,15 +21,16 @@ node experiments/mech/polybench-optimization-video-v1/render.mjs /tmp/polybench-
 
 The output contains `polybench-optimization.mp4`, `timing.json`, and decoded
 review frames. The renderer checks the ratios and milestone behavior and
-verifies the 1920 × 1080 H.264 video at 60 fps. This snapshot produces 3,110
-frames over 51.83 seconds. Captions appear in the two-second opening and the
+verifies the 1920 × 1080 H.264 video at 60 fps. This snapshot produces 3,350
+frames over 55.83 seconds. Captions appear in the two-second opening and the
 milestone pauses. The checkpoint number, SHA, and commit message appear during
-the measured steps.
+the measured steps. The confidence intervals appear at the final checkpoint
+immediately before the overview zoom-out.
 
 The reference Mech-palette video was rendered on macOS 26.2 (arm64) with
 Node.js 26.13.0, Chrome 158.0.8127.108, and Apple Swift 5.10.
 Its SHA-256 is
-`b506d69ce8a79daa0fc836a9ea024a0aba1311c7d90ebb369ebd4cde3492baf5`.
+`58e902f297df0166621f9ce71761c81e2aa54d616334e259378649135128893e`.
 
 Preview the milestone and final frames without encoding a video:
 
@@ -49,6 +50,11 @@ node experiments/mech/polybench-optimization-video-v1/render.mjs --palette origi
 - [data.json](data.json) is the exact timing snapshot used by the video. It
   includes the individual ratios, cohort membership, compiler SHAs, measurement
   receipts, active hours, zoom settings, and recorded confidence bounds.
+- [final-entry-confidence.json](final-entry-confidence.json) records the
+  exact point estimates and two-sided 95% intervals for the final compiled-entry
+  comparison. Each circle marks a Mech/C estimate and its whiskers show the
+  interval. All 30 upper bounds fall below the 1× C-parity line. The snapshot
+  links to the original report in the compiler repository.
 - [frame.html](frame.html) and [animation.js](animation.js) define the chart,
   tables, labels, camera, and phase transitions. [palettes.json](palettes.json)
   maps the published Mech colors to the video. The default uses the blog's
