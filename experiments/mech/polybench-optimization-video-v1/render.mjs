@@ -20,7 +20,7 @@ const palettes = JSON.parse(fs.readFileSync(source('palettes.json'), 'utf8'));
 assert(Object.hasOwn(palettes, paletteName), 'Use --palette mech or --palette original');
 const palette = palettes[paletteName];
 const paletteCSS = Object.entries(palette).map(([role, color]) => `  --${role}: ${color};`).join('\n');
-const roleColors = [palette.blue, palette.orange].map(hex =>
+const partitionColors = [palette.blue, palette.orange].map(hex =>
   `rgb(${hex.slice(1).match(/../g).map(channel => Number.parseInt(channel, 16)).join(', ')})`);
 const chromePath = process.env.CHROME_BIN ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 assert(fs.existsSync(chromePath), 'Install Google Chrome or set CHROME_BIN to its executable path');
@@ -229,22 +229,17 @@ try {
     assert.equal(state.cohortRow, false);
     const reversed = events[i][5];
     const fullSet = i >= fullSetStart;
-    const roles = fullSet ? [0] : [reversed, reversed ^ 1];
-    assert.deepEqual(state.meanColumns, fullSet ? [] : [0,1].map(cohort =>
-      format.format(events[snapshot][7 + (cohort ^ events[snapshot][5])]) + '×'));
-    assert(state.legendText.every(name => !name.includes('×')), 'Ratios should appear only in the table');
-    assert.deepEqual(state.tableRoles, roles.map(role => role === 0 ? 'Optimization' : 'Holdout'));
-    const legendSplit = fullSet ? events[fullSetStart-1][5] : reversed;
-    const legendRoles = [0,1].map(cohort => cohort ^ legendSplit);
-    assert.deepEqual(state.tableColors, roles.map(role => roleColors[role]));
-    assert.deepEqual(state.legendRoles, legendRoles);
-    assert.deepEqual(state.legendColors, legendRoles.map(role => roleColors[role]));
-    assert.deepEqual(state.legendActive, legendRoles.map(role => !fullSet || role === 0));
-    assert.deepEqual(state.legendText.map(text => text.split(' (')[0]),
-      legendRoles.map(role => role === 0 ? 'Optimization set' : 'Holdout set'));
+    const labels = ['Partition A', 'Partition B'].map((name, partition) =>
+      name + ' (' + (fullSet || (partition ^ reversed) === 0 ? 'Optimization' : 'Holdout') + ')');
+    assert.deepEqual(state.meanColumns, fullSet ? [] : [0,1].map(partition =>
+      format.format(events[snapshot][7 + (partition ^ events[snapshot][5])]) + '×'));
+    assert.deepEqual(state.tableLabels, labels);
+    assert.deepEqual(state.legendText, labels);
+    assert(state.tableLabelsFit, 'Partition headings overflow at checkpoint ' + i);
+    assert.deepEqual(state.tableColors, partitionColors);
+    assert.deepEqual(state.legendColors, partitionColors);
     if (!legendAnchors) legendAnchors = state.legendAnchors;
-    assert.deepEqual(state.legendAnchors, legendAnchors, 'Set labels shifted');
-    if (fullSet) assert.equal(state.tableRuleWidth,state.tableWidth,'The full set should have one blue rule');
+    assert.deepEqual(state.legendAnchors, legendAnchors, 'Partition labels shifted');
     assert.deepEqual(state.phaseMarkers, markerFrames.map((frame, k) => frame === i && (decision || !decisions.has(k))));
     assert.deepEqual(state.visiblePhases, markerPositions.flatMap((position, k) => position + 1e-9 >= cameraLeft ? [k] : []));
     assert.equal(state.phaseLabels.length, state.visiblePhases.length);
@@ -274,37 +269,22 @@ try {
     assert(state.summaryFits, 'The Full Set Ratio or speedup overflows at checkpoint ' + i);
     const allNames = data.names.map((name,key) => ({name,key}))
       .sort((a,b) => collator.compare(a.name,b.name));
-    const order = [0,1].map(cohort => allNames
-      .filter(({key}) => (initial.has(key) ? 0 : 1) === cohort)
+    const expectedOrder = [0, 1].map(partition => allNames
+      .filter(({key}) => (initial.has(key) ? 0 : 1) === partition)
       .map(({key}) => key));
-    const expectedOrder = fullSet ? [allNames.slice(0,15),allNames.slice(15)].map(column => column.map(row => row.key)) : order;
     assert.deepEqual(state.rows, expectedOrder);
     assert.deepEqual(state.displayed, expectedOrder.map(group => group.map(key => format.format(values[key]) + '×')));
     const passing = expectedOrder.flat().filter(key => passingValues[key] < 1);
     assert.deepEqual(state.checks, passing);
     assert.deepEqual(state.colored, passing);
-    const expectedSparkBands = [0, 1].map(cohort => {
-      if (fullSet) return [{ start: 0, role: 0 }];
-      const bands = [{ start: 0, role: cohort ^ events[0][5] }];
-      const swap = markerFrames[1];
-      if (snapshot >= swap) {
-        bands.push({ start: 2 + 72 * markerPositions[1], role: cohort ^ events[swap][5] });
-      }
-      return bands;
-    });
     const sparkKeys = expectedOrder.flat();
     assert.equal(state.sparks.length, sparkKeys.length);
     for (const [row, spark] of state.sparks.entries()) {
-      const cohort = initial.has(sparkKeys[row]) ? 0 : 1;
-      const expected = expectedSparkBands[cohort];
+      const partition = initial.has(sparkKeys[row]) ? 0 : 1;
       assert.equal(spark.checkpoint, snapshot);
-      assert.deepEqual(spark.bands.map(band => band.color), expected.map(band => roleColors[band.role]));
-      assert.equal(spark.endpoint, roleColors[expected.at(-1).role]);
-      for (const [i, band] of spark.bands.entries()) {
-        assert(Math.abs(band.start - expected[i].start) < 1e-8);
-        assert(Math.abs(band.end - (expected[i + 1]?.start ?? 76)) < 1e-8);
-        assert(band.end > band.start, 'Sparkline colors must occupy separate intervals');
-      }
+      assert.equal(spark.partition, partition);
+      assert.deepEqual(spark.strokes, [partitionColors[partition]]);
+      assert.equal(spark.endpoint, partitionColors[partition]);
     }
     if (!bottomAnchors) bottomAnchors = state.bottom;
     assert.deepEqual(state.bottom, bottomAnchors, 'Bottom text shifted at checkpoint ' + i);

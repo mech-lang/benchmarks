@@ -42,12 +42,12 @@ svg { display: block; max-width: 100%; height: auto; }
     <h1>PolyBench MINI: Mech Achieves C-Parity</h1>
     <p class="pv-subtitle">The full-suite Mech/C runtime ratio fell 1,527-fold over 256 hours and 298 steps of LLM-assisted compiler optimization.</p>
   </div>
-  <div class="pb-legend viz-row" aria-label="Geometric means">
-    <span class="pb-key" data-role="0"><span class="pb-swatch" aria-hidden="true"></span><span data-role-name="0">Optimization set</span></span>
-    <span class="pb-key" data-role="1"><span class="pb-swatch" aria-hidden="true"></span><span data-role-name="1">Holdout set</span></span>
+  <div class="pb-legend viz-row" aria-label="Benchmark partitions">
+    <span class="pb-key" data-partition="0"><span class="pb-swatch" aria-hidden="true"></span><span data-partition-label>Partition A (Optimization)</span></span>
+    <span class="pb-key" data-partition="1"><span class="pb-swatch" aria-hidden="true"></span><span data-partition-label>Partition B (Holdout)</span></span>
   </div>
   <div class="pb-figure">
-    <canvas role="img" aria-label="Logarithmic Mech to C ratios by hours worked for all 30 benchmarks, with long gaps between reports collapsed. Blue and orange show the optimization and holdout roles when each result was recorded. A horizontal line marks C parity. Use the timeline and benchmark controls to inspect results."></canvas>
+    <canvas role="img" aria-label="Logarithmic Mech to C ratios by hours worked for all 30 benchmarks, with long gaps between reports collapsed. Blue identifies Partition A and coral identifies Partition B. The labels show their roles at the current checkpoint. A horizontal line marks C parity. Use the timeline and benchmark controls to inspect results."></canvas>
     <svg class="pb-axes" aria-hidden="true"></svg>
   </div>
   <div class="pb-events viz-row" aria-label="Timing and set changes"></div>
@@ -80,15 +80,14 @@ svg { display: block; max-width: 100%; height: auto; }
       <div><span data-wins-label>Benchmarks below 1×</span><strong class="tabular-nums" data-wins></strong></div>
       <div class="pv-progress" role="progressbar" aria-label="Benchmarks below C parity" aria-valuemin="0" aria-valuemax="30" aria-valuenow="0" data-parity-progress></div>
     </div>
-    <div class="pv-unified-heading"><h3>Optimization</h3></div>
     <div class="pv-sets">
       <div>
-        <div class="pv-set-heading" data-role="0"><h3>Optimization</h3><strong class="tabular-nums" data-set-mean="0"></strong></div>
+        <div class="pv-set-heading" data-partition="0"><h3>Partition A (Optimization)</h3><strong class="tabular-nums" data-set-mean="0"></strong></div>
         <div class="pv-columns pv-column-labels" aria-hidden="true"><span></span><span>Trend (log)</span><span>Mech/C</span><span></span></div>
         <div data-table="0"></div>
       </div>
       <div>
-        <div class="pv-set-heading" data-role="1"><h3>Holdout</h3><strong class="tabular-nums" data-set-mean="1"></strong></div>
+        <div class="pv-set-heading" data-partition="1"><h3>Partition B (Holdout)</h3><strong class="tabular-nums" data-set-mean="1"></strong></div>
         <div class="pv-columns pv-column-labels" aria-hidden="true"><span></span><span>Trend (log)</span><span>Mech/C</span><span></span></div>
         <div data-table="1"></div>
       </div>
@@ -97,8 +96,8 @@ svg { display: block; max-width: 100%; height: auto; }
 </section>
 <style>
   #polybench-video {
-    --pb-opt: var(--blue, var(--viz-series-1));
-    --pb-hold: var(--orange, var(--viz-series-2));
+    --pb-partition-a: var(--blue, var(--viz-series-1));
+    --pb-partition-b: var(--orange, var(--viz-series-2));
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: calc(var(--font-size-base) * .7);
@@ -115,8 +114,8 @@ svg { display: block; max-width: 100%; height: auto; }
   #polybench-video .pb-key [data-average] { white-space: nowrap; }
   #polybench-video strong { font-weight: 500; }
   #polybench-video .pb-swatch { flex: 0 0 1.15em; height: 3px; }
-  #polybench-video .pb-key[data-role="0"] .pb-swatch { background: var(--pb-opt); }
-  #polybench-video .pb-key[data-role="1"] .pb-swatch { background: var(--pb-hold); }
+  #polybench-video .pb-key[data-partition="0"] .pb-swatch { background: var(--pb-partition-a); }
+  #polybench-video .pb-key[data-partition="1"] .pb-swatch { background: var(--pb-partition-b); }
   #polybench-video .pb-figure {
     position: relative;
     height: clamp(344px, 57vw, 474px);
@@ -151,17 +150,6 @@ svg { display: block; max-width: 100%; height: auto; }
   #polybench-video .pv-boundary.is-active .pv-boundary-rule { stroke:var(--active-boundary); stroke-width:2; opacity:1; }
   #polybench-video .pv-boundary.is-active .pv-boundary-dot { fill:var(--active-boundary); r:4px; }
   #polybench-video .pb-axes .pv-boundary.is-active .pv-boundary-label { fill:var(--active-boundary); }
-  #polybench-video .pv-unified-heading { display:none; }
-  #polybench-video.pv-full-set .pv-set-heading { display:none; }
-  #polybench-video .pb-key[data-active="false"] { color:var(--muted-foreground); }
-  #polybench-video .pb-key[data-active="false"] .pb-swatch { opacity:.38; }
-  #polybench-video.pv-full-set .pv-unified-heading {
-    display:block;
-    border-top:4px solid var(--pb-opt);
-    padding-top:9px;
-    margin-bottom:14px;
-  }
-  #polybench-video .pv-unified-heading h3 { margin:0; font-weight:500; font-size:24px; }
 </style>
 <style>
 <!-- PALETTE -->
@@ -191,7 +179,7 @@ body { margin: 0; }
 #polybench-video .pv-subtitle { margin: 0; font-size: 22px; line-height: 1.2; color: var(--muted-foreground); }
 #polybench-video .pb-legend { grid-area:legend; display:grid; grid-template-columns:350px minmax(0,1fr); column-gap:26px; align-items:center; }
 #polybench-video .pb-key { display:inline-flex; gap:9px; }
-#polybench-video .pb-key [data-role-name] { font-size:19px; }
+#polybench-video .pb-key [data-partition-label] { font-size:19px; }
 #polybench-video .pb-swatch { height: 5px; }
 #polybench-video .pb-figure { grid-area: figure; width: 100%; height: 100%; min-height: 0; }
 #polybench-video .pb-axes .text-small { font-size: 20px; }
@@ -235,8 +223,7 @@ body { margin: 0; }
 #polybench-video .pv-snapshot-head h2 { font-size: 27px; font-weight: 500; }
 #polybench-video .pv-wins { font-size: 20px; color: var(--muted-foreground); white-space: nowrap; }
 #polybench-video .pv-sets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 25px; }
-#polybench-video .pv-sets h3 { margin: 0; padding-top: 12px; border-top: 4px solid var(--blue); font-size: 25px; font-weight: 500; }
-#polybench-video .pv-sets > div:nth-child(2) h3 { border-color: var(--orange); }
+#polybench-video .pv-sets h3 { margin: 0; font-size: 20px; font-weight: 500; white-space: nowrap; }
 #polybench-video .pv-columns {
   display: grid;
   grid-template-columns: minmax(0,1fr) 76px 148px 16px;
@@ -256,8 +243,8 @@ body { margin: 0; }
 #polybench-video .pv-column-labels > :nth-child(2) { text-align:center; }
 #polybench-video .pv-spark { display:block; width:76px; height:26px; }
 #polybench-video .pv-spark-guide { stroke:var(--border); stroke-dasharray:2 2; fill:none; }
-#polybench-video .pv-spark-role-0 { color:var(--blue); }
-#polybench-video .pv-spark-role-1 { color:var(--orange); }
+#polybench-video .pv-spark[data-partition="0"] { color:var(--pb-partition-a); }
+#polybench-video .pv-spark[data-partition="1"] { color:var(--pb-partition-b); }
 #polybench-video .pv-spark-line { stroke:currentColor; fill:none; stroke-width:1.3; stroke-linejoin:round; }
 #polybench-video .pv-spark-dot { fill:currentColor; }
 #polybench-video .pv-check { justify-self:center; font-size:16px; color:var(--pass); }
@@ -296,10 +283,9 @@ body { margin: 0; }
   gap: 8px;
   padding-top: 9px;
   margin-bottom: 14px;
-  border-top: 4px solid var(--blue);
+  border-top: 4px solid var(--pb-partition-a);
 }
-#polybench-video .pv-set-heading[data-role="1"] { border-color: var(--orange); }
-#polybench-video .pv-set-heading h3 { border: 0; padding: 0; font-size: 24px; }
+#polybench-video .pv-set-heading[data-partition="1"] { border-color: var(--pb-partition-b); }
 #polybench-video .pv-set-heading strong { font-size: 22px; white-space: nowrap; }
 #polybench-video .pv-sha {
   color: var(--muted-foreground);

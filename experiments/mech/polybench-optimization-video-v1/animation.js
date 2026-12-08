@@ -9,7 +9,7 @@
   const slider = query('[data-position]');
   const play = query('[data-play]');
   const selector = query('[data-benchmark]');
-  const roleLabels = [...root.querySelectorAll('[data-role-name]')];
+  const legendLabels = [...root.querySelectorAll('[data-partition-label]')];
   const when = query('[data-time]');
   const label = query('[data-label]');
   const ordinal = query('[data-ordinal]');
@@ -46,7 +46,7 @@
     ...east, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short'
   });
   const roleNames = ['Optimization', 'Holdout'];
-  const legendNames = roleNames.map(role => role + ' set');
+  const partitionNames = ['Partition A', 'Partition B'];
   const sourceBase = (revision) => 'https://github.com/mech-lang/mech/blob/' + revision + '/' + data.sourceRoot + '/';
   const named = {
     'atax': 'ATAX', 'bicg': 'BiCG', 'fdtd-2d': 'FDTD 2D', 'gemm': 'GEMM', 'gemver': 'GEMVER',
@@ -60,8 +60,8 @@
   const ratios = new Intl.NumberFormat('en-US', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
   const workedHours = new Intl.NumberFormat('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const display = (v) => v == null ? '—' : ratios.format(v) + '×';
-  const initialOptimization = new Set(data.original);
-  const cohortOf = (id) => initialOptimization.has(id) ? 0 : 1;
+  const partitionA = new Set(data.original);
+  const partitionOf = (id) => partitionA.has(id) ? 0 : 1;
   const stableKinds = new Set(data.kinds);
   const work = data.workSeconds;
   const maximumTime = work[work.length - 1];
@@ -100,11 +100,6 @@
   const boundaryAt = new Map(boundaries.map(boundary => [boundary.checkpoint, boundary]));
   const fullSetBoundary = boundaries[data.fullSetMilestone];
   const isFullSet = (index, decision = null) => index >= fullSetBoundary.checkpoint || decision === fullSetBoundary;
-  const plottedRole = (cohort, index) => isFullSet(index) ? 0 : cohort ^ events[index][5];
-  const roleChanges = events.flatMap((event, index) => {
-    if (index === 0 || (event[5] === events[index - 1][5] && index !== fullSetBoundary.checkpoint)) return [];
-    return [{ index, position: boundaryAt.get(index)?.position ?? plotted[index] }];
-  });
   let boundaryMarkers = [];
   let sweepHead;
   const phaseStarts = [0, ...boundaries.map(boundary => boundary.snapshot)];
@@ -323,17 +318,17 @@
       swatch.remove();
       return color;
     }
-    colors = [resolve('var(--pb-opt)'), resolve('var(--pb-hold)')];
+    colors = [resolve('var(--pb-partition-a)'), resolve('var(--pb-partition-b)')];
     foreground = tokens.color;
     coordinates = events.map((e, i) => {
       const marks = [];
       for (let field = 0; field < e[9].length; field += 2) {
         const key = e[9][field];
-        marks.push([key, cohortOf(key), y(e[9][field + 1])]);
+        marks.push([key, partitionOf(key), y(e[9][field + 1])]);
       }
       const average = e[5] ? [e[8], e[7]] : [e[7], e[8]];
       return {
-        index: i, x: x(plotted[i]), marks, average: average.map((v) => v == null ? null : y(v)),
+        x: x(plotted[i]), marks, average: average.map((v) => v == null ? null : y(v)),
         fullSet: y(fullSetRatios[i]), era: e[4], major: stableKinds.has(data.kinds[e[6]])
       };
     });
@@ -345,31 +340,10 @@
     context.arc(px, py, radius, 0, 2 * Math.PI);
   }
 
-  function addSegment(path, startX, startY, endX, endY) {
-    if (startX >= endX) return;
-    path.moveTo(startX, startY);
-    path.lineTo(endX, endY);
-  }
-
-  function connect(paths, previous, row, y, cohort) {
+  function connect(path, previous, row, y) {
     if (!previous || previous.row.x >= row.x) return;
-    const from = previous.row;
-    let startX = from.x;
-    let startY = previous.y;
-    let role = plottedRole(cohort, from.index);
-    // Keep each cohort's line continuous and change its color at the recorded boundary.
-    for (const change of roleChanges) {
-      if (change.index <= from.index) continue;
-      if (change.index > row.index) break;
-      const boundaryX = geometry.x(change.position);
-      const fraction = (boundaryX - from.x) / (row.x - from.x);
-      const boundaryY = previous.y + (y - previous.y) * fraction;
-      addSegment(paths[role], startX, startY, boundaryX, boundaryY);
-      startX = boundaryX;
-      startY = boundaryY;
-      role = plottedRole(cohort, change.index);
-    }
-    addSegment(paths[role], startX, startY, row.x, y);
+    path.moveTo(previous.row.x, previous.y);
+    path.lineTo(row.x, y);
   }
 
   function draw(index, inspected = index, decision = null) {
@@ -394,24 +368,24 @@
         if (row.era !== era || !row.major) continue;
         for (const [key, cohort, y] of row.marks) {
           if (row.average[cohort] === null || (benchmark >= 0 && benchmark !== key)) continue;
-          connect(individualPaths, lastMark[key], row, y, cohort);
+          connect(individualPaths[cohort], lastMark[key], row, y);
           lastMark[key] = { row, y };
         }
         if (!isFullSet(i)) {
           for (let cohort = 0; cohort < 2; cohort++) {
             const y = row.average[cohort];
             if (y === null) continue;
-            connect(averagePaths, lastAverage[cohort], row, y, cohort);
+            connect(averagePaths[cohort], lastAverage[cohort], row, y);
             lastAverage[cohort] = { row, y };
           }
         }
       }
-      for (let role = 0; role < 2; role++) {
-        context.strokeStyle = colors[role];
-        context.fillStyle = colors[role];
+      for (let partition = 0; partition < 2; partition++) {
+        context.strokeStyle = colors[partition];
+        context.fillStyle = colors[partition];
         context.lineWidth = benchmark < 0 ? 1.11 : 1.8;
         context.globalAlpha = benchmark < 0 ? .37 : .90;
-        context.stroke(individualPaths[role]);
+        context.stroke(individualPaths[partition]);
 
         for (const focused of benchmark < 0 ? [true] : [false, true]) {
           context.globalAlpha = benchmark < 0 ? .32 : focused ? .95 : .12;
@@ -420,7 +394,7 @@
             const row = coordinates[i];
             if (row.era !== era) continue;
             for (const [key, cohort, y] of row.marks) {
-              if (plottedRole(cohort, i) !== role || (benchmark >= 0 && (key === benchmark) !== focused)) continue;
+              if (cohort !== partition || (benchmark >= 0 && (key === benchmark) !== focused)) continue;
               dot(row.x, y, benchmark >= 0 && focused ? 2.25 : 1.12);
             }
           }
@@ -429,12 +403,12 @@
 
         context.globalAlpha = .96;
         context.lineWidth = 3.2;
-        context.stroke(averagePaths[role]);
+        context.stroke(averagePaths[partition]);
         context.globalAlpha = .72;
         context.beginPath();
         for (let i = 0; i <= index; i++) {
           const row = coordinates[i];
-          const y = row.average[role ^ events[i][5]];
+          const y = row.average[partition];
           if (!isFullSet(i) && row.era === era && y !== null) {
             dot(row.x, y, row.major ? 2.3 : 1.7);
           }
@@ -445,7 +419,7 @@
     if (isFullSet(index, decision)) {
       const seed = coordinates[fullSetBoundary.snapshot];
       context.setLineDash([]);
-      context.strokeStyle = colors[0];
+      context.strokeStyle = foreground;
       context.globalAlpha = .96;
       context.lineWidth = 3.2;
       context.beginPath();
@@ -470,23 +444,24 @@
     context.stroke();
     context.setLineDash([]);
     context.globalAlpha = 1;
-    const activeMeans = isFullSet(inspected, decision)
-      ? [[0, current.fullSet]]
-      : current.average.map((y, cohort) => [plottedRole(cohort, inspected), y]);
-    for (const [role, y] of activeMeans) {
+    const fullSet = isFullSet(inspected, decision);
+    const activeMeans = fullSet
+      ? [[foreground, current.fullSet]]
+      : current.average.map((y, partition) => [colors[partition], y]);
+    for (const [color, y] of activeMeans) {
       if (y === null) continue;
-      context.fillStyle = colors[role];
+      context.fillStyle = color;
       context.beginPath();
-      dot(isFullSet(inspected, decision) ? scanX : current.x, y, 4);
+      dot(fullSet ? scanX : current.x, y, 4);
       context.fill();
     }
     // A triangle marks a sampled benchmark that is above the current zoom window.
     const above = Array.from(new Set(current.marks.filter(([, , y]) => y < top - .01)
-      .map(([, cohort]) => isFullSet(inspected, decision) ? 0 : plottedRole(cohort, inspected))));
-    for (const [i, role] of above.entries()) {
+      .map(([, partition]) => partition)));
+    for (const [i, partition] of above.entries()) {
       const baseX = Math.max(left + 6, Math.min(right - 6 - 11 * (above.length - 1), current.x - 5 * (above.length - 1)));
       const px = baseX + 11 * i;
-      context.fillStyle = colors[role];
+      context.fillStyle = colors[partition];
       context.beginPath();
       context.moveTo(px, top + 7);
       context.lineTo(px - 3.8, top + 14);
@@ -497,7 +472,7 @@
     if (benchmark >= 0) {
       const picked = current.marks.find(([key]) => key === benchmark);
       if (picked) {
-        context.fillStyle = colors[plottedRole(picked[1], inspected)];
+        context.fillStyle = colors[picked[1]];
         context.beginPath();
         dot(current.x, picked[2], 4);
         context.fill();
@@ -509,15 +484,6 @@
   const sparkWidth = 76;
   const sparkHeight = 26;
   const sparkX = position => 2 + (sparkWidth - 4) * position;
-  const sparkRoleStarts = [0, 1].map(cohort => {
-    const runs = [{ index: 0, x: 0, role: plottedRole(cohort, 0) }];
-    for (const { index, position } of roleChanges) {
-      if (index >= fullSetBoundary.checkpoint) break;
-      const role = plottedRole(cohort, index);
-      if (role !== runs.at(-1).role) runs.push({ index, x: sparkX(position), role });
-    }
-    return runs;
-  });
   const sparkSamples = Array.from({length: data.names.length}, () => []);
   for (const event of events) {
     for (let i = 0; i < event[9].length; i += 2) {
@@ -536,48 +502,29 @@
     return { parity: y(0), points, commands };
   });
 
-  function sparkline(key, index, fullSet) {
+  function sparkline(key, index) {
     const series = sparkSeries[key];
-    const cohort = cohortOf(key);
     const spark = document.createElementNS(svgNS, 'svg');
     spark.setAttribute('class', 'pv-spark');
     spark.setAttribute('viewBox', '0 0 ' + sparkWidth + ' ' + sparkHeight);
     spark.setAttribute('role', 'img');
     spark.setAttribute('aria-label', 'Mech/C history on a fixed log scale');
     spark.dataset.checkpoint = index;
-    const add = (tag, attributes, parent = spark) => {
+    spark.dataset.partition = partitionOf(key);
+    const add = (tag, attributes) => {
       const node = document.createElementNS(svgNS, tag);
       for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
-      parent.append(node);
-      return node;
+      spark.append(node);
     };
     add('line', { x1: 2, x2: sparkWidth - 2, y1: series.parity, y2: series.parity, class: 'pv-spark-guide' });
 
-    // Split phases show historical roles. The unified table uses its single active set color.
-    const definitions = add('defs', {});
-    const pathId = 'pv-spark-path-' + key;
-    add('path', { id: pathId, d: series.commands.slice(0, index + 1).join('') }, definitions);
-    const runs = fullSet ? [{ x: 0, role: 0 }]
-      : sparkRoleStarts[cohort].filter(run => run.index <= index);
-    for (const [i, run] of runs.entries()) {
-      const clipId = pathId + '-clip-' + i;
-      const endX = runs[i + 1]?.x ?? sparkWidth;
-      const clip = add('clipPath', { id: clipId }, definitions);
-      add('rect', { x: run.x, y: 0, width: endX - run.x, height: sparkHeight }, clip);
-      add('use', {
-        href: '#' + pathId,
-        'clip-path': 'url(#' + clipId + ')',
-        class: 'pv-spark-line pv-spark-role-' + run.role
-      });
-    }
-
+    add('path', { d: series.commands.slice(0, index + 1).join(''), class: 'pv-spark-line' });
     const point = series.points[index];
-    const dotRole = runs.at(-1).role;
-    add('circle', { cx: point.x, cy: point.y, r: 1.8, class: 'pv-spark-dot pv-spark-role-' + dotRole });
+    add('circle', { cx: point.x, cy: point.y, r: 1.8, class: 'pv-spark-dot' });
     return spark;
   }
 
-  function updateTable(e, index, split, fullSet) {
+  function updateTable(e, index, labels, fullSet) {
     const sets = [[], []];
     let wins = 0;
     // Preserve the displayed criteria for the measured checkpoint while
@@ -588,7 +535,7 @@
       const key = e[9][i];
       const ratio = e[9][i + 1];
       const passing = (bounds ? bounds[key] : ratio) < 1;
-      sets[cohortOf(key)].push({ key, name: titleFor(data.names[key]), ratio, passing });
+      sets[partitionOf(key)].push({ key, name: titleFor(data.names[key]), ratio, passing });
       wins += passing;
     }
     parityProgress.setAttribute('aria-valuenow', wins);
@@ -596,14 +543,11 @@
     winsReadout.textContent = wins + '/' + parityNotches.length;
     overallReadout.textContent = display(fullSetRatios[index]);
     speedupReadout.textContent = display(fullSetRatios[0] / fullSetRatios[index]);
-    const sorted = values => values.sort((a, b) => alphabetic.compare(a.name, b.name));
-    const combined = fullSet ? sorted(sets.flat()) : [];
-    const columns = fullSet ? [combined.slice(0,15),combined.slice(15)] : sets.map(sorted);
-    for (const [cohort, set] of columns.entries()) {
-      const role = cohort ^ split;
-      tableHeadings[cohort].dataset.role = role;
-      tableHeadings[cohort].querySelector('h3').textContent = roleNames[role];
-      setMeans[cohort].textContent = display(e[7 + (cohort ^ e[5])]);
+    for (const [partition, set] of sets.entries()) {
+      set.sort((a, b) => alphabetic.compare(a.name, b.name));
+      tableHeadings[partition].querySelector('h3').textContent = labels[partition];
+      setMeans[partition].hidden = fullSet;
+      setMeans[partition].textContent = fullSet ? '' : display(e[7 + (partition ^ e[5])]);
       const rows = set.map(({ key, name, ratio, passing }) => {
         const row = document.createElement('div');
         row.className = 'pv-benchmark pv-columns';
@@ -620,10 +564,10 @@
           check.textContent = '✓';
           check.setAttribute('aria-label', bounds ? '95% confidence interval below C parity' : 'Below C parity');
         }
-        row.append(label, sparkline(key, index, fullSet), value, check);
+        row.append(label, sparkline(key, index), value, check);
         return row;
       });
-      groupTables[cohort].replaceChildren(...rows);
+      groupTables[partition].replaceChildren(...rows);
     }
   }
 
@@ -631,24 +575,20 @@
     const e = events[index];
     const split = decision?.split ?? e[5];
     const fullSet = isFullSet(index, decision);
-    root.classList.toggle('pv-full-set', fullSet);
+    const labels = partitionNames.map((name, partition) =>
+      name + ' (' + roleNames[fullSet ? 0 : partition ^ split] + ')');
     workValue.textContent = workedHours.format((decision?.seconds ?? work[index]) / 3600);
     ordinal.textContent = '#' + String(index + 1).padStart(3, '0');
     label.textContent = data.messages[index];
     const receipt = data.receipts[index];
     const detail = receipt[2] + ' · 30/30 timed';
-    updateTable(e, index, split, fullSet);
+    updateTable(e, index, labels, fullSet);
     shaReadout.textContent = receipt[4].slice(0, 10);
     evidence.href = sourceBase(receipt[0]) + encodeURI(receipt[1]);
     evidence.dataset.tooltip = (e[1] ? 'Published ' : 'Recorded ') + dateTime.format(absolute(e[0]));
     evidence.setAttribute('aria-label', 'Evidence for ' + data.labels[e[2]]);
-    const legendSplit = fullSet ? events[fullSetBoundary.snapshot][5] : split;
-    for (let cohort = 0; cohort < 2; cohort++) {
-      const role = cohort ^ legendSplit;
-      const assignment = cohort === 0 ? 'original optimization' : 'original holdout';
-      roleLabels[cohort].textContent = legendNames[role] + (!fullSet && split ? ' (' + assignment + ')' : '');
-      legendItems[cohort].dataset.role = role;
-      legendItems[cohort].dataset.active = String(!fullSet || role === 0);
+    for (const [partition, label] of labels.entries()) {
+      legendLabels[partition].textContent = label;
     }
     selectedValue.hidden = benchmark < 0;
     if (benchmark >= 0) {
@@ -656,13 +596,13 @@
       for (let i = 0; i < e[9].length; i += 2) {
         if (e[9][i] === benchmark) sample = e[9][i + 1];
       }
-      selectedValue.textContent = titleFor(data.names[benchmark]) + ' · ' + roleNames[fullSet ? 0 : cohortOf(benchmark) ^ split]
+      selectedValue.textContent = titleFor(data.names[benchmark]) + ' · ' + labels[partitionOf(benchmark)]
         + ' · ' + (sample === null ? 'No timing in this result' : display(sample) + ' C');
     }
     if (announce) {
       const meanSummary = fullSet
         ? 'Full Set ' + display(fullSetRatios[index])
-        : roleNames.map((name, role) => name + ' ' + (e[7 + role] == null ? 'mean unavailable' : display(e[7 + role]))).join(', ');
+        : labels.map((name, partition) => name + ' ' + display(e[7 + (partition ^ e[5])])).join(', ');
       announcement.textContent = when.textContent + ', ' + label.textContent + '. ' + detail + '. ' + meanSummary;
     }
   }
@@ -745,21 +685,21 @@
     seek(decision?.snapshot ?? index, false, decision);
     const visible = elements => elements.filter(node => node.getClientRects().length > 0);
     const visibleLegend = visible(legendItems);
-    const visibleHeadings = visible([...tableHeadings, query('.pv-unified-heading')]);
+    const visibleHeadings = visible(tableHeadings);
     return {
       count: groupTables.map(table => table.children.length),
       legendText: visibleLegend.map(node => node.textContent),
-      tableRoles: visibleHeadings.map(node => node.querySelector('h3').textContent),
-      legendRoles: visibleLegend.map(node => Number(node.dataset.role)),
-      legendActive: visibleLegend.map(node => node.dataset.active === 'true'),
+      tableLabels: visibleHeadings.map(node => node.querySelector('h3').textContent),
+      tableLabelsFit: visibleHeadings.every(heading => {
+        const label = heading.querySelector('h3');
+        return heading.scrollWidth <= heading.clientWidth + 1 && label.scrollWidth <= label.clientWidth + 1;
+      }),
       legendAnchors: visibleLegend.map(node => {
         const {x, y} = node.getBoundingClientRect();
         return [x, y];
       }),
       tableColors: visibleHeadings.map(node => getComputedStyle(node).borderTopColor),
       legendColors: visibleLegend.map(node => getComputedStyle(node.querySelector('.pb-swatch')).backgroundColor),
-      tableRuleWidth: visibleHeadings.reduce((total, node) => total + node.getBoundingClientRect().width, 0),
-      tableWidth: query('.pv-sets').getBoundingClientRect().width,
       work: when.textContent,
       label: label.textContent,
       wins: winsReadout.textContent,
@@ -773,16 +713,8 @@
       colored: groupTables.flatMap(table => [...table.children].filter(row => row.classList.contains('is-passing')).map(row => Number(row.dataset.key))),
       sparks: [...root.querySelectorAll('.pv-spark')].map(spark => ({
         checkpoint: Number(spark.dataset.checkpoint),
-        bands: [...spark.querySelectorAll('.pv-spark-line')].map(line => {
-          const clipId = line.getAttribute('clip-path').slice(5, -1);
-          const region = spark.querySelector('#' + clipId + ' rect');
-          const start = Number(region.getAttribute('x'));
-          return {
-            start,
-            end: start + Number(region.getAttribute('width')),
-            color: getComputedStyle(line).stroke
-          };
-        }),
+        partition: Number(spark.dataset.partition),
+        strokes: [...spark.querySelectorAll('.pv-spark-line')].map(line => getComputedStyle(line).stroke),
         endpoint: getComputedStyle(spark.querySelector('.pv-spark-dot')).fill
       })),
       bottom: [when, ordinal, shaReadout, label].map(node => {
