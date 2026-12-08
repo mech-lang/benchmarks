@@ -1,0 +1,14 @@
+--- mechdeflate_level6.mec
++++ level6_caller_cap_control.mec
+@@ -1158 +1158 @@
+-    | true => level6-sampled-anchor-count(used, at + 1u64, count + byte-readable(used, at))
++    | true => level6-sampled-anchor-count(used, at + 1u64, count + byte(used, at))
+@@ -1164 +1164 @@
+-  used := [0u8 | i <- 0u64..=255u64]
++  used := [0u8 | i <- 0u64..=256u64, i < 256u64]
+@@ -1215 +1215 @@
+-    | false => level6-uniform-sample(input, 0u64, length, level6-small-sample-minimum(length)))
++    | false => level6-uniform-sample(input, 0u64, bt-minimum(length, 512u64), level6-small-sample-minimum(length)))
+@@ -1259 +1259 @@
+-  used := [0u8 | i <- 0u64..=255u64]
++  used := [0u8 | i <- 0u64..=256u64, i < 256u64]
