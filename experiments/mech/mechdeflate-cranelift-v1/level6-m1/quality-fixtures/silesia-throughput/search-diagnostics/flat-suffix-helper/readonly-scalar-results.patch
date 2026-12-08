@@ -1,0 +1,187 @@
+--- a/src/native_artifact/program/codegen/minimal_liveness.rs
++++ b/src/native_artifact/program/codegen/minimal_liveness.rs
+@@ -59,10 +59,7 @@
+     let mut effects = BTreeMap::new();
+     let mut edges = BTreeMap::new();
+     let mut exits = BTreeSet::new();
+-    let terminal = result
+-        .iter()
+-        .map(|word| shadow + word)
+-        .collect::<BTreeSet<_>>();
++    let terminal = result.iter().copied().collect::<BTreeSet<_>>();
+     for &site in &proof.sites {
+         let mut e = Effects::default();
+         match proof.action(site) {
+--- a/src/native_artifact/program/codegen/numeric_minimal.rs
++++ b/src/native_artifact/program/codegen/numeric_minimal.rs
+@@ -5,7 +5,10 @@
+ use crate::native_artifact::codegen::common::ssa_words::Words;
+ use crate::native_artifact::codegen::control::plan::CodePlan;
+ use crate::native_artifact::compiler::{backend, offset};
+-use crate::native_artifact::program::prepare::{readonly_numeric::Proof, tail::Region};
++use crate::native_artifact::program::prepare::{
++    readonly_numeric::{Proof, ResultRecipe},
++    tail::Region,
++};
+ use cranelift_codegen::ir::condcodes::IntCC;
+ use cranelift_codegen::ir::{Block, InstBuilder, MemFlags, Value, types};
+ use cranelift_frontend::FunctionBuilder;
+@@ -38,6 +41,7 @@
+ pub(in crate::native_artifact) fn output_words(
+     proof: &Proof,
+     compact_packet: bool,
++    scalar_result: Option<u32>,
+ ) -> Result<Vec<usize>, NativeCompileError> {
+     let mut out = Vec::new();
+     if let Some(array) = proof.result.direct_array() {
+@@ -68,6 +72,10 @@
+         if scalars.next().is_some() {
+             return Err(backend("native result has unbound scalar paths"));
+         }
++    } else if let Some(value) =
++        scalar_result.filter(|_| matches!(proof.result, ResultRecipe::Scalar))
++    {
++        out.push(value as usize);
+     } else {
+         return Err(backend(
+             "diagnostic native result requires current frame/array recipe",
+@@ -196,6 +204,21 @@
+                 Ok(Some(value))
+             })
+             .collect::<Result<Vec<_>, NativeCompileError>>()?;
++        let shadow = region
++            .shadow
++            .ok_or_else(|| backend("native plan lacks logical field coordinates"))?;
++        let mut result = output_words(
++            proof,
++            compact_packet,
++            storage.is_some().then_some(region.tail.returned().get()),
++        )?;
++        // Scalar plan values are already canonical homes. Frame words use
++        // the separate shadow bank maintained by the numeric helpers.
++        if !matches!(proof.result, ResultRecipe::Scalar) {
++            for word in &mut result {
++                *word += shadow;
++            }
++        }
+         Ok(Self {
+             storage,
+             owners,
+@@ -204,11 +227,9 @@
+             error_origin_base: 0,
+             input,
+             output,
+-            entry: input_words(proof, region.tail.carrier().get())?,
+-            result: output_words(proof, compact_packet)?,
+-            shadow: region
+-                .shadow
+-                .ok_or_else(|| backend("native plan lacks logical field coordinates"))?,
++            entry,
++            result,
++            shadow,
+             exit: region.tail.exit() as usize,
+             handoffs: private
+                 .map(|contract| contract.exports(region.shadow.unwrap()))
+@@ -415,7 +436,7 @@
+             {
+                 continue;
+             }
+-            let value = words.read(b, self.shadow + word);
++            let value = words.read(b, word);
+             b.ins()
+                 .store(MemFlags::new(), value, self.output, offset(1 + at)?);
+         }
+--- a/src/native_artifact/program/compact/phases.rs
++++ b/src/native_artifact/program/compact/phases.rs
+@@ -22,7 +22,10 @@
+ };
+ use crate::native_artifact::program::{
+     codegen::{cfg_cleanup, numeric_minimal},
+-    prepare::{PreparedNativeProgram, readonly_numeric::Operation},
++    prepare::{
++        PreparedNativeProgram,
++        readonly_numeric::{Operation, ResultRecipe},
++    },
+ };
+ use crate::native_artifact::{
+     NativeCompileError,
+@@ -1130,6 +1133,9 @@
+     }
+     let fixed_packets = compiler_inputs.var_os("MECH_COMPACT_FIXED_PHASE_PACKET");
+     let selected_outputs = compiler_inputs.var_os("MECH_COMPACT_SELECT_PHASE_OUTPUT_WORDS");
++    let readonly_scalar_results = compiler_inputs
++        .var_os("MECH_COMPACT_READONLY_SCALAR_RESULTS")
++        .is_some();
+     let mut candidates = Vec::new();
+     for (id, region) in closed.regions.iter().enumerate() {
+         let Some(proof) = region.numeric.as_ref() else {
+@@ -1146,11 +1152,18 @@
+         } else {
+             None
+         };
+-        let complete_readonly_frame = !proof.writes()
++        let scalar = readonly_scalar_results
++            && matches!(proof.result, ResultRecipe::Scalar)
++            && matches!(proof.arrays.as_slice(), [first, second]
++                if matches!((first.width, second.width), (1, 2) | (2, 1)))
++            && proof.scalar_captures.is_empty()
++            && proof.frame(region.tail.carrier().get()).is_some()
++            && proof.phase.as_ref().is_none_or(|phase| !phase.checked_children);
++        let complete_readonly = !proof.writes()
+             && proof.exits.is_empty()
+-            && proof.result.frame().is_some()
++            && (proof.result.frame().is_some() || scalar)
+             && !proof.arrays.iter().any(|a| a.appends);
+-        let computation = complete_readonly_frame
++        let computation = complete_readonly
+             || proof.phase.as_ref().map_or_else(
+                 || {
+                     !proof.arrays.iter().any(|a| a.appends)
+@@ -1162,7 +1175,9 @@
+                 |phase| phase.loops.len() > 1 && !phase.checked_children,
+             );
+         if ((proof.exits.is_empty() && computation) || private.is_some())
+-            && (proof.result.direct_array().is_some() || proof.result.frame().is_some())
++            && (proof.result.direct_array().is_some()
++                || proof.result.frame().is_some()
++                || (scalar && complete_readonly))
+             && !proof
+                 .actions
+                 .iter()
+@@ -1243,7 +1258,8 @@
+             })
+             .collect::<Result<Vec<_>, _>>()?;
+         let compact_packet = private.as_ref().is_some_and(PrivatePhase::compact_packet);
+-        let result_words = numeric_minimal::output_words(proof, compact_packet)?.len();
++        let target = region.tail.returned().get();
++        let result_words = numeric_minimal::output_words(proof, compact_packet, Some(target))?.len();
+         // Only the admitted same-Plan proof constructs this contract. Unknown
+         // operations/rebinding already decline that proof. All append/bulk
+         // append arrays keep the original refresh, even on zero-trip visits.
+@@ -1262,9 +1278,13 @@
+         } else {
+             BTreeSet::new()
+         };
+-        let target = region.tail.returned().get();
+         let mut outputs = vec![];
+-        if let Some(array) = proof.result.direct_array() {
++        if matches!(proof.result, ResultRecipe::Scalar) {
++            if layout.ty(target).words != 1 || !layout.ty(target).owners.is_empty() {
++                return Err(backend("compact numeric scalar result differs from its layout"));
++            }
++            outputs.push((layout.slot(target), Output::Stack(1)));
++        } else if let Some(array) = proof.result.direct_array() {
+             if layout.ty(target).words != 6 {
+                 return Err(backend("compact numeric direct result width differs"));
+             }
+--- a/src/native_artifact/program/compiler.rs
++++ b/src/native_artifact/program/compiler.rs
+@@ -1098,7 +1098,7 @@
+         let compiled = context
+             .compiled_code()
+             .ok_or_else(|| backend("minimal numeric function lacks machine code"))?;
+-        functions.push(serde_json::json!({"header":site,"symbol":symbol,"input_words":numeric_minimal::input_words(proof,region.tail.carrier().get())?,"output_words":numeric_minimal::output_words(proof,false)?,"arrays":proof.arrays,"scalar_words":proof.scalar_words,"code_bytes":compiled.code_info().total_size,"stack_bytes":compiled_stack_bytes(&compiled.buffer)?,"cleanup":cleanup,"calls":calls,"bit_counts":bit_counts}));
++        functions.push(serde_json::json!({"header":site,"symbol":symbol,"input_words":numeric_minimal::input_words(proof,region.tail.carrier().get())?,"output_words":numeric_minimal::output_words(proof,false,None)?,"arrays":proof.arrays,"scalar_words":proof.scalar_words,"code_bytes":compiled.code_info().total_size,"stack_bytes":compiled_stack_bytes(&compiled.buffer)?,"cleanup":cleanup,"calls":calls,"bit_counts":bit_counts}));
+     }
+     let metadata = serde_json::json!({"contract":"Diagnostic typed computation, exact ordinary accounting/publication/recovery omitted; not NoLimits or a qualified Program entry.","shared_semantic_plan":true,"shared_scalar_array_emitter_and_backend":true,"source_names_not_used_for_selection":true,"functions":functions,"numeric_reports":reports,"codegen_flags":PROGRAM_CODEGEN_FLAGS});
+     Ok((module.finish().emit().map_err(backend)?, metadata))

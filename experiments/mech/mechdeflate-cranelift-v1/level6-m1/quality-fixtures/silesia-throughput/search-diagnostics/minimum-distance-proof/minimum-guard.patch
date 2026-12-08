@@ -1,0 +1,138 @@
+--- a/src/native_artifact/codegen/common/unsigned_guard_facts/mod.rs
++++ b/src/native_artifact/codegen/common/unsigned_guard_facts/mod.rs
+@@ -2,9 +2,10 @@
+ //! Only an impossible failure edge is removed. No operation, debit, memory
+ //! access, failure ordering or caller-provided value is speculated.
+ use cranelift_codegen::Context;
++use cranelift_codegen::flowgraph::{BlockPredecessor, ControlFlowGraph};
+ use cranelift_codegen::ir::condcodes::{CondCode, IntCC};
+ use cranelift_codegen::ir::{
+-    Block, Function, InstBuilder, InstructionData as D, Opcode as O, Value, ValueDef, types,
++    Block, Function, Inst, InstBuilder, InstructionData as D, Opcode as O, Value, ValueDef, types,
+ };
+ use std::collections::BTreeMap;
+ 
+@@ -280,6 +281,87 @@
+             opcode: O::Isub,
+             args,
+         } => Some(args.map(|arg| function.dfg.resolve_aliases(arg))),
++        _ => None,
++    }
++}
++
++fn selecting_branch(
++    function: &Function,
++    cfg: &ControlFlowGraph,
++    mut block: Block,
++) -> Option<(Inst, bool)> {
++    // Stop at a merge, loop or indirect edge. Each traversed block must
++    // inherit the same branch outcome on every entry.
++    for _ in 0..8 {
++        let mut incoming = cfg.pred_iter(block);
++        let edge = incoming.next()?;
++        if incoming.next().is_some() {
++            return None;
++        }
++        match function.dfg.insts[edge.inst] {
++            D::Brif { blocks, .. } => {
++                let yes = blocks[0].block(&function.dfg.value_lists) == block;
++                let no = blocks[1].block(&function.dfg.value_lists) == block;
++                return (yes != no).then_some((edge.inst, yes));
++            }
++            D::Jump { .. } => block = edge.block,
++            _ => return None,
++        }
++    }
++    None
++}
++
++fn joined_minimum_arms(
++    function: &Function,
++    cfg: &ControlFlowGraph,
++    join: Block,
++    slot: usize,
++) -> Option<[Value; 2]> {
++    if Some(join) == function.layout.entry_block() {
++        return None;
++    }
++    let mut incoming = cfg.pred_iter(join);
++    let [first, second] = [incoming.next()?, incoming.next()?];
++    if incoming.next().is_some() {
++        return None;
++    }
++    let arm = |edge: BlockPredecessor| {
++        let D::Jump { destination, .. } = function.dfg.insts[edge.inst] else {
++            return None;
++        };
++        let value = destination.args(&function.dfg.value_lists).nth(slot)?.as_value()?;
++        let (branch, truth) = selecting_branch(function, cfg, edge.block)?;
++        Some((value, branch, truth))
++    };
++    let (a, branch, truth) = arm(first)?;
++    let (b, other_branch, other_truth) = arm(second)?;
++    if branch != other_branch || truth == other_truth {
++        return None;
++    }
++    let [yes, no] = if truth { [a, b] } else { [b, a] };
++    let D::Brif { arg, .. } = function.dfg.insts[branch] else {
++        return None;
++    };
++    (intervals::selected_extreme(function, arg, yes, no) == Some(O::Umin)).then_some([yes, no])
++}
++
++fn minimum_arms(
++    function: &Function,
++    cfg: &ControlFlowGraph,
++    value: Value,
++) -> Option<[Value; 2]> {
++    let value = function.dfg.resolve_aliases(value);
++    match function.dfg.value_def(value) {
++        ValueDef::Param(join, slot) => joined_minimum_arms(function, cfg, join, slot),
++        ValueDef::Result(inst, 0) => match function.dfg.insts[inst] {
++            D::Binary { opcode: O::Umin, args } => Some(args),
++            D::Ternary { opcode: O::Select, args: [condition, yes, no] }
++                if intervals::selected_extreme(function, condition, yes, no) == Some(O::Umin) =>
++            {
++                Some([yes, no])
++            }
++            _ => None,
++        },
+         _ => None,
+     }
+ }
+@@ -496,12 +578,20 @@
+         }
+     }
+     let mut selected_limits = BTreeMap::<(Value, Limit), Vec<Block>>::new();
++    let mut minimums = BTreeMap::new();
+     for &(_, target, base, bound, _) in &ranges {
+         if let Some(bound) = bound.value() {
+-            selected_limits
+-                .entry((base, Limit::of(function, bound)))
+-                .or_default()
+-                .push(target);
++            let limit = std::iter::once(bound);
++            // A selected x <= min(a,b) also bounds x by both original
++            // operands. This preserves the fact through lowered diamonds.
++            let arms = *minimums.entry(bound)
++                .or_insert_with(|| minimum_arms(function, &context.cfg, bound));
++            for limit in limit.chain(arms.into_iter().flatten()) {
++                selected_limits
++                    .entry((base, Limit::of(function, limit)))
++                    .or_default()
++                    .push(target);
++            }
+         }
+     }
+     let selected_le = |a: Value, b: Value, block: Block| {
+--- a/src/native_artifact/codegen/common/unsigned_guard_facts/intervals.rs
++++ b/src/native_artifact/codegen/common/unsigned_guard_facts/intervals.rs
+@@ -38,7 +38,7 @@
+     }
+ }
+ 
+-fn selected_extreme(f: &Function, arg: Value, a: Value, b: Value) -> Option<O> {
++pub(super) fn selected_extreme(f: &Function, arg: Value, a: Value, b: Value) -> Option<O> {
+     let (comparison, left, right) = comparison(f, arg, true, 8)?;
+     let matches = |operand: Operand, value| {
+         let value = f.dfg.resolve_aliases(value);

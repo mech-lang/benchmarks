@@ -1,0 +1,56 @@
+--- a/src/native_artifact/program/compact/emit.rs
++++ b/src/native_artifact/program/compact/emit.rs
+@@ -432,6 +432,8 @@
+     let route_locations = compiler_inputs
+         .var_os("MECH_COMPACT_ROUTE_SOURCELOCS")
+         .is_some();
++    let annotate_locations = route_locations
++        || compiler_inputs.var_os("MECH_COMPACT_PASSIVE_SOURCELOCS").is_some();
+     eprintln!("compact-stage: typed layout");
+     let layout = &shared.layout;
+     eprintln!("compact-stage: flow proof");
+@@ -1485,7 +1487,7 @@
+                             error,
+                         )?;
+                         if location.is_some() {
+-                            b.set_srcloc(if route_locations {
++                            b.set_srcloc(if annotate_locations {
+                                 cranelift_codegen::ir::SourceLoc::new(site as u32)
+                             } else {
+                                 Default::default()
+@@ -1522,7 +1524,7 @@
+                             false
+                         };
+                         if push.is_some() {
+-                            b.set_srcloc(if route_locations {
++                            b.set_srcloc(if annotate_locations {
+                                 cranelift_codegen::ir::SourceLoc::new(site as u32)
+                             } else {
+                                 Default::default()
+@@ -1760,7 +1762,7 @@
+                         continue;
+                     }
+                 }
+-                if route_locations {
++                if annotate_locations {
+                     b.set_srcloc(cranelift_codegen::ir::SourceLoc::new(site as u32));
+                 }
+                 if route_sites.contains(&site) {
+@@ -1894,7 +1896,7 @@
+                         let failure = b.create_block();
+                         b.append_block_param(failure, types::I64);
+                         b.set_cold_block(failure);
+-                        if route_locations {
++                        if annotate_locations {
+                             b.set_srcloc(cranelift_codegen::ir::SourceLoc::new(current as u32));
+                         }
+                         emit_action(&mut b, current, failure, Some(&private))?;
+@@ -1931,7 +1933,7 @@
+                             .call(observer, &[arrays.as_ref().unwrap().heap, at, zero]);
+                     }
+                 }
+-                if route_locations {
++                if annotate_locations {
+                     b.set_srcloc(cranelift_codegen::ir::SourceLoc::new(site as u32));
+                 }
+                 emit_action(&mut b, site, error, None)?;

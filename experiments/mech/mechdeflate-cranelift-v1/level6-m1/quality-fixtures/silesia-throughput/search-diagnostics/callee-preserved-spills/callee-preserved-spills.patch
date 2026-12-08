@@ -1,0 +1,206 @@
+--- a/cranelift-codegen/src/machinst/vcode.rs
++++ b/cranelift-codegen/src/machinst/vcode.rs
+@@ -800,6 +800,16 @@
+     /// The number of lowered instructions.
+     pub fn num_insts(&self) -> usize {
+         self.insts.len()
++    }
++
++    // The ISA may refine a whole-register clobber after allocation for a
++    // physical register exclusively occupied by a narrower, preserved value.
++    pub(crate) fn remove_postallocation_clobbers(&mut self, inst: InsnIndex, preserved: PRegSet) {
++        if let Some(clobbers) = self.clobbers.get_mut(&inst) {
++            for register in preserved {
++                clobbers.remove(register);
++            }
++        }
+     }
+ 
+     fn compute_clobbers_and_function_calls(
+--- a/cranelift-codegen/src/isa/aarch64/fp_spill_cache.rs
++++ b/cranelift-codegen/src/isa/aarch64/fp_spill_cache.rs
+@@ -1,7 +1,7 @@
+-//! Store private integer spill cells in otherwise unused caller-saved FP registers.
++//! Store private integer spill cells in otherwise unused FP registers.
+ use super::inst::Inst;
+ use crate::isa::CallConv;
+-use crate::machinst::{CallType, MachInst, VCode};
++use crate::machinst::{CallInfo, CallType, MachInst, VCode};
+ use alloc::{collections::VecDeque, format, string::String, vec, vec::Vec};
+ use core::fmt::Write;
+ use regalloc2::{Allocation, Block, Edit, Function, Output, PReg, PRegSet, ProgPoint, RegClass};
+@@ -24,6 +24,7 @@
+     pub rewritten_moves: usize,
+     pub mirrored_writes: usize,
+     pub retained_pair_reads: usize,
++    pub preserved_calls: usize,
+ }
+ 
+ impl Plan {
+@@ -36,13 +37,14 @@
+ 
+     pub fn report(&self) -> String {
+         let mut text = format!(
+-            "rejected={:?}\nspill_area_offset={}\nunused_registers={:?}\nrewritten_moves={}\nmirrored_writes={}\nretained_pair_reads={}\n",
++            "rejected={:?}\nspill_area_offset={}\nunused_registers={:?}\nrewritten_moves={}\nmirrored_writes={}\nretained_pair_reads={}\npreserved_calls={}\n",
+             self.rejected,
+             self.spill_area_offset,
+             self.unused_registers,
+             self.rewritten_moves,
+             self.mirrored_writes,
+-            self.retained_pair_reads
++            self.retained_pair_reads,
++            self.preserved_calls
+         );
+         for assignment in &self.assignments {
+             writeln!(
+@@ -114,7 +116,7 @@
+ }
+ 
+ pub(super) fn apply(
+-    code: &VCode<Inst>,
++    code: &mut VCode<Inst>,
+     output: &mut Output,
+     limit: u8,
+     keep_pairs: bool,
+@@ -130,6 +132,8 @@
+         return Plan::rejected("debug value locations");
+     }
+     let mut call_aware = false;
++    let mut all_calls_preserve = true;
++    let mut preserving_calls = Vec::new();
+     let mut used = PRegSet::default();
+     let mut cells = vec![Cell::default(); output.num_spillslots];
+     for block_index in 0..code.num_blocks() {
+@@ -139,6 +143,11 @@
+                     return Plan::rejected("call or safepoint");
+                 }
+                 call_aware = true;
++                if preserves_low_fp_across_call(&code[inst]) {
++                    preserving_calls.push(inst);
++                } else {
++                    all_calls_preserve = false;
++                }
+             } else {
+                 used.union_from(code.inst_clobbers(inst));
+             }
+@@ -190,9 +199,17 @@
+             }
+         }
+     }
+-    // Use only normal allocatable caller-saved FP registers. These are absent
+-    // from every operand, edit and implicit clobber in this entire leaf body.
+-    let available = code.abi.machine_env().preferred_regs_by_class[RegClass::Float as usize];
++    let use_saved_registers = call_aware && all_calls_preserve;
++    let class = RegClass::Float as usize;
++    let machine = code.abi.machine_env();
++    // The edits use only the low 64 bits of each register. The selected
++    // registers are absent from every original operand and edit.
++    let available = if use_saved_registers {
++        machine.non_preferred_regs_by_class[class]
++    } else {
++        machine.preferred_regs_by_class[class]
++    };
++    let needs_mirror = call_aware && !use_saved_registers;
+     let unused_registers = available
+         .into_iter()
+         .filter(|reg| !used.contains(*reg))
+@@ -231,7 +248,7 @@
+         .map(|(slot, cell)| {
+             (
+                 slot,
+-                if call_aware {
++                if needs_mirror {
+                     cell.reads
+                 } else {
+                     cell.reads.saturating_add(cell.writes)
+@@ -277,10 +294,10 @@
+             register,
+             weighted_reads: cells[slot].reads,
+             weighted_writes: cells[slot].writes,
+-            mirrored: call_aware || mirrored_cells[slot],
++            mirrored: needs_mirror || mirrored_cells[slot],
+         })
+         .collect::<Vec<_>>();
+-    if call_aware {
++    if needs_mirror {
+         return mirror_in_call_free_paths(
+             code,
+             output,
+@@ -378,6 +395,24 @@
+             }
+         }
+     }
++    let preserved_calls = if use_saved_registers && !assignments.is_empty() {
++        let mut preserved = PRegSet::default();
++        for assignment in &assignments {
++            assert!((8..=15).contains(&assignment.register.hw_enc()));
++            preserved.add(assignment.register);
++        }
++        // The register allocator modeled a full vector clobber. The
++        // checker now sees the exact clobber for the low half assigned
++        // exclusively to these spill edits. The edits' destinations drive
++        // the normal prologue saves and epilogue restores.
++        for &call in &preserving_calls {
++            code.remove_postallocation_clobbers(call, preserved);
++        }
++        preserving_calls.len()
++    } else {
++        0
++    };
++    output.stats.edits_count = output.edits.len();
+     // Each selected physical cell has one dedicated register for the whole
+     // function, including every branch and reuse of the cell. All its writes
+     // and reads are rewritten, except retained paired reads whose memory
+@@ -390,6 +425,22 @@
+         rewritten_moves,
+         mirrored_writes,
+         retained_pair_reads,
++        preserved_calls,
++    }
++}
++
++fn preserves_low_fp_across_call(inst: &Inst) -> bool {
++    fn ordinary_apple_call<T>(info: &CallInfo<T>) -> bool {
++        info.caller_conv == CallConv::AppleAarch64
++            && info.callee_conv == CallConv::AppleAarch64
++            && info.try_call_info.is_none()
++            && !info.patchable
++    }
++
++    match inst {
++        Inst::Call { info } => ordinary_apple_call(info),
++        Inst::CallInd { info } => ordinary_apple_call(info),
++        _ => false,
+     }
+ }
+ 
+@@ -580,5 +631,6 @@
+         rewritten_moves,
+         mirrored_writes,
+         retained_pair_reads: 0,
+-    }
+-}
++        preserved_calls: 0,
++    }
++}
+--- a/cranelift-codegen/src/isa/aarch64/mod.rs
++++ b/cranelift-codegen/src/isa/aarch64/mod.rs
+@@ -86,7 +86,7 @@
+         want_disasm: bool,
+         ctrl_plane: &mut ControlPlane,
+     ) -> CodegenResult<CompiledCodeStencil> {
+-        let (vcode, mut regalloc_result) = self.compile_vcode(func, domtree, ctrl_plane)?;
++        let (mut vcode, mut regalloc_result) = self.compile_vcode(func, domtree, ctrl_plane)?;
+         if func.forward_spill_reloads {
+             spill_forwarding::forward(&vcode, &mut regalloc_result);
+             if self.flags.regalloc_checker() {
+@@ -107,7 +107,7 @@
+         if func.aarch64_fp_spill_slots != 0 || inspect_requested {
+             let plan = if func.debug_tags.is_empty() {
+                 fp_spill_cache::apply(
+-                    &vcode,
++                    &mut vcode,
+                     &mut regalloc_result,
+                     func.aarch64_fp_spill_slots,
+                     func.aarch64_fp_spill_keep_pairs,

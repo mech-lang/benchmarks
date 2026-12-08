@@ -1,0 +1,25 @@
++> bits
++> sequence
+
+#ReadDispatch(input<[u8]:1,_>, start<u64>, count<u64>) => <u64>
+  | :Read(at<u64>, left<u64>, total<u64>)
+  | :Check(at<u64>, left<u64>, total<u64>, item<u64>)
+  | :Return(total<u64>).
+#ReadDispatch(input, start, count) -> :Read(start, count, 0u64)
+  :Read(at, left, total)
+    | left == 0u64 -> :Return(total)
+    | * -> {
+        item<u64> := input[at + 1u64]
+      } -> :Check(at, left, total, item)
+  :Check(at, left, total, item)
+    | item == 17u64 -> :Return(bits/wrapping-add(total, 257u64))
+    | * -> :Read(bits/wrapping-add(at, 1u64), bits/wrapping-sub(left, 1u64), bits/wrapping-add(total, item))
+  :Return(total) => total.
+
+walk(input<[u8]:1,_>, output<[u8]:1,_>) => (out<[u8]:1,_>) :=
+  start<u64> := output[1u64]
+  count<u64> := output[2u64]
+  value := #ReadDispatch(input, start, count)
+  out := sequence/append-le-bytes(output, value, 8u8).
+
+walk(input<[u8]:1,_>, output<[u8]:1,_>)

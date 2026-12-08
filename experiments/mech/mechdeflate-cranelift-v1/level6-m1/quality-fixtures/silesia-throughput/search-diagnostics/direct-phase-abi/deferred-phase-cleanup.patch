@@ -1,0 +1,335 @@
+--- a/src/native_artifact/program/compact/checked_traversals.rs
++++ b/src/native_artifact/program/compact/checked_traversals.rs
+@@ -39,6 +39,7 @@
+ const MAX_DIRECT_INPUT_WORDS: usize = 40;
+ const APPLE_INTEGER_REGISTERS: usize = 8;
+ const FIRST_ERROR_TAG: i64 = 2;
++const CLEANUP_TAG: i64 = 3;
+ 
+ #[derive(Clone, Copy)]
+ pub(super) struct Candidate {
+@@ -93,6 +94,7 @@
+ #[derive(Clone)]
+ struct Traversal {
+     candidate: Candidate,
++    cleanup: Option<Block>,
+     blocks: BTreeSet<Block>,
+     retained_returns: BTreeSet<Block>,
+     inputs: Vec<Value>,
+@@ -303,11 +305,21 @@
+     users: &[Vec<Block>],
+     dominance: Option<&DominatorTree>,
+     candidate: Candidate,
++    cleanup: Option<Block>,
+     pack_large_refusals: bool,
+     order_captures: bool,
+     kind: RegionKind,
+ ) -> Result<Traversal, &'static str> {
+-    let exits = candidate.exits();
++    let [resume, finish] = candidate.exits();
++    if cleanup.is_some_and(|block| {
++        block == candidate.start
++            || candidate.exits().contains(&Some(block))
++            || !f.layout.is_block_inserted(block)
++            || !f.dfg.block_params(block).is_empty()
++    }) {
++        return Err("cleanup continuation must be a distinct parameterless block");
++    }
++    let exits = [resume, finish, cleanup];
+     let controller = candidate.resume.is_none();
+     if exits.contains(&Some(candidate.start))
+         || candidate.resume == Some(candidate.exit)
+@@ -353,6 +365,12 @@
+         .any(|pred| !blocks.contains(&pred.block))
+     {
+         return Err("region has no external entry");
++    }
++    if cleanup.is_some_and(|block| {
++        !cfg.pred_iter(block)
++            .any(|pred| blocks.contains(&pred.block))
++    }) {
++        return Err("cleanup continuation has no edge from this region");
+     }
+     let mut outputs = Vec::new();
+     let single_exit_dominance = dominance.filter(|_| {
+@@ -539,6 +557,7 @@
+     }
+     Ok(Traversal {
+         candidate,
++        cleanup,
+         blocks,
+         retained_returns,
+         inputs: captures,
+@@ -559,6 +578,11 @@
+ }
+ 
+ impl Traversal {
++    fn exit_blocks(&self) -> [Option<Block>; 3] {
++        let [resume, finish] = self.candidate.exits();
++        [resume, finish, self.cleanup]
++    }
++
+     fn has_bounded_error_origins(&self, f: &Function) -> bool {
+         let mut returns = self
+             .blocks
+@@ -761,7 +785,7 @@
+         for value in f.dfg.block_params(self.candidate.start) {
+             map.remove(value);
+         }
+-        let exit_blocks = self.candidate.exits();
++        let exit_blocks = self.exit_blocks();
+         let stubs = exit_blocks.map(|exit| {
+             exit.map(|block| {
+                 let stub = body.dfg.make_block();
+@@ -904,6 +928,18 @@
+         for (tag, stub) in stubs.into_iter().enumerate() {
+             let Some(stub) = stub else { continue };
+             body.layout.append_block(stub);
++            if tag == 2 {
++                // The caller owns this parameterless cleanup continuation.
++                // No live search outputs are committed on this path.
++                let mut pos = FuncCursor::new(&mut body);
++                pos.goto_bottom(stub);
++                let tag = pos.ins().iconst(types::I64, CLEANUP_TAG);
++                let zero = pos.ins().iconst(types::I64, 0);
++                let mut returns = vec![zero; signature.returns.len()];
++                returns[0] = tag;
++                pos.ins().return_(&returns);
++                continue;
++            }
+             let original = exit_blocks[tag].unwrap();
+             let params = body.dfg.block_params(stub);
+             let words = if tag == 1 && !self.aligned_outputs.is_empty() {
+@@ -969,7 +1005,8 @@
+             let fits_direct_abi = wide_direct_inputs
+                 && argument_count <= MAX_DIRECT_INPUT_WORDS
+                 && loads.iter().all(|&inst| capture_type(inst).is_int());
+-            self.direct_inputs = signature.call_conv == cranelift_codegen::isa::CallConv::AppleAarch64
++            self.direct_inputs = signature.call_conv
++                == cranelift_codegen::isa::CallConv::AppleAarch64
+                 && (fits_registers || fits_direct_abi);
+             if self.direct_inputs {
+                 // The input loads above are the only uses of the input packet
+@@ -1067,6 +1104,7 @@
+         }
+         let failure = root.dfg.make_block();
+         let cont = root.dfg.make_block();
++        let cleanup_dispatch = self.cleanup.map(|_| root.dfg.make_block());
+         let arms = candidate
+             .resume
+             .map(|exit| (root.dfg.make_block(), root.dfg.make_block(), exit));
+@@ -1080,6 +1118,7 @@
+             Some(cont),
+             arms.map(|(resume, _, _)| resume),
+             arms.map(|(_, finish, _)| finish),
++            cleanup_dispatch,
+             Some(failure),
+         ]
+         .into_iter()
+@@ -1089,6 +1128,9 @@
+             previous = block;
+         }
+         root.layout.set_cold(failure);
++        if let Some(dispatch) = cleanup_dispatch {
++            root.layout.set_cold(dispatch);
++        }
+         if cold {
+             for block in [candidate.start, cont] {
+                 root.layout.set_cold(block);
+@@ -1139,13 +1181,19 @@
+             unreachable!()
+         };
+         let (tag, status) = (*tag, *status);
+-        let condition = if self.return_error_origin {
++        let condition = if self.return_error_origin || self.cleanup.is_some() {
+             IntCC::UnsignedGreaterThanOrEqual
+         } else {
+             IntCC::Equal
+         };
+         let failed = pos.ins().icmp_imm(condition, tag, FIRST_ERROR_TAG);
+-        pos.ins().brif(failed, failure, &[], cont, &[]);
++        pos.ins()
++            .brif(failed, cleanup_dispatch.unwrap_or(failure), &[], cont, &[]);
++        if let (Some(target), Some(dispatch)) = (self.cleanup, cleanup_dispatch) {
++            pos.goto_bottom(dispatch);
++            let defer_cleanup = pos.ins().icmp_imm(IntCC::Equal, tag, CLEANUP_TAG);
++            pos.ins().brif(defer_cleanup, target, &[], failure, &[]);
++        }
+         pos.goto_bottom(failure);
+         let origin = if self.return_error_origin {
+             pos.ins()
+@@ -1201,8 +1249,8 @@
+ fn retarget(
+     edge: &mut cranelift_codegen::ir::BlockCall,
+     pool: &mut cranelift_codegen::ir::ValueListPool,
+-    exits: [Option<Block>; 2],
+-    stubs: [Option<Block>; 2],
++    exits: [Option<Block>; 3],
++    stubs: [Option<Block>; 3],
+ ) {
+     if let Some(index) = exits
+         .iter()
+@@ -1722,6 +1770,23 @@
+     let order_layout_captures = compiler_inputs
+         .var_os("MECH_COMPACT_ORDER_REGION_CAPTURES")
+         .is_some();
++    let mut cleanup_blocks = BTreeMap::new();
++    if region_kind == RegionKind::Phase
++        && let Ok(entries) = compiler_inputs.var("MECH_COMPACT_PHASE_DEFER_CLEANUP")
++    {
++        for entry in entries.split(',') {
++            let (from, to) = entry
++                .split_once(':')
++                .ok_or_else(|| backend("expected phase entry:cleanup continuation"))?;
++            let from = from.parse::<u32>().map_err(backend)?;
++            let to = to.parse::<u32>().map_err(backend)?;
++            if to as usize >= root.dfg.num_blocks()
++                || cleanup_blocks.insert(from, Block::from_u32(to)).is_some()
++            {
++                return Err(backend("invalid or repeated phase cleanup continuation"));
++            }
++        }
++    }
+     let mut proven = BTreeSet::new();
+     let cfg = ControlFlowGraph::with_function(root);
+     let users = use_blocks(root);
+@@ -1742,6 +1807,7 @@
+                 &users,
+                 dominance.as_ref(),
+                 candidate,
++                cleanup_blocks.get(&candidate.start.as_u32()).copied(),
+                 pack_large_refusals,
+                 order_layout_captures && candidate.origin_base.is_some(),
+                 region_kind,
+@@ -1761,6 +1827,7 @@
+             proven.extend(&traversal.blocks);
+             traversal.return_error_origin = bindings.return_error_origin
+                 && traversal.packed_inputs
++                && traversal.cleanup.is_none()
+                 && traversal.has_bounded_error_origins(root);
+             if bindings.align_outputs || bindings.pad_outputs {
+                 family_ids.insert(candidate.header, family_index);
+@@ -1984,6 +2051,9 @@
+         if selected.traversals[0].return_error_origin {
+             entry["returns_error_origin"] = serde_json::json!(true);
+         }
++        if selected.traversals[0].cleanup.is_some() {
++            entry["caller_cleanup"] = serde_json::json!(true);
++        }
+         if selected
+             .traversals
+             .iter()
+--- a/src/native_artifact/program/compact/checked_region_body.rs
++++ b/src/native_artifact/program/compact/checked_region_body.rs
+@@ -142,7 +142,7 @@
+     seed.layout.append_block(entry_sources);
+     let mut blocks = BTreeMap::new();
+     let mut values = BTreeMap::new();
+-    let exits = traversal.candidate.exits();
++    let exits = traversal.exit_blocks();
+     let mut region_blocks = traversal.blocks.iter().copied().collect::<Vec<_>>();
+     let mut with_exits = region_blocks.clone();
+     with_exits.extend(
+@@ -237,6 +237,7 @@
+             resume: candidate.resume.map(|b| blocks[&b]),
+             ..candidate
+         },
++        cleanup: traversal.cleanup.map(|block| blocks[&block]),
+         blocks: traversal.blocks.iter().map(|b| blocks[b]).collect(),
+         retained_returns: Default::default(),
+         inputs: traversal.inputs.iter().copied().map(value).collect(),
+--- a/src/native_artifact/program/compact/checked_traversal_tests.rs
++++ b/src/native_artifact/program/compact/checked_traversal_tests.rs
+@@ -55,10 +55,12 @@
+     let initial = vec![zero.into(); 1 + extra_inputs];
+     b.ins().brif(choose, second, &initial, first, &initial);
+     let mut parts = Vec::new();
++    let mut cleanup_targets = Vec::new();
+     for (guard, header) in [(first, 30), (second, 90)] {
+         let start = b.create_block();
+         let ready = b.create_block();
+         let error = b.create_block();
++        cleanup_targets.push(format!("{}:{}", start.as_u32(), error.as_u32()));
+         let choice = b.create_block();
+         let exit = b.create_block();
+         parts.push(Candidate {
+@@ -141,22 +143,27 @@
+         } else {
+             if extra_inputs > 40 {
+                 assert!(
+-                share_families(
+-                    &CompilationInputs::capture([]),
+-                    module,
+-                    &mut ctx.func,
+-                    vec![parts.clone()],
+-                    RegionKind::Refusal,
+-                    false,
+-                    CaptureBindings::default()
+-                )
+-                .unwrap()
+-                .is_none()
++                    share_families(
++                        &CompilationInputs::capture([]),
++                        module,
++                        &mut ctx.func,
++                        vec![parts.clone()],
++                        RegionKind::Refusal,
++                        false,
++                        CaptureBindings::default()
++                    )
++                    .unwrap()
++                    .is_none()
+                 );
+             }
+-            let compiler_inputs = CompilationInputs::capture(
+-                phase_options.iter().map(|key| ((*key).into(), "1".into())),
+-            );
++            let compiler_inputs = CompilationInputs::capture(phase_options.iter().map(|key| {
++                let value = if *key == "MECH_COMPACT_PHASE_DEFER_CLEANUP" {
++                    cleanup_targets.join(",")
++                } else {
++                    "1".into()
++                };
++                ((*key).into(), value.into())
++            }));
+             share_phase_regions(
+                 &compiler_inputs,
+                 module,
+@@ -193,6 +200,9 @@
+             if phase_options.contains(&"MECH_COMPACT_PHASE_RESUME_REGISTER_OUTPUTS") {
+                 assert_eq!(report[0]["register_output_words"], 1);
+             }
++            if phase_options.contains(&"MECH_COMPACT_PHASE_DEFER_CLEANUP") {
++                assert_eq!(report[0]["caller_cleanup"], true);
++            }
+         }
+     }
+     ctx.verify(module.isa()).unwrap();
+@@ -237,7 +247,14 @@
+ fn direct_phase_arguments_and_register_results_preserve_both_exits() {
+     let direct = "MECH_COMPACT_PHASE_DIRECT_CAPTURE_ABI";
+     let resume = "MECH_COMPACT_PHASE_RESUME_REGISTER_OUTPUTS";
+-    for options in [&[direct][..], &[resume][..], &[direct, resume][..]] {
++    let cleanup = "MECH_COMPACT_PHASE_DEFER_CLEANUP";
++    for options in [
++        &[direct][..],
++        &[resume][..],
++        &[direct, resume][..],
++        &[cleanup][..],
++        &[direct, resume, cleanup][..],
++    ] {
+         let mut module = JITModule::new(jit_builder());
+         let original = define(&mut module, false, 13, false, 4, &[]);
+         let outlined = define(&mut module, true, 13, false, 4, options);
+@@ -250,7 +267,10 @@
+         for choice in 0..=1 {
+             for path in 0..=2 {
+                 for seed in [0, 1, 31, 128, u64::MAX] {
+-                    assert_eq!(bind(outlined)(choice, path, seed), bind(original)(choice, path, seed));
++                    assert_eq!(
++                        bind(outlined)(choice, path, seed),
++                        bind(original)(choice, path, seed)
++                    );
+                 }
+             }
+         }

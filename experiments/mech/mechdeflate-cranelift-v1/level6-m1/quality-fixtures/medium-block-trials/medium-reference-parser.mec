@@ -1,0 +1,165 @@
+// One contiguous input below 10,000 bytes cannot slide its window or
+// reach the reference split threshold on both sides of a split.
+<level6-medium-probe> := <{history<[u16]:1,75856> word<u64>}>
+<level6-medium-seek-result> := <{history<[u16]:1,75856> position<u64> word<u64>}>
+
+// Heads use the original 16-bit hash. Links use one-based source
+// ordinals, and the final 320 cells hold the block frequency counts.
+level6-medium-insert(history<[u16]:1,75856>, bucket<u64>, position<u64>, head<u16>) => (out<[u16]:1,75856>) :=
+  ordinal := bits/wrapping-add(position, 1u64)
+  ~updated := history
+  updated[bucket] = bt-narrow16(ordinal)
+  updated[bits/wrapping-add(65536u64, ordinal)] = head
+  out := updated.
+
+level6-medium-index-word(history<[u16]:1,75856>, position<u64>, key<u32>) => (out<[u16]:1,75856>) :=
+  bucket := bits/wrapping-add(lz-hash(key, 16u64), 1u64)
+  out := level6-medium-insert(history, bucket, position, history[bucket]).
+
+level6-medium-index-four(history<[u16]:1,75856>, position<u64>, word<u64>) => (out<[u16]:1,75856>) :=
+  first := level6-medium-index-word(history, position, bt-narrow32(word))
+  second := level6-medium-index-word(first, position + 1u64, bt-narrow32(bits/shift-right-wrap(word, 8u64)))
+  third := level6-medium-index-word(second, position + 2u64, bt-narrow32(bits/shift-right-wrap(word, 16u64)))
+  out := level6-medium-index-word(third, position + 3u64, bt-narrow32(bits/shift-right-wrap(word, 24u64))).
+
+level6-medium-refill(history<[u16]:1,75856>, input<[u8]>, position<u64>, stop<u64>) => (out<[u16]:1,75856>) :=
+  more := position < stop
+  four := more && stop - position >= 4u64
+  next := (four?
+    | true => level6-medium-index-four(history, position, word-readable(input, position))
+    | false => (more?
+      | true => level6-medium-index-word(history, position, prefix-readable(input, position))
+      | false => history))
+  out := (more?
+    | true => level6-medium-refill(next, input, position + (four? | true => 4u64 | false => 1u64), stop)
+    | false => next).
+
+level6-medium-increment(history<[u16]:1,75856>, symbol<u64>) => (out<[u16]:1,75856>) :=
+  slot := bits/wrapping-add(75537u64, symbol)
+  count := bt-word16(history[slot])
+  ~updated := history
+  updated[slot] = bt-narrow16(bits/wrapping-add(count, 1u64))
+  out := updated.
+
+level6-medium-tally-tail(history<[u16]:1,75856>, input<[u8]>, position<u64>, end<u64>) => (out<[u16]:1,75856>) :=
+  out := ((position < end)?
+    | true => level6-medium-tally-tail(level6-medium-increment(history, byte-readable(input, position)), input, position + 1u64, end)
+    | false => history).
+
+level6-medium-tally-match(history<[u16]:1,75856>, length<u64>, distance<u64>) => (out<[u16]:1,75856>) :=
+  length-slot<u64> := huff-get8(deflate-table-length-slots, length)
+  offset-slot := optimal-offset-slot(distance, deflate-table-offset-slots)
+  first := level6-medium-increment(history, bits/wrapping-add(257u64, length-slot))
+  out := level6-medium-increment(first, bits/wrapping-add(288u64, offset-slot)).
+
+// The query and its predecessor both have a readable prefix. The
+// wide path tests eight bytes in one load and locates the first mismatch.
+level6-medium-match-width(input<[u8]>, position<u64>, prior<u64>, query<u64>, maximum<u64>) => (out<u64>) :=
+  wide := maximum >= 8u64
+  other := (wide? | true => word-readable(input, prior) | false => bt-word32(prefix-readable(input, prior)))
+  delta := bits/xor(query, other)
+  start := (wide? | true => 8u64 | false => 4u64)
+  out := (delta == 0u64?
+    | true => extend-length(input, position, prior, start, maximum)
+    | false => bits/shift-right-wrap(bits/trailing-zeros(delta), 3u64)).
+
+// Below eight bytes the packed prefix locates every relevant mismatch.
+// For longer floors, keep the loaded ending word until a better match.
+level6-medium-walk(history<[u16]:1,75856>, input<[u8]>, position<u64>, query<u64>, maximum<u64>, nice<u64>, node<u64>, attempts<u64>, best<u64>, distance<u64>, tail-at<u64>, tail-key<u32>) => (out<u64>) :=
+  prior := bits/wrapping-sub(node, 1u64)
+  live := node != 0u64 && node <= position && best < nice
+  ending := (live?
+    | true => (tail-at == 0u64? | true => true | false => prefix-readable(input, bits/wrapping-add(prior, tail-at)) == tail-key)
+    | false => false)
+  length := (ending? | true => level6-medium-match-width(input, position, prior, query, maximum) | false => 0u64)
+  improved := length > best
+  better := (improved? | true => length | false => best)
+  offset := (improved? | true => bits/wrapping-sub(position, prior) | false => distance)
+  follow := live && attempts > 1u64 && better < nice
+  next := (follow? | true => bt-word16(history[bits/wrapping-add(65536u64, node)]) | false => 0u64)
+  refresh := follow && next != 0u64 && improved && length >= 8u64
+  tail := (refresh? | true => length - 3u64 | false => tail-at)
+  key := (refresh? | true => prefix-readable(input, bits/wrapping-add(position, tail)) | false => tail-key)
+  out := (next != 0u64?
+    | true => level6-medium-walk(history, input, position, query, maximum, nice, next, attempts - 1u64, better, offset, tail, key)
+    | false => bits/or(bits/shift-left-wrap(better, 16u64), offset)).
+
+level6-medium-probe-position(history<[u16]:1,75856>, input<[u8]>, position<u64>, maximum<u64>, floor<u64>, attempts<u64>) => (out<level6-medium-probe>) :=
+  query := (maximum >= 8u64? | true => word-readable(input, position) | false => bt-word32(prefix-readable(input, position)))
+  bucket := bits/wrapping-add(level6-reference-bucket(bt-narrow32(query), position), 1u64)
+  head := history[bucket]
+  node := bt-word16(head)
+  nice := bt-minimum(maximum, 65u64)
+  tail := ((node != 0u64 && floor >= 8u64 && floor < nice)? | true => floor - 3u64 | false => 0u64)
+  key := (tail != 0u64? | true => prefix-readable(input, bits/wrapping-add(position, tail)) | false => 0u32)
+  match := (node != 0u64?
+    | true => level6-medium-walk(history, input, position, query, maximum, nice, node, attempts, floor, 0u64, tail, key)
+    | false => bits/shift-left-wrap(floor, 16u64))
+  out := {history: level6-medium-insert(history, bucket, position, head), word: match}.
+
+level6-medium-seek(history<[u16]:1,75856>, input<[u8]>, position<u64>, end<u64>, minimum<u64>) => (out<level6-medium-seek-result>) :=
+  available := end - position
+  more := available >= 5u64
+  probe := (more?
+    | true => level6-medium-probe-position(history, input, position, bt-minimum(available, 258u64), minimum - 1u64, 35u64)
+    | false => {history: level6-medium-tally-tail(history, input, position, end), word: 0u64})
+  missed := more && bits/and(probe.word, 65535u64) == 0u64
+  out := (missed?
+    | true => level6-medium-seek(level6-medium-increment(probe.history, byte-readable(input, position)), input, position + 1u64, end, minimum)
+    | false => {history: probe.history, position: position, word: probe.word}).
+
+level6-medium-lazy(history<[u16]:1,75856>, input<[u8]>, position<u64>, end<u64>, word<u64>) => (out<level6-medium-seek-result>) :=
+  length := bits/shift-right-wrap(word, 16u64)
+  distance := bits/and(word, 65535u64)
+  available := end - position
+  look := length < bt-minimum(available, 65u64)
+  available-next := bits/wrapping-sub(available, 1u64)
+  examine := look && available-next >= 5u64
+  floor := ((distance <= 4u64 && length != 4u64)? | true => length | false => length - 1u64)
+  probe := (examine?
+    | true => level6-medium-probe-position(history, input, position + 1u64, bt-minimum(available-next, 258u64), floor, 17u64)
+    | false => {history: history, word: 0u64})
+  next-length := bits/shift-right-wrap(probe.word, 16u64)
+  next-distance := bits/and(probe.word, 65535u64)
+  defer := level6-reference-prefers-next(length, distance, next-length, next-distance)
+  next := (defer?
+    | true => level6-medium-lazy(level6-medium-increment(probe.history, byte-readable(input, position)), input, position + 1u64, end, probe.word)
+    | false => {history: probe.history, position: position, word: word})
+  out := next.
+
+<level6-medium-tallied> := <{history<[u16]:1,75856> tokens<[u64]>}>
+
+level6-medium-parse(history<[u16]:1,75856>, input<[u8]>, tokens<[u64]>, position<u64>, end<u64>, minimum<u64>) => (out<level6-medium-tallied>) :=
+  found := level6-medium-seek(history, input, position, end, minimum)
+  more := bits/and(found.word, 65535u64) != 0u64
+  picked := (more? | true => level6-medium-lazy(found.history, input, found.position, end, found.word) | false => found)
+  length := bits/shift-right-wrap(picked.word, 16u64)
+  distance := bits/and(picked.word, 65535u64)
+  stop := picked.position + length
+  looked := length < bt-minimum(end - picked.position, 65u64)
+  start := picked.position + (looked? | true => 2u64 | false => 1u64)
+  indexed := ((more && end - stop >= 5u64)?
+    | true => level6-medium-refill(picked.history, input, start, stop)
+    | false => picked.history)
+  next := (more?
+    | true => sequence/append(tokens, level6-period-token(picked.position, length, distance))
+    | false => tokens)
+  out := (more?
+    | true => level6-medium-parse(level6-medium-tally-match(indexed, length, distance), input, next, stop, end, minimum)
+    | false => {history: indexed, tokens: next}).
+
+level6-medium-empty-history() => (out<[u16]:1,75856>) :=
+  out := [0u16 | i <- 0u64..=75855u64].
+
+level6-compress-medium(input<[u8]>, output<[u8]>, length<u64>) => (out<[u8]>) :=
+  initial := level6-medium-empty-history()
+  history := level6-medium-increment(initial, 256u64)
+  minimum := level6-initial-minimum(input, 0u64, length)
+  tokens := sequence/with-capacity(0u64, length / 4u64)
+  parsed := level6-medium-parse(history, input, tokens, 0u64, length, minimum)
+  freqs := [bt-narrow32(bt-word16(parsed.history[bits/wrapping-add(75537u64, i)])) | i <- 0u64..=319u64]
+  bytes := sequence/reserve(output, deflate-compress-bound(length))
+  fixed := sequence/reserve(deflate-fixed-main-codewords, 0u64)
+  stream := level6-flush-adaptive(bytes, 0u64, 0u64, input, 0u64, length, parsed.tokens, freqs, fixed, 1u64)
+  out := ((stream.bitcount > 0u64)? | true => sequence/append(stream.bytes, huff-byte(stream.bitbuf)) | false => stream.bytes).
+

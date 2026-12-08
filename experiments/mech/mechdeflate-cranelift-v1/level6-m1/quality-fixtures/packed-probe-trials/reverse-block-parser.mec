@@ -1,0 +1,163 @@
+// Each local position first holds four checked predecessor distances.
+// The backward pass overwrites that word with one score and one edge.
+<level6-reverse-indexed> := <{heads<[u32]:1,131072> path<[u64]:1,32769>}>
+<level6-reverse-probed> := <{heads<[u32]:1,131072> distances<u64>}>
+
+level6-reverse-key(word<u64>, base<u64>) => (out<u64>) :=
+  hash := bits/shift-right-wrap(bits/wrapping-mul(word, 11400714819323198485u64), 49u64)
+  out := bits/wrapping-add(base, hash).
+
+level6-reverse-distance(position<u64>, ordinal<u32>) => (out<u64>) :=
+  previous := bt-word32(ordinal)
+  delta := bits/wrapping-sub(position + 1u64, previous)
+  out := ((previous != 0u64 && delta < 32768u64)? | true => delta | false => 0u64).
+
+level6-reverse-first-three(input<[u8]>, position<u64>) => (out<u64>) :=
+  a := byte-readable(input, position)
+  b := bits/shift-left-wrap(byte-readable(input, position + 1u64), 8u64)
+  c := bits/shift-left-wrap(byte-readable(input, position + 2u64), 16u64)
+  out := bits/or(bits/or(a, b), c).
+
+level6-reverse-short-query(input<[u8]>, position<u64>, available<u64>) => (out<u64>) :=
+  short := (available >= 4u64? | true => bt-word32(prefix-readable(input, position)) | false => level6-reverse-first-three(input, position))
+  fifth := (available >= 5u64? | true => byte-readable(input, position + 4u64) | false => 0u64)
+  out := bits/or(short, bits/shift-left-wrap(fifth, 32u64)).
+
+level6-reverse-query(input<[u8]>, position<u64>, available<u64>) => (out<u64>) :=
+  out := (available >= 8u64? | true => word-readable(input, position) | false => level6-reverse-short-query(input, position, available)).
+
+level6-reverse-probe(heads<[u32]:1,131072>, input<[u8]>, position<u64>, available<u64>) => (out<level6-reverse-probed>) :=
+  word := level6-reverse-query(input, position, available)
+  small := level6-reverse-key(bits/and(word, 16777215u64), 1u64)
+  middle := level6-reverse-key(bits/and(word, 1099511627775u64), 32769u64)
+  older := bits/wrapping-add(middle, 32768u64)
+  far := level6-reverse-key(word, 98305u64)
+  use-middle := available >= 5u64
+  use-far := available >= 8u64
+  a := heads[small]
+  b := (use-middle? | true => heads[middle] | false => 0u32)
+  c := (use-middle? | true => heads[older] | false => 0u32)
+  d := (use-far? | true => heads[far] | false => 0u32)
+  ordinal := bt-narrow32(position + 1u64)
+  ~updated := heads
+  updated[small] = ordinal
+  aux := level6-reverse-update-keys(updated, middle, older, far, b, ordinal, use-middle, use-far)
+  da := level6-reverse-distance(position, a)
+  db := (b != a? | true => level6-reverse-distance(position, b) | false => 0u64)
+  dc := ((c != a && c != b)? | true => level6-reverse-distance(position, c) | false => 0u64)
+  dd := ((d != a && d != b && d != c)? | true => level6-reverse-distance(position, d) | false => 0u64)
+  lanes := bits/or(bits/or(da, bits/shift-left-wrap(db, 16u64)), bits/or(bits/shift-left-wrap(dc, 32u64), bits/shift-left-wrap(dd, 48u64)))
+  out := {heads: aux, distances: lanes}.
+
+level6-reverse-update-keys(heads<[u32]:1,131072>, middle<u64>, older<u64>, far<u64>, prior<u32>, ordinal<u32>, use-middle<bool>, use-far<bool>) => (out<[u32]:1,131072>) :=
+  ~updated := heads
+  updated[middle] = (use-middle? | true => ordinal | false => updated[middle])
+  updated[older] = (use-middle? | true => prior | false => updated[older])
+  updated[far] = (use-far? | true => ordinal | false => updated[far])
+  out := updated.
+
+level6-reverse-index(heads<[u32]:1,131072>, path<[u64]:1,32769>, input<[u8]>, begin<u64>, at<u64>, span<u64>, limit<u64>) => (out<level6-reverse-indexed>) :=
+  more := at < span
+  position := begin + at
+  available := limit - position
+  probed := ((more && available >= 3u64)?
+    | true => level6-reverse-probe(heads, input, position, available)
+    | false => {heads: heads, distances: 0u64})
+  ~filled := path
+  filled[at + 1u64] = probed.distances
+  out := (more?
+    | true => level6-reverse-index(probed.heads, filled, input, begin, at + 1u64, span, limit)
+    | false => {heads: probed.heads, path: filled}).
+
+level6-reverse-window(input<[u8]>, position<u64>, maximum<u64>) => (out<u64>) :=
+  out := (maximum >= 8u64? | true => word-readable(input, position)
+    | false => (maximum >= 4u64? | true => bt-word32(prefix-readable(input, position))
+      | false => level6-reverse-first-three(input, position))).
+
+level6-reverse-match(input<[u8]>, position<u64>, query<u64>, previous<u64>, maximum<u64>) => (out<u64>) :=
+  option := level6-reverse-window(input, previous, maximum)
+  delta := bits/xor(query, option)
+  first := (maximum >= 8u64? | true => 8u64 | false => (maximum >= 4u64? | true => 4u64 | false => 3u64))
+  out := (delta == 0u64?
+    | true => extend-length(input, position, previous, first, maximum)
+    | false => bits/shift-right-wrap(bits/trailing-zeros(delta), 3u64)).
+
+level6-reverse-score(path<[u64]:1,32769>, at<u64>, length<u64>, distance<u64>, extra<u64>, best<u64>) => (out<u64>) :=
+  recipe<u64> := level6-reverse-length-gain[length + 1u64]
+  after := bits/shift-right-wrap(path[at + length + 1u64], 24u64)
+  total := after + recipe
+  charge := extra + 9u64
+  saving := bt-saturating-sub(total, charge)
+  token := bits/or(bits/shift-left-wrap(distance, 9u64), length)
+  out := (saving > bits/shift-right-wrap(best, 24u64)?
+    | true => bits/or(bits/shift-left-wrap(saving, 24u64), token)
+    | false => best).
+
+level6-reverse-relax(path<[u64]:1,32769>, at<u64>, length<u64>, distance<u64>, best<u64>) => (out<u64>) :=
+  extra := bits/wrapping-sub(62u64, bits/leading-zeros(bits/or(bits/wrapping-sub(distance, 1u64), 3u64)))
+  a := (length >= 3u64? | true => level6-reverse-score(path, at, length, distance, extra, best) | false => best)
+  b := (length >= 4u64? | true => level6-reverse-score(path, at, length - 1u64, distance, extra, a) | false => a)
+  out := (length >= 5u64? | true => level6-reverse-score(path, at, length - 2u64, distance, extra, b) | false => b).
+
+level6-reverse-candidates(path<[u64]:1,32769>, input<[u8]>, begin<u64>, at<u64>, maximum<u64>, query<u64>, lanes<u64>, best<u64>) => (out<u64>) :=
+  distance := bits/and(lanes, 65535u64)
+  live := distance != 0u64
+  position := begin + at
+  length := (live? | true => level6-reverse-match(input, position, query, bits/wrapping-sub(position, distance), maximum) | false => 0u64)
+  accepted := (live? | true => level6-reverse-relax(path, at, length, distance, best) | false => best)
+  rest := bits/shift-right-wrap(lanes, 16u64)
+  out := (rest != 0u64?
+    | true => level6-reverse-candidates(path, input, begin, at, maximum, query, rest, accepted)
+    | false => accepted).
+
+level6-reverse-build-path(path<[u64]:1,32769>, input<[u8]>, begin<u64>, span<u64>, until<u64>, carried<u64>) => (out<[u64]:1,32769>) :=
+  at := bits/wrapping-sub(until, 1u64)
+  lanes := path[until]
+  remaining := span - at
+  probe := lanes != 0u64 && remaining >= 3u64
+  query := (probe? | true => level6-reverse-window(input, begin + at, remaining) | false => 0u64)
+  score := (probe? | true => level6-reverse-candidates(path, input, begin, at, bt-minimum(remaining, 258u64), query, lanes, carried) | false => carried)
+  ~updated := path
+  updated[until] = score
+  next := bits/and(score, 18446744073692774400u64)
+  out := (at != 0u64?
+    | true => level6-reverse-build-path(updated, input, begin, span, at, next)
+    | false => updated).
+
+level6-reverse-tokenize(path<[u64]:1,32769>, tokens<[u64]>, at<u64>, span<u64>) => (out<[u64]>) :=
+  more := at < span
+  step := (more? | true => path[at + 1u64] | false => 0u64)
+  length := bits/and(step, 511u64)
+  distance := bits/and(bits/shift-right-wrap(step, 9u64), 32767u64)
+  next := (length != 0u64? | true => sequence/append(tokens, level6-period-token(at, length, distance)) | false => tokens)
+  advance := (length != 0u64? | true => length | false => 1u64)
+  out := (more? | true => level6-reverse-tokenize(path, next, at + advance, span) | false => next).
+
+level6-reverse-empty-heads() => (out<[u32]:1,131072>) :=
+  out := [0u32 | i <- 0u64..=131071u64].
+
+level6-reverse-empty-path() => (out<[u64]:1,32769>) :=
+  out := [0u64 | i <- 0u64..=32768u64].
+
+level6-reverse-blocks(input<[u8]>, bytes<[u8]>, heads<[u32]:1,131072>, path<[u64]:1,32769>, fixed<[u32]>, begin<u64>, limit<u64>, bitbuf<u64>, bitcount<u64>) => (out<path-written>) :=
+  span := bt-minimum(32768u64, limit - begin)
+  stop := begin + span
+  indexed := level6-reverse-index(heads, path, input, begin, 0u64, span, limit)
+  planned := level6-reverse-build-path(indexed.path, input, begin, span, span, 0u64)
+  tokens := level6-reverse-tokenize(planned, sequence/with-capacity(0u64, span / 3u64), 0u64, span)
+  count := sequence/length(tokens)
+  initial := [((i == 256u64)? | true => 1u32 | false => 0u32) | i <- 0u64..=319u64]
+  freqs := level6-small-frequencies(input, tokens, initial, begin, begin, stop, 0u64, count)
+  last := stop == limit
+  final := (last? | true => 1u64 | false => 0u64)
+  written := level6-flush-adaptive(bytes, bitbuf, bitcount, input, begin, stop, tokens, freqs, fixed, final)
+  out := (last?
+    | true => written
+    | false => level6-reverse-blocks(input, written.bytes, indexed.heads, planned, fixed, stop, limit, written.bitbuf, written.bitcount)).
+
+level6-reverse-compress(input<[u8]>, output<[u8]>, limit<u64>) => (out<[u8]>) :=
+  bytes := sequence/reserve(output, deflate-compress-bound(limit))
+  fixed := sequence/reserve(deflate-fixed-main-codewords, 0u64)
+  stream := level6-reverse-blocks(input, bytes, level6-reverse-empty-heads(), level6-reverse-empty-path(), fixed, 0u64, limit, 0u64, 0u64)
+  out := ((stream.bitcount > 0u64)? | true => sequence/append(stream.bytes, huff-byte(stream.bitbuf)) | false => stream.bytes).
+

@@ -1,0 +1,79 @@
+//! Fixed host support for the existing C deployment harness.
+
+extern crate alloc;
+
+use alloc::vec::Vec;
+use core::{alloc::Layout, ffi::c_void, mem::ManuallyDrop, ptr::{self, NonNull}};
+use compact_runtime::{Heap, NativeStatus, OwnerStorage, View};
+
+#[path = "@COMPACT_RUNTIME@"]
+mod compact_runtime;
+mod pinned_allocator;
+
+#[global_allocator]
+static ALLOCATOR: pinned_allocator::PinnedMimalloc = pinned_allocator::PinnedMimalloc;
+
+unsafe extern "C" {
+    fn mech_compact_closed_v2(context: *mut c_void, input: *const u64, output: *mut u64) -> NativeStatus;
+}
+
+#[repr(C)]
+pub struct Output {
+    data: *mut u8,
+    len: usize,
+    capacity: usize,
+}
+
+impl Output {
+    const EMPTY: Self = Self { data: ptr::null_mut(), len: 0, capacity: 0 };
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn fixture_prepare(_: usize, _: usize, _: usize) {}
+
+/// The fixture host loans initialized input and prefix storage.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn fixture_encode(input: &Output, prefix: &Output, output: *mut Output) -> i32 {
+    if output.is_null() || input.len > input.capacity || prefix.len > prefix.capacity ||
+        input.capacity > isize::MAX as usize || prefix.capacity > isize::MAX as usize ||
+        input.data.is_null() || prefix.data.is_null() {
+        return 1;
+    }
+    let words = |view: &Output| [view.data as u64, view.len as u64, view.capacity as u64, 1, view.len as u64, 0];
+    let [i0, i1, i2, i3, i4, i5] = words(input);
+    let [p0, p1, p2, p3, p4, p5] = words(prefix);
+    let arguments = [i0, i1, i2, i3, i4, i5, p0, p1, p2, p3, p4, p5];
+    let mut returned: View = [0; 6];
+    let mut owner_storage = OwnerStorage::default();
+    let mut heap = Heap::with_owner_storage(&mut owner_storage);
+    // SAFETY: the fixed encoder declares two borrowed U8 views and one U8 result.
+    let status = unsafe {
+        mech_compact_closed_v2((&mut heap as *mut Heap).cast(), arguments.as_ptr(), returned.as_mut_ptr())
+    };
+    if status.status != 0 {
+        eprintln!("native status {} origin {}", status.status, status.origin);
+        return 1;
+    }
+    // SAFETY: success returns the exact owned output from the live native heap.
+    let bytes = match unsafe { heap.take_u8(returned) } {
+        Ok(result) => result,
+        Err(error) => { eprintln!("output take failed: {error}"); return 1; }
+    };
+    if heap.counters.live_payload_bytes != 0 { return 1; }
+    let mut bytes = ManuallyDrop::new(bytes);
+    // SAFETY: the C caller lends one vacant writable output; its release owns this Vec.
+    unsafe { output.write(Output { data: bytes.as_mut_ptr(), len: bytes.len(), capacity: bytes.capacity() }) };
+    0
+}
+
+/// The caller transfers an output previously returned by deploy_encode.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn deploy_release(output: *mut Output) {
+    if let Some(output) = unsafe { output.as_mut() } {
+        let Output { data, len, capacity } = core::mem::replace(output, Output::EMPTY);
+        if !data.is_null() {
+            // SAFETY: this is the same initialized allocation and allocator used by deploy_encode.
+            drop(unsafe { Vec::from_raw_parts(data, len, capacity) });
+        }
+    }
+}

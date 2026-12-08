@@ -1,0 +1,43 @@
+--- a/lib/deflate_compress.c
++++ b/lib/deflate_compress.c
+@@ -1703,6 +1703,8 @@
+  * else @c->p.n.optimum_nodes.  @c->freqs and @c->codes must be already set
+  * according to the literals, matches, and end-of-block symbol.
+  */
++extern void l6_short_phase(unsigned int phase);
++
+ static void
+ deflate_flush_block(struct libdeflate_compressor *c,
+ 		    struct deflate_output_bitstream *os,
+@@ -1806,6 +1808,7 @@
+ 	 */
+ 
+ 	best_cost = MIN(dynamic_cost, MIN(static_cost, uncompressed_cost));
++	l6_short_phase(3);
+ 
+ 	/* If the block isn't going to fit, then stop early. */
+ 	if (DIV_ROUND_UP(bitcount + best_cost, 8) > os->end - out_next) {
+@@ -2044,6 +2047,7 @@
+ 		     const struct deflate_sequence *sequences,
+ 		     bool is_final_block)
+ {
++	l6_short_phase(2);
+ 	c->freqs.litlen[DEFLATE_END_OF_BLOCK]++;
+ 	deflate_make_huffman_codes(&c->freqs, &c->codes);
+ 	deflate_flush_block(c, os, block_begin, block_length, sequences,
+@@ -2613,6 +2617,7 @@
+ 	u32 nice_len = MIN(c->nice_match_length, max_len);
+ 	u32 next_hashes[2] = {0, 0};
+ 
++	l6_short_phase(0);
+ 	hc_matchfinder_init(&c->p.g.hc_mf);
+ 
+ 	do {
+@@ -2631,6 +2636,7 @@
+ 		min_len = calculate_min_match_len(in_next,
+ 						  in_max_block_end - in_next,
+ 						  c->max_search_depth);
++		l6_short_phase(1);
+ 		do {
+ 			u32 cur_len;
+ 			u32 cur_offset;

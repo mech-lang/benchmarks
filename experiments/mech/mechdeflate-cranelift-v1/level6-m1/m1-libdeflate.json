@@ -1,0 +1,1341 @@
+{
+  "date": "2026-12-05",
+  "machine": "Apple M1, macOS 15.6.1, arm64",
+  "corpus_manifest_sha256": "43a4bd756c15eb336f7adba9d0b3a3764efbc8d3cd6ab91d505f3827a03aad67",
+  "method": {
+    "route": "Cranelift thin-host AOT for Mech, same native timing host for libdeflate",
+    "clock": "CLOCK_MONOTONIC_RAW",
+    "warmups_per_actor_file": 1,
+    "timed_calls_per_actor_file": 2,
+    "timed_orders": "each pair in both orders; alternate the warmup order by file",
+    "total": "sum of per-file medians",
+    "correctness": "pin every input SHA-256 and verify independent zlib inflation for every file and actor"
+  },
+  "binaries_sha256": {
+    "mech-6": "680d1bd4d4efe09cf3e230e0f8bf554fd3748af342c1f713fb94cb81eaf76f3d",
+    "libdeflate-6": "16d7e4f8c4857dbccd52dba191a99c51d929665c0bae3a6944cf07a8b8a7edb7",
+    "mech-12": "2aa76eb8d6f7add5241999ca39fb2fdb23702e3edbc34e4f943b9927fd92e9e7",
+    "libdeflate-12": "b53581ff8cd1ac2873077ba93e5f5855338aa24f75ef48f40e0535ae97a7c42b"
+  },
+  "mech_level6": {
+    "compiler_commit": "c36a3306f2ffbc26e36a9c8c2bdfa3412d3a9c32",
+    "compiler_binary_sha256": "193a55943c8ac88bee9b76b7e3c96aa05c2f663e5851502e44ce7d10c08ac6cb",
+    "source_sha256": {
+      "mechdeflate.mec": "653597f08f889908c48610e90aa65e94a77847fb34500d0cc3a046f83cd3d299",
+      "level6.mec": "13e809bd9107ceb1c669a10daff5f272c320ee3cc439f9e4031018101f4d4082",
+      "level6.mcfg": "d96759154491fa37429aecb55989e66010c10467c0650dde79b845d3e8971150",
+      "assemble-level6.py": "2a8a561fb846a9eb044d5240e1a6ff937b3338345f0f583bd52fe0d19cbb7b29",
+      "mechdeflate_level6.mec": "5a7d02ee271fbe953b84168979aa9f1b684f97542c99fcc815eb9e353ca4653c",
+      "level6-verified.mecb": "341560f8a8c3c8ed67420b5c13cca52d6ae3103e3b531615c85d0168b12db21d"
+    },
+    "object_sha256_both_forms": "cc66d6578452a3f9f3d4cf87ea7d583901d2ae918ceb9df15065816b64805e75",
+    "decoded_host_sha256": "520e4d0af80c72cf6d434bc7e6d47659137505178540538e870c66f4e129ad5a",
+    "thin_host_source_commit": "e1ab9f02ff112028fff9329ef980e606e198cadd",
+    "zlib_roundtrips_per_form": 12,
+    "checked_archive_exit": 1,
+    "checked_archive_first_refusal": "checked sequential scans cannot certify a nested Tail activation"
+  },
+  "mech_level12_frozen_compiler_commit": "3a66a014c853e082ad907ed4db1673c9dadf0c69",
+  "libdeflate": {
+    "revision": "92e6a0db9fa848d742f9eb286c92afc60f2c3dda",
+    "encoder_sha256": "fd35728446cd309af78c9334d8af6539810f099b8e764bc769b852980441f726",
+    "level6_wrapper_object_sha256": "8c7ec4a2e24ba3d6d9f3bcc8894d196352681ce0c20fab8cbae678b30371e3d6",
+    "level12_wrapper_object_sha256": "32a2e4546b4c24575ea303c002dbb6934acb0d1adb86d0050a281e9840478007",
+    "rebuilt_level12_identical_text_sha256": "bc807a1783b18eb54d726740ba61cf9f422cfd7cebe0879236e136fcfa3074cc"
+  },
+  "levels": {
+    "6": {
+      "sum_median_seconds": {
+        "mech-6": 8.140806208,
+        "libdeflate-6": 1.924957874
+      },
+      "compressed_bytes": {
+        "mech-6": 69172233,
+        "libdeflate-6": 67509984
+      },
+      "compressed_over_original": {
+        "mech-6": 0.3263786753690621,
+        "libdeflate-6": 0.3185356059288498
+      },
+      "mech_over_libdeflate_time": 4.229082785631911,
+      "geomean_per_file_mech_over_libdeflate_time": 4.288749810838192,
+      "mech_median_wins": [],
+      "mech_wins_in_both_orders": [],
+      "identical_streams": [],
+      "files": {
+        "dickens": {
+          "input_bytes": 10192446,
+          "input_sha256": "b24c37886142e11d0ee687db6ab06f936207aa7f2ea1fd1d9a36763c7a507e6a",
+          "verified_streams": {
+            "mech-6": {
+              "bytes": 3969927,
+              "sha256": "6e51fd13d0d2fd7b239369cee1a780947762d0ade558fcf3e87b5d22c6d975d9"
+            },
+            "libdeflate-6": {
+              "bytes": 3859436,
+              "sha256": "f5f710674c1ecc9166113d843c7df64fc7776fb0522b738a8a87996199c836ef"
+            }
+          },
+          "warmup_ns": {
+            "mech-6": 663994459,
+            "libdeflate-6": 142931708
+          },
+          "timed": [
+            {
+              "order": [
+                "mech-6",
+                "libdeflate-6"
+              ],
+              "ns": {
+                "mech-6": 656254667,
+                "libdeflate-6": 141325667
+              }
+            },
+            {
+              "order": [
+                "libdeflate-6",
+                "mech-6"
+              ],
+              "ns": {
+                "libdeflate-6": 141291208,
+                "mech-6": 651280375
+              }
+            }
+          ],
+          "median_ns": {
+            "mech-6": 653767521.0,
+            "libdeflate-6": 141308437.5
+          }
+        },
+        "mozilla": {
+          "input_bytes": 51220480,
+          "input_sha256": "657fc3764b0c75ac9de9623125705831ebbfbe08fed248df73bc2dc66e2a963b",
+          "verified_streams": {
+            "mech-6": {
+              "bytes": 19225511,
+              "sha256": "a94688ca76fa779d3693981b9ba46ea5715f469148fc69f703a7b5fc92fec229"
+            },
+            "libdeflate-6": {
+              "bytes": 18805391,
+              "sha256": "feb153403b1e1a14e4ca3874a97db09fe3406576ed8fb4b2563e0f95dca3d054"
+            }
+          },
+          "warmup_ns": {
+            "libdeflate-6": 473909417,
+            "mech-6": 1930336917
+          },
+          "timed": [
+            {
+              "order": [
+                "libdeflate-6",
+                "mech-6"
+              ],
+              "ns": {
+                "libdeflate-6": 474237375,
+                "mech-6": 1912582375
+              }
+            },
+            {
+              "order": [
+                "mech-6",
+                "libdeflate-6"
+              ],
+              "ns": {
+                "mech-6": 1937714750,
+                "libdeflate-6": 481344459
+              }
+            }
+          ],
+          "median_ns": {
+            "mech-6": 1925148562.5,
+            "libdeflate-6": 477790917.0
+          }
+        },
+        "mr": {
+          "input_bytes": 9970564,
+          "input_sha256": "68637ed52e3e4860174ed2dc0840ac77d5f1a60abbcb13770d5754e3774d53e6",
+          "verified_streams": {
+            "mech-6": {
+              "bytes": 3647721,
+              "sha256": "56b269ca1e6dc33c6d1d525aad7aa51ab0f065ef76727d7f73faed2462930e2b"
+            },
+            "libdeflate-6": {
+              "bytes": 3648644,
+              "sha256": "823bdaffc8a50100ba1b88067c1d2c405dd6f79a635f62b4ff60a391efa5cc6b"
+            }
+          },
+          "warmup_ns": {
+            "mech-6": 485529333,
+            "libdeflate-6": 104397541
+          },
+          "timed": [
+            {
+              "order": [
+                "mech-6",
+                "libdeflate-6"
+              ],
+              "ns": {
+                "mech-6": 484587750,
+                "libdeflate-6": 105412875
+              }
+            },
+            {
+              "order": [
+                "libdeflate-6",
+                "mech-6"
+              ],
+              "ns": {
+                "libdeflate-6": 105783583,
+                "mech-6": 484760291
+              }
+            }
+          ],
+          "median_ns": {
+            "mech-6": 484674020.5,
+            "libdeflate-6": 105598229.0
+          }
+        },
+        "nci": {
+          "input_bytes": 33553445,
+          "input_sha256": "fc63a31770947b8c2062d3b19ca94c00485a232bb91b502021948fee983e1635",
+          "verified_streams": {
+            "mech-6": {
+              "bytes": 3423657,
+              "sha256": "4769381d59a28be1802d08aea747e4f6001b4c9dccd2cbef6e4750f0b069c522"
+            },
+            "libdeflate-6": {
+              "bytes": 3091741,
+              "sha256": "77b8d829a8739e3d714b233c3af6a5bb70d3b426e1d553770c4b8a39a4aeb715"
+            }
+          },
+          "warmup_ns": {
+            "libdeflate-6": 154055375,
+            "mech-6": 546953709
+          },
+          "timed": [
+            {
+              "order": [
+                "libdeflate-6",
+                "mech-6"
+              ],
+              "ns": {
+                "libdeflate-6": 153641583,
+                "mech-6": 547049542
+              }
+            },
+            {
+              "order": [
+                "mech-6",
+                "libdeflate-6"
+              ],
+              "ns": {
+                "mech-6": 547211000,
+                "libdeflate-6": 153944666
+              }
+            }
+          ],
+          "median_ns": {
+            "mech-6": 547130271.0,
+            "libdeflate-6": 153793124.5
+          }
+        },
+        "ooffice": {
+          "input_bytes": 6152192,
+          "input_sha256": "e7ee013880d34dd5208283d0d3d91b07f442e067454276095ded14f322a656eb",
+          "verified_streams": {
+            "mech-6": {
+              "bytes": 3108598,
+              "sha256": "40729ffe3f6ca9f565191d2b45fa43c93a6d31c9ffb5e515eb8107d755594048"
+            },
+            "libdeflate-6": {
+              "bytes": 3072378,
+              "sha256": "1640df87ded480ffc58d73f1d3e786aae2922c1a6e09238f4dbd2dfb520b3661"
+            }
+          },
+          "warmup_ns": {
+            "mech-6": 319882708,
+            "libdeflate-6": 74919584
+          },
+          "timed": [
+            {
+              "order": [
+                "mech-6",
+                "libdeflate-6"
+              ],
+              "ns": {
+                "mech-6": 318543458,
+                "libdeflate-6": 74573209
+              }
+            },
+            {
+              "order": [
+                "libdeflate-6",
+                "mech-6"
+              ],
+              "ns": {
+                "libdeflate-6": 74708292,
+                "mech-6": 318105250
+              }
+            }
+          ],
+          "median_ns": {
+            "mech-6": 318324354.0,
+            "libdeflate-6": 74640750.5
+          }
+        },
+        "osdb": {
+          "input_bytes": 10085684,
+          "input_sha256": "60f027179302ca3ad87c58ac90b6be72ec23588aaa7a3b7fe8ecc0f11def3fa3",
+          "verified_streams": {
+            "mech-6": {
+              "bytes": 3762838,
+              "sha256": "e0bf7d2ae4a59445f5e303fcfd2aab7b77c20e49985e119f0a77427cadf524a1"
+            },
+            "libdeflate-6": {
+              "bytes": 3660266,
+              "sha256": "14bfe4b0b70e636aac368aa0825c8237b27f6876af0fa6a6b2f1f5d7e5e9ac24"
+            }
+          },
+          "warmup_ns": {
+            "libdeflate-6": 81741583,
+            "mech-6": 334440125
+          },
+          "timed": [
+            {
+              "order": [
+                "libdeflate-6",
+                "mech-6"
+              ],
+              "ns": {
+                "libdeflate-6": 81034292,
+                "mech-6": 335303167
+              }
+            },
+            {
+              "order": [
+                "mech-6",
+                "libdeflate-6"
+              ],
+              "ns": {
+                "mech-6": 335204875,
+                "libdeflate-6": 81256291
+              }
+            }
+          ],
+          "median_ns": {
+            "mech-6": 335254021.0,
+            "libdeflate-6": 81145291.5
+          }
+        },
+        "reymont": {
+          "input_bytes": 6627202,
+          "input_sha256": "0eac0114a3dfe6e2ee1f345a0f79d653cb26c3bc9f0ed79238af4933422b7578",
+          "verified_streams": {
+            "mech-6": {
+              "bytes": 1942209,
+              "sha256": "35d6d267849ead5af82abc227092a864b3a71162ec6955b172125306d9539f89"
+            },
+            "libdeflate-6": {
+              "bytes": 1876257,
+              "sha256": "1b8a7fd45be084781ac923dc89d2aa953b0cf8360708a4744c15c76d4c97186e"
+            }
+          },
+          "warmup_ns": {
+            "mech-6": 366145333,
+            "libdeflate-6": 84191541
+          },
+          "timed": [
+            {
+              "order": [
+                "mech-6",
+                "libdeflate-6"
+              ],
+              "ns": {
+                "mech-6": 365376875,
+                "libdeflate-6": 85260791
+              }
+            },
+            {
+              "order": [
+                "libdeflate-6",
+                "mech-6"
+              ],
+              "ns": {
+                "libdeflate-6": 83934458,
+                "mech-6": 365690875
+              }
+            }
+          ],
+          "median_ns": {
+            "mech-6": 365533875.0,
+            "libdeflate-6": 84597624.5
+          }
+        },
+        "samba": {
+          "input_bytes": 21606400,
+          "input_sha256": "93ba07bc44d8267789c1d911992f40b089ffa2140b4a160fac11ccae9a40e7b2",
+          "verified_streams": {
+            "mech-6": {
+              "bytes": 5542456,
+              "sha256": "966beba5940121856a32e62468f94903e459c948515a86a18599f1f98c0e3d99"
+            },
+            "libdeflate-6": {
+              "bytes": 5337149,
+              "sha256": "b95bb6fa7960e6ffd23342577f3c0c7521116f24d3fd683de897678e89100007"
+            }
+          },
+          "warmup_ns": {
+            "libdeflate-6": 169115125,
+            "mech-6": 665498375
+          },
+          "timed": [
+            {
+              "order": [
+                "libdeflate-6",
+                "mech-6"
+              ],
+              "ns": {
+                "libdeflate-6": 168486333,
+                "mech-6": 663617958
+              }
+            },
+            {
+              "order": [
+                "mech-6",
+                "libdeflate-6"
+              ],
+              "ns": {
+                "mech-6": 663729375,
+                "libdeflate-6": 168507750
+              }
+            }
+          ],
+          "median_ns": {
+            "mech-6": 663673666.5,
+            "libdeflate-6": 168497041.5
+          }
+        },
+        "sao": {
+          "input_bytes": 7251944,
+          "input_sha256": "c2d0ea2cc59d4c21b7fe43a71499342a00cbe530a1d5548770e91ecd6214adcc",
+          "verified_streams": {
+            "mech-6": {
+              "bytes": 5367644,
+              "sha256": "74f7509afc986377a7cd81c2564886b4d215b2cf926f9dbfa8082023eef3beea"
+            },
+            "libdeflate-6": {
+              "bytes": 5335405,
+              "sha256": "f9451208309a659284a92114850f3d398798692e7f2e026cf783cd1e60b9084c"
+            }
+          },
+          "warmup_ns": {
+            "mech-6": 469279125,
+            "libdeflate-6": 107390667
+          },
+          "timed": [
+            {
+              "order": [
+                "mech-6",
+                "libdeflate-6"
+              ],
+              "ns": {
+                "mech-6": 467453583,
+                "libdeflate-6": 106957708
+              }
+            },
+            {
+              "order": [
+                "libdeflate-6",
+                "mech-6"
+              ],
+              "ns": {
+                "libdeflate-6": 107119667,
+                "mech-6": 467223000
+              }
+            }
+          ],
+          "median_ns": {
+            "mech-6": 467338291.5,
+            "libdeflate-6": 107038687.5
+          }
+        },
+        "webster": {
+          "input_bytes": 41458703,
+          "input_sha256": "6a68f69b26daf09f9dd84f7470368553194a0b294fcfa80f1604efb11143a383",
+          "verified_streams": {
+            "mech-6": {
+              "bytes": 12497667,
+              "sha256": "b11260ad8cdbf258cf283486d675cd310537a2463d4d8ef87c813d7b2a530fa1"
+            },
+            "libdeflate-6": {
+              "bytes": 12140474,
+              "sha256": "93b41393309f60205b12150e22de7c5e393f4b5215e11f1a9e4364b79c7b0f67"
+            }
+          },
+          "warmup_ns": {
+            "libdeflate-6": 431262334,
+            "mech-6": 1813124417
+          },
+          "timed": [
+            {
+              "order": [
+                "libdeflate-6",
+                "mech-6"
+              ],
+              "ns": {
+                "libdeflate-6": 423720208,
+                "mech-6": 1798981833
+              }
+            },
+            {
+              "order": [
+                "mech-6",
+                "libdeflate-6"
+              ],
+              "ns": {
+                "mech-6": 1768825417,
+                "libdeflate-6": 422247959
+              }
+            }
+          ],
+          "median_ns": {
+            "mech-6": 1783903625.0,
+            "libdeflate-6": 422984083.5
+          }
+        },
+        "x-ray": {
+          "input_bytes": 8474240,
+          "input_sha256": "7de9fce1405dc44ae5e6813ed21cd5751e761bd4265655a005d39b9685d1c9ad",
+          "verified_streams": {
+            "mech-6": {
+              "bytes": 5953887,
+              "sha256": "7d3eb0343bd5054a93154db5d3fe24d74184e22161548bc1d53d1005f76f7043"
+            },
+            "libdeflate-6": {
+              "bytes": 5998438,
+              "sha256": "2bf9f71927f7b140ee8751362564673116ca70102605300acf5ce6e2edf6dac1"
+            }
+          },
+          "warmup_ns": {
+            "mech-6": 491415625,
+            "libdeflate-6": 78889416
+          },
+          "timed": [
+            {
+              "order": [
+                "mech-6",
+                "libdeflate-6"
+              ],
+              "ns": {
+                "mech-6": 491675875,
+                "libdeflate-6": 78281833
+              }
+            },
+            {
+              "order": [
+                "libdeflate-6",
+                "mech-6"
+              ],
+              "ns": {
+                "libdeflate-6": 78544250,
+                "mech-6": 484690916
+              }
+            }
+          ],
+          "median_ns": {
+            "mech-6": 488183395.5,
+            "libdeflate-6": 78413041.5
+          }
+        },
+        "xml": {
+          "input_bytes": 5345280,
+          "input_sha256": "0e82e54e695c1938e4193448022543845b33020c8be6bf3bf3ead2224903e08c",
+          "verified_streams": {
+            "mech-6": {
+              "bytes": 730118,
+              "sha256": "7a47c4cc396bf3fbecacd74dce6e3f0a82ec3dc16937a493c05fdcf4cac2a970"
+            },
+            "libdeflate-6": {
+              "bytes": 684405,
+              "sha256": "b23d9c77f8d492aa3d4db51e1855524715ad874800a12e119867b6451eeb2312"
+            }
+          },
+          "warmup_ns": {
+            "libdeflate-6": 29290417,
+            "mech-6": 108302875
+          },
+          "timed": [
+            {
+              "order": [
+                "libdeflate-6",
+                "mech-6"
+              ],
+              "ns": {
+                "libdeflate-6": 29125833,
+                "mech-6": 107970375
+              }
+            },
+            {
+              "order": [
+                "mech-6",
+                "libdeflate-6"
+              ],
+              "ns": {
+                "mech-6": 107778834,
+                "libdeflate-6": 29175458
+              }
+            }
+          ],
+          "median_ns": {
+            "mech-6": 107874604.5,
+            "libdeflate-6": 29150645.5
+          }
+        }
+      }
+    },
+    "12": {
+      "sum_median_seconds": {
+        "mech-12": 28.4626499805,
+        "libdeflate-12": 33.6784008125
+      },
+      "compressed_bytes": {
+        "mech-12": 64681628,
+        "libdeflate-12": 64681628
+      },
+      "compressed_over_original": {
+        "mech-12": 0.3051904377202112,
+        "libdeflate-12": 0.3051904377202112
+      },
+      "mech_over_libdeflate_time": 0.8451306859539442,
+      "geomean_per_file_mech_over_libdeflate_time": 0.8520394774611597,
+      "mech_median_wins": [
+        "dickens",
+        "mozilla",
+        "mr",
+        "nci",
+        "ooffice",
+        "osdb",
+        "reymont",
+        "samba",
+        "sao",
+        "webster",
+        "x-ray",
+        "xml"
+      ],
+      "mech_wins_in_both_orders": [
+        "dickens",
+        "mr",
+        "nci",
+        "ooffice",
+        "osdb",
+        "reymont",
+        "samba",
+        "sao",
+        "webster",
+        "x-ray",
+        "xml"
+      ],
+      "identical_streams": [
+        "dickens",
+        "mozilla",
+        "mr",
+        "nci",
+        "ooffice",
+        "osdb",
+        "reymont",
+        "samba",
+        "sao",
+        "webster",
+        "x-ray",
+        "xml"
+      ],
+      "files": {
+        "dickens": {
+          "input_bytes": 10192446,
+          "input_sha256": "b24c37886142e11d0ee687db6ab06f936207aa7f2ea1fd1d9a36763c7a507e6a",
+          "verified_streams": {
+            "mech-12": {
+              "bytes": 3679105,
+              "sha256": "8aaf647b0262cec00402d1bd465b9a3fe1196d533c03fbc58f3d7a2a239bf49e"
+            },
+            "libdeflate-12": {
+              "bytes": 3679105,
+              "sha256": "8aaf647b0262cec00402d1bd465b9a3fe1196d533c03fbc58f3d7a2a239bf49e"
+            }
+          },
+          "warmup_ns": {
+            "mech-12": 1056110959,
+            "libdeflate-12": 1322232416
+          },
+          "timed": [
+            {
+              "order": [
+                "mech-12",
+                "libdeflate-12"
+              ],
+              "ns": {
+                "mech-12": 1051765500,
+                "libdeflate-12": 1325025125
+              }
+            },
+            {
+              "order": [
+                "libdeflate-12",
+                "mech-12"
+              ],
+              "ns": {
+                "libdeflate-12": 1317330667,
+                "mech-12": 1038263000
+              }
+            }
+          ],
+          "median_ns": {
+            "mech-12": 1045014250.0,
+            "libdeflate-12": 1321177896.0
+          }
+        },
+        "mozilla": {
+          "input_bytes": 51220480,
+          "input_sha256": "657fc3764b0c75ac9de9623125705831ebbfbe08fed248df73bc2dc66e2a963b",
+          "verified_streams": {
+            "mech-12": {
+              "bytes": 18241312,
+              "sha256": "489305cb9ce3222e56d33d9ac0dd3c498b38bc35ecf0f7eed4cae90577a174ca"
+            },
+            "libdeflate-12": {
+              "bytes": 18241312,
+              "sha256": "489305cb9ce3222e56d33d9ac0dd3c498b38bc35ecf0f7eed4cae90577a174ca"
+            }
+          },
+          "warmup_ns": {
+            "libdeflate-12": 6143623375,
+            "mech-12": 5309067500
+          },
+          "timed": [
+            {
+              "order": [
+                "libdeflate-12",
+                "mech-12"
+              ],
+              "ns": {
+                "libdeflate-12": 6172973750,
+                "mech-12": 6350924250
+              }
+            },
+            {
+              "order": [
+                "mech-12",
+                "libdeflate-12"
+              ],
+              "ns": {
+                "mech-12": 5266725750,
+                "libdeflate-12": 6119588834
+              }
+            }
+          ],
+          "median_ns": {
+            "mech-12": 5808825000.0,
+            "libdeflate-12": 6146281292.0
+          }
+        },
+        "mr": {
+          "input_bytes": 9970564,
+          "input_sha256": "68637ed52e3e4860174ed2dc0840ac77d5f1a60abbcb13770d5754e3774d53e6",
+          "verified_streams": {
+            "mech-12": {
+              "bytes": 3447985,
+              "sha256": "4e1e674a6956265dbacb48d399c6c2ac29183b74257c73f36c57181e0af5ab80"
+            },
+            "libdeflate-12": {
+              "bytes": 3447985,
+              "sha256": "4e1e674a6956265dbacb48d399c6c2ac29183b74257c73f36c57181e0af5ab80"
+            }
+          },
+          "warmup_ns": {
+            "mech-12": 2233449042,
+            "libdeflate-12": 2268391416
+          },
+          "timed": [
+            {
+              "order": [
+                "mech-12",
+                "libdeflate-12"
+              ],
+              "ns": {
+                "mech-12": 2231510875,
+                "libdeflate-12": 2276402833
+              }
+            },
+            {
+              "order": [
+                "libdeflate-12",
+                "mech-12"
+              ],
+              "ns": {
+                "libdeflate-12": 2268185792,
+                "mech-12": 2231448625
+              }
+            }
+          ],
+          "median_ns": {
+            "mech-12": 2231479750.0,
+            "libdeflate-12": 2272294312.5
+          }
+        },
+        "nci": {
+          "input_bytes": 33553445,
+          "input_sha256": "fc63a31770947b8c2062d3b19ca94c00485a232bb91b502021948fee983e1635",
+          "verified_streams": {
+            "mech-12": {
+              "bytes": 2748273,
+              "sha256": "6653a34608db03967b0f0341533a5cb659194acc332834e8b7eb109259a1a07a"
+            },
+            "libdeflate-12": {
+              "bytes": 2748273,
+              "sha256": "6653a34608db03967b0f0341533a5cb659194acc332834e8b7eb109259a1a07a"
+            }
+          },
+          "warmup_ns": {
+            "libdeflate-12": 9127841209,
+            "mech-12": 7701736959
+          },
+          "timed": [
+            {
+              "order": [
+                "libdeflate-12",
+                "mech-12"
+              ],
+              "ns": {
+                "libdeflate-12": 9122775083,
+                "mech-12": 7704597917
+              }
+            },
+            {
+              "order": [
+                "mech-12",
+                "libdeflate-12"
+              ],
+              "ns": {
+                "mech-12": 7694138917,
+                "libdeflate-12": 9122495417
+              }
+            }
+          ],
+          "median_ns": {
+            "mech-12": 7699368417.0,
+            "libdeflate-12": 9122635250.0
+          }
+        },
+        "ooffice": {
+          "input_bytes": 6152192,
+          "input_sha256": "e7ee013880d34dd5208283d0d3d91b07f442e067454276095ded14f322a656eb",
+          "verified_streams": {
+            "mech-12": {
+              "bytes": 2994086,
+              "sha256": "710364aea8bb190ddfac69882186e0d72f3b054143591b88cbfb42bd0b65a144"
+            },
+            "libdeflate-12": {
+              "bytes": 2994086,
+              "sha256": "710364aea8bb190ddfac69882186e0d72f3b054143591b88cbfb42bd0b65a144"
+            }
+          },
+          "warmup_ns": {
+            "mech-12": 436426166,
+            "libdeflate-12": 513342375
+          },
+          "timed": [
+            {
+              "order": [
+                "mech-12",
+                "libdeflate-12"
+              ],
+              "ns": {
+                "mech-12": 432205416,
+                "libdeflate-12": 512032958
+              }
+            },
+            {
+              "order": [
+                "libdeflate-12",
+                "mech-12"
+              ],
+              "ns": {
+                "libdeflate-12": 512493375,
+                "mech-12": 431966042
+              }
+            }
+          ],
+          "median_ns": {
+            "mech-12": 432085729.0,
+            "libdeflate-12": 512263166.5
+          }
+        },
+        "osdb": {
+          "input_bytes": 10085684,
+          "input_sha256": "60f027179302ca3ad87c58ac90b6be72ec23588aaa7a3b7fe8ecc0f11def3fa3",
+          "verified_streams": {
+            "mech-12": {
+              "bytes": 3608138,
+              "sha256": "c3a2094b15d7d39c835fb482ea15fb601c48fdb444f85bd55bf17e9300e64619"
+            },
+            "libdeflate-12": {
+              "bytes": 3608138,
+              "sha256": "c3a2094b15d7d39c835fb482ea15fb601c48fdb444f85bd55bf17e9300e64619"
+            }
+          },
+          "warmup_ns": {
+            "libdeflate-12": 834024375,
+            "mech-12": 721586125
+          },
+          "timed": [
+            {
+              "order": [
+                "libdeflate-12",
+                "mech-12"
+              ],
+              "ns": {
+                "libdeflate-12": 832881916,
+                "mech-12": 720988834
+              }
+            },
+            {
+              "order": [
+                "mech-12",
+                "libdeflate-12"
+              ],
+              "ns": {
+                "mech-12": 720299000,
+                "libdeflate-12": 834972958
+              }
+            }
+          ],
+          "median_ns": {
+            "mech-12": 720643917.0,
+            "libdeflate-12": 833927437.0
+          }
+        },
+        "reymont": {
+          "input_bytes": 6627202,
+          "input_sha256": "0eac0114a3dfe6e2ee1f345a0f79d653cb26c3bc9f0ed79238af4933422b7578",
+          "verified_streams": {
+            "mech-12": {
+              "bytes": 1696488,
+              "sha256": "e94512f0a11fffd64dbff8d3db270104554f02648a56ee3c4496afd12af5e0c5"
+            },
+            "libdeflate-12": {
+              "bytes": 1696488,
+              "sha256": "e94512f0a11fffd64dbff8d3db270104554f02648a56ee3c4496afd12af5e0c5"
+            }
+          },
+          "warmup_ns": {
+            "mech-12": 821819667,
+            "libdeflate-12": 1173162417
+          },
+          "timed": [
+            {
+              "order": [
+                "mech-12",
+                "libdeflate-12"
+              ],
+              "ns": {
+                "mech-12": 822558167,
+                "libdeflate-12": 1148140459
+              }
+            },
+            {
+              "order": [
+                "libdeflate-12",
+                "mech-12"
+              ],
+              "ns": {
+                "libdeflate-12": 1146793959,
+                "mech-12": 821909917
+              }
+            }
+          ],
+          "median_ns": {
+            "mech-12": 822234042.0,
+            "libdeflate-12": 1147467209.0
+          }
+        },
+        "samba": {
+          "input_bytes": 21606400,
+          "input_sha256": "93ba07bc44d8267789c1d911992f40b089ffa2140b4a160fac11ccae9a40e7b2",
+          "verified_streams": {
+            "mech-12": {
+              "bytes": 5118130,
+              "sha256": "9857903af42b10bfa4774391e3c253a83462c364e23f5fea76fc676e6f62ac0d"
+            },
+            "libdeflate-12": {
+              "bytes": 5118130,
+              "sha256": "9857903af42b10bfa4774391e3c253a83462c364e23f5fea76fc676e6f62ac0d"
+            }
+          },
+          "warmup_ns": {
+            "libdeflate-12": 3492659667,
+            "mech-12": 2823574375
+          },
+          "timed": [
+            {
+              "order": [
+                "libdeflate-12",
+                "mech-12"
+              ],
+              "ns": {
+                "libdeflate-12": 3491389833,
+                "mech-12": 2822348542
+              }
+            },
+            {
+              "order": [
+                "mech-12",
+                "libdeflate-12"
+              ],
+              "ns": {
+                "mech-12": 2822353333,
+                "libdeflate-12": 3494605416
+              }
+            }
+          ],
+          "median_ns": {
+            "mech-12": 2822350937.5,
+            "libdeflate-12": 3492997624.5
+          }
+        },
+        "sao": {
+          "input_bytes": 7251944,
+          "input_sha256": "c2d0ea2cc59d4c21b7fe43a71499342a00cbe530a1d5548770e91ecd6214adcc",
+          "verified_streams": {
+            "mech-12": {
+              "bytes": 5250745,
+              "sha256": "142cf2e8af5cb7bc9e742cf0c5c0026cfeb993de848d91fbf6a36149c4556051"
+            },
+            "libdeflate-12": {
+              "bytes": 5250745,
+              "sha256": "142cf2e8af5cb7bc9e742cf0c5c0026cfeb993de848d91fbf6a36149c4556051"
+            }
+          },
+          "warmup_ns": {
+            "mech-12": 351677500,
+            "libdeflate-12": 383642292
+          },
+          "timed": [
+            {
+              "order": [
+                "mech-12",
+                "libdeflate-12"
+              ],
+              "ns": {
+                "mech-12": 351243042,
+                "libdeflate-12": 383722000
+              }
+            },
+            {
+              "order": [
+                "libdeflate-12",
+                "mech-12"
+              ],
+              "ns": {
+                "libdeflate-12": 383757750,
+                "mech-12": 352096625
+              }
+            }
+          ],
+          "median_ns": {
+            "mech-12": 351669833.5,
+            "libdeflate-12": 383739875.0
+          }
+        },
+        "webster": {
+          "input_bytes": 41458703,
+          "input_sha256": "6a68f69b26daf09f9dd84f7470368553194a0b294fcfa80f1604efb11143a383",
+          "verified_streams": {
+            "mech-12": {
+              "bytes": 11520871,
+              "sha256": "8e01f4bae0de42fe7d8180fe02b7c46822a6167907bc76704716f06dbf8b745c"
+            },
+            "libdeflate-12": {
+              "bytes": 11520871,
+              "sha256": "8e01f4bae0de42fe7d8180fe02b7c46822a6167907bc76704716f06dbf8b745c"
+            }
+          },
+          "warmup_ns": {
+            "libdeflate-12": 6901545042,
+            "mech-12": 5198762875
+          },
+          "timed": [
+            {
+              "order": [
+                "libdeflate-12",
+                "mech-12"
+              ],
+              "ns": {
+                "libdeflate-12": 6879280958,
+                "mech-12": 5196840084
+              }
+            },
+            {
+              "order": [
+                "mech-12",
+                "libdeflate-12"
+              ],
+              "ns": {
+                "mech-12": 5192055750,
+                "libdeflate-12": 6877878417
+              }
+            }
+          ],
+          "median_ns": {
+            "mech-12": 5194447917.0,
+            "libdeflate-12": 6878579687.5
+          }
+        },
+        "x-ray": {
+          "input_bytes": 8474240,
+          "input_sha256": "7de9fce1405dc44ae5e6813ed21cd5751e761bd4265655a005d39b9685d1c9ad",
+          "verified_streams": {
+            "mech-12": {
+              "bytes": 5747146,
+              "sha256": "28965ce50ba0dc1c8c3eed8bcfa42f347532812aadfb8f8a0156307f0df87e69"
+            },
+            "libdeflate-12": {
+              "bytes": 5747146,
+              "sha256": "28965ce50ba0dc1c8c3eed8bcfa42f347532812aadfb8f8a0156307f0df87e69"
+            }
+          },
+          "warmup_ns": {
+            "mech-12": 344259750,
+            "libdeflate-12": 344507417
+          },
+          "timed": [
+            {
+              "order": [
+                "mech-12",
+                "libdeflate-12"
+              ],
+              "ns": {
+                "mech-12": 343269583,
+                "libdeflate-12": 343528792
+              }
+            },
+            {
+              "order": [
+                "libdeflate-12",
+                "mech-12"
+              ],
+              "ns": {
+                "libdeflate-12": 343939208,
+                "mech-12": 342965250
+              }
+            }
+          ],
+          "median_ns": {
+            "mech-12": 343117416.5,
+            "libdeflate-12": 343734000.0
+          }
+        },
+        "xml": {
+          "input_bytes": 5345280,
+          "input_sha256": "0e82e54e695c1938e4193448022543845b33020c8be6bf3bf3ead2224903e08c",
+          "verified_streams": {
+            "mech-12": {
+              "bytes": 629349,
+              "sha256": "e06626134b4d11a5a465a3f8931952a379e377d710da4659c80997a6fce980e6"
+            },
+            "libdeflate-12": {
+              "bytes": 629349,
+              "sha256": "e06626134b4d11a5a465a3f8931952a379e377d710da4659c80997a6fce980e6"
+            }
+          },
+          "warmup_ns": {
+            "libdeflate-12": 1222869708,
+            "mech-12": 989791667
+          },
+          "timed": [
+            {
+              "order": [
+                "libdeflate-12",
+                "mech-12"
+              ],
+              "ns": {
+                "libdeflate-12": 1223163541,
+                "mech-12": 991739542
+              }
+            },
+            {
+              "order": [
+                "mech-12",
+                "libdeflate-12"
+              ],
+              "ns": {
+                "mech-12": 991086000,
+                "libdeflate-12": 1223442584
+              }
+            }
+          ],
+          "median_ns": {
+            "mech-12": 991412771.0,
+            "libdeflate-12": 1223303062.5
+          }
+        }
+      }
+    }
+  },
+  "mech_level6_prefix_smoke": {
+    "length-0": {
+      "input_bytes": 0,
+      "input_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "deflate_bytes": 5,
+      "deflate_sha256": "f067985d352d2da6dfaef4844a66d06c5371ecbd9530a4d195ac599fef8b3427",
+      "first_block_kind": 0
+    },
+    "length-1": {
+      "input_bytes": 1,
+      "input_sha256": "d3bb0d59e354ea843e790801303a46e880219996c6850ddd4c85a83e08c41d92",
+      "deflate_bytes": 6,
+      "deflate_sha256": "3312c1bc2a9a86b4d14b49df2bcbf40eda5d236fae6243032b85ec988dff1c77",
+      "first_block_kind": 0
+    },
+    "length-2": {
+      "input_bytes": 2,
+      "input_sha256": "02edd4dbd2c5d4d8e2296a35fbf9bf060a82671d892140129010ccb0f59615fe",
+      "deflate_bytes": 7,
+      "deflate_sha256": "80141db3c5c03e16669949badd9efa416601a8e5120d6760e8b75f4495435c4f",
+      "first_block_kind": 0
+    },
+    "length-3": {
+      "input_bytes": 3,
+      "input_sha256": "d94c701b69929b74e529367d126eefb60bb02258f352d1fd4e4981c90e2e883b",
+      "deflate_bytes": 8,
+      "deflate_sha256": "8ee92041ab2c1979a44a3999536a792cfb4951c1798dddde956397f6e1c4410a",
+      "first_block_kind": 0
+    },
+    "length-7": {
+      "input_bytes": 7,
+      "input_sha256": "931d4bf115547cae564792ece0f84ec16f1751c7f0795d992db4fa1ef6b6d78e",
+      "deflate_bytes": 12,
+      "deflate_sha256": "7cc236b586ca7d081773c5e0984a0bb29215b8b6f96414f145404c01203b8e06",
+      "first_block_kind": 0
+    },
+    "length-8": {
+      "input_bytes": 8,
+      "input_sha256": "602aaea4ff4a2c7aef1935cc80b4a377810c16baa3f19d24561cee92dc67f384",
+      "deflate_bytes": 10,
+      "deflate_sha256": "7cdacc798a5e2285cd5c9b3e5619ac18ad90b145dd489f1c8d193ffb1b105b9d",
+      "first_block_kind": 1
+    },
+    "length-65534": {
+      "input_bytes": 65534,
+      "input_sha256": "d29c944262aeec647a1f483862b23be567274dbdbb15c1c9bd3a50f1701230c6",
+      "deflate_bytes": 65539,
+      "deflate_sha256": "11061eaa7fe97b55234140bd332d15591a83358a9c53a3f5cf9cf71e649230b9",
+      "first_block_kind": 0
+    },
+    "length-65535": {
+      "input_bytes": 65535,
+      "input_sha256": "9920e90fa704eb07dfd5461153453c2ed9c37447dc9101deedcdc637d1e8dae0",
+      "deflate_bytes": 65540,
+      "deflate_sha256": "bfd6c48676249caf6bbc4c9150b3a3b4dc057bb4661f64522e587527c3bf933f",
+      "first_block_kind": 0
+    },
+    "length-65536": {
+      "input_bytes": 65536,
+      "input_sha256": "ba6855f668b94b9c784bb8127a21468f1e1b6c817cf78fa5708e40606793ed81",
+      "deflate_bytes": 65543,
+      "deflate_sha256": "1d166f4d54ad220a1524020a8d977680ce6df056d3472951b9c72d5e1edec094",
+      "first_block_kind": 0
+    },
+    "length-65537": {
+      "input_bytes": 65537,
+      "input_sha256": "d9c8c3fe8f970988fd93048215341abd415443f85afeda53a9b2a31d78feb42d",
+      "deflate_bytes": 65544,
+      "deflate_sha256": "5f7671156e7503f9763c9fbf53c6ff2b4cd83af8a5c1874a196936cac2d81c9d",
+      "first_block_kind": 0
+    },
+    "length-196606": {
+      "input_bytes": 196606,
+      "input_sha256": "91c1576d41a0ab2492fb70af89ce9f62d97ca43234e927f4c478e0dedc8f024f",
+      "deflate_bytes": 196623,
+      "deflate_sha256": "01463b66ea45a3620ba90c18fa779929c620ff872efd4c791ba6d842a4eb56cc",
+      "first_block_kind": 0
+    },
+    "fixed": {
+      "input_bytes": 23,
+      "input_sha256": "ed3157f3a12d3b0c5442d9423d8516650b7e15d7b0e210497b108315e3f5479a",
+      "deflate_bytes": 19,
+      "deflate_sha256": "bb35ecd51b3d8720aa31e4d3dc95c9129d0da1feb95d970c45c6845557aba31a",
+      "first_block_kind": 1
+    },
+    "dynamic": {
+      "input_bytes": 30000,
+      "input_sha256": "83dc1968218116ea83ee703a69f73fb3c7bcc4da14ea132f0b046478231da79a",
+      "deflate_bytes": 157,
+      "deflate_sha256": "82850e311141f0d060de1ef206507254ff1ed2e96030e32cb8147803a5b30ba7",
+      "first_block_kind": 2
+    },
+    "stored-then-32k-match": {
+      "input_bytes": 67583,
+      "input_sha256": "65c920b05b85b308960e4f0bf564521a9d73e96e6202226ee795c74672fedb2c",
+      "deflate_bytes": 65568,
+      "deflate_sha256": "b2733bffdfa171aca51d7077866bbdb0b6e67965d4af8c69d9b9a3a3a8464d2c",
+      "first_block_kind": 0
+    }
+  },
+  "cpu_sampling": {
+    "method": "sample the live warmed thin-host binaries for four seconds with one millisecond between samples, outside the timing run",
+    "files": {
+      "mozilla": {
+        "mech-6": {
+          "main_thread_samples": 3012,
+          "top_of_stack_counts_ge_5": {
+            "mech_compact_closed_v2": 2669,
+            "mech_compact_numeric_1577": 306,
+            "mech_compact_numeric_1958": 26,
+            "mech_compact_numeric_2119": 6
+          }
+        },
+        "libdeflate-6": {
+          "main_thread_samples": 3072,
+          "top_of_stack_counts_ge_5": {
+            "deflate_compress_lazy": 2630,
+            "deflate_flush_block": 198,
+            "OUTLINED_FUNCTION_14": 157,
+            "deflate_make_huffman_code": 46,
+            "OUTLINED_FUNCTION_10": 16,
+            "deflate_precompute_huffman_header": 10,
+            "do_end_block_check": 7
+          }
+        }
+      },
+      "x-ray": {
+        "mech-6": {
+          "main_thread_samples": 3071,
+          "top_of_stack_counts_ge_5": {
+            "mech_compact_closed_v2": 2887,
+            "mech_compact_numeric_1577": 164,
+            "mech_compact_numeric_1958": 16
+          }
+        },
+        "libdeflate-6": {
+          "main_thread_samples": 3064,
+          "top_of_stack_counts_ge_5": {
+            "deflate_compress_lazy": 2650,
+            "deflate_flush_block": 327,
+            "OUTLINED_FUNCTION_14": 56,
+            "deflate_make_huffman_code": 10,
+            "do_end_block_check": 10
+          }
+        }
+      }
+    },
+    "mech_level6_observed_offsets": {
+      "function": "mech_compact_closed_v2",
+      "reported_offsets": [
+        2776,
+        2768
+      ],
+      "matching_object_sha256": "cc66d6578452a3f9f3d4cf87ea7d583901d2ae918ceb9df15065816b64805e75",
+      "attribution": "the 48-probe search loop uses a conjunction of nonzero probes and link, window lower bound, position upper bound, and length cutoff; the reported offsets are the branch and fallthrough of that conjunction"
+    }
+  }
+}

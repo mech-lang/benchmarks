@@ -1,0 +1,199 @@
+diff --git a/hosts/gpu/src/native_artifact/codegen/common/unsigned_guard_facts/mod.rs b/hosts/gpu/src/native_artifact/codegen/common/unsigned_guard_facts/mod.rs
+index 314b330e9d..cb40559425 100644
+--- a/hosts/gpu/src/native_artifact/codegen/common/unsigned_guard_facts/mod.rs
++++ b/hosts/gpu/src/native_artifact/codegen/common/unsigned_guard_facts/mod.rs
+@@ -133,7 +133,11 @@ fn addition(function: &Function, sum: Value, base: Value) -> Option<u64> {
+ // Intrinsic unsigned ranges need no CFG/alias assumptions. Unknown values,
+ // cyclic block parameters, signed arithmetic and exhausted expression depth
+ // retain the full range. No load is moved or allowed to trap differently.
+-fn intrinsic_upper_bound(function: &Function, value: Value, depth: usize) -> u64 {
++pub(in crate::native_artifact) fn intrinsic_upper_bound(
++    function: &Function,
++    value: Value,
++    depth: usize,
++) -> u64 {
+     let value = function.dfg.resolve_aliases(value);
+     let ty = function.dfg.value_type(value);
+     if !ty.is_int() || ty.bits() > 64 {
+diff --git a/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/current_predicates/scalar_spans/mod.rs b/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/current_predicates/scalar_spans/mod.rs
+index 8595f332a0..ffcea05fee 100644
+--- a/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/current_predicates/scalar_spans/mod.rs
++++ b/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/current_predicates/scalar_spans/mod.rs
+@@ -7,6 +7,7 @@ use super::super::{
+ };
+ use super::incoming;
+ use super::relations::replace_proved;
++use crate::native_artifact::codegen::common::unsigned_guard_facts::intrinsic_upper_bound;
+ use cranelift_codegen::dominator_tree::DominatorTree;
+ use cranelift_codegen::flowgraph::ControlFlowGraph;
+ use cranelift_codegen::ir::condcodes::{CondCode, IntCC};
+@@ -296,7 +297,7 @@ impl Proof<'_> {
+                 } else {
+                     return None;
+                 };
+-                literal(self.f, offset)?
++                intrinsic_upper_bound(self.f, offset, 8)
+             }
+             Data::BinaryImm64 {
+                 opcode: Opcode::IaddImm,
+@@ -308,12 +309,36 @@ impl Proof<'_> {
+         offset.checked_add(width)
+     }
+ 
+-    fn packed_base_fits(&self, start: Value, limit: Value, block: Block, offsets: bool) -> bool {
+-        let Some((length, width)) = shared_limit(self.f, self.current(limit)) else {
++    fn packed_limit(&self, test: Order) -> Option<(Value, u64)> {
++        let limit = self.current(test.upper);
++        if test.strict {
++            return shared_limit(self.f, limit);
++        }
++        // A covered span also proves that length - width cannot wrap.
++        // Accept the direct inclusive bound as well as the shared strict limit.
++        match self.definition(limit)?.1 {
++            Data::Binary {
++                opcode: Opcode::Isub,
++                args: [length, width],
++            } => {
++                let width = literal(self.f, self.current(width))?;
++                (width > 0).then_some((length, width))
++            }
++            Data::BinaryImm64 {
++                opcode: Opcode::IaddImm,
++                arg,
++                imm,
++            } if imm.bits() < 0 => Some((arg, imm.bits().unsigned_abs())),
++            _ => None,
++        }
++    }
++
++    fn packed_base_fits(&self, test: Order, block: Block, offsets: bool) -> bool {
++        let Some((length, width)) = self.packed_limit(test) else {
+             return false;
+         };
+         let length = self.current(length);
+-        let start = self.current(start);
++        let start = self.current(test.lower);
+         let orders = self.selected_orders(block);
+         // If the checked end fits, covering offset + width within its extent
+         // proves both that the access start cannot wrap and that the full
+@@ -374,7 +399,9 @@ pub(in super::super) fn fold(
+             if f.dfg.insts[inst].exception_table().is_some() {
+                 return 0;
+             }
+-            let Some(test) = order(f, inst, true).filter(|test| test.strict) else {
++            let Some(test) = order(f, inst, true)
++                .filter(|test| test.strict || matches!(source, ScalarSpanProof::PackedBase { .. }))
++            else {
+                 continue;
+             };
+             let guard = match source {
+@@ -382,9 +409,9 @@ pub(in super::super) fn fold(
+                     proof.fits(test.lower, test.upper, block).then_some(inst)
+                 }
+                 ScalarSpanProof::SelectedRead => proof.selected_read_guard(test, block),
+-                ScalarSpanProof::PackedBase { offsets } => proof
+-                    .packed_base_fits(test.lower, test.upper, block, offsets)
+-                    .then_some(inst),
++                ScalarSpanProof::PackedBase { offsets } => {
++                    proof.packed_base_fits(test, block, offsets).then_some(inst)
++                }
+             };
+             if let Some(guard) = guard {
+                 readable.insert(guard);
+diff --git a/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/current_predicates/scalar_spans/tests.rs b/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/current_predicates/scalar_spans/tests.rs
+index 88700a49f2..f57b1ba4af 100644
+--- a/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/current_predicates/scalar_spans/tests.rs
++++ b/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/current_predicates/scalar_spans/tests.rs
+@@ -209,6 +209,10 @@ enum PackedSpan {
+     NextPosition,
+     CheckedNextImmediate,
+     CheckedNextWord,
++    CheckedMaskedOffsets,
++    ShortMaskedOffsets,
++    CheckedMaskedSubtraction,
++    ShortMaskedSubtraction,
+     WrappingOffset,
+ }
+ 
+@@ -259,7 +263,11 @@ fn compile_packed_span(
+         types::I64,
+         match shape {
+             PackedSpan::Short => 3,
+-            PackedSpan::CheckedNextImmediate | PackedSpan::CheckedNextWord => 5,
++            PackedSpan::CheckedNextImmediate
++            | PackedSpan::CheckedNextWord
++            | PackedSpan::ShortMaskedOffsets
++            | PackedSpan::ShortMaskedSubtraction => 5,
++            PackedSpan::CheckedMaskedOffsets | PackedSpan::CheckedMaskedSubtraction => 6,
+             _ => 4,
+         },
+     );
+@@ -285,10 +293,34 @@ fn compile_packed_span(
+             let one = b.ins().iconst(types::I64, 1);
+             b.ins().iadd(one, base)
+         }
++        PackedSpan::CheckedMaskedOffsets
++        | PackedSpan::ShortMaskedOffsets
++        | PackedSpan::CheckedMaskedSubtraction
++        | PackedSpan::ShortMaskedSubtraction => {
++            let left = b.ins().band_imm(other, 1);
++            let right = b.ins().band_imm(bypass, 1);
++            let offset = b.ins().iadd(left, right);
++            b.ins().iadd(base, offset)
++        }
+         PackedSpan::WrappingOffset => b.ins().iadd_imm(base, -2),
+         _ => base,
+     };
+-    let fits = b.ins().icmp(IntCC::UnsignedLessThan, start, limit);
++    let fits = if matches!(
++        shape,
++        PackedSpan::CheckedMaskedSubtraction | PackedSpan::ShortMaskedSubtraction
++    ) {
++        let four = b.ins().iconst(types::I64, 4);
++        let enough = b
++            .ins()
++            .icmp(IntCC::UnsignedGreaterThanOrEqual, read_length, four);
++        let maximum_start = b.ins().isub(read_length, four);
++        let within = b
++            .ins()
++            .icmp(IntCC::UnsignedLessThanOrEqual, start, maximum_start);
++        b.ins().band(enough, within)
++    } else {
++        b.ins().icmp(IntCC::UnsignedLessThan, start, limit)
++    };
+     b.ins().brif(fits, read, &[], default, &[]);
+     b.switch_to_block(read);
+     let address = b.ins().iadd(input, start);
+@@ -307,7 +339,11 @@ fn compile_packed_span(
+             prove_packed_bases(&controls, &mut context, module.isa(), true).unwrap(),
+             usize::from(matches!(
+                 shape,
+-                PackedSpan::Exact | PackedSpan::CheckedNextImmediate | PackedSpan::CheckedNextWord
++                PackedSpan::Exact
++                    | PackedSpan::CheckedNextImmediate
++                    | PackedSpan::CheckedNextWord
++                    | PackedSpan::CheckedMaskedOffsets
++                    | PackedSpan::CheckedMaskedSubtraction
+             )),
+             "{shape:?}"
+         );
+@@ -336,6 +372,10 @@ fn checked_extent_proves_only_packed_accesses_it_covers() {
+         PackedSpan::NextPosition,
+         PackedSpan::CheckedNextImmediate,
+         PackedSpan::CheckedNextWord,
++        PackedSpan::CheckedMaskedOffsets,
++        PackedSpan::ShortMaskedOffsets,
++        PackedSpan::CheckedMaskedSubtraction,
++        PackedSpan::ShortMaskedSubtraction,
+         PackedSpan::WrappingOffset,
+     ] {
+         let (_before, baseline) = compile_packed_span(shape, false);
+@@ -347,6 +387,8 @@ fn checked_extent_proves_only_packed_accesses_it_covers() {
+             (5, 4, 8, 8, 0),
+             (4, 4, 8, 8, 0),
+             (3, 5, 8, 8, 0),
++            (2, 6, 8, 7, 1),
++            (3, 5, 8, 7, 1),
+             (0, 5, 8, 0, 1),
+             (5, 2, 8, 8, 1),
+             (u64::MAX, 4, 8, 8, 0),

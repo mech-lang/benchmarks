@@ -1,0 +1,2044 @@
+diff --git a/hosts/gpu/src/native_artifact/codegen/common/bit_counts.rs b/hosts/gpu/src/native_artifact/codegen/common/bit_counts.rs
+index f0715adef9a134b6b5d82197cda3771bce617f25..e520e785dfbd2ade01305518f5e0d3c9b59f1e5c 100644
+--- a/hosts/gpu/src/native_artifact/codegen/common/bit_counts.rs
++++ b/hosts/gpu/src/native_artifact/codegen/common/bit_counts.rs
+@@ -1,4 +1,4 @@
+-//! Recognize the standard modulo-64 SWAR population count in sealed SSA.
++//! Recognize exact scalar population count and bit reversal in sealed SSA.
+ //! Only pure integer dataflow changes. Original source visits, error edges,
+ //! memory operations and resource charges remain in the enclosing function.
+ use cranelift_codegen::ir::{
+@@ -135,6 +135,43 @@ fn source(function: &Function, root: Value) -> Option<Value> {
+     Some(x)
+ }
+ 
++fn swapped_halves(
++    function: &Function,
++    output: Value,
++    amount: u64,
++    lane_mask: u64,
++) -> Option<Value> {
++    let [left, right] = binary(function, output, O::Bor)?;
++    for (raised, lowered) in [(left, right), (right, left)] {
++        let input = || -> Option<Value> {
++            let raised = with_constant(function, raised, O::Ishl, O::IshlImm, amount, false)?;
++            let input = mask(function, raised, lane_mask)?;
++            let lowered = mask(function, lowered, lane_mask)?;
++            (shift(function, lowered, amount) == Some(input)).then_some(input)
++        };
++        if let Some(value) = input() {
++            return Some(value);
++        }
++    }
++    None
++}
++
++fn reversal_source(function: &Function, output: Value) -> Option<Value> {
++    let mut input = output;
++    for (amount, lane_mask) in [
++        (32, 0x0000_0000_ffff_ffff),
++        (16, 0x0000_ffff_0000_ffff),
++        (8, 0x00ff_00ff_00ff_00ff),
++        (4, 0x0f0f_0f0f_0f0f_0f0f),
++        (2, 0x3333_3333_3333_3333),
++        (1, 0x5555_5555_5555_5555),
++    ] {
++        input = swapped_halves(function, input, amount, lane_mask)?;
++    }
++    Some(input)
++}
++
++/// Return the number of population counts selected.
+ pub(in crate::native_artifact) fn optimize(function: &mut Function) -> usize {
+     let mut changed = 0;
+     let mut block = function.layout.blocks().next();
+@@ -151,6 +188,11 @@ pub(in crate::native_artifact) fn optimize(function: &mut Function) -> usize {
+                 // ordinary backend DCE removes only genuinely dead work.
+                 function.dfg.replace(at).popcnt(input);
+                 changed += 1;
++            } else if function.dfg.insts[at].opcode() == O::Bor
++                && let [root] = function.dfg.inst_results(at)
++                && let Some(input) = reversal_source(function, *root)
++            {
++                function.dfg.replace(at).bitrev(input);
+             }
+             inst = next;
+         }
+diff --git a/hosts/gpu/src/native_artifact/codegen/common/bit_counts_tests.rs b/hosts/gpu/src/native_artifact/codegen/common/bit_counts_tests.rs
+index f1377460cadc7cbd65966d4de92fb7a233606504..22a4da13f611d337ae6e6847eec4a35239ce0296 100644
+--- a/hosts/gpu/src/native_artifact/codegen/common/bit_counts_tests.rs
++++ b/hosts/gpu/src/native_artifact/codegen/common/bit_counts_tests.rs
+@@ -5,6 +5,64 @@ use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext};
+ use cranelift_jit::{JITBuilder, JITModule};
+ use cranelift_module::{Linkage, Module, default_libcall_names};
+ 
++#[test]
++fn selects_only_the_exact_scalar_bit_reversal() {
++    let mut module = JITModule::new(JITBuilder::new(default_libcall_names()).unwrap());
++    let mut functions = Vec::new();
++    let masks = [
++        (1, 0x5555_5555_5555_5555),
++        (2, 0x3333_3333_3333_3333),
++        (4, 0x0f0f_0f0f_0f0f_0f0f),
++        (8, 0x00ff_00ff_00ff_00ff),
++        (16, 0x0000_ffff_0000_ffff),
++        (32, 0x0000_0000_ffff_ffff),
++    ];
++    for (name, changed_mask) in [("reverse_exact", false), ("reverse_changed_mask", true)] {
++        let mut cx = module.make_context();
++        cx.func.signature.params.push(AbiParam::new(types::I64));
++        cx.func.signature.returns.push(AbiParam::new(types::I64));
++        let id = module
++            .declare_function(name, Linkage::Local, &cx.func.signature)
++            .unwrap();
++        let mut frontend = FunctionBuilderContext::new();
++        let mut b = FunctionBuilder::new(&mut cx.func, &mut frontend);
++        let block = b.create_block();
++        b.append_block_params_for_function_params(block);
++        b.switch_to_block(block);
++        let mut word = b.block_params(block)[0];
++        for (shift, mask) in masks {
++            let lower = b.ins().band_imm(word, mask);
++            let lower = b.ins().ishl_imm(lower, shift);
++            let upper = b.ins().ushr_imm(word, shift);
++            let upper = b
++                .ins()
++                .band_imm(upper, mask ^ i64::from(changed_mask && shift == 8));
++            word = b.ins().bor(upper, lower);
++        }
++        let ValueDef::Result(root, _) = b.func.dfg.value_def(word) else {
++            unreachable!()
++        };
++        b.ins().return_(&[word]);
++        b.seal_all_blocks();
++        b.finalize();
++        assert_eq!(optimize(&mut cx.func), 0);
++        assert_eq!(
++            cx.func.dfg.insts[root].opcode(),
++            if changed_mask { O::Bor } else { O::Bitrev }
++        );
++        cx.verify(module.isa()).unwrap();
++        module.define_function(id, &mut cx).unwrap();
++        functions.push(id);
++    }
++    module.finalize_definitions().unwrap();
++    // SAFETY: the exact function was defined above with this scalar signature.
++    let reverse: unsafe extern "C" fn(u64) -> u64 =
++        unsafe { std::mem::transmute(module.get_finalized_function(functions[0])) };
++    for word in (0..64).map(|bit| 1u64 << bit).chain([0, u64::MAX]) {
++        assert_eq!(unsafe { reverse(word) }, word.reverse_bits());
++    }
++}
++
+ #[derive(Clone, Copy, Debug)]
+ enum Shape {
+     Exact,
+diff --git a/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/identity_routes/mod.rs b/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/identity_routes/mod.rs
+index c125dab794f76536a422eb84c0b6fe707ae9c2ae..254ef4f85908a03c0afccc69a3ad5234aca4e233 100644
+--- a/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/identity_routes/mod.rs
++++ b/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/identity_routes/mod.rs
+@@ -162,7 +162,7 @@ pub(super) fn optimize(
+     report.candidates = edges.len();
+     let plans = edges
+         .into_iter()
+-        .filter_map(|edge| route::find(f, dom, &uses, edge, known.clone(), equate_transports))
++        .filter_map(|edge| route::find(f, cfg, dom, &uses, edge, known.clone(), equate_transports))
+         .collect::<Vec<_>>();
+     drop(uses);
+     let targets = plans.iter().map(|p| p.target).collect::<BTreeSet<_>>();
+diff --git a/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/identity_routes/route.rs b/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/identity_routes/route.rs
+index 764b86df4cd2729e8abaf2647d358c175289e5aa..23403121d88d3d9ddbb4f3f8604a1221b6280e44 100644
+--- a/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/identity_routes/route.rs
++++ b/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/identity_routes/route.rs
+@@ -5,6 +5,7 @@ use super::super::word_ranges::{Facts, Range};
+ use super::values::{self, Word};
+ use crate::native_artifact::program::compact::checked_entry::loop_boundary;
+ use cranelift_codegen::dominator_tree::DominatorTree;
++use cranelift_codegen::flowgraph::ControlFlowGraph;
+ use cranelift_codegen::ir::{Block, Function, Inst, InstructionData as Data, Opcode, Value};
+ use std::collections::{BTreeMap, BTreeSet};
+ 
+@@ -71,6 +72,7 @@ fn identical_comparison(f: &Function, inst: Inst, words: &BTreeMap<Value, Word>)
+ 
+ pub(super) fn find(
+     f: &Function,
++    cfg: &ControlFlowGraph,
+     dom: &DominatorTree,
+     uses: &Uses,
+     edge: Edge,
+@@ -194,6 +196,9 @@ pub(super) fn find(
+     for value in definitions {
+         let owner = values::owner(f, value)?;
+         if live_outs.required(dom, value, owner)? {
++            if !live_outs.existing_inputs_available(cfg, dom, owner) {
++                return None;
++            }
+             repairs.insert(
+                 value,
+                 values::forward(f, value, &words, &known, &skipped, &source_known)?,
+diff --git a/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/identity_routes/tests.rs b/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/identity_routes/tests.rs
+index 0e5ac6a2d07450a9b81fe4bbd7d9f02b7c0729f5..89846d101302ce7ec19f32d9e90a50b7fa9c3f57 100644
+--- a/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/identity_routes/tests.rs
++++ b/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/identity_routes/tests.rs
+@@ -181,6 +181,66 @@ fn expected(flag: u64, mut payload: u64, n: u64, mut bits: u64, variant: &str) -
+     }
+     (payload ^ bits, memory)
+ }
++
++#[test]
++fn identity_route_preserves_transport_inputs_through_a_shared_predecessor() {
++    let module = JITModule::new(JITBuilder::new(default_libcall_names()).unwrap());
++    let mut context = module.make_context();
++    context.func.signature.params = vec![AbiParam::new(types::I64); 3];
++    let mut state = FunctionBuilderContext::new();
++    let mut builder = FunctionBuilder::new(&mut context.func, &mut state);
++    let entry = builder.create_block();
++    let start = builder.create_block();
++    let ordinary = builder.create_block();
++    let owner = builder.create_block();
++    let target = builder.create_block();
++    let shared = builder.create_block();
++    let done = builder.create_block();
++    builder.append_block_params_for_function_params(entry);
++    builder.append_block_param(owner, types::I64);
++    builder.append_block_param(owner, types::I64);
++    builder.switch_to_block(entry);
++    let [choose, input, address] = builder.block_params(entry).try_into().unwrap();
++    builder.ins().brif(choose, start, &[], ordinary, &[]);
++    builder.switch_to_block(start);
++    let zero = builder.ins().iconst(types::I64, 0);
++    builder.ins().jump(owner, &[zero.into(), input.into()]);
++    builder.switch_to_block(ordinary);
++    let payload = builder.ins().iconst(types::I64, 7);
++    builder.ins().jump(owner, &[input.into(), payload.into()]);
++    builder.switch_to_block(owner);
++    let [flag, payload] = builder.block_params(owner).try_into().unwrap();
++    let selected = builder.ins().icmp_imm(IntCC::Equal, flag, 0);
++    builder.ins().brif(selected, target, &[], shared, &[]);
++    builder.switch_to_block(target);
++    builder.ins().store(MemFlags::new(), payload, address, 0);
++    builder.ins().jump(shared, &[]);
++    builder.switch_to_block(shared);
++    let repeat = builder.ins().load(types::I64, MemFlags::new(), address, 8);
++    builder.ins().brif(repeat, target, &[], done, &[]);
++    builder.switch_to_block(done);
++    builder.ins().return_(&[]);
++    builder.seal_all_blocks();
++    builder.finalize();
++
++    context.flowgraph();
++    context.verify(module.isa()).unwrap();
++    let report = super::optimize(
++        &mut context.func,
++        &context.cfg,
++        &context.domtree,
++        None,
++        false,
++    );
++    context.flowgraph();
++    context.verify(module.isa()).unwrap();
++    assert!(
++        !report.routes.iter().any(|route| {
++            route.source_block == start.as_u32() && route.target == target.as_u32()
++        })
++    );
++}
++
+ #[test]
+ fn identity_routes_repair_detaches_shared_calls_only_when_arguments_change() {
+     check_repair_call_lists(rewrite);
+diff --git a/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/route_uses/mod.rs b/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/route_uses/mod.rs
+index 7018e246e11c3957b1ae69db479d5eae6c261f86..f092b769a95d8a166dcc62b08b058631397ddec6 100644
+--- a/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/route_uses/mod.rs
++++ b/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/route_uses/mod.rs
+@@ -3,6 +3,7 @@
+ mod reach;
+ 
+ use cranelift_codegen::dominator_tree::DominatorTree;
++use cranelift_codegen::flowgraph::ControlFlowGraph;
+ use cranelift_codegen::ir::{Block, Function, Value};
+ use std::{
+     collections::{BTreeMap, BTreeSet},
+@@ -73,6 +74,33 @@ pub(super) struct LiveOuts<'a> {
+ }
+ 
+ impl LiveOuts<'_> {
++    fn reachable_from_target(&mut self, owner: Block) -> &[bool] {
++        self.reach.entry(owner).or_insert_with(|| {
++            self.uses
++                .reach
++                .reachable(self.target.as_u32() as usize, owner.as_u32() as usize)
++        })
++    }
++
++    pub fn existing_inputs_available(
++        &mut self,
++        cfg: &ControlFlowGraph,
++        dom: &DominatorTree,
++        owner: Block,
++    ) -> bool {
++        // A repair adds this value to every old edge into the target. A
++        // predecessor reached from the target without redefining the value
++        // must take it from the target's transport phi. If the target did
++        // not already dominate that predecessor, the predecessor would
++        // require a separate merge of the old and newly forwarded values.
++        let target = self.target;
++        cfg.pred_iter(target).all(|pred| {
++            pred.block == owner
++                || dom.block_dominates(target, pred.block)
++                || !self.reachable_from_target(owner)[pred.block.as_u32() as usize]
++        })
++    }
++
+     pub fn required(&mut self, dom: &DominatorTree, value: Value, owner: Block) -> Option<bool> {
+         if owner == self.target {
+             return Some(false);
+@@ -94,12 +122,7 @@ impl LiveOuts<'_> {
+                 // dominance by joining an entry-to-target path avoiding it.
+                 continue;
+             }
+-            let reachable = self.reach.entry(owner).or_insert_with(|| {
+-                self.uses
+-                    .reach
+-                    .reachable(self.target.as_u32() as usize, owner.as_u32() as usize)
+-            });
+-            if reachable[block.as_u32() as usize] {
++            if self.reachable_from_target(owner)[block.as_u32() as usize] {
+                 return None;
+             }
+         }
+diff --git a/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/threaded_edges/mod.rs b/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/threaded_edges/mod.rs
+index c3232971ae45b45b8efe7d9f7b935a2a8a34ff3a..492cf77420bb446b48f459b34998618152740b87 100644
+--- a/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/threaded_edges/mod.rs
++++ b/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/threaded_edges/mod.rs
+@@ -176,6 +176,7 @@ fn optimize_with_index(
+         .filter_map(|edge| {
+             route::find(
+                 f,
++                cfg,
+                 dom,
+                 edge,
+                 &mut known,
+diff --git a/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/threaded_edges/route.rs b/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/threaded_edges/route.rs
+index 7ea50d01d5c842cfdf31f5180fa88e557f63b038..489a9acd7c0b42239d0ad1e40f845321c121304d 100644
+--- a/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/threaded_edges/route.rs
++++ b/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/threaded_edges/route.rs
+@@ -5,6 +5,7 @@ use super::super::word_ranges::{Facts, Range};
+ use super::values::{self, Word};
+ use crate::native_artifact::program::compact::checked_entry::loop_boundary;
+ use cranelift_codegen::dominator_tree::DominatorTree;
++use cranelift_codegen::flowgraph::ControlFlowGraph;
+ use cranelift_codegen::ir::{Block, Function, Inst, InstructionData as Data, Opcode, Value};
+ use std::collections::{BTreeMap, BTreeSet};
+ 
+@@ -65,6 +66,7 @@ impl Drop for SourceRanges<'_> {
+ 
+ pub(super) fn find(
+     f: &Function,
++    cfg: &ControlFlowGraph,
+     dom: &DominatorTree,
+     edge: Edge,
+     known: &mut BTreeMap<Value, Range>,
+@@ -202,11 +204,16 @@ pub(super) fn find(
+     for value in definitions {
+         let owner = values::owner(f, value)?;
+         let used = if let Some(query) = &mut live_outs {
+-            query.required(dom, value, owner)?
++            let used = query.required(dom, value, owner)?;
++            if used && !query.existing_inputs_available(cfg, dom, owner) {
++                return None;
++            }
++            used
+         } else {
+             let mut pending = vec![target];
+             visits.begin();
+             let mut used = false;
++            let mut shared_predecessor = false;
+             while let Some(block) = pending.pop() {
+                 // A fresh definition starts a new activation of this value.
+                 if block == owner || !visits.insert(block) {
+@@ -220,7 +227,11 @@ pub(super) fn find(
+                         uses |= call
+                             .args(&f.dfg.value_lists)
+                             .any(|a| a.as_value() == Some(value));
+-                        pending.push(call.block(&f.dfg.value_lists));
++                        let destination = call.block(&f.dfg.value_lists);
++                        if destination == target && !dom.block_dominates(target, block) {
++                            shared_predecessor = true;
++                        }
++                        pending.push(destination);
+                     }
+                     if uses {
+                         if !dom.block_dominates(target, block)
+@@ -232,6 +243,9 @@ pub(super) fn find(
+                     }
+                 }
+             }
++            if used && shared_predecessor {
++                return None;
++            }
+             used
+         };
+         if used {
+diff --git a/hosts/gpu/src/native_artifact/program/codegen/numeric_words.rs b/hosts/gpu/src/native_artifact/program/codegen/numeric_words.rs
+index 937e9ca488e4533371600a945a2aef94b996b9d3..df2a402a945b62b828411cc3a27232d941144e6f 100644
+--- a/hosts/gpu/src/native_artifact/program/codegen/numeric_words.rs
++++ b/hosts/gpu/src/native_artifact/program/codegen/numeric_words.rs
+@@ -290,6 +290,16 @@ pub(super) fn frame_words(
+     Ok(())
+ }
+ 
++pub(in crate::native_artifact) fn has_linear_order(schema: &mech_core::SchemaBody) -> bool {
++    // The same entry witness that lends this view has already checked the
++    // current owner's exact schema and dimensions. A unit dimension makes
++    // column-major source order identical to row-major backing order. Derive
++    // this immutable fact from that witness, never from a previous view.
++    matches!(schema, mech_core::SchemaBody::Matrix { dimensions, .. }
++        if dimensions.len() == 2 && dimensions.iter().any(|dimension|
++            matches!(dimension, mech_core::DimensionExpr::Constant(1))))
++}
++
+ /// Map an admitted zero-based logical ordinal into canonical matrix backing.
+ /// The original one-based bounds check must precede this shared operation.
+ pub(in crate::native_artifact) fn linear_ordinal(
+@@ -299,14 +309,7 @@ pub(in crate::native_artifact) fn linear_ordinal(
+     columns: Value,
+     schema: &mech_core::SchemaBody,
+ ) -> Value {
+-    // The same entry witness that lends this view has already checked the
+-    // current owner's exact schema and dimensions. A unit dimension makes
+-    // column-major source order identical to row-major backing order. Derive
+-    // this immutable fact from that witness, never from a previous view.
+-    let vector = matches!(schema, mech_core::SchemaBody::Matrix { dimensions, .. }
+-        if dimensions.len() == 2 && dimensions.iter().any(|dimension|
+-            matches!(dimension, mech_core::DimensionExpr::Constant(1))));
+-    if vector {
++    if has_linear_order(schema) {
+         ordinal
+     } else {
+         // Generic schemas can still carry a current row or column vector.
+diff --git a/hosts/gpu/src/native_artifact/program/compact/emit.rs b/hosts/gpu/src/native_artifact/program/compact/emit.rs
+index 0f697518772ba06841a6f72f64dfaca6bf1122c4..637c14b6239d75df2b782a80ede28eaa2da20f96 100644
+--- a/hosts/gpu/src/native_artifact/program/compact/emit.rs
++++ b/hosts/gpu/src/native_artifact/program/compact/emit.rs
+@@ -1869,6 +1869,9 @@ fn define_entry<M: ResourceModule>(
+                         observe,
+                         shared.matrix_word.filter(|_| worker.is_none() && memory),
+                         pack,
++                        plan.values()[pack.source.get() as usize]
++                            .definition()
++                            .body(),
+                         blocks[pack.next as usize].unwrap(),
+                         error,
+                     )?;
+@@ -2289,7 +2292,16 @@ fn define_entry<M: ResourceModule>(
+         // sees aliases exposed by CFG/identity forwarding; packet loads stay opaque.
+         let mut bit_counts =
+             crate::native_artifact::codegen::common::bit_counts::optimize(&mut context.func);
+-        let cleanup = cfg_cleanup::optimize(&controls, &mut context, module.isa())?;
++        let cleanup =
++            cfg_cleanup::optimize(&controls, &mut context, module.isa()).map_err(|error| {
++                if let Err(details) = context.verify(module.isa()) {
++                    backend(format_args!(
++                        "compact CFG cleanup failed verification: {details}"
++                    ))
++                } else {
++                    error
++                }
++            })?;
+         let current_predicates = compiler_inputs
+             .var_os("MECH_CURRENT_PREDICATES")
+             .is_some()
+diff --git a/hosts/gpu/src/native_artifact/program/compact/word_packs.rs b/hosts/gpu/src/native_artifact/program/compact/word_packs.rs
+index e028ab4d911dab99847014387a7fc2507229da05..958200541a808ef513ae1cdbce1c1d6809a26caf 100644
+--- a/hosts/gpu/src/native_artifact/program/compact/word_packs.rs
++++ b/hosts/gpu/src/native_artifact/program/compact/word_packs.rs
+@@ -3,7 +3,10 @@
+ use super::{arrays::Arrays, layout::Layout, owner_flow::OwnerFlow};
+ use crate::native_artifact::codegen::common::ssa_words::Words;
+ use crate::native_artifact::program::{
+-    codegen::numeric_read_packs::{self, Pack},
++    codegen::{
++        numeric_read_packs::{self, Pack},
++        numeric_words::has_linear_order,
++    },
+     prepare::PreparedNativeProgram,
+ };
+ use crate::native_artifact::{NativeCompileError, compiler::backend};
+@@ -206,6 +209,7 @@ pub(super) fn emit<M: Module>(
+     observe: bool,
+     matrix_word: Option<FuncId>,
+     pack: &Pack,
++    source: &mech_core::SchemaBody,
+     next: Block,
+     error: Block,
+ ) -> Result<(), NativeCompileError> {
+@@ -218,13 +222,17 @@ pub(super) fn emit<M: Module>(
+         ));
+     }
+     let base = words.read(b, layout.slot(pack.base.get()));
+-    let length = words.read(b, base_slot + 1);
+-    let rows = words.read(b, base_slot + 3);
+-    let columns = words.read(b, base_slot + 4);
+-    let row = b.ins().icmp_imm(IntCC::Equal, rows, 1);
+-    let column = b.ins().icmp_imm(IntCC::Equal, columns, 1);
+-    let mut valid = b.ins().bor(row, column);
+-    if let Some(helper) = matrix_word.filter(|_| pack.source_window) {
++    let flat = has_linear_order(source);
++    let matrix = (!flat).then(|| {
++        let rows = words.read(b, base_slot + 3);
++        let columns = words.read(b, base_slot + 4);
++        let row = b.ins().icmp_imm(IntCC::Equal, rows, 1);
++        let column = b.ins().icmp_imm(IntCC::Equal, columns, 1);
++        (rows, columns, b.ins().bor(row, column))
++    });
++    if let (Some(helper), Some((rows, columns, valid))) =
++        (matrix_word.filter(|_| pack.source_window), matrix)
++    {
+         let ordinal = b.ins().iadd_imm(base, pack.offset.wrapping_sub(1) as i64);
+         let pointer = words.read(b, base_slot);
+         let value = admitted_matrix_word(
+@@ -244,22 +252,33 @@ pub(super) fn emit<M: Module>(
+         b.switch_to_block(original);
+         return Ok(());
+     }
+-    let end = b.ins().iconst(types::I64, pack.end as i64);
+-    let enough = b.ins().icmp(IntCC::UnsignedGreaterThanOrEqual, length, end);
+-    let available = b.ins().isub(length, end);
+-    let fits = b
+-        .ins()
+-        .icmp(IntCC::UnsignedLessThanOrEqual, base, available);
+-    valid = b.ins().band(valid, enough);
+-    valid = b.ins().band(valid, fits);
+-    if pack.offset == 0 {
+-        let nonzero = b.ins().icmp_imm(IntCC::NotEqual, base, 0);
+-        valid = b.ins().band(valid, nonzero);
+-    }
+-    let fast = b.create_block();
+-    let fallback = b.create_block();
+-    b.ins().brif(valid, fast, &[], fallback, &[]);
+-    b.switch_to_block(fast);
++    let fallback = if flat && pack.source_window {
++        None
++    } else {
++        let mut valid = matrix
++            .map(|(_, _, valid)| valid)
++            .unwrap_or_else(|| b.ins().iconst(types::I8, 1));
++        if !pack.source_window {
++            let length = words.read(b, base_slot + 1);
++            let end = b.ins().iconst(types::I64, pack.end as i64);
++            let enough = b.ins().icmp(IntCC::UnsignedGreaterThanOrEqual, length, end);
++            let available = b.ins().isub(length, end);
++            let fits = b
++                .ins()
++                .icmp(IntCC::UnsignedLessThanOrEqual, base, available);
++            valid = b.ins().band(valid, enough);
++            valid = b.ins().band(valid, fits);
++            if pack.offset == 0 {
++                let nonzero = b.ins().icmp_imm(IntCC::NotEqual, base, 0);
++                valid = b.ins().band(valid, nonzero);
++            }
++        }
++        let fast = b.create_block();
++        let fallback = b.create_block();
++        b.ins().brif(valid, fast, &[], fallback, &[]);
++        b.switch_to_block(fast);
++        Some(fallback)
++    };
+     if let (Some(observer), Some(storage)) = (observer, storage) {
+         let at = b
+             .ins()
+@@ -281,13 +300,19 @@ pub(super) fn emit<M: Module>(
+         );
+     }
+     b.ins().jump(next, &[]);
+-    b.switch_to_block(fallback);
+-    if let (Some(observer), Some(storage)) = (observer, storage) {
+-        let at = b
+-            .ins()
+-            .iconst(types::I64, (pack.first as u64 | (1 << 63)) as i64);
+-        let no = b.ins().iconst(types::I64, 0);
+-        b.ins().call(observer, &[storage.heap, at, no]);
++    if let Some(fallback) = fallback {
++        b.switch_to_block(fallback);
++        if let (Some(observer), Some(storage)) = (observer, storage) {
++            let at = b
++                .ins()
++                .iconst(types::I64, (pack.first as u64 | (1 << 63)) as i64);
++            let no = b.ins().iconst(types::I64, 0);
++            b.ins().call(observer, &[storage.heap, at, no]);
++        }
++    } else {
++        // Keep the original source blocks available to the emitter and CFG cleanup.
++        let original = b.create_block();
++        b.switch_to_block(original);
+     }
+     Ok(())
+ }
+diff --git a/hosts/gpu/tests/canonical_artifact_program.rs b/hosts/gpu/tests/canonical_artifact_program.rs
+index b4bc81a131ee90660182b48fddc5c4404407cee3..3ff6be4444f230e11a7cd146dc2f3b081c53da21 100644
+--- a/hosts/gpu/tests/canonical_artifact_program.rs
++++ b/hosts/gpu/tests/canonical_artifact_program.rs
+@@ -28,6 +28,9 @@ mod binding_pressure_qualification;
+ #[path = "support/canonical_compilation_boundary.rs"]
+ mod compilation_boundary;
+ 
++#[path = "support/mechdeflate_level6.rs"]
++mod mechdeflate_level6;
++
+ #[cfg(all(
+     any(target_os = "linux", target_os = "macos"),
+     any(target_arch = "x86_64", target_arch = "aarch64")
+diff --git a/hosts/gpu/tests/support/mechdeflate_level6.rs b/hosts/gpu/tests/support/mechdeflate_level6.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..9c33779adefa70459df0f8162027e09c14dc61ad
+--- /dev/null
++++ b/hosts/gpu/tests/support/mechdeflate_level6.rs
+@@ -0,0 +1,232 @@
++use super::*;
++use mech_core::ValueDataDraft as Data;
++use mech_gpu::native_artifact::NativeCompileLimits;
++
++const SHARED: &str = include_str!("../../../../libraries/mechdeflate/mechdeflate.mec");
++const LEVEL6: &str = include_str!("../../../../libraries/mechdeflate/level6.mec");
++const LEVEL12_ENTRY: &str = "\ndeflate-compress-into(input<[u8]>, output<[u8]>)\n";
++const LEVEL6_ENTRY: &str = "\ndeflate-compress-level6-into(input<[u8]>, output<[u8]>)\n";
++
++fn level6_artifacts(entry: &str) -> ([ProgramArtifact; 2], usize) {
++    let shared = SHARED.replace("\r\n", "\n");
++    let level6 = LEVEL6.replace("\r\n", "\n");
++    let definitions = shared.strip_suffix(LEVEL12_ENTRY).unwrap();
++    let level6 = level6.strip_suffix(LEVEL6_ENTRY).unwrap();
++    let source = format!("{definitions}\n\n{level6}\n{entry}\n");
++    // The CLI assembly retains only shared definitions reachable from L6.
++    // Keep all shared definitions for this embedded test and allow more parser work.
++    let mut parse = ParseConfig::default();
++    parse.limits.fuel *= 2;
++    let parsed = parse_canonical_document(
++        TextSnapshot::new(DocumentId(0x4c365345), Revision(1), source).unwrap(),
++        parse,
++    );
++    assert!(parsed.is_strictly_clean(), "{:?}", parsed.diagnostics);
++    let syntax = DocumentSyntax::cast(parsed.syntax()).unwrap();
++    let product = CanonicalSourceFrontend
++        .compile_document_with_catalog(&syntax, mech_stdlib::source_catalog())
++        .unwrap();
++    let result = product
++        .document_outputs()
++        .iter()
++        .rev()
++        .find(|output| output.kind == SourceDocumentOutputKind::Program)
++        .unwrap()
++        .output as usize;
++    let artifact = product.compile_artifact().unwrap();
++    let bytecode = mech_engine::encode_program_artifact_bytecode_v1(&artifact).unwrap();
++    let decoded = mech_engine::decode_program_artifact_bytecode_v1(&bytecode).unwrap();
++    ([artifact, decoded], result)
++}
++
++fn bytes(input: &[u8]) -> Data {
++    Data::Matrix(input.iter().copied().map(Data::U8).collect())
++}
++
++fn noise(length: usize) -> Vec<u8> {
++    let mut state = 0xd0e1_87b3u32;
++    (0..length)
++        .map(|_| {
++            state ^= state << 13;
++            state ^= state >> 17;
++            state ^= state << 5;
++            state as u8
++        })
++        .collect()
++}
++
++fn policy() -> NativeProgramExecutionLimits {
++    let mut policy = limits();
++    // Match the finite work allowance used by the real Huffman component tests.
++    let work = 1_000_000_000_000;
++    policy.execution.max_work = work;
++    policy.execution.max_transport_bytes = 2 * 1024 * 1024;
++    policy.library.max_output_elements = Some(200_000);
++    policy.library.max_compute_work = Some(work);
++    policy.library.max_comparison_work = Some(work);
++    policy
++}
++
++fn on_compiler_stack(run: fn()) {
++    std::thread::Builder::new()
++        .name("mechdeflate-level6".into())
++        .stack_size(32 * 1024 * 1024)
++        .spawn(run)
++        .unwrap()
++        .join()
++        .unwrap();
++}
++
++#[test]
++fn mechdeflate_level6_roundtrips_blocks_and_preserves_prefix() {
++    on_compiler_stack(|| {
++        // The next compressed span starts with a match at distance 32,768.
++        // The first span emits stored blocks and feeds their history forward.
++        let stored_span = 128 * 1024;
++        let match_begin = stored_span - 32 * 1024;
++        let mut boundary = noise(stored_span);
++        boundary.extend_from_within(match_begin..match_begin + 2_048);
++        // A compressible span, an incompressible span, then a copy at the
++        // window limit. Skipping the middle parser must retain its history.
++        let mut mixed = b"abcd".repeat(8_192);
++        let middle = noise(32_768);
++        mixed.extend_from_slice(&middle);
++        mixed.extend_from_slice(&[b'x'; 512]);
++        mixed.extend_from_slice(&middle[512..2_560]);
++        mixed.extend_from_slice(&[b'y'; 512]);
++        // The old key at offset 64 can alias offset 65,600 in a wrapped
++        // position. The bytes at the newer position cannot extend that match.
++        let mut wrapped = vec![b'A'; 65_536];
++        wrapped[64..68].copy_from_slice(b"Q7xy");
++        wrapped.extend_from_slice(&[b'B'; 4_096]);
++        wrapped[66_048..66_052].copy_from_slice(b"Q7xy");
++        let cases = [
++            ("empty", vec![], 0),
++            ("tiny", b"abc".to_vec(), 0),
++            ("fixed", b"ABCDx--BCDEFGH--ABCDEFGH".repeat(2), 1),
++            ("dynamic", b"Mech Mech Mech ".repeat(2_000), 2),
++            ("stored history across blocks", boundary, 0),
++            ("stored span between compressed spans", mixed, 2),
++            ("history position wraps", wrapped, 2),
++        ];
++        let ([source, decoded], result) =
++            level6_artifacts("deflate-compress-level6-into(input<[u8]>, output<[u8]>)");
++        let mut reference = Vec::new();
++        for (form, artifact) in [("source", source), ("decoded", decoded)] {
++            let jit = JitProgramArtifact::compile_with_limits(
++                &artifact,
++                &mech_stdlib::source_catalog(),
++                NativeCompileLimits {
++                    max_nodes: 24_576,
++                    ..NativeCompileLimits::default()
++                },
++            )
++            .expect("compile Level 6 with Cranelift");
++            let mut streams = Vec::new();
++            for (name, raw, kind) in &cases {
++                let prefix = b"prior bytes";
++                let memory = ManagedMemoryBudget::new(128 * 1024 * 1024);
++                let args = inputs(
++                    &artifact,
++                    &[("input", bytes(raw)), ("output", bytes(prefix))],
++                    &memory,
++                );
++                let aliases = args.clone();
++                let mut output = vec![None; artifact.outputs().len()];
++                jit.evaluate_into(&args, &mut output, policy(), &memory)
++                    .unwrap_or_else(|error| panic!("{form}/{name}: {error:?}"));
++                let Data::Matrix(encoded) = output[result]
++                    .as_ref()
++                    .unwrap()
++                    .canonical_data_draft()
++                    .unwrap()
++                else {
++                    panic!("{form}/{name}: expected a byte row")
++                };
++                let encoded: Vec<u8> = encoded
++                    .iter()
++                    .map(|cell| match cell {
++                        Data::U8(byte) => *byte,
++                        _ => panic!("{form}/{name}: expected a byte"),
++                    })
++                    .collect();
++                assert!(encoded.starts_with(prefix), "{form}/{name}");
++                let stream = &encoded[prefix.len()..];
++                assert_eq!((stream[0] >> 1) & 3, *kind, "{form}/{name}");
++                assert_eq!(
++                    miniz_oxide::inflate::decompress_to_vec(stream).unwrap(),
++                    *raw,
++                    "{form}/{name}"
++                );
++                if *name == "stored history across blocks" {
++                    // The trailer uses a match from the preceding stored span.
++                    assert!(stream.len() < stored_span + 512, "{form}: {}", stream.len());
++                }
++                if *name == "stored span between compressed spans" {
++                    assert!(stream.len() < 32_768 + 256, "{form}: {}", stream.len());
++                }
++                assert!(
++                    args.iter()
++                        .zip(&aliases)
++                        .all(|(before, after)| before.shares_frozen_storage(after))
++                );
++                drop((args, aliases, output));
++                assert_eq!(memory.used_bytes(), 0, "{form}/{name}");
++                println!("{form}/{name}: {} -> {} bytes", raw.len(), stream.len());
++                streams.push(encoded);
++            }
++            if form == "source" {
++                reference = streams;
++            } else {
++                assert_eq!(streams, reference);
++            }
++        }
++    });
++}
++
++#[test]
++fn mechdeflate_level6_prefers_a_longer_match_one_byte_ahead() {
++    on_compiler_stack(|| {
++        let program = "
++test-tokens(input<[u8]>) => (out<[u64]>) :=
++  length := sequence/length(input)
++  history := [0u64 | i <- 0u64..=1023u64]
++  tokens := sequence/with-capacity(0u64, length / 3u64)
++  sampled := level6-collect-matches(input, history, tokens, 0u64, 0u64, 0u64, length, length, 10u64)
++  out := sampled.tokens.
++test-tokens(input<[u8]>)
++";
++        let raw = b"ABCDx--BCDEFGH--ABCDEFGH";
++        let (artifacts, result) = level6_artifacts(program);
++        for (form, artifact) in ["source", "decoded"].into_iter().zip(artifacts) {
++            let jit = JitProgramArtifact::compile_with_limits(
++                &artifact,
++                &mech_stdlib::source_catalog(),
++                NativeCompileLimits {
++                    max_nodes: 8_192,
++                    ..NativeCompileLimits::default()
++                },
++            )
++            .expect("compile Level 6 match collector with Cranelift");
++            let memory = ManagedMemoryBudget::new(16 * 1024 * 1024);
++            let args = inputs(&artifact, &[("input", bytes(raw))], &memory);
++            let mut output = vec![None; artifact.outputs().len()];
++            jit.evaluate_into(&args, &mut output, policy(), &memory)
++                .unwrap();
++            let Data::Matrix(tokens) = output[result]
++                .as_ref()
++                .unwrap()
++                .canonical_data_draft()
++                .unwrap()
++            else {
++                panic!("{form}: expected the packed token row");
++            };
++            // ABCD matches at position zero. Deferring leaves the final A
++            // literal and matches BCDEFGH from ten bytes before position 17.
++            // Seven bytes use length code 261 with no extra bits.
++            // A distance of ten uses distance class six.
++            let token = (6 << 59) | (261 << 42) | (17 << 25) | (10 << 9) | 7;
++            assert_eq!(tokens.last(), Some(&Data::U64(token)), "{form}: {tokens:?}");
++        }
++    });
++}
+diff --git a/libraries/mechdeflate/CONSUMER.md b/libraries/mechdeflate/CONSUMER.md
+index 351604a220dc445d23e067a39c56ce1bccb57afd..6d6b111c74865377cafd61ce1624eae6e7cabcc4 100644
+--- a/libraries/mechdeflate/CONSUMER.md
++++ b/libraries/mechdeflate/CONSUMER.md
+@@ -41,3 +41,51 @@ The context and result slot must be disjoint from both loan allocations and from
+ | 8 | Invalid native result during transfer |
+ 
+ The public call covers argument checks, work debit, private heap setup and cleanup, and result acquisition. For status class 7, consult the compiler's canonical origin and the source provenance in the package. Allocation denial inside native execution uses class 7 with its original status.
++
++## Level 6 development entry
++
++Level 6 hashes four-byte keys into a table of recent positions. Each 64-bit
++bucket packs the key and its 32-bit position. The parser checks the key and
++the 32 KiB distance limit before verifying the candidate bytes. Short
++streams can look ahead one byte. Longer streams scan unsuccessful probes
++separately from token writes. The parser keeps a nearby key from short
++matches and up to two keys at the end of long matches. Compressed spans can
++cover up to 128 KiB. Each eight-byte token covers at least four input bytes,
++so the token buffer holds up to 256 KiB.
++
++Inputs of up to 31 bytes use a stored block. The encoder can also choose
++stored spans after sampling byte distributions and checking for repeated
++words. Long inputs with broad byte alphabets use compressed spans of up to
++32 KiB. Spans with few recurrent keys can use literal-only encoding or
++probe selected positions. When matching resumes after a literal or stored
++span, the encoder refills the preceding part of the 32 KiB history window.
++Sampled spans refill selected positions. The match parser records literal
++runs implicitly between match tokens. The frequency tally and bit writer
++reuse the length recipe and distance class from each token. For short
++blocks, an upper bound on fixed-Huffman size can skip building a new tree.
++Other blocks use the shared Huffman and stored block selection. The bit
++writer batches literals and emits complete 64-bit words. The adaptive
++block writer precomputes codewords when a block has at least 1,024 matches.
++
++Assemble the standalone source with the shared encoder declarations, then
++compile to canonical bytecode.
++
++```sh
++mkdir -p dist
++python3 libraries/mechdeflate/assemble-level6.py > dist/mechdeflate_level6.mec
++target/release/mech --no-config build dist/mechdeflate_level6.mec \
++  --emit bytecode --out dist/mechdeflate_level6.mecb
++```
++
++For native diagnostics, emit a Cranelift compact artifact.
++
++```sh
++target/release/mech --no-config build dist/mechdeflate_level6.mec \
++  --backend cranelift --emit compact-artifact \
++  --compiler-config libraries/mechdeflate/level6.mcfg \
++  --out dist/mechdeflate-level6-object
++```
++
++The Level 6 entry takes the same input row and output prefix as the Level 12
++source. Checked static-library admission for Level 6 still requires a proof
++for its nested scans before it can be used through the C interface above.
+diff --git a/libraries/mechdeflate/assemble-level6.py b/libraries/mechdeflate/assemble-level6.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..ce81c3c3a75850a80ad9519b76e22644f7b967be
+--- /dev/null
++++ b/libraries/mechdeflate/assemble-level6.py
+@@ -0,0 +1,53 @@
++"""Assemble the Level 6 fragment with declarations from the shared encoder.
++
++Declaration boundaries follow mechdeflate.mec's top-level layout.
++"""
++import re
++import sys
++from pathlib import Path
++
++LIBRARY = Path(__file__).resolve().parent
++ENTRY = b"\ndeflate-compress-into(input<[u8]>, output<[u8]>)\n"
++DECLARATION = re.compile(rb"^(?:<([a-z][\w-]*)>|([a-z][\w-]*))(?=\(|\s*:=)", re.M)
++NAME = re.compile(rb"[a-z][\w-]*")
++
++
++def definitions(source):
++    starts = list(DECLARATION.finditer(source))
++    ends = [match.start() for match in starts[1:]] + [len(source)]
++    return {
++        match[1] or match[2]: source[match.start():end]
++        for match, end in zip(starts, ends)
++    }
++
++
++def referenced_names(source):
++    return NAME.findall(re.sub(rb"//[^\n]*", b"", source))
++
++
++def assemble(shared, level6):
++    shared = shared.replace(b"\r\n", b"\n")
++    level6 = level6.replace(b"\r\n", b"\n")
++    if not shared.endswith(ENTRY):
++        raise ValueError("expected the Level 12 entry at the end of the shared source")
++    common = definitions(shared[:-len(ENTRY)])
++    # The compact source parser has a fixed work budget. Keep the transitive
++    # dependencies of the Level 6 fragment in their original declaration order.
++    needed = set()
++    pending = referenced_names(level6)
++    while pending:
++        name = pending.pop()
++        if name in common and name not in needed:
++            needed.add(name)
++            pending.extend(referenced_names(common[name]))
++    imports = re.findall(rb"^\+>[^\n]*\n", shared, re.M)
++    return b"".join(imports) + b"\n" + b"".join(
++        definition for name, definition in common.items() if name in needed
++    ) + b"\n" + level6
++
++
++if __name__ == "__main__":
++    sys.stdout.buffer.write(assemble(
++        (LIBRARY / "mechdeflate.mec").read_bytes(),
++        (LIBRARY / "level6.mec").read_bytes(),
++    ))
+diff --git a/libraries/mechdeflate/level6.mcfg b/libraries/mechdeflate/level6.mcfg
+new file mode 100644
+index 0000000000000000000000000000000000000000..4fa882d956b8ff7e2e584f7929d537cda0609863
+--- /dev/null
++++ b/libraries/mechdeflate/level6.mcfg
+@@ -0,0 +1,99 @@
++config := {
++  schema: "mech.compact-compiler-config.v1"
++  policy: {
++    final_cleanup: :batched_routes
++    cleanup_verification: :combined
++    function_alignment: 128
++    direct_entry_literals: true
++  }
++  legacy: [
++    { name: "MECH_HISTOGRAM_ENTRY_COUNTER_CAPACITY" value: "1" }
++    { name: "MECH_HISTOGRAM_GROUP_BYTE_VISITS" value: "packed-eight" }
++    { name: "MECH_HISTOGRAM_VECTOR_COUNTER_SCAN" value: "1" }
++    { name: "MECH_ADJACENT_ADDRESSES" value: "1" }
++    { name: "MECH_ARM64_CCMP_BRANCH_SELECT" value: "1" }
++    { name: "MECH_ARM64_CCMP_SHARED_BOOLEAN" value: "1" }
++    { name: "MECH_ARM64_INSERT_MASKED_FIELDS" value: "wide" }
++    { name: "MECH_ARM64_LOOP_LIVE_RANGES" value: "1" }
++    { name: "MECH_ARM64_PACK_NARROW_HALVES" value: "1" }
++    { name: "MECH_ARM64_REUSE_I32_ARITHMETIC" value: "all" }
++    { name: "MECH_ARM64_REUSE_I32_SHIFTS" value: "1" }
++    { name: "MECH_ARM64_REUSE_I8_BOOLEAN_DEFINITIONS" value: "1" }
++    { name: "MECH_ARM64_REUSE_I8_DEFINITIONS" value: "all" }
++    { name: "MECH_ARM64_SUBTRACT_BRANCH" value: "1" }
++    { name: "MECH_ARM64_SUBTRACT_IMMEDIATE_BRANCH" value: "1" }
++    { name: "MECH_BORROW_COMPACT_READ_COPIES" value: "1" }
++    { name: "MECH_BOUNDED_BYTE_HISTOGRAM" value: "1" }
++    { name: "MECH_COMPACT_BOUNDED_U32_TREE" value: "1" }
++    { name: "MECH_COMPACT_CHECKED_BYTE_SCATTER" value: "1" }
++    { name: "MECH_COMPACT_FOLD_CHECKED_ADDS" value: "1" }
++    { name: "MECH_COMPACT_FOLD_REDUNDANT_ZERO" value: "1" }
++    { name: "MECH_COMPACT_FOLD_UNIT_BRANCHES" value: "1" }
++    { name: "MECH_COMPACT_FORWARD_SPILL_RELOADS" value: "1" }
++    { name: "MECH_COMPACT_FORWARD_VIEW_GEOMETRY" value: "1" }
++    { name: "MECH_COMPACT_INLINE_SHORT_BYTE_APPENDS" value: "1" }
++    { name: "MECH_COMPACT_PAIR_REGISTER_SPILLS" value: "1" }
++    { name: "MECH_COMPACT_PAIR_STACK_WORDS" value: "1" }
++    { name: "MECH_COMPACT_SKIP_EMPTY_JUMPS" value: "all" }
++    { name: "MECH_CURRENT_PREDICATES" value: "1" }
++    { name: "MECH_PACK_PRIVATE_HALFWORD_READS" value: "1" }
++    { name: "MECH_PAIR_CHECKED_APPENDS" value: "1" }
++    { name: "MECH_PRIVATE_INDEXED_CHAINS" value: "1" }
++    { name: "MECH_PROBE_WORD_BEFORE_VECTOR" value: "1" }
++    { name: "MECH_PROVE_BOUNDED_UNSIGNED_INCREMENTS" value: "1" }
++    { name: "MECH_PROVE_SCALAR_SPANS" value: "1" }
++    { name: "MECH_REUSE_ADMITTED_BITWISE_INDEX_RANGES" value: "1" }
++    { name: "MECH_REUSE_ADMITTED_INDEX_RANGES" value: "1" }
++    { name: "MECH_REUSE_ADMITTED_INPUT_SPANS" value: "1" }
++    { name: "MECH_REUSE_ADMITTED_INPUT_WINDOWS" value: "1" }
++    { name: "MECH_REUSE_ADMITTED_INPUT_WORD_LENGTHS" value: "1" }
++    { name: "MECH_REUSE_ADMITTED_VIEW_LENGTHS" value: "1" }
++    { name: "MECH_REUSE_COMPARED_BYTES" value: "proved" }
++    { name: "MECH_REUSE_DOMINATING_WINDOW_FACTS" value: "1" }
++    { name: "MECH_REUSE_EQUALITY_PREFIX" value: "1" }
++    { name: "MECH_REUSE_SELECTED_READ_BOUND" value: "1" }
++    { name: "MECH_REUSE_VECTOR_MISMATCH" value: "1" }
++    { name: "MECH_SHARE_REPEATED_BOUNDS" value: "1" }
++    { name: "MECH_SHORT_CIRCUIT_COMPARISON_BRANCHES" value: "1" }
++    { name: "MECH_TERMINAL_BYTE_APPENDS" value: "1" }
++    { name: "MECH_TRAVERSAL_WRITE_BOUNDS" value: "1" }
++    { name: "MECH_COMPACT_ALIGN_REGION_OUTPUTS" value: "1" }
++    { name: "MECH_COMPACT_BIND_REGION_INPUT_ROLES" value: "1" }
++    { name: "MECH_COMPACT_BIND_REGION_LITERALS" value: "1" }
++    { name: "MECH_COMPACT_COALESCE_IDENTICAL_ARGUMENTS" value: "vector" }
++    { name: "MECH_COMPACT_COALESCE_PARALLEL_PHIS" value: "1" }
++    { name: "MECH_COMPACT_DEFINE_TERMINAL_ENTRY_FIRST" value: "1" }
++    { name: "MECH_COMPACT_FORWARD_ARGUMENT_JUMPS" value: "vector" }
++    { name: "MECH_COMPACT_FUSE_WRITABLE_GROWTH" value: "byte-registers" }
++    { name: "MECH_COMPACT_ORDER_REGION_CAPTURES" value: "1" }
++    { name: "MECH_COMPACT_PACK_PHASE_INPUTS" value: "1" }
++    { name: "MECH_COMPACT_PACK_WRITABLE_STORAGE" value: "1" }
++    { name: "MECH_COMPACT_PAD_REGION_OUTPUTS" value: "1" }
++    { name: "MECH_COMPACT_PREPARE_LAYOUT_REGION_IR" value: "1" }
++    { name: "MECH_COMPACT_PROVE_BACKING_OWNERS" value: "direct" }
++    { name: "MECH_COMPACT_PROVE_NONOWNER_FIELDS" value: "1" }
++    { name: "MECH_COMPACT_REGION_REGISTER_OUTPUTS" value: "1" }
++    { name: "MECH_COMPACT_REGISTER_BACKING" value: "1" }
++    { name: "MECH_COMPACT_REFINE_COALESCED_ARGUMENTS" value: "all" }
++    { name: "MECH_COMPACT_REUSE_OVERWRITTEN_RESULT" value: "1" }
++    { name: "MECH_COMPACT_ROOT_PROOFS" value: "all" }
++    { name: "MECH_COMPACT_SELECT_PHASE_OUTPUT_WORDS" value: "non-private" }
++    { name: "MECH_COMPACT_SHARE_BACKING_SETUP" value: "all" }
++    { name: "MECH_COMPACT_SHARE_CHECKED_TRAVERSALS" value: "all" }
++    { name: "MECH_COMPACT_SHARE_COLD_EPILOGUES" value: "1" }
++    { name: "MECH_COMPACT_SHARE_OWNER_RETIREMENT" value: "all" }
++    { name: "MECH_COMPACT_TRIM_RETIREMENTS" value: "1" }
++    { name: "MECH_COMPACT_VECTOR_FACTS" value: "1" }
++    { name: "MECH_PHASE_ASSERTION_FLOORS" value: "1" }
++    { name: "MECH_PHASE_INVARIANT_VIEWS" value: "1" }
++    { name: "MECH_PHASE_OWNER_TRANSFER" value: "1" }
++    { name: "MECH_PHASE_VECTOR_FAST" value: "1" }
++    { name: "MECH_PRIVATE_NESTED_PHASES" value: "1" }
++    { name: "MECH_PRIVATE_READ_INTERVALS" value: "1" }
++    { name: "MECH_PRIVATE_VECTOR_PREDICATES" value: "1" }
++    { name: "MECH_PRIVATE_VECTOR_UNSIGNED_GUARDS" value: "1" }
++    { name: "MECH_PRIVATE_VECTOR_WIDTHS" value: "1" }
++    { name: "MECH_REDUCTION_COUNTDOWN" value: "1" }
++    { name: "MECH_WHOLE_PHASE_CAPACITY" value: "1" }
++  ]
++}
+diff --git a/libraries/mechdeflate/level6.mec b/libraries/mechdeflate/level6.mec
+new file mode 100644
+index 0000000000000000000000000000000000000000..ee378875f8bf9768bd751248fb6fb5b57b976220
+--- /dev/null
++++ b/libraries/mechdeflate/level6.mec
+@@ -0,0 +1,811 @@
++// Level-6 entry for the shared MechDeflate block encoders.
++// Assemble with assemble-level6.py. Positions below are zero-based.
++
++<level6-match> := <{length<u64> distance<u64>}>
++<level6-token-step> := <{history<[u64]> tokens<[u64]> covered<u64> position<u64>}>
++<level6-block> := <{history<[u64]> tokens<[u64]> covered<u64>}>
++
++level6-head-count(hash-bits<u64>) => (out<u64>) :=
++  out := bits/shift-left-wrap(1u64, hash-bits).
++
++// Multiplication by an odd number permutes the 32-bit key space.
++level6-mix-key(key<u32>) => (out<u64>) :=
++  out := bits/and(bits/wrapping-mul(bt-word32(key), 506832829u64), 4294967295u64).
++
++level6-history-entry(history<[u64]>, at<u64>) => (out<u64>) :=
++  out<u64> := history[bits/wrapping-add(at, 1u64)].
++
++// One unsigned subtraction tests both the four-byte key and the distance
++// for positions in the same 4 GiB interval. The match probe still checks
++// source bytes, including empty buckets and positions near a wrap.
++level6-packed-entry(position<u64>, word<u64>) => (out<u64>) :=
++  out := bits/or(bits/shift-left-wrap(word, 32u64), bits/and(position, 4294967295u64)).
++
++level6-distance(position<u64>, entry<u64>, word<u64>) => (out<u64>) :=
++  out := bits/wrapping-sub(level6-packed-entry(position, word), entry).
++
++level6-in-window(distance<u64>) => (out<bool>) :=
++  out := bits/wrapping-sub(distance, 1u64) < 32768u64.
++
++level6-key-word(input<[u8]>, position<u64>, maximum<u64>) => (out<u64>) :=
++  out := ((maximum >= 8u64)?
++    | true => word-readable(input, position)
++    | false => bt-word32(prefix-readable(input, position))).
++
++level6-insert-link(history<[u64]>, position<u64>, hash<u64>, word<u64>) => (out<[u64]>) :=
++  out := huff-set64(history, hash, level6-packed-entry(position, word)).
++
++level6-insert-key(history<[u64]>, position<u64>, key<u32>, hash-bits<u64>) => (out<[u64]>) :=
++  mixed := level6-mix-key(key)
++  hash := bits/shift-right-wrap(mixed, bits/wrapping-sub(32u64, hash-bits))
++  out := level6-insert-link(history, position, hash, bt-word32(key)).
++
++// A candidate is earlier than the current position and the maximum match
++// cannot cross the block end. The same span condition covers both reads.
++level6-extend-tail(input<[u8]>, position<u64>, candidate<u64>, length<u64>, maximum<u64>) => (out<u64>) :=
++  out := ((length < maximum)?
++    | true => ((byte-readable(input, bits/wrapping-add(position, length)) == byte-readable(input, bits/wrapping-add(candidate, length)))?
++      | true => level6-extend-tail(input, position, candidate, bits/wrapping-add(length, 1u64), maximum)
++      | false => length)
++    | false => length).
++
++level6-extend-words(input<[u8]>, position<u64>, candidate<u64>, length<u64>, maximum<u64>) => (out<u64>) :=
++  enough := bits/wrapping-add(length, 8u64) <= maximum
++  difference := (enough?
++    | true => bits/xor(word-readable(input, bits/wrapping-add(position, length)), word-readable(input, bits/wrapping-add(candidate, length)))
++    | false => 0u64)
++  out := (enough?
++    | true => ((difference == 0u64)?
++      | true => level6-extend-words(input, position, candidate, bits/wrapping-add(length, 8u64), maximum)
++      | false => length + bits/shift-right-wrap(bits/trailing-zeros(difference), 3u64))
++    | false => level6-extend-tail(input, position, candidate, length, maximum)).
++
++// Read the first comparison word once at the current position. Checking the
++// whole first word also rejects stale history and fingerprint collisions.
++level6-test-first-word(input<[u8]>, position<u64>, candidate<u64>, word<u64>, width<u64>, maximum<u64>) => (out<u64>) :=
++  enough := width >= 7u64
++  prior := (enough? | true => word-readable(input, candidate) | false => bt-word32(prefix-readable(input, candidate)))
++  compared := bits/xor(word, prior)
++  difference := ((width == 7u64)? | true => bits/and(compared, 72057594037927935u64) | false => compared)
++  out := ((difference != 0u64)?
++    | true => bits/shift-right-wrap(bits/trailing-zeros(difference), 3u64)
++    | false => (enough?
++      | true => level6-extend-words(input, position, candidate, width, maximum)
++      | false => level6-extend-tail(input, position, candidate, 4u64, maximum))).
++
++level6-length-at(input<[u8]>, position<u64>, word<u64>, width<u64>, distance<u64>, maximum<u64>, best<u64>) => (out<u64>) :=
++  candidate := bits/wrapping-sub(position, distance)
++  try := ((best >= 8u64)?
++    | true => byte-readable(input, bits/wrapping-add(position, best)) == byte-readable(input, bits/wrapping-add(candidate, best))
++    | false => true)
++  out := (try? | true => level6-test-first-word(input, position, candidate, word, width, maximum) | false => best).
++
++level6-test-bucket(input<[u8]>, position<u64>, word<u64>, width<u64>, maximum<u64>, entry<u64>, floor<u64>) => (out<level6-match>) :=
++  distance := level6-distance(position, entry, word)
++  length := ((level6-in-window(distance))?
++    | true => level6-length-at(input, position, word, width, distance, maximum, floor)
++    | false => floor)
++  accepted := (length >= 4u64) && (length > floor)
++  out := {length: (accepted? | true => length | false => floor), distance: distance}.
++
++level6-find-link(input<[u8]>, position<u64>, word<u64>, width<u64>, maximum<u64>, entry<u64>, floor<u64>) => (out<level6-match>) :=
++  ready := (maximum >= 4u64) && (maximum > floor)
++  out := (ready?
++    | true => level6-test-bucket(input, position, word, width, maximum, entry, floor)
++    | false => {length: floor, distance: 0u64}).
++
++level6-find-next(history<[u64]>, input<[u8]>, position<u64>, block-end<u64>, hash-bits<u64>, floor<u64>, prior-word<u64>, interior<bool>) => (out<level6-match>) :=
++  available := bits/wrapping-sub(block-end, position)
++  reuse := interior || (available >= 7u64)
++  word := (reuse? | true => bits/shift-right-wrap(prior-word, 8u64) | false => bt-word32(prefix-readable(input, position)))
++  width := (reuse? | true => 7u64 | false => 4u64)
++  mixed := level6-mix-key(bt-narrow32(word))
++  entry := level6-history-entry(history, bits/shift-right-wrap(mixed, bits/wrapping-sub(32u64, hash-bits)))
++  maximum := (interior? | true => 258u64 | false => bt-minimum(available, 258u64))
++  out := level6-find-link(input, position, word, width, maximum, entry, floor).
++
++level6-index-through(history<[u64]>, input<[u8]>, position<u64>, stop<u64>, input-length<u64>, hash-bits<u64>) => (out<[u64]>) :=
++  more := (position < stop) && (3u64 < bits/wrapping-sub(input-length, position))
++  next := (more? | true => level6-insert-key(history, position, prefix-readable(input, position), hash-bits) | false => history)
++  out := (more?
++    | true => level6-index-through(next, input, position + 1u64, stop, input-length, hash-bits)
++    | false => next).
++
++level6-index-match-word(history<[u64]>, word<u64>, position<u64>, count<u64>, hash-bits<u64>) => (out<[u64]>) :=
++  first := level6-insert-key(history, position, bt-narrow32(word), hash-bits)
++  second := ((count >= 2u64)?
++    | true => level6-insert-key(first, bits/wrapping-add(position, 1u64), bt-narrow32(bits/shift-right-wrap(word, 8u64)), hash-bits)
++    | false => first)
++  third := ((count >= 3u64)?
++    | true => level6-insert-key(second, bits/wrapping-add(position, 2u64), bt-narrow32(bits/shift-right-wrap(word, 16u64)), hash-bits)
++    | false => second)
++  out := ((count >= 4u64)?
++    | true => level6-insert-key(third, bits/wrapping-add(position, 3u64), bt-narrow32(bits/shift-right-wrap(word, 24u64)), hash-bits)
++    | false => third).
++
++level6-index-match(history<[u64]>, input<[u8]>, position<u64>, stop<u64>, input-length<u64>, hash-bits<u64>) => (out<[u64]>) :=
++  count := bits/wrapping-sub(stop, position)
++  fast := (position < stop) && (count <= 4u64) && (input-length - position >= 8u64)
++  out := (fast?
++    | true => level6-index-match-word(history, word-readable(input, position), position, count, hash-bits)
++    | false => level6-index-through(history, input, position, stop, input-length, hash-bits)).
++
++// Offsets above four are split into the two halves of a power-of-two range.
++level6-offset-slot(distance<u64>) => (out<u64>) :=
++  offset := bits/wrapping-sub(distance, 1u64)
++  high := bits/wrapping-sub(63u64, bits/leading-zeros(offset))
++  fraction := bits/and(bits/shift-right-wrap(offset, bits/wrapping-sub(high, 1u64)), 1u64)
++  out := ((distance <= 4u64)? | true => offset | false => bits/or(bits/shift-left-wrap(high, 1u64), fraction)).
++
++// Only matches need a token. Its block-relative position opens the preceding
++// literal run, and the low 25 bits carry the length and distance.
++// Above bit 41, keep the length recipe and the distance class for both
++// the frequency tally and the writer.
++level6-match-token(tokens<[u64]>, match<level6-match>, at<u64>) => (out<[u64]>) :=
++  token := bits/or(bits/shift-left-wrap(at, 25u64), bits/or(match.length, bits/shift-left-wrap(match.distance, 9u64)))
++  recipe<u64> := huff-get32(deflate-packed-writer-recipes, match.length)
++  slot := level6-offset-slot(match.distance)
++  classes := bits/or(bits/shift-left-wrap(recipe, 42u64), bits/shift-left-wrap(slot, 59u64))
++  out := sequence/append(tokens, bits/or(token, classes)).
++
++// Probe the previous position before replacing it with the current one.
++level6-collect-token(input<[u8]>, history<[u64]>, tokens<[u64]>, covered<u64>, position<u64>, block-begin<u64>, block-end<u64>, input-length<u64>, hash-bits<u64>, interior<bool>) => (out<level6-token-step>) :=
++  readable := interior || (3u64 < bits/wrapping-sub(input-length, position))
++  available := bits/wrapping-sub(block-end, position)
++  wide := interior || (available >= 8u64)
++  word := (wide?
++    | true => word-readable(input, position)
++    | false => (readable? | true => bt-word32(prefix-readable(input, position)) | false => 0u64))
++  mixed := level6-mix-key(bt-narrow32(word))
++  hash := bits/shift-right-wrap(mixed, bits/wrapping-sub(32u64, hash-bits))
++  entry := level6-history-entry(history, hash)
++  width := (wide? | true => 8u64 | false => 4u64)
++  maximum := (interior? | true => 258u64 | false => bt-minimum(available, 258u64))
++  current := level6-find-link(input, position, word, width, maximum, entry, 0u64)
++  indexed := (readable? | true => level6-insert-link(history, position, hash, word) | false => history)
++  out := ((current.length != 0u64)?
++    | true => level6-collect-match(input, indexed, tokens, covered, current, word, position, block-begin, block-end, input-length, hash-bits, interior)
++    | false => {history: indexed, tokens: tokens, covered: covered, position: position + 1u64}).
++
++level6-collect-match(input<[u8]>, indexed<[u64]>, tokens<[u64]>, covered<u64>, current<level6-match>, word<u64>, position<u64>, block-begin<u64>, block-end<u64>, input-length<u64>, hash-bits<u64>, interior<bool>) => (out<level6-token-step>) :=
++  short-stream := input-length <= 65535u64
++  probe := short-stream && (current.length == 4u64) && (interior || (block-end - position > current.length))
++  next := (probe?
++    | true => level6-find-next(indexed, input, position + 1u64, block-end, hash-bits, current.length, word, interior)
++    | false => {length: 0u64, distance: 0u64})
++  defer := next.length > current.length
++  choice := (defer? | true => next | false => current)
++  match-position := (defer? | true => position + 1u64 | false => position)
++  written := level6-match-token(tokens, choice, match-position - block-begin)
++  next-position := match-position + choice.length
++  small := (input-length > 2048u64) && (input-length <= 16384u64)
++  retained := (small? | true => 1u64 | false => 2u64)
++  index := (short-stream && !(small && (choice.length < 6u64))) || (choice.length >= 64u64)
++  index-from := next-position - retained
++  indexed-through := (index?
++    | true => level6-index-match(indexed, input, index-from, next-position, input-length, hash-bits)
++    | false => ((!short-stream && interior && (choice.length <= 12u64))?
++      | true => level6-insert-key(indexed, bits/wrapping-add(position, 1u64), bt-narrow32(bits/shift-right-wrap(word, 8u64)), hash-bits)
++      | false => indexed))
++  out := {history: indexed-through, tokens: written, covered: bits/wrapping-add(covered, choice.length), position: next-position}.
++
++level6-collect-window(input<[u8]>, history<[u64]>, tokens<[u64]>, covered<u64>, position<u64>, block-begin<u64>, block-end<u64>, input-length<u64>, hash-bits<u64>, stop<u64>, interior<bool>) => (out<level6-token-step>) :=
++  more := position < stop
++  step := (more?
++    | true => level6-collect-token(input, history, tokens, covered, position, block-begin, block-end, input-length, hash-bits, interior)
++    | false => {history: history, tokens: tokens, covered: covered, position: position})
++  out := (more?
++    | true => level6-collect-window(input, step.history, step.tokens, step.covered, step.position, block-begin, block-end, input-length, hash-bits, stop, interior)
++    | false => step).
++
++// Long spans use the same window limit at every interior position.
++level6-wide-match(input<[u8]>, position<u64>, word<u64>, distance<u64>) => (out<u64>) :=
++  prior := bits/wrapping-sub(position, distance)
++  delta := bits/xor(word, word-readable(input, prior))
++  out := ((bits/and(delta, 4294967295u64) == 0u64)?
++    | true => ((delta == 0u64)?
++      | true => level6-extend-words(input, position, prior, 8u64, 258u64)
++      | false => bits/shift-right-wrap(bits/trailing-zeros(delta), 3u64))
++    | false => 0u64).
++
++<level6-wide-candidate> := <{history<[u64]> position<u64> word<u64> length<u64> distance<u64>}>
++
++level6-seek-wide(input<[u8]>, history<[u64]>, position<u64>, stop<u64>) => (out<level6-wide-candidate>) :=
++  more := position < stop
++  key := (more? | true => prefix-readable(input, position) | false => 0u32)
++  mixed := level6-mix-key(key)
++  hash := bits/shift-right-wrap(mixed, 17u64)
++  entry := (more? | true => level6-history-entry(history, hash) | false => 0u64)
++  distance := level6-distance(position, entry, bt-word32(key))
++  same := true
++  candidate := more && same && level6-in-window(distance)
++  word := (candidate? | true => word-readable(input, position) | false => 0u64)
++  length := (candidate? | true => level6-wide-match(input, position, word, distance) | false => 0u64)
++  next := (more? | true => level6-insert-link(history, position, hash, bt-word32(key)) | false => history)
++  out := ((more && (length == 0u64))?
++    | true => level6-seek-wide(input, next, bits/wrapping-add(position, 1u64), stop)
++    | false => {history: next, position: position, word: word, length: length, distance: distance}).
++
++level6-wide-accept(input<[u8]>, history<[u64]>, tokens<[u64]>, covered<u64>, position<u64>, block-begin<u64>, input-length<u64>, word<u64>, length<u64>, distance<u64>) => (out<level6-token-step>) :=
++  end := bits/wrapping-add(position, length)
++  match := {length: length, distance: distance}
++  written := level6-match-token(tokens, match, position - block-begin)
++  indexed := ((length >= 64u64)?
++    | true => level6-index-match(history, input, end - 2u64, end, input-length, 15u64)
++    | false => ((length <= 12u64)?
++      | true => level6-insert-key(history, bits/wrapping-add(position, 1u64), bt-narrow32(bits/shift-right-wrap(word, 8u64)), 15u64)
++      | false => history))
++  out := {history: indexed, tokens: written, covered: bits/wrapping-add(covered, length), position: end}.
++
++level6-wide-window(input<[u8]>, history<[u64]>, tokens<[u64]>, covered<u64>, position<u64>, block-begin<u64>, input-length<u64>, stop<u64>) => (out<level6-token-step>) :=
++  match := level6-seek-wide(input, history, position, stop)
++  found := match.length != 0u64
++  step := (found?
++    | true => level6-wide-accept(input, match.history, tokens, covered, match.position, block-begin, input-length, match.word, match.length, match.distance)
++    | false => {history: match.history, tokens: tokens, covered: covered, position: match.position})
++  out := (found?
++    | true => level6-wide-window(input, step.history, step.tokens, step.covered, step.position, block-begin, input-length, stop)
++    | false => step).
++
++level6-extend-back(input<[u8]>, position<u64>, distance<u64>, available<u64>, found<u64>) => (out<u64>) :=
++  previous := bits/wrapping-sub(position, 1u64)
++  same := ((available != 0u64)?
++    | true => byte-readable(input, previous) == byte-readable(input, bits/wrapping-sub(previous, distance))
++    | false => false)
++  out := (same?
++    | true => level6-extend-back(input, previous, distance, available - 1u64, found + 1u64)
++    | false => found).
++
++// Select byte positions by the low bits of the first byte of each key.
++// The selected positions agree when a byte string recurs at another offset.
++level6-sampled-lanes(word<u64>, mask<u64>) => (out<u64>) :=
++  low := bits/and(word, mask)
++  marked := bits/wrapping-add(low, 9187201950435737471u64)
++  out := bits/and(bits/not(marked), 9259542123273814144u64).
++
++level6-sampled-step(input<[u8]>, history<[u64]>, tokens<[u64]>, covered<u64>, position<u64>, block-begin<u64>, input-length<u64>, stop<u64>, literal-start<u64>, mask<u64>) => (out<level6-token-step>) :=
++  word := word-readable(input, position)
++  lanes := level6-sampled-lanes(word, mask)
++  current := bits/and(lanes, 128u64) != 0u64
++  next := bits/and(lanes, 18446744073709551360u64)
++  jump := bits/shift-right-wrap(bits/trailing-zeros(next), 3u64)
++  cursor := position + bt-minimum(stop - position, jump)
++  out := (current?
++    | true => level6-sampled-probe(input, history, tokens, covered, position, block-begin, input-length, literal-start, word, cursor)
++    | false => {history: history, tokens: tokens, covered: covered, position: cursor}).
++
++level6-sampled-probe(input<[u8]>, history<[u64]>, tokens<[u64]>, covered<u64>, position<u64>, block-begin<u64>, input-length<u64>, literal-start<u64>, word<u64>, cursor<u64>) => (out<level6-token-step>) :=
++  mixed := level6-mix-key(bt-narrow32(word))
++  hash := bits/shift-right-wrap(mixed, 17u64)
++  entry := level6-history-entry(history, hash)
++  distance := level6-distance(position, entry, word)
++  length := (level6-in-window(distance)?
++    | true => level6-wide-match(input, position, word, distance)
++    | false => 0u64)
++  indexed := level6-insert-link(history, position, hash, word)
++  out := ((length != 0u64)?
++    | true => level6-sampled-accept(input, indexed, tokens, covered, position, block-begin, input-length, word, length, distance, literal-start)
++    | false => {history: indexed, tokens: tokens, covered: covered, position: cursor}).
++
++level6-sampled-window(input<[u8]>, history<[u64]>, tokens<[u64]>, covered<u64>, position<u64>, block-begin<u64>, input-length<u64>, stop<u64>, literal-start<u64>, mask<u64>) => (out<level6-token-step>) :=
++  more := position < stop
++  step := (more?
++    | true => level6-sampled-step(input, history, tokens, covered, position, block-begin, input-length, stop, literal-start, mask)
++    | false => {history: history, tokens: tokens, covered: covered, position: position})
++  next-start := ((covered == step.covered)? | true => literal-start | false => step.position)
++  out := (more?
++    | true => level6-sampled-window(input, step.history, step.tokens, step.covered, step.position, block-begin, input-length, stop, next-start, mask)
++    | false => step).
++
++level6-sampled-accept(input<[u8]>, history<[u64]>, tokens<[u64]>, covered<u64>, position<u64>, block-begin<u64>, input-length<u64>, word<u64>, length<u64>, distance<u64>, literal-start<u64>) => (out<level6-token-step>) :=
++  end := bits/wrapping-add(position, length)
++  gap := bits/wrapping-sub(position, literal-start)
++  available := bt-minimum(gap, bt-minimum(position - distance, 258u64 - length))
++  extra := ((gap != 0u64)? | true => level6-extend-back(input, position, distance, available, 0u64) | false => 0u64)
++  match := {length: length + extra, distance: distance}
++  written := level6-match-token(tokens, match, position - extra - block-begin)
++  indexed := ((length >= 64u64)?
++    | true => level6-index-match(history, input, end - 2u64, end, input-length, 15u64)
++    | false => ((length <= 12u64)?
++      | true => level6-insert-key(history, bits/wrapping-add(position, 1u64), bt-narrow32(bits/shift-right-wrap(word, 8u64)), 15u64)
++      | false => history))
++  out := {history: indexed, tokens: written, covered: bits/wrapping-add(covered, match.length), position: end}.
++
++
++level6-sample-matches(input<[u8]>, history<[u64]>, tokens<[u64]>, position<u64>, block-end<u64>, input-length<u64>, mask<u64>) => (out<level6-token-step>) :=
++  stop := block-end - bt-minimum(block-end - position, 258u64)
++  step := level6-sampled-window(input, history, tokens, 0u64, position, position, input-length, stop, position, mask)
++  out := level6-collect-window(input, step.history, step.tokens, step.covered, step.position, position, block-end, input-length, 15u64, block-end, false).
++
++level6-collect-matches(input<[u8]>, history<[u64]>, tokens<[u64]>, covered<u64>, position<u64>, block-begin<u64>, block-end<u64>, input-length<u64>, hash-bits<u64>) => (out<level6-token-step>) :=
++  limit := block-end - bt-minimum(block-end - position, 258u64)
++  step := ((input-length > 65535u64)?
++    | true => level6-wide-window(input, history, tokens, covered, position, block-begin, input-length, limit)
++    | false => level6-collect-window(input, history, tokens, covered, position, block-begin, block-end, input-length, hash-bits, limit, true))
++  out := level6-collect-window(input, step.history, step.tokens, step.covered, step.position, block-begin, block-end, input-length, hash-bits, block-end, false).
++
++level6-token-recipe(token<u64>) => (out<u64>) :=
++  out := bits/and(bits/shift-right-wrap(token, 42u64), 131071u64).
++
++level6-token-distance-slot(token<u64>) => (out<u64>) :=
++  out := bits/shift-right-wrap(token, 59u64).
++
++level6-tally-match-token(frequencies<[u32]>, token<u64>) => (out<[u32]>) :=
++  symbol := bits/and(level6-token-recipe(token), 511u64)
++  distance-slot := level6-token-distance-slot(token)
++  counted := optimal-tally-increment(frequencies, symbol)
++  out := optimal-tally-increment(counted, bits/wrapping-add(288u64, distance-slot)).
++
++// Build Huffman frequencies from the parsed matches and intervening literals.
++// Keeping the histogram out of the match walk leaves fewer live tables there.
++level6-count-tokens(input<[u8]>, tokens<[u64]>, freqs<[u32]>, position<u64>, begin<u64>, end<u64>, at<u64>, count<u64>) => (out<[u32]>) :=
++  more := at < count
++  token := (more? | true => huff-get64(tokens, at) | false => 0u64)
++  match-position := (more? | true => begin + bits/and(bits/shift-right-wrap(token, 25u64), 131071u64) | false => end)
++  literals := optimal-literal-counts(input, position, match-position - position, 0u64, freqs)
++  length := bits/and(token, 511u64)
++  counted := (more? | true => level6-tally-match-token(literals, token) | false => literals)
++  out := (more?
++    | true => level6-count-tokens(input, tokens, counted, match-position + length, begin, end, at + 1u64, count)
++    | false => counted).
++
++// Emit a complete little-endian word when the next symbol fills the buffer.
++// Each symbol fits in one word, so any remaining bits come from that symbol.
++level6-accumulate(bytes<[u8]>, bitbuf<u64>, bitcount<u64>, code<u64>, width<u64>) => (out<path-written>) :=
++  count := bits/wrapping-add(bitcount, width)
++  combined := bits/or(bitbuf, bits/shift-left-wrap(code, bitcount))
++  out := ((count >= 64u64)?
++    | true => {bytes: sequence/append-le-bytes(bytes, combined, 8u8), bitbuf: bits/shift-right-wrap(code, bits/wrapping-sub(64u64, bitcount)), bitcount: bits/wrapping-sub(count, 64u64)}
++    | false => {bytes: bytes, bitbuf: combined, bitcount: count}).
++
++// Every writer receives the full packed alphabet. Literal and match symbols
++// selected by the parser are within that alphabet.
++level6-symbol-bits(symbol<u64>, words<[u32]>) => (out<(u64,u64)>) :=
++  entry<u64> := words[bits/wrapping-add(symbol, 1u64)]
++  out := (bits/and(entry, 65535u64), bits/shift-right-wrap(entry, 16u64)).
++
++level6-literal-tail(input<[u8]>, position<u64>, count<u64>, words<[u32]>) => (out<(u64,u64)>) :=
++  (a, aw) := level6-symbol-bits(byte-readable(input, position), words)
++  second := (count >= 2u64)
++  (b, bw) := (second? | true => level6-symbol-bits(byte-readable(input, bits/wrapping-add(position, 1u64)), words) | false => (0u64, 0u64))
++  (c, cw) := ((count >= 3u64)? | true => level6-symbol-bits(byte-readable(input, bits/wrapping-add(position, 2u64)), words) | false => (0u64, 0u64))
++  ab := bits/or(a, bits/shift-left-wrap(b, aw))
++  abw := bits/wrapping-add(aw, bw)
++  out := (bits/or(ab, bits/shift-left-wrap(c, abw)), bits/wrapping-add(abw, cw)).
++
++level6-literal-quad(input<[u8]>, position<u64>, words<[u32]>) => (out<(u64,u64)>) :=
++  packed<u64> := prefix-readable(input, position)
++  (a, aw) := level6-symbol-bits(bits/and(packed, 255u64), words)
++  (b, bw) := level6-symbol-bits(bits/and(bits/shift-right-wrap(packed, 8u64), 255u64), words)
++  (c, cw) := level6-symbol-bits(bits/and(bits/shift-right-wrap(packed, 16u64), 255u64), words)
++  (d, dw) := level6-symbol-bits(bits/shift-right-wrap(packed, 24u64), words)
++  ab := bits/or(a, bits/shift-left-wrap(b, aw))
++  abw := bits/wrapping-add(aw, bw)
++  abc := bits/or(ab, bits/shift-left-wrap(c, abw))
++  abcw := bits/wrapping-add(abw, cw)
++  out := (bits/or(abc, bits/shift-left-wrap(d, abcw)), bits/wrapping-add(abcw, dw)).
++
++level6-write-literal-run(bytes<[u8]>, bitbuf<u64>, bitcount<u64>, input<[u8]>, position<u64>, end<u64>, words<[u32]>) => (out<path-written>) :=
++  remaining := bits/wrapping-sub(end, position)
++  quad := remaining >= 4u64
++  (code, width) := (quad?
++    | true => level6-literal-quad(input, position, words)
++    | false => level6-literal-tail(input, position, remaining, words))
++  step := level6-accumulate(bytes, bitbuf, bitcount, code, width)
++  next := bits/wrapping-add(position, 4u64)
++  out := ((quad && (next < end))?
++    | true => level6-write-literal-run(step.bytes, step.bitbuf, step.bitcount, input, next, end, words)
++    | false => step).
++
++level6-match-bits(distance<u64>, words<[u32]>, length-recipe<u64>, slot<u64>) => (out<(u64,u64)>) :=
++  symbol := bits/and(length-recipe, 511u64)
++  len-value := bits/shift-right-wrap(length-recipe, 12u64)
++  (len-word, len-width) := level6-symbol-bits(symbol, words)
++  len-bits := bits/or(len-word, bits/shift-left-wrap(len-value, len-width))
++  len-total := bits/wrapping-add(len-width, bits/and(bits/shift-right-wrap(length-recipe, 9u64), 7u64))
++  (offset-word, offset-width) := level6-symbol-bits(bits/wrapping-add(288u64, slot), words)
++  recipe<u64> := deflate-packed-writer-recipes[bits/wrapping-add(260u64, slot)]
++  base := bits/and(recipe, 65535u64)
++  extra := bits/shift-right-wrap(recipe, 16u64)
++  prefix := bits/or(len-bits, bits/shift-left-wrap(offset-word, len-total))
++  width := bits/wrapping-add(len-total, offset-width)
++  combined := bits/or(prefix, bits/shift-left-wrap(bits/wrapping-sub(distance, base), width))
++  out := (combined, bits/wrapping-add(width, extra)).
++
++// Emit the end-of-block symbol with the same writer as literals.
++level6-write-tokens(bytes<[u8]>, bitbuf<u64>, bitcount<u64>, input<[u8]>, begin<u64>, end<u64>, position<u64>, tokens<[u64]>, words<[u32]>, at<u64>, count<u64>) => (out<path-written>) :=
++  more := at < count
++  token := (more? | true => huff-get64(tokens, at) | false => 0u64)
++  match-position := (more? | true => begin + bits/and(bits/shift-right-wrap(token, 25u64), 131071u64) | false => end)
++  literals := ((position < match-position)?
++    | true => level6-write-literal-run(bytes, bitbuf, bitcount, input, position, match-position, words)
++    | false => {bytes: bytes, bitbuf: bitbuf, bitcount: bitcount})
++  length := bits/and(token, 511u64)
++  distance := bits/and(bits/shift-right-wrap(token, 9u64), 65535u64)
++  (code, width) := (more?
++    | true => level6-match-bits(distance, words, level6-token-recipe(token), level6-token-distance-slot(token))
++    | false => level6-symbol-bits(256u64, words))
++  step := level6-accumulate(literals.bytes, literals.bitbuf, literals.bitcount, code, width)
++  out := (more?
++    | true => level6-write-tokens(step.bytes, step.bitbuf, step.bitcount, input, begin, end, match-position + length, tokens, words, at + 1u64, count)
++    | false => path-write-flush(step.bytes, step.bitbuf, step.bitcount)).
++
++// The codebooks supply length extra bits and distance bases for this block.
++level6-length-bits(length<u64>, words<[u32]>) => (out<u32>) :=
++  recipe<u64> := deflate-packed-writer-recipes[bits/wrapping-add(length, 1u64)]
++  (word, width) := level6-symbol-bits(bits/and(recipe, 511u64), words)
++  total := bits/wrapping-add(width, bits/and(bits/shift-right-wrap(recipe, 9u64), 7u64))
++  code := bits/or(word, bits/shift-left-wrap(bits/shift-right-wrap(recipe, 12u64), width))
++  out := bt-narrow32(bits/or(code, bits/shift-left-wrap(total, 24u64))).
++
++level6-offset-bits(slot<u64>, words<[u32]>) => (out<u64>) :=
++  (word, width) := level6-symbol-bits(bits/wrapping-add(288u64, slot), words)
++  recipe<u64> := deflate-packed-writer-recipes[bits/wrapping-add(260u64, slot)]
++  total := bits/wrapping-add(width, bits/shift-right-wrap(recipe, 16u64))
++  out := bits/or(bits/or(word, bits/shift-left-wrap(width, 16u64)), bits/or(bits/shift-left-wrap(total, 24u64), bits/shift-left-wrap(bits/and(recipe, 65535u64), 32u64))).
++
++level6-match-coded(length<u64>, distance<u64>, lengths<[u32]>, offsets<[u64]>, slot<u64>) => (out<(u64,u64)>) :=
++  len<u64> := lengths[bits/wrapping-add(length, 1u64)]
++  shift := bits/shift-right-wrap(len, 24u64)
++  off := offsets[bits/wrapping-add(slot, 1u64)]
++  off-shift := bits/and(bits/shift-right-wrap(off, 16u64), 255u64)
++  add-bits := bits/wrapping-sub(distance, bits/shift-right-wrap(off, 32u64))
++  offset := bits/or(bits/and(off, 65535u64), bits/shift-left-wrap(add-bits, off-shift))
++  code := bits/or(bits/and(len, 16777215u64), bits/shift-left-wrap(offset, shift))
++  width := bits/wrapping-add(shift, bits/and(bits/shift-right-wrap(off, 24u64), 255u64))
++  out := (code, width).
++
++level6-write-coded(header<path-written>, input<[u8]>, begin<u64>, end<u64>, tokens<[u64]>, words<[u32]>, count<u64>) => (out<path-written>) :=
++  lengths := [((i >= 3u64)? | true => level6-length-bits(i, words) | false => 0u32) | i <- 0u64..=258u64]
++  offsets := [level6-offset-bits(i, words) | i <- 0u64..=29u64]
++  out := level6-write-coded-tokens(header.bytes, header.bitbuf, header.bitcount, input, begin, end, begin, tokens, words, lengths, offsets, 0u64, count).
++
++level6-write-coded-tokens(bytes<[u8]>, bitbuf<u64>, bitcount<u64>, input<[u8]>, begin<u64>, end<u64>, position<u64>, tokens<[u64]>, words<[u32]>, lengths<[u32]>, offsets<[u64]>, at<u64>, count<u64>) => (out<path-written>) :=
++  more := at < count
++  token := (more? | true => tokens[bits/wrapping-add(at, 1u64)] | false => 0u64)
++  match-position := (more? | true => begin + bits/and(bits/shift-right-wrap(token, 25u64), 131071u64) | false => end)
++  literals := ((position < match-position)?
++    | true => level6-write-literal-run(bytes, bitbuf, bitcount, input, position, match-position, words)
++    | false => {bytes: bytes, bitbuf: bitbuf, bitcount: bitcount})
++  length := bits/and(token, 511u64)
++  distance := bits/and(bits/shift-right-wrap(token, 9u64), 65535u64)
++  (code, width) := (more?
++    | true => level6-match-coded(length, distance, lengths, offsets, level6-token-distance-slot(token))
++    | false => level6-symbol-bits(256u64, words))
++  step := level6-accumulate(literals.bytes, literals.bitbuf, literals.bitcount, code, width)
++  out := (more?
++    | true => level6-write-coded-tokens(step.bytes, step.bitbuf, step.bitcount, input, begin, end, match-position + length, tokens, words, lengths, offsets, at + 1u64, count)
++    | false => path-write-flush(step.bytes, step.bitbuf, step.bitcount)).
++
++level6-write-compressed(bytes<[u8]>, bitbuf<u64>, bitcount<u64>, input<[u8]>, begin<u64>, end<u64>, tokens<[u64]>, codes<optimal-parse-codes>, fixed<[u32]>, final<u64>, static<bool>) => (out<path-written>) :=
++  header := (static?
++    | true => block-write-static-header(bytes, bitbuf, bitcount, final)
++    | false => block-write-dynamic-header(bytes, bitbuf, bitcount, final, codes.precode, deflate-table-permutation, deflate-table-precode-extra))
++  words := (static? | true => fixed | false => codes.tallied.codewords)
++  count := sequence/length(tokens)
++  out := ((count >= 1024u64)?
++    | true => level6-write-coded(header, input, begin, end, tokens, words, count)
++    | false => level6-write-tokens(header.bytes, header.bitbuf, header.bitcount, input, begin, end, begin, tokens, words, 0u64, count)).
++
++level6-flush-adaptive(bytes<[u8]>, bitbuf<u64>, bitcount<u64>, input<[u8]>, begin<u64>, end<u64>, tokens<[u64]>, freqs<[u32]>, fixed<[u32]>, final<u64>) => (out<path-written>) :=
++  codes := optimal-build-parse-codes(freqs, deflate-table-permutation, deflate-table-reversed, sequence/length(tokens) == 0u64)
++  priced := optimal-price-packed-header(codes.precode, codes.tallied.codewords, freqs, deflate-table-precode-extra)
++  cost := block-compute-packed-prices(priced, freqs, end - begin, bitcount)
++  out := ((cost.kind == 0u64)?
++    | true => block-store-at(bytes, bitbuf, bitcount, input, begin, end, final)
++    | false => level6-write-compressed(bytes, bitbuf, bitcount, input, begin, end, tokens, codes, fixed, final, cost.kind == 1u64)).
++
++// A fixed literal costs at most nine bits. Each match replaces those
++// literal bits with a known length code and distance code. The result is an
++// upper bound, so a short block can choose fixed codes without a histogram.
++level6-fixed-savings(tokens<[u64]>, at<u64>, count<u64>, savings<u64>) => (out<u64>) :=
++  more := at < count
++  token := (more? | true => tokens[bits/wrapping-add(at, 1u64)] | false => 0u64)
++  length := bits/and(token, 511u64)
++  recipe := level6-token-recipe(token)
++  slot := level6-token-distance-slot(token)
++  symbol := bits/and(recipe, 511u64)
++  len-width := ((symbol < 280u64)? | true => 7u64 | false => 8u64)
++  len-extra := bits/and(bits/shift-right-wrap(recipe, 9u64), 7u64)
++  dist-extra := ((slot <= 3u64)? | true => 0u64 | false => bits/shift-right-wrap(slot, 1u64) - 1u64)
++  bits-used := len-width + len-extra + 5u64 + dist-extra
++  out := (more?
++    | true => level6-fixed-savings(tokens, at + 1u64, count, savings + (9u64 * length - bits-used))
++    | false => savings).
++
++level6-write-fixed(bytes<[u8]>, bitbuf<u64>, bitcount<u64>, input<[u8]>, begin<u64>, end<u64>, tokens<[u64]>, fixed<[u32]>, final<u64>) => (out<path-written>) :=
++  header := block-write-static-header(bytes, bitbuf, bitcount, final)
++  out := level6-write-tokens(header.bytes, header.bitbuf, header.bitcount, input, begin, end, begin, tokens, fixed, 0u64, sequence/length(tokens)).
++
++level6-flush-matches(bytes<[u8]>, bitbuf<u64>, bitcount<u64>, input<[u8]>, begin<u64>, end<u64>, tokens<[u64]>, covered<u64>, fixed<[u32]>, final<u64>) => (out<path-written>) :=
++  length := end - begin
++  count := sequence/length(tokens)
++  short := (length <= 16384u64) && (count != 0u64)
++  farthest := bt-minimum(end - 1u64, 32768u64)
++  distance-extra := ((farthest <= 4u64)? | true => 0u64 | false => 62u64 - bits/leading-zeros(farthest - 1u64))
++  upper := 10u64 + 9u64 * (length - covered) + count * (18u64 + distance-extra)
++  cheap := upper <= 5u64 * length
++  savings := ((short && !cheap)? | true => level6-fixed-savings(tokens, 0u64, count, 0u64) | false => 0u64)
++  use-fixed := short && (cheap || (savings >= 4u64 * length + 10u64))
++  out := (use-fixed?
++    | true => level6-write-fixed(bytes, bitbuf, bitcount, input, begin, end, tokens, fixed, final)
++    | false => level6-tally-and-flush(bytes, bitbuf, bitcount, input, begin, end, tokens, count, fixed, final)).
++
++level6-tally-and-flush(bytes<[u8]>, bitbuf<u64>, bitcount<u64>, input<[u8]>, begin<u64>, end<u64>, tokens<[u64]>, count<u64>, fixed<[u32]>, final<u64>) => (out<path-written>) :=
++  initial := [((i == 256u64)? | true => 1u32 | false => 0u32) | i <- 0u64..=319u64]
++  freqs := level6-count-tokens(input, tokens, initial, begin, begin, end, 0u64, count)
++  out := level6-flush-adaptive(bytes, bitbuf, bitcount, input, begin, end, tokens, freqs, fixed, final).
++
++<level6-span> := <{end<u64> uniform<bool>}>
++
++// Look for a large change in sampled byte diversity on an eight-kilobyte grid.
++// The upper bound is a sentinel for keeping the original block end.
++level6-boundary(input<[u8]>, begin<u64>, low<u64>, high<u64>, uniform<bool>) => (out<u64>) :=
++  midpoint := low + (high - low) / 2u64
++  more := midpoint != low
++  center := (more? | true => level6-uniform-sample(input, begin + midpoint * 8192u64, 512u64, 208u64) | false => uniform)
++  same := center == uniform
++  next-low := (same? | true => midpoint | false => low)
++  next-high := (same? | true => high | false => midpoint)
++  out := (more?
++    | true => level6-boundary(input, begin, next-low, next-high, uniform)
++    | false => high).
++
++// Separate the first change in a long span even when its endpoints agree.
++// Once an interior sample disagrees, narrow the search to the earlier grid.
++level6-next-span(input<[u8]>, begin<u64>, limit<u64>, first<bool>) => (out<level6-span>) :=
++  last := level6-uniform-sample(input, limit - 512u64, 512u64, 208u64)
++  upper := (limit - begin - 512u64) / 8192u64 + 1u64
++  wide := limit - begin > 65535u64
++  midpoint := upper / 2u64
++  middle := (wide? | true => level6-uniform-sample(input, begin + midpoint * 8192u64, 512u64, 208u64) | false => first)
++  cut := ((first != middle)?
++    | true => level6-boundary(input, begin, 0u64, midpoint, first)
++    | false => ((first == last)? | true => upper | false => level6-boundary(input, begin, 0u64, upper, first)))
++  end := ((cut < upper)? | true => begin + cut * 8192u64 | false => limit)
++  out := {end: end, uniform: first}.
++
++level6-uniform-block(input<[u8]>, begin<u64>, end<u64>) => (out<bool>) :=
++  uniform := level6-uniform-samples(input, begin, end - 512u64)
++  out := (uniform? | true => level6-check-uniform-span(input, begin, end) | false => false).
++
++level6-parse-span(input<[u8]>, history<[u64]>, tokens<[u64]>, position<u64>, end<u64>, length<u64>, hash-bits<u64>) => (out<level6-block>) :=
++  matches := level6-collect-matches(input, history, tokens, 0u64, position, position, end, length, hash-bits)
++  out := {history: matches.history, tokens: matches.tokens, covered: matches.covered}.
++
++level6-parse-sampled-span(input<[u8]>, history<[u64]>, tokens<[u64]>, begin<u64>, end<u64>, input-length<u64>) => (out<level6-block>) :=
++  result := level6-sample-matches(input, history, tokens, begin, end, input-length, 217020518514230019u64)
++  out := {history: result.history, tokens: result.tokens, covered: result.covered}.
++
++// Four overlapping keys fit in one eight-byte load.
++level6-refill-groups(history<[u64]>, input<[u8]>, position<u64>, grouped-end<u64>, stop<u64>, input-length<u64>, hash-bits<u64>) => (out<[u64]>) :=
++  more := position < grouped-end
++  next := (more? | true => level6-index-match-word(history, word-readable(input, position), position, 4u64, hash-bits) | false => history)
++  out := (more?
++    | true => level6-refill-groups(next, input, position + 4u64, grouped-end, stop, input-length, hash-bits)
++    | false => level6-index-through(next, input, position, stop, input-length, hash-bits)).
++
++level6-refill-dense(history<[u64]>, input<[u8]>, begin<u64>, stop<u64>, input-length<u64>, hash-bits<u64>) => (out<[u64]>) :=
++  readable := input-length - bt-minimum(input-length, 4u64)
++  end := bt-minimum(stop, readable)
++  count := end - bt-minimum(end, begin)
++  grouped := bits/and(count, 18446744073709551612u64)
++  out := level6-refill-groups(history, input, begin, begin + grouped, stop, input-length, hash-bits).
++
++// The sampled matcher only probes keys whose leading byte satisfies the mask.
++level6-refill-selected-loop(history<[u64]>, input<[u8]>, position<u64>, grouped-end<u64>, stop<u64>, input-length<u64>, hash-bits<u64>, mask<u64>, pending<u64>) => (out<[u64]>) :=
++  more := position < grouped-end
++  lanes := (more?
++    | true => ((pending != 0u64)? | true => pending | false => level6-sampled-lanes(word-readable(input, position), mask))
++    | false => 0u64)
++  selected := lanes != 0u64
++  at := bits/wrapping-add(position, bits/shift-right-wrap(bits/trailing-zeros(lanes), 3u64))
++  next := (selected?
++    | true => level6-insert-key(history, at, prefix-readable(input, at), hash-bits)
++    | false => history)
++  remaining := bits/and(lanes, bits/wrapping-sub(lanes, 1u64))
++  advance := ((remaining == 0u64)? | true => bits/wrapping-add(position, 8u64) | false => position)
++  out := (more?
++    | true => level6-refill-selected-loop(next, input, advance, grouped-end, stop, input-length, hash-bits, mask, remaining)
++    | false => level6-index-through(next, input, position, stop, input-length, hash-bits)).
++
++level6-refill-selected(history<[u64]>, input<[u8]>, begin<u64>, stop<u64>, input-length<u64>, hash-bits<u64>, mask<u64>) => (out<[u64]>) :=
++  readable := input-length - bt-minimum(input-length, 3u64)
++  end := bt-minimum(stop, readable)
++  count := end - bt-minimum(end, begin)
++  grouped := bits/and(count, 18446744073709551608u64)
++  out := level6-refill-selected-loop(history, input, begin, begin + grouped, stop, input-length, hash-bits, mask, 0u64).
++
++level6-compress-blocks(input<[u8]>, bytes<[u8]>, bitbuf<u64>, bitcount<u64>, history<[u64]>, tokens<[u64]>, fixed<[u32]>, begin<u64>, indexed-through<u64>, input-length<u64>, hash-bits<u64>) => (out<path-written>) :=
++  remaining := input-length - begin
++  large := remaining >= 16384u64
++  uniform := (large? | true => level6-uniform-sample(input, begin, 512u64, 208u64) | false => false)
++  cap := (uniform? | true => 32768u64 | false => 131072u64)
++  limit := begin + bt-minimum(remaining, cap)
++  span := (large?
++    | true => level6-next-span(input, begin, limit, uniform)
++    | false => {end: limit, uniform: false})
++  end := span.end
++  stored := (span.uniform? | true => level6-uniform-block(input, begin, end) | false => false)
++  wide := end - begin >= 16384u64
++  sparse := ((!stored && wide)?
++    | true => level6-sparse-repeats(input, begin, end - 131u64)
++    | false => false)
++  literal := (sparse? | true => level6-sparse-anchors-span(input, begin, end) | false => false)
++  use-samples := (input-length > 65535u64) && wide && (span.uniform || sparse)
++  parse := !stored && !literal
++  oldest := begin - bt-minimum(begin, 32768u64)
++  load-from := ((indexed-through < oldest)? | true => oldest | false => indexed-through)
++  updated := ((parse && (load-from < begin))?
++    | true => (use-samples?
++      | true => level6-refill-selected(history, input, load-from, begin, input-length, hash-bits, 217020518514230019u64)
++      | false => level6-refill-dense(history, input, load-from, begin, input-length, hash-bits))
++    | false => history)
++  block := (parse?
++    | true => (use-samples?
++      | true => level6-parse-sampled-span(input, updated, tokens, begin, end, input-length)
++      | false => level6-parse-span(input, updated, tokens, begin, end, input-length, hash-bits))
++    | false => {history: updated, tokens: tokens, covered: 0u64})
++  last := end == input-length
++  final := (last? | true => 1u64 | false => 0u64)
++  written := (stored?
++    | true => block-store-at(bytes, bitbuf, bitcount, input, begin, end, final)
++    | false => (literal?
++      | true => level6-flush-adaptive(bytes, bitbuf, bitcount, input, begin, end, block.tokens, optimal-count-packed-literals(input, begin, end - begin), fixed, final)
++      | false => level6-flush-matches(bytes, bitbuf, bitcount, input, begin, end, block.tokens, block.covered, fixed, final)))
++  indexed := (parse? | true => end | false => indexed-through)
++  out := (last?
++    | true => written
++    | false => level6-compress-blocks(input, written.bytes, written.bitbuf, written.bitcount, block.history, sequence/clear(block.tokens), fixed, end, indexed, input-length, hash-bits)).
++
++level6-match-blocks(input<[u8]>, bytes<[u8]>, length<u64>, fixed<[u32]>) => (out<path-written>) :=
++  hash-bits := ((length < 2048u64)? | true => 10u64 | false => ((length < 16384u64)? | true => 12u64 | false => 15u64))
++  slots := level6-head-count(hash-bits)
++  history := [0u64 | i <- 0u64..=slots, i < slots]
++  tokens := sequence/with-capacity(0u64, bt-minimum(length, 131072u64) / 4u64)
++  out := level6-compress-blocks(input, bytes, 0u64, 0u64, history, tokens, fixed, 0u64, 0u64, length, hash-bits).
++
++level6-sampled-anchor-count(used<[u8]>, at<u64>, count<u64>) => (out<u64>) :=
++  out := ((at < 16u64)?
++    | true => level6-sampled-anchor-count(used, at + 1u64, count + byte-readable(used, at))
++    | false => count).
++
++// A balanced byte sample suggests that a stored block is competitive. Check
++// throughout the input so a uniform leading segment cannot decide for the rest.
++level6-uniform-sample(input<[u8]>, position<u64>, count<u64>, minimum<u64>) => (out<bool>) :=
++  used := [0u8 | i <- 0u64..=255u64]
++  sampled := optimal-sample-used(used, input, position, count, 0u64)
++  diverse := optimal-used-count(sampled, 0u64, 0u64) >= minimum
++  supported := (((count == 512u64) && diverse)?
++    | true => level6-sampled-anchor-count(sampled, 0u64, 0u64) >= 8u64
++    | false => true)
++  out := diverse && supported.
++
++level6-small-sample-minimum(count<u64>) => (out<u64>) :=
++  out := ((count <= 64u64)? | true => 3u64 * count / 4u64
++    | false => ((count <= 256u64)? | true => count / 2u64 + 16u64 | false => count / 4u64 + 80u64)).
++
++level6-uniform-samples(input<[u8]>, position<u64>, last<u64>) => (out<bool>) :=
++  uniform := level6-uniform-sample(input, position, 512u64, 208u64)
++  out := ((uniform && (position < last))?
++    | true => level6-uniform-samples(input, position + bt-minimum(last - position, 8192u64), last)
++    | false => uniform).
++
++// Select all byte positions with a zero high nibble, regardless of alignment.
++// Long repeated strings may have uniform byte samples, so look for repeating
++// eight-byte words at these positions before choosing stored blocks.
++level6-anchor-lanes(word<u64>, selector<u64>) => (out<u64>) :=
++  nibbles := bits/and(word, selector)
++  marked := bits/and(bits/wrapping-sub(nibbles, 72340172838076673u64), bits/not(nibbles))
++  out := bits/and(marked, 9259542123273814144u64).
++
++level6-scan-anchors(input<[u8]>, table<[u64]>, position<u64>, end<u64>, selector<u64>, pending<u64>) => (out<bool>) :=
++  more := position < end
++  lanes := (more?
++    | true => ((pending != 0u64)? | true => pending | false => level6-anchor-lanes(word-readable(input, position), selector))
++    | false => 0u64)
++  selected := lanes != 0u64
++  offset := bits/shift-right-wrap(bits/trailing-zeros(lanes), 3u64)
++  key := (selected? | true => word-readable(input, bits/wrapping-add(position, offset)) | false => 0u64)
++  hash := bits/shift-right-wrap(bits/wrapping-mul(key, 11400714819323198485u64), 54u64)
++  repeated := (selected? | true => (table[bits/wrapping-add(hash, 1u64)] == key) | false => false)
++  next := ((selected && !repeated)? | true => huff-set64(table, hash, key) | false => table)
++  remaining := bits/and(lanes, bits/wrapping-sub(lanes, 1u64))
++  advance := ((remaining == 0u64)? | true => bits/wrapping-add(position, 8u64) | false => position)
++  out := ((more && !repeated)?
++    | true => level6-scan-anchors(input, next, advance, end, selector, remaining)
++    | false => !repeated).
++
++level6-check-uniform-span(input<[u8]>, begin<u64>, end<u64>) => (out<bool>) :=
++  table := [0u64 | i <- 0u64..=1023u64]
++  whole := bits/and(end - begin - 7u64, 18446744073709551608u64)
++  out := level6-scan-anchors(input, table, begin, begin + whole, 17361641481138401520u64, 0u64).
++
++level6-screen-input(input<[u8]>, length<u64>) => (out<bool>) :=
++  uniform := ((length >= 512u64)?
++    | true => level6-uniform-samples(input, 0u64, length - 512u64)
++    | false => level6-uniform-sample(input, 0u64, length, level6-small-sample-minimum(length)))
++  out := (uniform? | true => level6-check-uniform-span(input, 0u64, length) | false => false).
++
++// An initial run of one byte makes the full incompressibility check less
++// promising. The ordinary matcher handles these runs directly.
++level6-incompressible(input<[u8]>, length<u64>) => (out<bool>) :=
++  first := word-readable(input, 0u64)
++  differences := bits/xor(first, bits/shift-right-wrap(first, 8u64))
++  repeat := bits/and(differences, 72057594037927935u64) == 0u64
++  out := (repeat? | true => false | false => level6-screen-input(input, length)).
++
++// Probe for recurrent keys before using the literal-only block parser. The
++// samples also require anchors for the full-input repeated-word check.
++level6-repeat-sample(input<[u8]>, seen<[u32]>, position<u64>, end<u64>, repeats<u64>, anchors<u64>) => (out<bool>) :=
++  more := (position < end) && (repeats <= 8u64)
++  key := (more? | true => prefix-readable(input, position) | false => 0u32)
++  slot := bits/shift-right-wrap(level6-mix-key(key), 24u64)
++  repeated := (more? | true => huff-get32(seen, slot) == key | false => false)
++  next := (more? | true => huff-set32(seen, slot, key) | false => seen)
++  hits := (repeated? | true => repeats + 1u64 | false => repeats)
++  count := ((bits/and(bt-word32(key), 15u64) == 0u64)? | true => anchors + 1u64 | false => anchors)
++  out := (more?
++    | true => level6-repeat-sample(input, next, position + 1u64, end, hits, count)
++    | false => (repeats <= 8u64) && (anchors >= 2u64)).
++
++level6-sparse-repeats(input<[u8]>, position<u64>, last<u64>) => (out<bool>) :=
++  seen := [0u32 | i <- 0u64..=255u64]
++  sparse := level6-repeat-sample(input, seen, position, position + 128u64, 0u64, 0u64)
++  out := ((sparse && (position < last))?
++    | true => level6-sparse-repeats(input, position + bt-minimum(last - position, 4096u64), last)
++    | false => sparse).
++
++level6-sparse-anchors-span(input<[u8]>, begin<u64>, end<u64>) => (out<bool>) :=
++  table := [0u64 | i <- 0u64..=1023u64]
++  length := bits/and(end - begin - 7u64, 18446744073709551608u64)
++  out := level6-scan-anchors(input, table, begin, begin + length, 1085102592571150095u64, 0u64).
++
++level6-sparse-anchors(input<[u8]>, length<u64>) => (out<bool>) :=
++  out := level6-sparse-anchors-span(input, 0u64, length).
++
++// Literal alphabets that differ substantially on either side of a span
++// benefit from separate Huffman tables. Keep the normal block size when the
++// diversity stays similar.
++level6-sample-diversity(input<[u8]>, position<u64>) => (out<u64>) :=
++  used := [0u8 | i <- 0u64..=255u64]
++  sampled := optimal-sample-used(used, input, position, 512u64, 0u64)
++  out := optimal-used-count(sampled, 0u64, 0u64).
++
++level6-literal-end(input<[u8]>, begin<u64>, end<u64>) => (out<u64>) :=
++  first := level6-sample-diversity(input, begin)
++  last := level6-sample-diversity(input, end - 512u64)
++  separate := (first + 64u64 < last) || (last + 64u64 < first)
++  out := (separate? | true => begin + (end - begin) / 2u64 | false => end).
++
++level6-compress-literals(input<[u8]>, bytes<[u8]>, bitbuf<u64>, bitcount<u64>, tokens<[u64]>, fixed<[u32]>, begin<u64>, length<u64>) => (out<path-written>) :=
++  limit := begin + bt-minimum(length - begin, 65535u64)
++  end := ((limit - begin >= 8192u64)? | true => level6-literal-end(input, begin, limit) | false => limit)
++  frequencies := optimal-count-packed-literals(input, begin, end - begin)
++  last := end == length
++  flag := (last? | true => 1u64 | false => 0u64)
++  step := level6-flush-adaptive(bytes, bitbuf, bitcount, input, begin, end, tokens, frequencies, fixed, flag)
++  out := (last?
++    | true => step
++    | false => level6-compress-literals(input, step.bytes, step.bitbuf, step.bitcount, tokens, fixed, end, length)).
++
++level6-compress(input<[u8]>, output<[u8]>) => (out<[u8]>) :=
++  length := sequence/length(input)
++  bytes := sequence/reserve(output, deflate-compress-bound(length))
++  fixed := sequence/reserve(deflate-fixed-main-codewords, 0u64)
++  sparse := ((length >= 4096u64 && length <= 65535u64)? | true => level6-sparse-repeats(input, 0u64, length - 131u64) | false => false)
++  literals := (sparse? | true => level6-sparse-anchors(input, length) | false => false)
++  stream := (literals?
++    | true => level6-compress-literals(input, bytes, 0u64, 0u64, sequence/with-capacity(0u64, 0u64), fixed, 0u64, length)
++    | false => level6-match-blocks(input, bytes, length, fixed))
++  out := ((stream.bitcount > 0u64)? | true => sequence/append(stream.bytes, huff-byte(stream.bitbuf)) | false => stream.bytes).
++
++// Use a single stored block for small inputs at level 6.
++deflate-compress-level6-into(input<[u8]>, output<[u8]>) => (out<[u8]>) :=
++  length := sequence/length(input)
++  stored := ((length <= 31u64)? | true => true | false => level6-incompressible(input, length))
++  out := (stored?
++    | true => deflate-store-uncompressed(input, output)
++    | false => level6-compress(input, output)).
++
++deflate-compress-level6-into(input<[u8]>, output<[u8]>)
+diff --git a/src/engine/src/source_semantics/frontend.rs b/src/engine/src/source_semantics/frontend.rs
+index 30d10d985b727e27a269025633f44f09a48638e1..1e18ce036aa8aa95aef0055a9fe68f9a5fbe8402 100644
+--- a/src/engine/src/source_semantics/frontend.rs
++++ b/src/engine/src/source_semantics/frontend.rs
+@@ -8843,18 +8843,17 @@ fn kind_expr(
+             let element = matrix
+                 .element()
+                 .ok_or_else(|| missing_kind_child(matrix.syntax(), "matrix element kind"))?;
+-            let mut extents = matrix
+-                .dimensions()
+-                .iter()
+-                .map(|literal| kind_dimension(literal, declarations, &BTreeSet::new()))
+-                .collect::<Result<Vec<_>, _>>()?;
+-            if extents.is_empty() {
+-                extents.push(inferred_kind_dimension(dimensions, anchor)?);
+-                extents.push(inferred_kind_dimension(dimensions, anchor)?);
+-            }
++            let extents = matrix_kind_extents(
++                &matrix.dimensions(),
++                dimensions,
++                DimensionLifetime::Activation,
++                declarations,
++                &BTreeSet::new(),
++                anchor,
++            )?;
+             KindExpr::Matrix {
+                 element: Box::new(kind_with_option_expr(&element, dimensions, declarations)?),
+-                dimensions: extents.into_boxed_slice(),
++                dimensions: extents,
+             }
+         }
+         KindValueSyntax::Tuple(tuple) => KindExpr::Tuple(
+@@ -8920,11 +8919,19 @@ fn kind_expr(
+ fn inferred_kind_dimension(
+     dimensions: &mut DimensionEnvironmentBuilder,
+     anchor: SourceSemanticAnchor,
++) -> Result<DimensionExpr, SourceSemanticError> {
++    declare_inferred_extent(dimensions, DimensionLifetime::Activation, anchor)
++}
++
++fn declare_inferred_extent(
++    dimensions: &mut DimensionEnvironmentBuilder,
++    lifetime: DimensionLifetime,
++    anchor: SourceSemanticAnchor,
+ ) -> Result<DimensionExpr, SourceSemanticError> {
+     dimensions
+         .declare(
+             DimensionParameterOrigin::Inferred,
+-            DimensionLifetime::Activation,
++            lifetime,
+             DimensionExpr::Constant(0),
+             None,
+         )
+@@ -8932,6 +8939,40 @@ fn inferred_kind_dimension(
+         .map_err(|error| internal(anchor, format!("unable to declare kind extent: {error:?}")))
+ }
+ 
++fn matrix_kind_extents(
++    literals: &[LiteralSyntax],
++    dimensions: &mut DimensionEnvironmentBuilder,
++    lifetime: DimensionLifetime,
++    declarations: &BTreeMap<String, SchemaDraft>,
++    pending: &BTreeSet<String>,
++    anchor: SourceSemanticAnchor,
++) -> Result<Box<[DimensionExpr]>, SourceSemanticError> {
++    // An omitted shape opens both matrix axes. Each explicit hole opens
++    // only its own axis, preserving the constraints on adjacent axes.
++    if literals.is_empty() {
++        return Ok(Box::new([
++            declare_inferred_extent(dimensions, lifetime, anchor)?,
++            declare_inferred_extent(dimensions, lifetime, anchor)?,
++        ]));
++    }
++    literals
++        .iter()
++        .map(|literal| {
++            if literal.annotation().is_none()
++                && matches!(literal.value(), Some(LiteralValueSyntax::Empty(_)))
++            {
++                declare_inferred_extent(
++                    dimensions,
++                    lifetime,
++                    SourceSemanticAnchor::for_node(literal.syntax()),
++                )
++            } else {
++                kind_dimension(literal, declarations, pending)
++            }
++        })
++        .collect()
++}
++
+ fn annotation_schema_with_declarations(
+     annotation: &KindAnnotationSyntax,
+     declarations: &BTreeMap<String, SchemaDraft>,
+@@ -9219,31 +9260,16 @@ fn kind_schema_body(
+             {
+                 element = SchemaBody::Option(Box::new(element));
+             }
+-            let mut extents = matrix
+-                .dimensions()
+-                .iter()
+-                .map(|literal| kind_dimension(literal, declarations, pending))
+-                .collect::<Result<Vec<_>, _>>()?;
+-            if extents.is_empty() {
+-                // Mech matrix values have row and column extents. An omitted
+-                // shape quantifies each independently; supplied values bind
+-                // them through the shared type constraint environment.
+-                for _ in 0..2 {
+-                    extents.push(DimensionExpr::Parameter(
+-                        dimensions
+-                            .declare(
+-                                DimensionParameterOrigin::Inferred,
+-                                DimensionLifetime::Turn,
+-                                DimensionExpr::Constant(0),
+-                                None,
+-                            )
+-                            .map_err(|error| internal(anchor, format!("{error:?}")))?,
+-                    ));
+-                }
+-            }
+             SchemaBody::Matrix {
+                 element: Box::new(element),
+-                dimensions: extents.into_boxed_slice(),
++                dimensions: matrix_kind_extents(
++                    &matrix.dimensions(),
++                    dimensions,
++                    DimensionLifetime::Turn,
++                    declarations,
++                    pending,
++                    anchor,
++                )?,
+             }
+         }
+         KindValueSyntax::Tuple(tuple) => SchemaBody::Tuple(
+diff --git a/src/engine/tests/canonical_source_semantics.rs b/src/engine/tests/canonical_source_semantics.rs
+index 3530568cbdb1ebbf990985a30eb28893663273ea..1b664bff8025635130efd7be614541b3c949b540 100644
+--- a/src/engine/tests/canonical_source_semantics.rs
++++ b/src/engine/tests/canonical_source_semantics.rs
+@@ -387,6 +387,8 @@ fn declared_scalar_aliases_type_kind_extent_literals() {
+ fn canonical_kind_values_preserve_open_axes_and_identity_kinds() {
+     for (source, expected_axes, expected_kind) in [
+         ("<[u8]>", 2, None),
++        ("<[u8]:1,_>", 1, None),
++        ("<[u8]:_,1>", 1, None),
+         ("<{u8:f64}>", 1, None),
+         ("<{u8}>", 1, None),
+         ("<|a<u8>|>", 1, None),
+@@ -412,6 +414,30 @@ fn canonical_kind_values_preserve_open_axes_and_identity_kinds() {
+     }
+ }
+ 
++#[test]
++fn matrix_annotations_keep_fixed_axes_next_to_extent_holes() {
++    for (source, fixed_axis) in [("matrix<[u8]:1,_>", 0), ("matrix<[u8]:_,1>", 1)] {
++        let compiled = CanonicalSourceFrontend
++            .compile_expression(&expression(source))
++            .unwrap_or_else(|error| panic!("{source}: {error}"));
++        let schema = compiled
++            .schemas()
++            .get(compiled.program().inputs[0].schema)
++            .unwrap();
++        let SchemaBody::Matrix { dimensions, .. } = schema.body() else {
++            panic!("{source} did not produce a matrix schema");
++        };
++        assert_eq!(dimensions.len(), 2);
++        assert_eq!(dimensions[fixed_axis], mech_core::DimensionExpr::Constant(1));
++        assert!(matches!(
++            dimensions[1 - fixed_axis],
++            mech_core::DimensionExpr::Parameter(_)
++        ));
++        assert_eq!(schema.dimension_parameters().len(), 1);
++        compiled.compile_artifact().unwrap();
++    }
++}
++
+ #[cfg(feature = "resident-artifact")]
+ #[test]
+ fn declared_enum_kind_values_reify_the_nominal_kind() {

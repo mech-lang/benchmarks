@@ -1,0 +1,284 @@
+#ifndef LIB_HC_MATCHFINDER_H
+#define LIB_HC_MATCHFINDER_H
+
+#include "matchfinder_common.h"
+
+#define HC_HASH3_ORDER 15
+#define HC_HASH4_ORDER 16
+#define HC_SPAN_LIMIT (1U << HC_HASH4_ORDER)
+
+struct hc_post_page {
+	/* Lower 16 bits are the end, upper 16 bits are the start. */
+	u32 spans[HC_SPAN_LIMIT];
+	u16 positions[MATCHFINDER_WINDOW_SIZE];
+	u16 rank[MATCHFINDER_WINDOW_SIZE];
+	u16 keys[MATCHFINDER_WINDOW_SIZE];
+	u16 touched[MATCHFINDER_WINDOW_SIZE];
+	u32 touched_count;
+	u32 indexed;
+};
+
+struct MATCHFINDER_ALIGNED hc_matchfinder {
+	struct hc_post_page pages[2];
+	mf_pos_t short_heads[1U << HC_HASH3_ORDER];
+	mf_pos_t short_previous[MATCHFINDER_WINDOW_SIZE];
+	const u8 *input;
+	const u8 *end;
+	const u8 *base;
+	unsigned active;
+	bool ready;
+};
+
+static forceinline void
+hc_matchfinder_init(struct hc_matchfinder *mf, const u8 *input, const u8 *end)
+{
+	memset(mf->pages[0].spans, 0, sizeof(mf->pages[0].spans));
+	memset(mf->pages[1].spans, 0, sizeof(mf->pages[1].spans));
+	mf->pages[0].touched_count = 0;
+	mf->pages[1].touched_count = 0;
+	matchfinder_init(mf->short_heads, sizeof(mf->short_heads));
+	mf->input = input;
+	mf->base = input;
+	mf->end = end;
+	mf->active = 0;
+	mf->ready = false;
+}
+
+static void
+hc_post_prepare(struct hc_matchfinder *mf)
+{
+	struct hc_post_page *page = &mf->pages[mf->active];
+	const u8 *base = mf->base;
+	u32 size = MIN((size_t)(mf->end - base) - 4, MATCHFINDER_WINDOW_SIZE);
+
+	for (u32 n = 0; n < page->touched_count; n++)
+		page->spans[page->touched[n]] = 0;
+	u32 touched = 0;
+
+	for (u32 i = 0; i < size; i++) {
+		u32 word = get_unaligned_le32(base + i);
+		u32 key = lz_hash(word, HC_HASH4_ORDER);
+		u32 short_key = lz_hash(word & 0xFFFFFFU, HC_HASH3_ORDER);
+		/* The reference inserts the first position in bucket zero. */
+		if (i == 0 && base == mf->input)
+			key = short_key = 0;
+		if (page->spans[key]++ == 0)
+			page->touched[touched++] = key;
+		page->keys[i] = key;
+		mf->short_previous[i] = mf->short_heads[short_key];
+		mf->short_heads[short_key] = (mf_pos_t)i;
+	}
+
+	u32 start = 0;
+	for (u32 n = 0; n < touched; n++) {
+		u32 key = page->touched[n];
+		u32 count = page->spans[key];
+		page->spans[key] = (start << 16) | start;
+		start += count;
+	}
+
+	/* Stable scatter makes candidates adjacent in their original order. */
+	for (u32 i = 0; i < size; i++) {
+		u32 key = page->keys[i];
+		u32 slot = (u16)page->spans[key]++;
+		page->positions[slot] = i;
+		page->rank[i] = slot;
+	}
+	page->touched_count = touched;
+	page->indexed = size;
+}
+
+static __attribute__((noinline)) void
+hc_post_move_to(struct hc_matchfinder *mf, const u8 *next)
+{
+	if (!mf->ready) {
+		hc_post_prepare(mf);
+		mf->ready = true;
+	}
+	while ((size_t)(next - mf->base) >= MATCHFINDER_WINDOW_SIZE) {
+		mf->base += MATCHFINDER_WINDOW_SIZE;
+		mf->active ^= 1;
+		matchfinder_rebase(mf->short_heads, sizeof(mf->short_heads));
+		hc_post_prepare(mf);
+	}
+}
+
+static forceinline bool
+hc_post_tail(const u16 *positions, u32 upper, u32 lower, s32 bias, s32 cutoff,
+	     const u8 *base, const u8 *query, u32 seq4, u32 maximum, u32 nice,
+	     u32 *length, const u8 **match)
+{
+	u32 offset = *length - 3;
+	u32 tail = load_u32_unaligned(query + offset);
+
+	while (upper > lower) {
+		s32 relative = (s32)positions[--upper] + bias;
+		if (bias && relative <= cutoff)
+			break;
+		const u8 *candidate = base + relative;
+		if (load_u32_unaligned(candidate + offset) != tail ||
+		    load_u32_unaligned(candidate) != seq4)
+			continue;
+		u32 width = lz_extend(query, candidate, 4, maximum);
+		if (width > *length) {
+			*length = width;
+			*match = candidate;
+			if (width >= nice)
+				return true;
+			offset = width - 3;
+			tail = load_u32_unaligned(query + offset);
+		}
+	}
+	return false;
+}
+
+#if HC_POST_INVERSE
+/*
+ * A prefix match within the remaining budget lies in a known position span.
+ * When the suffix bucket is small, enumerate that entire span in suffix order.
+ * Prefix equality establishes membership in the original prefix bucket.
+ */
+static forceinline bool
+hc_post_inverse(const struct hc_matchfinder *mf, const struct hc_post_page *page,
+		const struct hc_post_page *older, const u8 *query, u32 seq4, u32 key,
+		u32 cur, u32 a, u32 a0, u32 b, u32 b0, u32 remaining,
+		s32 cutoff, u32 maximum, u32 nice, u32 *best, const u8 **match)
+{
+	u32 tail = *best - 3;
+	if (cur + tail >= page->indexed || remaining < 8)
+		return false;
+
+	u32 suffix_key = page->keys[cur + tail];
+	u32 suffix_start = page->spans[suffix_key] >> 16;
+	u32 suffix_end = page->rank[cur + tail];
+	u32 old_span = older->spans[suffix_key];
+	u32 old_end = (u16)old_span;
+	u32 old_start = old_span >> 16;
+	if (suffix_end - suffix_start + old_end - old_start > HC_POST_SPARSE)
+		return false;
+
+	u32 eligible = MIN(remaining, a - a0 + b - b0);
+	if (!eligible)
+		return true;
+	s32 first = a != a0 ? page->positions[a - 1] : (s32)older->positions[b - 1] - 32768;
+	s32 last = eligible <= a - a0 ? page->positions[a - eligible] :
+		   (s32)older->positions[b - (eligible - (a - a0))] - 32768;
+	last = MAX(last, cutoff + 1);
+
+	for (unsigned previous = 0; previous < 2; previous++) {
+		const struct hc_post_page *source = previous ? older : page;
+		u32 first_slot = previous ? old_start : suffix_start;
+		u32 next_slot = previous ? old_end : suffix_end;
+		s32 bias = previous ? -32768 : 0;
+		while (next_slot > first_slot) {
+			s32 relative = (s32)source->positions[--next_slot] + bias - (s32)tail;
+			if (relative < last)
+				return true;
+			if (relative > first ||
+			    (relative == 0 && mf->base == mf->input && key != 0))
+				continue;
+			const u8 *candidate = mf->base + relative;
+			if (load_u32_unaligned(candidate) != seq4)
+				continue;
+			u32 width = lz_extend(query, candidate, 4, maximum);
+			if (width > *best) {
+				*best = width;
+				*match = candidate;
+				if (width >= nice)
+					return true;
+			}
+		}
+	}
+	return true;
+}
+#endif
+
+static forceinline u32
+hc_matchfinder_longest_match(struct hc_matchfinder *mf, const u8 **in_base_p,
+			     const u8 *query, u32 best, u32 maximum, u32 nice,
+			     u32 budget, u32 *next_hashes, u32 *offset_ret)
+{
+	const u8 *match = query;
+	(void)next_hashes;
+	if (maximum < 5)
+		goto out;
+	if (!mf->ready || (size_t)(query - mf->base) >= MATCHFINDER_WINDOW_SIZE)
+		hc_post_move_to(mf, query);
+
+	const u8 *base = mf->base;
+	*in_base_p = base;
+	u32 pos = query - base;
+	s32 cutoff = (s32)pos - (s32)MATCHFINDER_WINDOW_SIZE;
+	const struct hc_post_page *page = &mf->pages[mf->active];
+	const struct hc_post_page *older = &mf->pages[mf->active ^ 1];
+	u32 key = page->keys[pos];
+	u32 a = page->rank[pos];
+	u32 a0 = page->spans[key] >> 16;
+	u32 other = older->spans[key];
+	u32 b = (u16)other;
+	u32 b0 = other >> 16;
+	u32 seq4 = load_u32_unaligned(query);
+
+	if (best < 4) {
+		s32 last3 = mf->short_previous[pos];
+		if (last3 <= cutoff)
+			goto out;
+		if (best < 3 && load_u24_unaligned(base + last3) == loaded_u32_to_u24(seq4)) {
+			best = 3;
+			match = base + last3;
+		}
+		while (budget) {
+			s32 relative;
+			if (a != a0) {
+				relative = page->positions[--a];
+			} else if (b != b0) {
+				relative = (s32)older->positions[--b] - 32768;
+				if (relative <= cutoff)
+					goto out;
+			} else {
+				goto out;
+			}
+			budget--;
+			const u8 *candidate = base + relative;
+			if (load_u32_unaligned(candidate) == seq4) {
+				best = lz_extend(query, candidate, 4, maximum);
+				match = candidate;
+				break;
+			}
+		}
+	}
+	if (best >= nice || !budget)
+		goto out;
+#if HC_POST_INVERSE
+	if (hc_post_inverse(mf, page, older, query, seq4, key, pos, a, a0, b, b0,
+			    budget, cutoff, maximum, nice, &best, &match))
+		goto out;
+#endif
+	u32 visits = MIN(budget, a - a0);
+	if (visits && hc_post_tail(page->positions, a, a - visits, 0, cutoff,
+				   base, query, seq4, maximum, nice, &best, &match))
+		goto out;
+	budget -= visits;
+	visits = MIN(budget, b - b0);
+	if (visits)
+		hc_post_tail(older->positions, b, b - visits, -32768, cutoff,
+			     base, query, seq4, maximum, nice, &best, &match);
+out:
+	*offset_ret = query - match;
+	return best;
+}
+
+/* Ready pages already include every position a subsequent query can visit. */
+static forceinline void
+hc_matchfinder_skip_bytes(struct hc_matchfinder *mf, const u8 **in_base_p,
+			  const u8 *next, const u8 *end, u32 count, u32 *hashes)
+{
+	(void)mf;
+	(void)in_base_p;
+	(void)next;
+	(void)end;
+	(void)count;
+	(void)hashes;
+}
+
+#endif

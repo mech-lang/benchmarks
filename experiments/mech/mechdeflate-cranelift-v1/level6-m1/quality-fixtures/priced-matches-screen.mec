@@ -1,0 +1,1107 @@
+// Offsets above four are split into the two halves of a power-of-two range.
+level6-offset-slot(distance<u64>) => (out<u64>) :=
+  offset := bits/wrapping-sub(distance, 1u64)
+  high := bits/wrapping-sub(63u64, bits/leading-zeros(offset))
+  fraction := bits/and(bits/shift-right-wrap(offset, bits/wrapping-sub(high, 1u64)), 1u64)
+  out := ((distance <= 4u64)? | true => offset | false => bits/or(bits/shift-left-wrap(high, 1u64), fraction)).
+
+level6-accumulate(bytes<[u8]>, bitbuf<u64>, bitcount<u64>, code<u64>, width<u64>) => (out<path-written>) :=
+  count := bits/wrapping-add(bitcount, width)
+  combined := bits/or(bitbuf, bits/shift-left-wrap(code, bitcount))
+  out := ((count >= 64u64)?
+    | true => {bytes: sequence/append-le-bytes(bytes, combined, 8u8), bitbuf: bits/shift-right-wrap(code, bits/wrapping-sub(64u64, bitcount)), bitcount: bits/wrapping-sub(count, 64u64)}
+    | false => {bytes: bytes, bitbuf: combined, bitcount: count}).
+
+// Every writer receives the full packed alphabet. Literal and match symbols
+// selected by the parser are within that alphabet.
+level6-symbol-bits(symbol<u64>, words<[u32]>) => (out<(u64,u64)>) :=
+  entry<u64> := words[bits/wrapping-add(symbol, 1u64)]
+  out := (bits/and(entry, 65535u64), bits/shift-right-wrap(entry, 16u64)).
+
+level6-literal-tail(input<[u8]>, position<u64>, count<u64>, words<[u32]>) => (out<(u64,u64)>) :=
+  (a, aw) := level6-symbol-bits(byte-readable(input, position), words)
+  second := (count >= 2u64)
+  (b, bw) := (second? | true => level6-symbol-bits(byte-readable(input, bits/wrapping-add(position, 1u64)), words) | false => (0u64, 0u64))
+  (c, cw) := ((count >= 3u64)? | true => level6-symbol-bits(byte-readable(input, bits/wrapping-add(position, 2u64)), words) | false => (0u64, 0u64))
+  ab := bits/or(a, bits/shift-left-wrap(b, aw))
+  abw := bits/wrapping-add(aw, bw)
+  out := (bits/or(ab, bits/shift-left-wrap(c, abw)), bits/wrapping-add(abw, cw)).
+
+level6-literal-quad(input<[u8]>, position<u64>, words<[u32]>) => (out<(u64,u64)>) :=
+  packed<u64> := prefix-readable(input, position)
+  (a, aw) := level6-symbol-bits(bits/and(packed, 255u64), words)
+  (b, bw) := level6-symbol-bits(bits/and(bits/shift-right-wrap(packed, 8u64), 255u64), words)
+  (c, cw) := level6-symbol-bits(bits/and(bits/shift-right-wrap(packed, 16u64), 255u64), words)
+  (d, dw) := level6-symbol-bits(bits/shift-right-wrap(packed, 24u64), words)
+  ab := bits/or(a, bits/shift-left-wrap(b, aw))
+  abw := bits/wrapping-add(aw, bw)
+  abc := bits/or(ab, bits/shift-left-wrap(c, abw))
+  abcw := bits/wrapping-add(abw, cw)
+  out := (bits/or(abc, bits/shift-left-wrap(d, abcw)), bits/wrapping-add(abcw, dw)).
+
+level6-write-literal-run(bytes<[u8]>, bitbuf<u64>, bitcount<u64>, input<[u8]>, position<u64>, end<u64>, words<[u32]>) => (out<path-written>) :=
+  remaining := bits/wrapping-sub(end, position)
+  quad := remaining >= 4u64
+  (code, width) := (quad?
+    | true => level6-literal-quad(input, position, words)
+    | false => level6-literal-tail(input, position, remaining, words))
+  step := level6-accumulate(bytes, bitbuf, bitcount, code, width)
+  next := bits/wrapping-add(position, 4u64)
+  out := ((quad && (next < end))?
+    | true => level6-write-literal-run(step.bytes, step.bitbuf, step.bitcount, input, next, end, words)
+    | false => step).
+
+level6-match-bits(distance<u64>, words<[u32]>, length-recipe<u64>, slot<u64>) => (out<(u64,u64)>) :=
+  symbol := bits/and(length-recipe, 511u64)
+  len-value := bits/shift-right-wrap(length-recipe, 12u64)
+  (len-word, len-width) := level6-symbol-bits(symbol, words)
+  len-bits := bits/or(len-word, bits/shift-left-wrap(len-value, len-width))
+  len-total := bits/wrapping-add(len-width, bits/and(bits/shift-right-wrap(length-recipe, 9u64), 7u64))
+  (offset-word, offset-width) := level6-symbol-bits(bits/wrapping-add(288u64, slot), words)
+  recipe<u64> := deflate-packed-writer-recipes[bits/wrapping-add(260u64, slot)]
+  base := bits/and(recipe, 65535u64)
+  extra := bits/shift-right-wrap(recipe, 16u64)
+  prefix := bits/or(len-bits, bits/shift-left-wrap(offset-word, len-total))
+  width := bits/wrapping-add(len-total, offset-width)
+  combined := bits/or(prefix, bits/shift-left-wrap(bits/wrapping-sub(distance, base), width))
+  out := (combined, bits/wrapping-add(width, extra)).
+
+// Emit the end-of-block symbol with the same writer as literals.
+level6-write-tokens(bytes<[u8]>, bitbuf<u64>, bitcount<u64>, input<[u8]>, begin<u64>, end<u64>, position<u64>, tokens<[u64]>, words<[u32]>, at<u64>, count<u64>) => (out<path-written>) :=
+  more := at < count
+  token := (more? | true => huff-get64(tokens, at) | false => 0u64)
+  match-position := (more? | true => begin + bits/shift-right-wrap(token, 25u64) | false => end)
+  literals := ((position < match-position)?
+    | true => level6-write-literal-run(bytes, bitbuf, bitcount, input, position, match-position, words)
+    | false => {bytes: bytes, bitbuf: bitbuf, bitcount: bitcount})
+  length := bits/and(token, 511u64)
+  distance := bits/and(bits/shift-right-wrap(token, 9u64), 65535u64)
+  (code, width) := (more?
+    | true => level6-match-bits(distance, words, bt-word32(huff-get32(deflate-packed-writer-recipes, length)), level6-offset-slot(distance))
+    | false => level6-symbol-bits(256u64, words))
+  step := level6-accumulate(literals.bytes, literals.bitbuf, literals.bitcount, code, width)
+  out := (more?
+    | true => level6-write-tokens(step.bytes, step.bitbuf, step.bitcount, input, begin, end, match-position + length, tokens, words, at + 1u64, count)
+    | false => path-write-flush(step.bytes, step.bitbuf, step.bitcount)).
+
+// The codebooks supply length extra bits and distance bases for this block.
+level6-length-bits(length<u64>, words<[u32]>) => (out<u32>) :=
+  recipe<u64> := deflate-packed-writer-recipes[bits/wrapping-add(length, 1u64)]
+  (word, width) := level6-symbol-bits(bits/and(recipe, 511u64), words)
+  total := bits/wrapping-add(width, bits/and(bits/shift-right-wrap(recipe, 9u64), 7u64))
+  code := bits/or(word, bits/shift-left-wrap(bits/shift-right-wrap(recipe, 12u64), width))
+  out := bt-narrow32(bits/or(code, bits/shift-left-wrap(total, 24u64))).
+
+level6-offset-bits(slot<u64>, words<[u32]>) => (out<u64>) :=
+  (word, width) := level6-symbol-bits(bits/wrapping-add(288u64, slot), words)
+  recipe<u64> := deflate-packed-writer-recipes[bits/wrapping-add(260u64, slot)]
+  total := bits/wrapping-add(width, bits/shift-right-wrap(recipe, 16u64))
+  out := bits/or(bits/or(word, bits/shift-left-wrap(width, 16u64)), bits/or(bits/shift-left-wrap(total, 24u64), bits/shift-left-wrap(bits/and(recipe, 65535u64), 32u64))).
+
+level6-match-coded(length<u64>, distance<u64>, lengths<[u32]>, offsets<[u64]>, slot<u64>) => (out<(u64,u64)>) :=
+  len<u64> := lengths[bits/wrapping-add(length, 1u64)]
+  shift := bits/shift-right-wrap(len, 24u64)
+  off := offsets[bits/wrapping-add(slot, 1u64)]
+  off-shift := bits/and(bits/shift-right-wrap(off, 16u64), 255u64)
+  add-bits := bits/wrapping-sub(distance, bits/shift-right-wrap(off, 32u64))
+  offset := bits/or(bits/and(off, 65535u64), bits/shift-left-wrap(add-bits, off-shift))
+  code := bits/or(bits/and(len, 16777215u64), bits/shift-left-wrap(offset, shift))
+  width := bits/wrapping-add(shift, bits/and(bits/shift-right-wrap(off, 24u64), 255u64))
+  out := (code, width).
+
+level6-write-coded(header<path-written>, input<[u8]>, begin<u64>, end<u64>, tokens<[u64]>, words<[u32]>, count<u64>) => (out<path-written>) :=
+  lengths := [((i >= 3u64)? | true => level6-length-bits(i, words) | false => 0u32) | i <- 0u64..=258u64]
+  offsets := [level6-offset-bits(i, words) | i <- 0u64..=29u64]
+  out := level6-write-coded-tokens(header.bytes, header.bitbuf, header.bitcount, input, begin, end, begin, tokens, words, lengths, offsets, 0u64, count).
+
+level6-write-coded-tokens(bytes<[u8]>, bitbuf<u64>, bitcount<u64>, input<[u8]>, begin<u64>, end<u64>, position<u64>, tokens<[u64]>, words<[u32]>, lengths<[u32]>, offsets<[u64]>, at<u64>, count<u64>) => (out<path-written>) :=
+  more := at < count
+  token := (more? | true => tokens[bits/wrapping-add(at, 1u64)] | false => 0u64)
+  match-position := (more? | true => begin + bits/shift-right-wrap(token, 25u64) | false => end)
+  literals := ((position < match-position)?
+    | true => level6-write-literal-run(bytes, bitbuf, bitcount, input, position, match-position, words)
+    | false => {bytes: bytes, bitbuf: bitbuf, bitcount: bitcount})
+  length := bits/and(token, 511u64)
+  distance := bits/and(bits/shift-right-wrap(token, 9u64), 65535u64)
+  (code, width) := (more?
+    | true => level6-match-coded(length, distance, lengths, offsets, level6-offset-slot(distance))
+    | false => level6-symbol-bits(256u64, words))
+  step := level6-accumulate(literals.bytes, literals.bitbuf, literals.bitcount, code, width)
+  out := (more?
+    | true => level6-write-coded-tokens(step.bytes, step.bitbuf, step.bitcount, input, begin, end, match-position + length, tokens, words, lengths, offsets, at + 1u64, count)
+    | false => path-write-flush(step.bytes, step.bitbuf, step.bitcount)).
+
+level6-write-compressed(bytes<[u8]>, bitbuf<u64>, bitcount<u64>, input<[u8]>, begin<u64>, end<u64>, tokens<[u64]>, codes<optimal-parse-codes>, fixed<[u32]>, final<u64>, static<bool>) => (out<path-written>) :=
+  header := (static?
+    | true => block-write-static-header(bytes, bitbuf, bitcount, final)
+    | false => block-write-dynamic-header(bytes, bitbuf, bitcount, final, codes.precode, deflate-table-permutation, deflate-table-precode-extra))
+  words := (static? | true => fixed | false => codes.tallied.codewords)
+  count := sequence/length(tokens)
+  out := ((count >= 1024u64)?
+    | true => level6-write-coded(header, input, begin, end, tokens, words, count)
+    | false => level6-write-tokens(header.bytes, header.bitbuf, header.bitcount, input, begin, end, begin, tokens, words, 0u64, count)).
+
+level6-flush-adaptive(bytes<[u8]>, bitbuf<u64>, bitcount<u64>, input<[u8]>, begin<u64>, end<u64>, tokens<[u64]>, freqs<[u32]>, fixed<[u32]>, final<u64>) => (out<path-written>) :=
+  codes := optimal-build-parse-codes(freqs, deflate-table-permutation, deflate-table-reversed, sequence/length(tokens) == 0u64)
+  priced := optimal-price-packed-header(codes.precode, codes.tallied.codewords, freqs, deflate-table-precode-extra)
+  cost := block-compute-packed-prices(priced, freqs, end - begin, bitcount)
+  out := ((cost.kind == 0u64)?
+    | true => block-store-at(bytes, bitbuf, bitcount, input, begin, end, final)
+    | false => level6-write-compressed(bytes, bitbuf, bitcount, input, begin, end, tokens, codes, fixed, final, cost.kind == 1u64)).
+
+// Level 6 lazy parsing following the benchmark's libdeflate reference,
+// revision 92e6a0db9fa848d742f9eb286c92afc60f2c3dda.
+// The shared routines and attribution are in mechdeflate.mec and SOURCE-NOTICES.md.
+
+<level6-match> := <{length<u64> distance<u64>}>
+<level6-search-result> := <{history<[u16]> length<u64> distance<u64>}>
+<level6-parse-step> := <{history<[u16]> tokens<[u64]> frequencies<[u32]> observations<u64> position<u64>}>
+<level6-parsed-block> := <{history<[u16]> tokens<[u64]> frequencies<[u32]> position<u64>}>
+
+// The first two tables hold the heads for three- and four-byte prefixes.
+// The final 32 Ki positions hold the chains for four-byte prefixes.
+level6-reference-buckets(key<u32>, position<u64>) => (out<(u64,u64)>) :=
+  short-key := bt-narrow32(bits/and(bt-word32(key), 16777215u64))
+  out := ((position == 0u64)?
+    | true => (0u64, 32768u64)
+    | false => (lz-hash(short-key, 15u64), bits/wrapping-add(32768u64, lz-hash(key, 16u64)))).
+
+level6-chain-slot(position<u64>) => (out<u64>) :=
+  out := bits/wrapping-add(98304u64, bits/and(position, 32767u64)).
+
+level6-history-window(history<[u16]>, position<u64>) => (out<[u16]>) :=
+  slide := (position != 0u64) && (bits/and(position, 32767u64) == 0u64)
+  out := (slide? | true => rebase-nodes(history) | false => history).
+
+level6-reference-insert(history<[u16]>, position<u64>, short-slot<u64>, long-slot<u64>, prior<u16>) => (out<[u16]>) :=
+  node := bt-narrow16(bits/wrapping-add(32768u64, bits/and(position, 32767u64)))
+  ~indexed := history
+  indexed[bits/wrapping-add(short-slot, 1u64)] = node
+  indexed[bits/wrapping-add(long-slot, 1u64)] = node
+  indexed[bits/wrapping-add(level6-chain-slot(position), 1u64)] = prior
+  out := indexed.
+
+level6-index-reference-position(history<[u16]>, input<[u8]>, position<u64>) => (out<[u16]>) :=
+  current := level6-history-window(history, position)
+  (short-slot, long-slot) := level6-reference-buckets(prefix-readable(input, position), position)
+  prior := current[bits/wrapping-add(long-slot, 1u64)]
+  out := level6-reference-insert(current, position, short-slot, long-slot, prior).
+
+level6-index-reference-range(history<[u16]>, input<[u8]>, position<u64>, stop<u64>) => (out<[u16]>) :=
+  out := ((position < stop)?
+    | true => level6-index-reference-range(level6-index-reference-position(history, input, position), input, bits/wrapping-add(position, 1u64), stop)
+    | false => history).
+
+level6-skip-reference(history<[u16]>, input<[u8]>, position<u64>, stop<u64>, input-length<u64>) => (out<[u16]>) :=
+  out := ((position < stop && input-length - stop >= 5u64)?
+    | true => level6-index-reference-range(history, input, position, stop)
+    | false => history).
+
+<level6-chain-candidate> := <{node<u64> remaining<u64>}>
+
+level6-reference-match-window(input<[u8]>, prior<u64>, key<u32>, tail-at<u64>, tail-key<u32>) => (out<bool>) :=
+  tail := prefix-readable(input, bits/wrapping-add(prior, tail-at)) == tail-key
+  check := tail && (tail-at != 0u64)
+  out := (check? | true => prefix-readable(input, prior) == key | false => tail).
+
+// A miss consumes one predecessor without changing the current best match.
+// Keep its ending word invariant over the miss loop.
+level6-reference-find-candidate(history<[u16]>, input<[u8]>, position<u64>, current<u64>, key<u32>, tail-at<u64>, tail-key<u32>, node<u64>, attempts<u64>) => (out<level6-chain-candidate>) :=
+  offset := bits/wrapping-sub(current, node)
+  prior := bits/wrapping-sub(position, offset)
+  matched := level6-reference-match-window(input, prior, key, tail-at, tail-key)
+  keep := !matched && (attempts > 1u64)
+  next<u64> := (keep? | true => history[bits/wrapping-add(level6-chain-slot(node), 1u64)] | false => 0u16)
+  live := keep && (next > bits/wrapping-sub(current, 32768u64))
+  out := (matched?
+    | true => {node: node, remaining: attempts}
+    | false => (live?
+      | true => level6-reference-find-candidate(history, input, position, current, key, tail-at, tail-key, next, attempts - 1u64)
+      | false => {node: 0u64, remaining: 0u64})).
+
+level6-reference-chain(history<[u16]>, input<[u8]>, position<u64>, current<u64>, key<u32>, node<u64>, attempts<u64>, best<u64>, distance<u64>, maximum<u64>, nice<u64>) => (out<level6-match>) :=
+  visit := (node > current - 32768u64) && (attempts != 0u64) && (best < nice)
+  tail-at := bt-saturating-sub(best, 3u64)
+  tail-key := ((visit && (tail-at != 0u64))? | true => prefix-readable(input, bits/wrapping-add(position, tail-at)) | false => key)
+  candidate := (visit?
+    | true => level6-reference-find-candidate(history, input, position, current, key, tail-at, tail-key, node, attempts)
+    | false => {node: 0u64, remaining: 0u64})
+  offset := bits/wrapping-sub(current, candidate.node)
+  prior := bits/wrapping-sub(position, offset)
+  length := ((candidate.remaining != 0u64)? | true => extend-length(input, position, prior, 4u64, maximum) | false => best)
+  better := length > best
+  found := (better? | true => length | false => best)
+  found-distance := (better? | true => offset | false => distance)
+  walk := (found < nice) && (candidate.remaining > 1u64)
+  next<u64> := (walk? | true => history[bits/wrapping-add(level6-chain-slot(candidate.node), 1u64)] | false => 0u16)
+  out := ((walk && next > current - 32768u64)?
+    | true => level6-reference-chain(history, input, position, current, key, next, candidate.remaining - 1u64, found, found-distance, maximum, nice)
+    | false => {length: found, distance: found-distance}).
+
+level6-reference-short(input<[u8]>, position<u64>, current<u64>, key<u32>, head<u64>, floor<u64>) => (out<level6-match>) :=
+  distance := bits/wrapping-sub(current, head)
+  compare := (floor < 3u64) && (head > current - 32768u64)
+  actual<u64> := (compare? | true => prefix-readable(input, position - distance) | false => 0u32)
+  same := compare && (bits/and(bits/xor(actual, bt-word32(key)), 16777215u64) == 0u64)
+  out := (same? | true => {length: 3u64, distance: distance} | false => {length: floor, distance: 0u64}).
+
+level6-reference-search(history<[u16]>, input<[u8]>, position<u64>, floor<u64>, attempts<u64>, maximum<u64>, nice<u64>) => (out<level6-search-result>) :=
+  current := bits/wrapping-add(bits/and(position, 32767u64), 32768u64)
+  key := prefix-readable(input, position)
+  (short-slot, long-slot) := level6-reference-buckets(key, position)
+  short<u64> := ((floor < 4u64)? | true => history[bits/wrapping-add(short-slot, 1u64)] | false => 0u16)
+  head := history[bits/wrapping-add(long-slot, 1u64)]
+  long := ((floor >= 4u64 || short > current - 32768u64)?
+    | true => level6-reference-chain(history, input, position, current, key, bt-word16(head), attempts, floor, 0u64, maximum, nice)
+    | false => {length: floor, distance: 0u64})
+  match := ((long.length < 3u64)?
+    | true => level6-reference-short(input, position, current, key, short, floor)
+    | false => long)
+  indexed := level6-reference-insert(history, position, short-slot, long-slot, head)
+  out := {history: indexed, length: match.length, distance: match.distance}.
+
+level6-reference-probe(history<[u16]>, input<[u8]>, position<u64>, input-length<u64>, floor<u64>, attempts<u64>) => (out<level6-search-result>) :=
+  current := level6-history-window(history, position)
+  maximum := bt-minimum(input-length - position, 258u64)
+  nice := bt-minimum(maximum, 65u64)
+  out := ((maximum >= 5u64)?
+    | true => level6-reference-search(current, input, position, floor, attempts, maximum, nice)
+    | false => {history: current, length: floor, distance: 0u64}).
+
+// The split counters are sums over the cumulative Huffman frequencies.
+// Derive their change at a split check instead of writing two counters for
+// every literal or match.
+level6-reference-class-total(freqs<[u32]>, position<u64>, stop<u64>, stride<u64>, total<u64>) => (out<u32>) :=
+  out := ((position < stop)?
+    | true => level6-reference-class-total(freqs, position + stride, stop, stride, total + bt-word32(huff-get32(freqs, position)))
+    | false => bt-narrow32(total)).
+
+level6-reference-class(freqs<[u32]>, kind<u64>) => (out<u32>) :=
+  lit-start := bits/wrapping-add(bits/wrapping-mul(kind / 2u64, 64u64), bits/and(kind, 1u64))
+  out := ((kind < 8u64)?
+    | true => level6-reference-class-total(freqs, lit-start, lit-start + 64u64, 2u64, 0u64)
+    | false => ((kind == 8u64)?
+      | true => level6-reference-class-total(freqs, 257u64, 263u64, 1u64, 0u64)
+      | false => level6-reference-class-total(freqs, 263u64, 286u64, 1u64, 0u64))).
+
+level6-reference-observations(freqs<[u32]>) => (out<[u32]>) :=
+  out := [level6-reference-class(freqs, i) | i <- 0u64..=9u64].
+
+level6-reference-should-split(total<[u32]>, old<[u32]>, count<u64>, old-count<u64>, length<u64>) => (out<bool>) :=
+  fresh := [huff-get32(total, i) - huff-get32(old, i) | i <- 0u64..=9u64]
+  out := optimal-end-block-check(fresh, old, count - old-count, old-count, length) != 0u64.
+
+level6-reference-record-literal(history<[u16]>, tokens<[u64]>, freqs<[u32]>, count<u64>, position<u64>, symbol<u64>) => (out<level6-parse-step>) :=
+  counted := optimal-tally-increment(freqs, symbol)
+  out := {history: history, tokens: tokens, frequencies: counted, observations: count + 1u64, position: position + 1u64}.
+
+level6-reference-record-match(history<[u16]>, tokens<[u64]>, freqs<[u32]>, observations<u64>, position<u64>, begin<u64>, length<u64>, distance<u64>) => (out<level6-parse-step>) :=
+  at := position - begin
+  token := bits/or(bits/shift-left-wrap(at, 25u64), bits/or(bits/shift-left-wrap(distance, 9u64), length))
+  counted := optimal-packed-tally-match(freqs, length, distance, deflate-table-length-slots, deflate-table-offset-slots)
+  out := {history: history, tokens: sequence/append(tokens, token), frequencies: counted, observations: observations + 1u64, position: position + length}.
+
+level6-reference-prefers-next(length<u64>, distance<u64>, next-length<u64>, next-distance<u64>) => (out<bool>) :=
+  out := ((next-length >= length && next-distance != 0u64)?
+    | true => 4u64 * (next-length - length) + bits/leading-zeros(next-distance) > bits/leading-zeros(distance) + 2u64
+    | false => false).
+
+level6-reference-lazy(input<[u8]>, history<[u16]>, tokens<[u64]>, freqs<[u32]>, observations<u64>, position<u64>, begin<u64>, input-length<u64>, length<u64>, distance<u64>) => (out<level6-parse-step>) :=
+  nice := bt-minimum(input-length - position, 65u64)
+  look := length < nice
+  floor := ((distance <= 4u64 && length != 4u64)? | true => length | false => length - 1u64)
+  next := (look?
+    | true => level6-reference-probe(history, input, position + 1u64, input-length, floor, 17u64)
+    | false => {history: history, length: 0u64, distance: 0u64})
+  defer := level6-reference-prefers-next(length, distance, next.length, next.distance)
+  literal := (defer? | true => level6-reference-record-literal(next.history, tokens, freqs, observations, position, byte-readable(input, position))
+    | false => {history: next.history, tokens: tokens, frequencies: freqs, observations: observations, position: position})
+  out := (defer?
+    | true => level6-reference-lazy(input, literal.history, literal.tokens, literal.frequencies, literal.observations, literal.position, begin, input-length, next.length, next.distance)
+    | false => level6-reference-accept(input, next.history, tokens, freqs, observations, position, begin, input-length, length, distance, look)).
+
+level6-reference-accept(input<[u8]>, history<[u16]>, tokens<[u64]>, freqs<[u32]>, observations<u64>, position<u64>, begin<u64>, input-length<u64>, length<u64>, distance<u64>, looked<bool>) => (out<level6-parse-step>) :=
+  first := ((looked)? | true => position + 2u64 | false => position + 1u64)
+  end := position + length
+  indexed := level6-skip-reference(history, input, first, end, input-length)
+  out := level6-reference-record-match(indexed, tokens, freqs, observations, position, begin, length, distance).
+
+<level6-literal-run> := <{history<[u16]> position<u64> length<u64> distance<u64>}>
+
+level6-reference-seek(input<[u8]>, history<[u16]>, position<u64>, stop<u64>, input-length<u64>, minimum<u64>) => (out<level6-literal-run>) :=
+  more := position < stop
+  match := (more?
+    | true => level6-reference-probe(history, input, position, input-length, minimum - 1u64, 35u64)
+    | false => {history: history, length: 0u64, distance: 0u64})
+  found := more && (match.length >= minimum) && (match.length != 3u64 || match.distance <= 8192u64)
+  out := ((more && !found)?
+    | true => level6-reference-seek(input, match.history, position + 1u64, stop, input-length, minimum)
+    | false => {history: match.history, position: position, length: match.length, distance: match.distance}).
+
+// With only literals, the first position that can trigger a split check is
+// the later of the byte threshold and the remaining observation count.
+level6-reference-literal-limit(position<u64>, begin<u64>, stop<u64>, input-length<u64>, count<u64>, old-count<u64>, recalc-at<u64>) => (out<u64>) :=
+  wait := bt-saturating-sub(512u64, count - old-count)
+  consumed := position + wait
+  minimum := begin + 5000u64
+  first := ((consumed < minimum)? | true => minimum | false => consumed)
+  check := (first > position) && (first <= bt-saturating-sub(input-length, 5000u64))
+  limit := (check? | true => bt-minimum(stop, first) | false => stop)
+  out := bt-minimum(limit, recalc-at).
+
+level6-reference-literal-total(freqs<[u32]>, at<u64>, total<u64>) => (out<u64>) :=
+  out := ((at < 256u64)?
+    | true => level6-reference-literal-total(freqs, at + 1u64, total + bt-word32(huff-get32(freqs, at)))
+    | false => total).
+
+level6-reference-minimum(freqs<[u32]>) => (out<u64>) :=
+  cutoff := bits/shift-right-wrap(level6-reference-literal-total(freqs, 0u64, 0u64), 10u64)
+  out := optimal-choose-minimum(optimal-cost-count-used(freqs, cutoff, 0u64, 0u64)).
+
+level6-reference-block(input<[u8]>, history<[u16]>, tokens<[u64]>, freqs<[u32]>, old<[u32]>, observations<u64>, old-count<u64>, position<u64>, begin<u64>, stop<u64>, input-length<u64>, minimum<u64>, recalc-at<u64>) => (out<level6-parsed-block>) :=
+  recalc := position >= recalc-at
+  floor := (recalc? | true => level6-reference-minimum(freqs) | false => minimum)
+  recalc-next := (recalc? | true => recalc-at + bt-minimum(input-length - recalc-at, position - begin) | false => recalc-at)
+  limit := level6-reference-literal-limit(position, begin, stop, input-length, observations, old-count, recalc-next)
+  found := level6-reference-seek(input, history, position, limit, input-length, floor)
+  literals := found.position - position
+  counted := optimal-literal-counts(input, position, literals, 0u64, freqs)
+  seen := observations + literals
+  step := ((found.length >= floor)?
+    | true => level6-reference-lazy(input, found.history, tokens, counted, seen, found.position, begin, input-length, found.length, found.distance)
+    | false => {history: found.history, tokens: tokens, frequencies: counted, observations: seen, position: found.position})
+  remaining := (step.position < stop) && (sequence/length(step.tokens) < 50000u64)
+  sample := remaining && (step.observations - old-count >= 512u64) && (step.position - begin >= 5000u64) && (input-length - step.position >= 5000u64)
+  new := (sample? | true => level6-reference-observations(step.frequencies) | false => old)
+  split := (sample? | true => level6-reference-should-split(new, old, step.observations, old-count, step.position - begin) | false => false)
+  old-next := (sample? | true => step.observations | false => old-count)
+  out := ((remaining && !split)?
+    | true => level6-reference-block(input, step.history, step.tokens, step.frequencies, new, step.observations, old-next, step.position, begin, stop, input-length, floor, recalc-next)
+    | false => {history: step.history, tokens: step.tokens, frequencies: step.frequencies, position: step.position}).
+
+level6-reference-blocks(input<[u8]>, bytes<[u8]>, bitbuf<u64>, bitcount<u64>, history<[u16]>, tokens<[u64]>, fixed<[u32]>, begin<u64>, input-length<u64>, terminate<bool>) => (out<path-written>) :=
+  stop := optimal-maximum-block-end(begin, input-length)
+  minimum := optimal-minimum-match(input, begin, stop - begin)
+  recalc := begin + bt-minimum(input-length - begin, 10000u64)
+  initial := [((i == 256u64)? | true => 1u32 | false => 0u32) | i <- 0u64..=319u64]
+  old := [0u32 | i <- 0u64..=9u64]
+  block := level6-reference-block(input, history, tokens, initial, old, 0u64, 0u64, begin, begin, stop, input-length, minimum, recalc)
+  last := block.position == input-length
+  final := ((last && terminate)? | true => 1u64 | false => 0u64)
+  written := level6-flush-adaptive(bytes, bitbuf, bitcount, input, begin, block.position, block.tokens, block.frequencies, fixed, final)
+  out := (last?
+    | true => written
+    | false => level6-reference-blocks(input, written.bytes, written.bitbuf, written.bitcount, block.history, sequence/clear(block.tokens), fixed, block.position, input-length, terminate)).
+
+level6-reference-compress(input<[u8]>, output<[u8]>) => (out<[u8]>) :=
+  length := sequence/length(input)
+  bytes := sequence/reserve(output, deflate-compress-bound(length))
+  history := initial-nodes(131072u64)
+  tokens := sequence/with-capacity(0u64, bt-minimum(length / 3u64, 50000u64))
+  fixed := sequence/reserve(deflate-fixed-main-codewords, 0u64)
+  stream := level6-reference-blocks(input, bytes, 0u64, 0u64, history, tokens, fixed, 0u64, length, true)
+  out := ((stream.bitcount > 0u64)? | true => sequence/append(stream.bytes, huff-byte(stream.bitbuf)) | false => stream.bytes).
+
+level6-sampled-anchor-count(used<[u8]>, at<u64>, count<u64>) => (out<u64>) :=
+  out := ((at < 16u64)?
+    | true => level6-sampled-anchor-count(used, at + 1u64, count + byte-readable(used, at))
+    | false => count).
+
+// A balanced byte sample suggests that a stored block is competitive. Check
+// throughout the input so a uniform leading segment cannot decide for the rest.
+level6-uniform-sample(input<[u8]>, position<u64>, count<u64>, minimum<u64>) => (out<bool>) :=
+  used := [0u8 | i <- 0u64..=255u64]
+  sampled := optimal-sample-used(used, input, position, count, 0u64)
+  diverse := optimal-used-count(sampled, 0u64, 0u64) >= minimum
+  supported := (((count == 512u64) && diverse)?
+    | true => level6-sampled-anchor-count(sampled, 0u64, 0u64) >= 8u64
+    | false => true)
+  out := diverse && supported.
+
+level6-small-sample-minimum(count<u64>) => (out<u64>) :=
+  out := ((count <= 64u64)? | true => 3u64 * count / 4u64
+    | false => ((count <= 256u64)? | true => count / 2u64 + 16u64 | false => count / 4u64 + 80u64)).
+
+level6-uniform-samples(input<[u8]>, position<u64>, last<u64>) => (out<bool>) :=
+  uniform := level6-uniform-sample(input, position, 512u64, 208u64)
+  out := ((uniform && (position < last))?
+    | true => level6-uniform-samples(input, position + bt-minimum(last - position, 8192u64), last)
+    | false => uniform).
+
+// Select all byte positions with a zero high nibble, regardless of alignment.
+// Long repeated strings may have uniform byte samples, so look for repeating
+// eight-byte words at these positions before choosing stored blocks.
+level6-anchor-lanes(word<u64>, selector<u64>) => (out<u64>) :=
+  nibbles := bits/and(word, selector)
+  marked := bits/and(bits/wrapping-sub(nibbles, 72340172838076673u64), bits/not(nibbles))
+  out := bits/and(marked, 9259542123273814144u64).
+
+level6-scan-anchors(input<[u8]>, table<[u64]>, position<u64>, end<u64>, selector<u64>, pending<u64>) => (out<bool>) :=
+  more := position < end
+  lanes := (more?
+    | true => ((pending != 0u64)? | true => pending | false => level6-anchor-lanes(word-readable(input, position), selector))
+    | false => 0u64)
+  selected := lanes != 0u64
+  offset := bits/shift-right-wrap(bits/trailing-zeros(lanes), 3u64)
+  key := (selected? | true => word-readable(input, bits/wrapping-add(position, offset)) | false => 0u64)
+  hash := bits/shift-right-wrap(bits/wrapping-mul(key, 11400714819323198485u64), 54u64)
+  repeated := (selected? | true => (table[bits/wrapping-add(hash, 1u64)] == key) | false => false)
+  next := ((selected && !repeated)? | true => huff-set64(table, hash, key) | false => table)
+  remaining := bits/and(lanes, bits/wrapping-sub(lanes, 1u64))
+  advance := ((remaining == 0u64)? | true => bits/wrapping-add(position, 8u64) | false => position)
+  out := ((more && !repeated)?
+    | true => level6-scan-anchors(input, next, advance, end, selector, remaining)
+    | false => !repeated).
+
+level6-check-uniform-span(input<[u8]>, begin<u64>, end<u64>) => (out<bool>) :=
+  table := [0u64 | i <- 0u64..=1023u64]
+  whole := bits/and(end - begin - 7u64, 18446744073709551608u64)
+  out := level6-scan-anchors(input, table, begin, begin + whole, 17361641481138401520u64, 0u64).
+
+level6-screen-input(input<[u8]>, length<u64>) => (out<bool>) :=
+  uniform := ((length >= 512u64)?
+    | true => level6-uniform-samples(input, 0u64, length - 512u64)
+    | false => level6-uniform-sample(input, 0u64, length, level6-small-sample-minimum(length)))
+  out := (uniform? | true => level6-check-uniform-span(input, 0u64, length) | false => false).
+
+// An initial run of one byte makes the full incompressibility check less
+// promising. The ordinary matcher handles these runs directly.
+level6-incompressible(input<[u8]>, length<u64>) => (out<bool>) :=
+  first := word-readable(input, 0u64)
+  differences := bits/xor(first, bits/shift-right-wrap(first, 8u64))
+  repeat := bits/and(differences, 72057594037927935u64) == 0u64
+  out := (repeat? | true => false | false => level6-screen-input(input, length)).
+
+// All equal input has one distance class. The reference starts at position
+// one when offset zero seeded the matching hash bucket, and at two otherwise.
+level6-reference-repeated-start(symbol<u64>) => (out<u64>) :=
+  key := bt-narrow32(bits/wrapping-mul(symbol, 16843009u64))
+  out := ((lz-hash(key, 16u64) == 0u64)? | true => 1u64 | false => 2u64).
+
+level6-reference-is-repeated(input<[u8]>, word<u64>, position<u64>, length<u64>) => (out<bool>) :=
+  remaining := length - position
+  whole := remaining >= 8u64
+  same := (whole? | true => word-readable(input, position) == word | false => true)
+  out := (whole?
+    | true => (same? | true => level6-reference-is-repeated(input, word, position + 8u64, length) | false => false)
+    | false => level6-reference-repeated-tail(input, bits/and(word, 255u64), position, length)).
+
+level6-reference-repeated-tail(input<[u8]>, symbol<u64>, position<u64>, length<u64>) => (out<bool>) :=
+  out := ((position < length)?
+    | true => ((byte-readable(input, position) == symbol)? | true => level6-reference-repeated-tail(input, symbol, position + 1u64, length) | false => false)
+    | false => true).
+
+level6-repeated-token(at<u64>, length<u64>) => (out<u64>) :=
+  out := bits/or(bits/shift-left-wrap(at, 25u64), bits/or(512u64, length)).
+
+level6-repeated-frequency(index<u64>, symbol<u64>, literals<u64>, full<u64>, tail-symbol<u64>, tail<u64>) => (out<u32>) :=
+  out := bt-narrow32((index == symbol? | true => literals
+    | false => ((index == 256u64)? | true => 1u64
+      | false => ((index == 285u64)? | true => full
+        | false => ((index == 288u64)? | true => full + tail
+          | false => ((index == tail-symbol)? | true => tail | false => 0u64)))))).
+
+level6-reference-repeated-blocks(input<[u8]>, bytes<[u8]>, bitbuf<u64>, bitcount<u64>, fixed<[u32]>, symbol<u64>, begin<u64>, length<u64>) => (out<path-written>) :=
+  first := ((begin == 0u64)? | true => level6-reference-repeated-start(symbol) | false => begin)
+  limit := optimal-maximum-block-end(begin, length)
+  last := limit == length
+  available := limit - first
+  full := ((last)? | true => available / 258u64 | false => (available + 257u64) / 258u64)
+  next := first + full * 258u64
+  tail-length := ((last)? | true => length - next | false => 0u64)
+  tail-match := tail-length >= 9u64
+  tail := (tail-match? | true => 1u64 | false => 0u64)
+  literal-count := first - begin + (tail-match? | true => 0u64 | false => tail-length)
+  tail-symbol<u64> := (tail-match? | true => huff-get8(deflate-table-length-slots, tail-length) | false => 0u8)
+  tokens := [level6-repeated-token(first - begin + i * 258u64, 258u64) | i <- 0u64..=full, i < full]
+  matches := (tail-match? | true => sequence/append(tokens, level6-repeated-token(next - begin, tail-length)) | false => tokens)
+  frequencies := [level6-repeated-frequency(i, symbol, literal-count, full, 257u64 + tail-symbol, tail) | i <- 0u64..=319u64]
+  end := (last? | true => length | false => next)
+  final := (last? | true => 1u64 | false => 0u64)
+  written := level6-flush-adaptive(bytes, bitbuf, bitcount, input, begin, end, matches, frequencies, fixed, final)
+  out := (last?
+    | true => written
+    | false => level6-reference-repeated-blocks(input, written.bytes, written.bitbuf, written.bitcount, fixed, symbol, end, length)).
+
+level6-reference-compress-repeated(input<[u8]>, output<[u8]>, symbol<u64>, length<u64>) => (out<[u8]>) :=
+  bytes := sequence/reserve(output, deflate-compress-bound(length))
+  fixed := sequence/reserve(deflate-fixed-main-codewords, 0u64)
+  stream := level6-reference-repeated-blocks(input, bytes, 0u64, 0u64, fixed, symbol, 0u64, length)
+  out := ((stream.bitcount > 0u64)? | true => sequence/append(stream.bytes, huff-byte(stream.bitbuf)) | false => stream.bytes).
+
+// A period whose four-byte prefixes use distinct buckets has a direct
+// predecessor within one period. Before that predecessor exists, the
+// reference emits literals when its minimum match length is at least five.
+level6-find-reference-period(input<[u8]>, first<u64>, length<u64>, candidate<u64>) => (out<u64>) :=
+  more := candidate <= 64u64
+  head := (more? | true => word-readable(input, candidate) == first | false => false)
+  same := (head? | true => extend-length(input, candidate, 0u64, 8u64, length - candidate) == length - candidate | false => false)
+  out := (same?
+    | true => candidate
+    | false => (more? | true => level6-find-reference-period(input, first, length, candidate + 1u64) | false => 0u64)).
+
+level6-period-prefix-hash(input<[u8]>, position<u64>) => (out<u64>) :=
+  out := lz-hash(prefix-readable(input, position), 16u64).
+
+level6-period-hash-seen(input<[u8]>, position<u64>, stop<u64>, hash<u64>) => (out<bool>) :=
+  more := position < stop
+  same := (more? | true => level6-period-prefix-hash(input, position) == hash | false => false)
+  out := (same? | true => true | false => (more? | true => level6-period-hash-seen(input, position + 1u64, stop, hash) | false => false)).
+
+level6-period-hashes-distinct(input<[u8]>, seen<[u8]>, position<u64>, period<u64>) => (out<bool>) :=
+  more := position < period
+  hash := (more? | true => level6-period-prefix-hash(input, position) | false => 0u64)
+  bucket := bits/and(hash, 255u64) + 1u64
+  check := more && (seen[bucket] != 0u8)
+  collision := (check? | true => level6-period-hash-seen(input, 0u64, position, hash) | false => false)
+  ~next := seen
+  next[bucket] = 1u8
+  out := (collision? | true => false
+    | false => (more? | true => level6-period-hashes-distinct(input, next, position + 1u64, period) | false => true)).
+
+level6-valid-reference-period(input<[u8]>, period<u64>, minimum<u64>) => (out<bool>) :=
+  eligible := (period != 0u64) && (minimum >= 5u64)
+  out := (eligible?
+    | true => level6-period-hashes-distinct(input, [0u8 | i <- 0u64..=255u64], 0u64, period)
+    | false => false).
+
+level6-period-token(at<u64>, length<u64>, distance<u64>) => (out<u64>) :=
+  out := bits/or(bits/shift-left-wrap(at, 25u64), bits/or(bits/shift-left-wrap(distance, 9u64), length)).
+
+level6-period-frequency(index<u64>, literal-frequencies<[u32]>, distance-symbol<u64>, full<u64>, tail-symbol<u64>, tail<u64>) => (out<u32>) :=
+  literal := huff-get32(literal-frequencies, index)
+  length-count := ((index == 285u64)? | true => full | false => ((index == tail-symbol)? | true => tail | false => 0u64))
+  distance-count := ((index == distance-symbol)? | true => full + tail | false => 0u64)
+  out := literal + bt-narrow32(length-count + distance-count).
+
+// After at most 65 leading literals, all complete matches are long
+// observations. A split check stays below its cutoff before the soft limit.
+level6-reference-periodic-blocks(input<[u8]>, bytes<[u8]>, bitbuf<u64>, bitcount<u64>, fixed<[u32]>, period<u64>, minimum<u64>, begin<u64>, length<u64>) => (out<path-written>) :=
+  started := (level6-period-prefix-hash(input, 0u64) == 0u64)
+  first := ((begin == 0u64)? | true => (started? | true => period | false => period + 1u64) | false => begin)
+  limit := optimal-maximum-block-end(begin, length)
+  last := limit == length
+  available := limit - first
+  full := (last? | true => available / 258u64 | false => (available + 257u64) / 258u64)
+  next := first + full * 258u64
+  tail-length := (last? | true => length - next | false => 0u64)
+  tail-minimum := ((begin != 0u64 && next - begin >= 10000u64)? | true => 9u64 | false => bt-minimum(minimum, 9u64))
+  tail-match := (tail-length >= tail-minimum) && (tail-length >= 5u64)
+  tail := (tail-match? | true => 1u64 | false => 0u64)
+  tail-symbol<u64> := (tail-match? | true => huff-get8(deflate-table-length-slots, tail-length) | false => 0u8)
+  distance-symbol := bits/wrapping-add(288u64, level6-offset-slot(period))
+  tokens := [level6-period-token(first - begin + i * 258u64, 258u64, period) | i <- 0u64..=full, i < full]
+  matches := (tail-match? | true => sequence/append(tokens, level6-period-token(next - begin, tail-length, period)) | false => tokens)
+  initial := [((i == 256u64)? | true => 1u32 | false => 0u32) | i <- 0u64..=319u64]
+  prefix := optimal-literal-counts(input, begin, first - begin, 0u64, initial)
+  literals := (tail-match? | true => prefix | false => optimal-literal-counts(input, next, tail-length, 0u64, prefix))
+  frequencies := [level6-period-frequency(i, literals, distance-symbol, full, 257u64 + tail-symbol, tail) | i <- 0u64..=319u64]
+  end := (last? | true => length | false => next)
+  final := (last? | true => 1u64 | false => 0u64)
+  written := level6-flush-adaptive(bytes, bitbuf, bitcount, input, begin, end, matches, frequencies, fixed, final)
+  out := (last?
+    | true => written
+    | false => level6-reference-periodic-blocks(input, written.bytes, written.bitbuf, written.bitcount, fixed, period, minimum, end, length)).
+
+level6-reference-compress-periodic(input<[u8]>, output<[u8]>, period<u64>, minimum<u64>, length<u64>) => (out<[u8]>) :=
+  bytes := sequence/reserve(output, deflate-compress-bound(length))
+  fixed := sequence/reserve(deflate-fixed-main-codewords, 0u64)
+  stream := level6-reference-periodic-blocks(input, bytes, 0u64, 0u64, fixed, period, minimum, 0u64, length)
+  out := ((stream.bitcount > 0u64)? | true => sequence/append(stream.bytes, huff-byte(stream.bitbuf)) | false => stream.bytes).
+
+level6-mix-key(key<u32>) => (out<u64>) :=
+  out := bits/and(bits/wrapping-mul(bt-word32(key), 506832829u64), 4294967295u64).
+
+// Probe for recurrent keys before using the literal-only block parser. The
+// samples also require anchors for the full-input repeated-word check.
+level6-repeat-sample(input<[u8]>, seen<[u32]>, position<u64>, end<u64>, repeats<u64>, anchors<u64>) => (out<bool>) :=
+  more := (position < end) && (repeats <= 8u64)
+  key := (more? | true => prefix-readable(input, position) | false => 0u32)
+  slot := bits/shift-right-wrap(level6-mix-key(key), 24u64)
+  repeated := (more? | true => huff-get32(seen, slot) == key | false => false)
+  next := (more? | true => huff-set32(seen, slot, key) | false => seen)
+  hits := (repeated? | true => repeats + 1u64 | false => repeats)
+  count := ((bits/and(bt-word32(key), 15u64) == 0u64)? | true => anchors + 1u64 | false => anchors)
+  out := (more?
+    | true => level6-repeat-sample(input, next, position + 1u64, end, hits, count)
+    | false => (repeats <= 8u64) && (anchors >= 2u64)).
+
+level6-sparse-repeats(input<[u8]>, position<u64>, last<u64>) => (out<bool>) :=
+  seen := [0u32 | i <- 0u64..=255u64]
+  sparse := level6-repeat-sample(input, seen, position, position + 128u64, 0u64, 0u64)
+  out := ((sparse && (position < last))?
+    | true => level6-sparse-repeats(input, position + bt-minimum(last - position, 4096u64), last)
+    | false => sparse).
+
+level6-sparse-anchors-span(input<[u8]>, begin<u64>, end<u64>) => (out<bool>) :=
+  table := [0u64 | i <- 0u64..=1023u64]
+  length := bits/and(end - begin - 7u64, 18446744073709551608u64)
+  out := level6-scan-anchors(input, table, begin, begin + length, 1085102592571150095u64, 0u64).
+
+level6-sparse-anchors(input<[u8]>, length<u64>) => (out<bool>) :=
+  out := level6-sparse-anchors-span(input, 0u64, length).
+
+// Literal alphabets that differ substantially on either side of a span
+// benefit from separate Huffman tables. Keep the normal block size when the
+// diversity stays similar.
+level6-sample-diversity(input<[u8]>, position<u64>) => (out<u64>) :=
+  used := [0u8 | i <- 0u64..=255u64]
+  sampled := optimal-sample-used(used, input, position, 512u64, 0u64)
+  out := optimal-used-count(sampled, 0u64, 0u64).
+
+level6-literal-end(input<[u8]>, begin<u64>, end<u64>) => (out<u64>) :=
+  first := level6-sample-diversity(input, begin)
+  last := level6-sample-diversity(input, end - 512u64)
+  separate := (first + 64u64 < last) || (last + 64u64 < first)
+  out := (separate? | true => begin + (end - begin) / 2u64 | false => end).
+
+level6-compress-literals(input<[u8]>, bytes<[u8]>, bitbuf<u64>, bitcount<u64>, tokens<[u64]>, fixed<[u32]>, begin<u64>, length<u64>) => (out<path-written>) :=
+  limit := begin + bt-minimum(length - begin, 65535u64)
+  end := ((limit - begin >= 8192u64)? | true => level6-literal-end(input, begin, limit) | false => limit)
+  frequencies := optimal-count-packed-literals(input, begin, end - begin)
+  last := end == length
+  flag := (last? | true => 1u64 | false => 0u64)
+  step := level6-flush-adaptive(bytes, bitbuf, bitcount, input, begin, end, tokens, frequencies, fixed, flag)
+  out := (last?
+    | true => step
+    | false => level6-compress-literals(input, step.bytes, step.bitbuf, step.bitcount, tokens, fixed, end, length)).
+
+level6-reference-compress-literals(input<[u8]>, output<[u8]>, length<u64>) => (out<[u8]>) :=
+  bytes := sequence/reserve(output, deflate-compress-bound(length))
+  fixed := sequence/reserve(deflate-fixed-main-codewords, 0u64)
+  tokens := sequence/with-capacity(0u64, 0u64)
+  stream := level6-compress-literals(input, bytes, 0u64, 0u64, tokens, fixed, 0u64, length)
+  out := ((stream.bitcount > 0u64)? | true => sequence/append(stream.bytes, huff-byte(stream.bitbuf)) | false => stream.bytes).
+
+<level6-token-step> := <{history<[u64]> tokens<[u64]> covered<u64> position<u64>}>
+level6-history-entry(history<[u64]>, at<u64>) => (out<u64>) :=
+  out<u64> := history[bits/wrapping-add(at, 1u64)].
+
+// One unsigned subtraction tests both the four-byte key and the distance
+// for positions in the same 4 GiB interval. The match probe still checks
+// source bytes, including empty buckets and positions near a wrap.
+level6-packed-entry(position<u64>, word<u64>) => (out<u64>) :=
+  out := bits/or(bits/shift-left-wrap(word, 32u64), bits/and(position, 4294967295u64)).
+
+level6-distance(position<u64>, entry<u64>, word<u64>) => (out<u64>) :=
+  out := bits/wrapping-sub(level6-packed-entry(position, word), entry).
+
+level6-in-window(distance<u64>) => (out<bool>) :=
+  out := bits/wrapping-sub(distance, 1u64) < 32768u64.
+
+level6-insert-link(history<[u64]>, position<u64>, hash<u64>, word<u64>) => (out<[u64]>) :=
+  out := huff-set64(history, hash, level6-packed-entry(position, word)).
+
+level6-insert-key(history<[u64]>, position<u64>, key<u32>, hash-bits<u64>) => (out<[u64]>) :=
+  mixed := level6-mix-key(key)
+  hash := bits/shift-right-wrap(mixed, bits/wrapping-sub(32u64, hash-bits))
+  out := level6-insert-link(history, position, hash, bt-word32(key)).
+
+// A candidate is earlier than the current position and the maximum match
+// cannot cross the block end. The same span condition covers both reads.
+level6-extend-tail(input<[u8]>, position<u64>, candidate<u64>, length<u64>, maximum<u64>) => (out<u64>) :=
+  out := ((length < maximum)?
+    | true => ((byte-readable(input, bits/wrapping-add(position, length)) == byte-readable(input, bits/wrapping-add(candidate, length)))?
+      | true => level6-extend-tail(input, position, candidate, bits/wrapping-add(length, 1u64), maximum)
+      | false => length)
+    | false => length).
+
+level6-extend-words(input<[u8]>, position<u64>, candidate<u64>, length<u64>, maximum<u64>) => (out<u64>) :=
+  enough := bits/wrapping-add(length, 8u64) <= maximum
+  difference := (enough?
+    | true => bits/xor(word-readable(input, bits/wrapping-add(position, length)), word-readable(input, bits/wrapping-add(candidate, length)))
+    | false => 0u64)
+  out := (enough?
+    | true => ((difference == 0u64)?
+      | true => level6-extend-words(input, position, candidate, bits/wrapping-add(length, 8u64), maximum)
+      | false => length + bits/shift-right-wrap(bits/trailing-zeros(difference), 3u64))
+    | false => level6-extend-tail(input, position, candidate, length, maximum)).
+
+// Read the first comparison word once at the current position. Checking the
+// whole first word also rejects stale history and fingerprint collisions.
+level6-test-first-word(input<[u8]>, position<u64>, candidate<u64>, word<u64>, width<u64>, maximum<u64>) => (out<u64>) :=
+  enough := width >= 7u64
+  prior := (enough? | true => word-readable(input, candidate) | false => bt-word32(prefix-readable(input, candidate)))
+  compared := bits/xor(word, prior)
+  difference := ((width == 7u64)? | true => bits/and(compared, 72057594037927935u64) | false => compared)
+  out := ((difference != 0u64)?
+    | true => bits/shift-right-wrap(bits/trailing-zeros(difference), 3u64)
+    | false => (enough?
+      | true => level6-extend-words(input, position, candidate, width, maximum)
+      | false => level6-extend-tail(input, position, candidate, 4u64, maximum))).
+
+level6-length-at(input<[u8]>, position<u64>, word<u64>, width<u64>, distance<u64>, maximum<u64>, best<u64>) => (out<u64>) :=
+  candidate := bits/wrapping-sub(position, distance)
+  try := ((best >= 8u64)?
+    | true => byte-readable(input, bits/wrapping-add(position, best)) == byte-readable(input, bits/wrapping-add(candidate, best))
+    | false => true)
+  out := (try? | true => level6-test-first-word(input, position, candidate, word, width, maximum) | false => best).
+
+level6-test-bucket(input<[u8]>, position<u64>, word<u64>, width<u64>, maximum<u64>, entry<u64>, floor<u64>) => (out<level6-match>) :=
+  distance := level6-distance(position, entry, word)
+  length := ((level6-in-window(distance))?
+    | true => level6-length-at(input, position, word, width, distance, maximum, floor)
+    | false => floor)
+  accepted := (length >= 4u64) && (length > floor)
+  out := {length: (accepted? | true => length | false => floor), distance: distance}.
+
+level6-find-link(input<[u8]>, position<u64>, word<u64>, width<u64>, maximum<u64>, entry<u64>, floor<u64>) => (out<level6-match>) :=
+  ready := (maximum >= 4u64) && (maximum > floor)
+  out := (ready?
+    | true => level6-test-bucket(input, position, word, width, maximum, entry, floor)
+    | false => {length: floor, distance: 0u64}).
+
+level6-find-next(history<[u64]>, input<[u8]>, position<u64>, block-end<u64>, hash-bits<u64>, floor<u64>, prior-word<u64>, interior<bool>) => (out<level6-match>) :=
+  available := bits/wrapping-sub(block-end, position)
+  reuse := interior || (available >= 7u64)
+  word := (reuse? | true => bits/shift-right-wrap(prior-word, 8u64) | false => bt-word32(prefix-readable(input, position)))
+  width := (reuse? | true => 7u64 | false => 4u64)
+  mixed := level6-mix-key(bt-narrow32(word))
+  entry := level6-history-entry(history, bits/shift-right-wrap(mixed, bits/wrapping-sub(32u64, hash-bits)))
+  maximum := (interior? | true => 258u64 | false => bt-minimum(available, 258u64))
+  out := level6-find-link(input, position, word, width, maximum, entry, floor).
+
+level6-index-through(history<[u64]>, input<[u8]>, position<u64>, stop<u64>, input-length<u64>, hash-bits<u64>) => (out<[u64]>) :=
+  more := (position < stop) && (3u64 < bits/wrapping-sub(input-length, position))
+  next := (more? | true => level6-insert-key(history, position, prefix-readable(input, position), hash-bits) | false => history)
+  out := (more?
+    | true => level6-index-through(next, input, position + 1u64, stop, input-length, hash-bits)
+    | false => next).
+
+level6-index-match-word(history<[u64]>, word<u64>, position<u64>, count<u64>, hash-bits<u64>) => (out<[u64]>) :=
+  first := level6-insert-key(history, position, bt-narrow32(word), hash-bits)
+  second := ((count >= 2u64)?
+    | true => level6-insert-key(first, bits/wrapping-add(position, 1u64), bt-narrow32(bits/shift-right-wrap(word, 8u64)), hash-bits)
+    | false => first)
+  third := ((count >= 3u64)?
+    | true => level6-insert-key(second, bits/wrapping-add(position, 2u64), bt-narrow32(bits/shift-right-wrap(word, 16u64)), hash-bits)
+    | false => second)
+  out := ((count >= 4u64)?
+    | true => level6-insert-key(third, bits/wrapping-add(position, 3u64), bt-narrow32(bits/shift-right-wrap(word, 24u64)), hash-bits)
+    | false => third).
+
+level6-index-match(history<[u64]>, input<[u8]>, position<u64>, stop<u64>, input-length<u64>, hash-bits<u64>) => (out<[u64]>) :=
+  count := bits/wrapping-sub(stop, position)
+  fast := (position < stop) && (count <= 4u64) && (input-length - position >= 8u64)
+  out := (fast?
+    | true => level6-index-match-word(history, word-readable(input, position), position, count, hash-bits)
+    | false => level6-index-through(history, input, position, stop, input-length, hash-bits)).
+
+// Offsets above four are split into the two halves of a power-of-two range.
+level6-collect-token(input<[u8]>, history<[u64]>, tokens<[u64]>, covered<u64>, position<u64>, block-begin<u64>, block-end<u64>, input-length<u64>, hash-bits<u64>, interior<bool>) => (out<level6-token-step>) :=
+  readable := interior || (3u64 < bits/wrapping-sub(input-length, position))
+  available := bits/wrapping-sub(block-end, position)
+  wide := interior || (available >= 8u64)
+  word := (wide?
+    | true => word-readable(input, position)
+    | false => (readable? | true => bt-word32(prefix-readable(input, position)) | false => 0u64))
+  mixed := level6-mix-key(bt-narrow32(word))
+  hash := bits/shift-right-wrap(mixed, bits/wrapping-sub(32u64, hash-bits))
+  entry := level6-history-entry(history, hash)
+  width := (wide? | true => 8u64 | false => 4u64)
+  maximum := (interior? | true => 258u64 | false => bt-minimum(available, 258u64))
+  current := level6-find-link(input, position, word, width, maximum, entry, 0u64)
+  indexed := (readable? | true => level6-insert-link(history, position, hash, word) | false => history)
+  out := ((current.length != 0u64)?
+    | true => level6-collect-match(input, indexed, tokens, covered, current, word, position, block-begin, block-end, input-length, hash-bits, interior)
+    | false => {history: indexed, tokens: tokens, covered: covered, position: position + 1u64}).
+
+level6-collect-match(input<[u8]>, indexed<[u64]>, tokens<[u64]>, covered<u64>, current<level6-match>, word<u64>, position<u64>, block-begin<u64>, block-end<u64>, input-length<u64>, hash-bits<u64>, interior<bool>) => (out<level6-token-step>) :=
+  short-stream := input-length <= 65535u64
+  probe := short-stream && (current.length == 4u64) && (interior || (block-end - position > current.length))
+  next := (probe?
+    | true => level6-find-next(indexed, input, position + 1u64, block-end, hash-bits, current.length, word, interior)
+    | false => {length: 0u64, distance: 0u64})
+  defer := next.length > current.length
+  choice := (defer? | true => next | false => current)
+  match-position := (defer? | true => position + 1u64 | false => position)
+  written := level6-match-token(tokens, choice, match-position - block-begin)
+  next-position := match-position + choice.length
+  small := (input-length > 2048u64) && (input-length <= 16384u64)
+  retained := (small? | true => 1u64 | false => 2u64)
+  index := (short-stream && !(small && (choice.length < 6u64))) || (choice.length >= 64u64)
+  index-from := next-position - retained
+  indexed-through := (index?
+    | true => level6-index-match(indexed, input, index-from, next-position, input-length, hash-bits)
+    | false => ((!short-stream && interior && (choice.length <= 12u64))?
+      | true => level6-insert-key(indexed, bits/wrapping-add(position, 1u64), bt-narrow32(bits/shift-right-wrap(word, 8u64)), hash-bits)
+      | false => indexed))
+  out := {history: indexed-through, tokens: written, covered: bits/wrapping-add(covered, choice.length), position: next-position}.
+
+level6-collect-window(input<[u8]>, history<[u64]>, tokens<[u64]>, covered<u64>, position<u64>, block-begin<u64>, block-end<u64>, input-length<u64>, hash-bits<u64>, stop<u64>, interior<bool>) => (out<level6-token-step>) :=
+  more := position < stop
+  step := (more?
+    | true => level6-collect-token(input, history, tokens, covered, position, block-begin, block-end, input-length, hash-bits, interior)
+    | false => {history: history, tokens: tokens, covered: covered, position: position})
+  out := (more?
+    | true => level6-collect-window(input, step.history, step.tokens, step.covered, step.position, block-begin, block-end, input-length, hash-bits, stop, interior)
+    | false => step).
+
+// Long spans use the same window limit at every interior position.
+
+level6-match-token(tokens<[u64]>, match<level6-match>, at<u64>) => (out<[u64]>) :=
+  out := sequence/append(tokens, level6-period-token(at, match.length, match.distance)).
+
+level6-small-frequencies(input<[u8]>, tokens<[u64]>, frequencies<[u32]>, begin<u64>, position<u64>, end<u64>, at<u64>, count<u64>) => (out<[u32]>) :=
+  more := at < count
+  token := (more? | true => huff-get64(tokens, at) | false => 0u64)
+  start := (more? | true => begin + bits/shift-right-wrap(token, 25u64) | false => end)
+  literals := optimal-literal-counts(input, position, start - position, 0u64, frequencies)
+  length := bits/and(token, 511u64)
+  distance := bits/and(bits/shift-right-wrap(token, 9u64), 65535u64)
+  out := (more?
+    | true => level6-small-frequencies(input, tokens, optimal-packed-tally-match(literals, length, distance, deflate-table-length-slots, deflate-table-offset-slots), begin, start + length, end, at + 1u64, count)
+    | false => literals).
+
+// A short block can use one small packed history and a single block writer.
+level6-reference-small-block(input<[u8]>, output<[u8]>, length<u64>) => (out<[u8]>) :=
+  bytes := sequence/reserve(output, deflate-compress-bound(length))
+  fixed := sequence/reserve(deflate-fixed-main-codewords, 0u64)
+  history := [0u64 | i <- 0u64..=1023u64]
+  tokens := sequence/with-capacity(0u64, length / 4u64)
+  matched := level6-collect-window(input, history, tokens, 0u64, 0u64, 0u64, length, length, 10u64, length, false)
+  initial := [((i == 256u64)? | true => 1u32 | false => 0u32) | i <- 0u64..=319u64]
+  frequency := level6-small-frequencies(input, matched.tokens, initial, 0u64, 0u64, length, 0u64, sequence/length(matched.tokens))
+  stream := level6-flush-adaptive(bytes, 0u64, 0u64, input, 0u64, length, matched.tokens, frequency, fixed, 1u64)
+  out := ((stream.bitcount > 0u64)? | true => sequence/append(stream.bytes, huff-byte(stream.bitbuf)) | false => stream.bytes).
+
+<level6-span> := <{end<u64> uniform<bool>}>
+
+// Look for a large change in sampled byte diversity on an eight-kilobyte grid.
+// The upper bound is a sentinel for keeping the original block end.
+level6-boundary(input<[u8]>, begin<u64>, low<u64>, high<u64>, uniform<bool>) => (out<u64>) :=
+  midpoint := low + (high - low) / 2u64
+  more := midpoint != low
+  center := (more? | true => level6-uniform-sample(input, begin + midpoint * 8192u64, 512u64, 208u64) | false => uniform)
+  same := center == uniform
+  next-low := (same? | true => midpoint | false => low)
+  next-high := (same? | true => high | false => midpoint)
+  out := (more?
+    | true => level6-boundary(input, begin, next-low, next-high, uniform)
+    | false => high).
+
+// Separate the first change in a long span even when its endpoints agree.
+// Once an interior sample disagrees, narrow the search to the earlier grid.
+level6-next-span(input<[u8]>, begin<u64>, limit<u64>, first<bool>) => (out<level6-span>) :=
+  last := level6-uniform-sample(input, limit - 512u64, 512u64, 208u64)
+  upper := (limit - begin - 512u64) / 8192u64 + 1u64
+  wide := limit - begin > 65535u64
+  midpoint := upper / 2u64
+  middle := (wide? | true => level6-uniform-sample(input, begin + midpoint * 8192u64, 512u64, 208u64) | false => first)
+  cut := ((first != middle)?
+    | true => level6-boundary(input, begin, 0u64, midpoint, first)
+    | false => ((first == last)? | true => upper | false => level6-boundary(input, begin, 0u64, upper, first)))
+  end := ((cut < upper)? | true => begin + cut * 8192u64 | false => limit)
+  out := {end: end, uniform: first}.
+
+level6-uniform-block(input<[u8]>, begin<u64>, end<u64>) => (out<bool>) :=
+  uniform := level6-uniform-samples(input, begin, end - 512u64)
+  out := (uniform? | true => level6-check-uniform-span(input, begin, end) | false => false).
+
+<level6-stored-island> := <{begin<u64> end<u64> ready<bool>}>
+
+// A long uniform span can be emitted without inserting every byte in the
+// match dictionary. Preserve the surrounding compressed blocks.
+level6-find-stored-island(input<[u8]>, length<u64>) => (out<level6-stored-island>) :=
+  first := level6-uniform-sample(input, 0u64, 512u64, 208u64)
+  prefix := (first? | true => {end: length, uniform: true} | false => level6-next-span(input, 0u64, length, false))
+  begin := prefix.end
+  possible := (begin >= 8192u64) && (begin <= 65535u64) && (length - begin >= 33280u64)
+  uniform := (possible? | true => level6-uniform-sample(input, begin, 512u64, 208u64) | false => false)
+  middle := (uniform? | true => level6-next-span(input, begin, length, true) | false => {end: begin, uniform: false})
+  end := middle.end
+  bounded := uniform && (end - begin >= 32768u64) && (length - end >= 512u64) && (length - end <= 65535u64)
+  ready := (bounded? | true => level6-uniform-block(input, begin, end) | false => false)
+  out := {begin: begin, end: end, ready: ready}.
+
+level6-hybrid-encode(input<[u8]>, output<[u8]>, length<u64>, begin<u64>, end<u64>) => (out<[u8]>) :=
+  bytes := sequence/reserve(output, deflate-compress-bound(length))
+  fixed := sequence/reserve(deflate-fixed-main-codewords, 0u64)
+  heads := initial-nodes(131072u64)
+  first-tokens := sequence/with-capacity(0u64, begin / 3u64)
+  first := level6-reference-blocks(input, bytes, 0u64, 0u64, heads, first-tokens, fixed, 0u64, begin, false)
+  middle := block-store-at(first.bytes, first.bitbuf, first.bitcount, input, begin, end, 0u64)
+  suffix-heads := [0u64 | i <- 0u64..=1023u64]
+  suffix-tokens := sequence/with-capacity(0u64, (length - end) / 4u64)
+  matched := level6-collect-window(input, suffix-heads, suffix-tokens, 0u64, end, end, length, length, 10u64, length, false)
+  initial := [((i == 256u64)? | true => 1u32 | false => 0u32) | i <- 0u64..=319u64]
+  frequency := level6-small-frequencies(input, matched.tokens, initial, end, end, length, 0u64, sequence/length(matched.tokens))
+  stream := level6-flush-adaptive(middle.bytes, middle.bitbuf, middle.bitcount, input, end, length, matched.tokens, frequency, fixed, 1u64)
+  out := ((stream.bitcount > 0u64)? | true => sequence/append(stream.bytes, huff-byte(stream.bitbuf)) | false => stream.bytes).
+
+<level6-priced-candidates> := <{history<[u32]> matches<[u64]> short<u64> long<u64>}>
+
+level6-priced-stamp(key<u64>, position<u64>) => (out<u32>) :=
+  tag := bits/and(bits/shift-left-wrap(key, 16u64), 4294901760u64)
+  out := bt-narrow32(bits/or(tag, bits/and(position, 65535u64))).
+
+level6-priced-distance(position<u64>, key<u64>, entry<u64>) => (out<u64>) :=
+  same := bits/and(bits/xor(bits/shift-left-wrap(key, 16u64), entry), 4294901760u64) == 0u64
+  distance := bits/and(bits/wrapping-sub(position, entry), 65535u64)
+  live := same && (distance != 0u64) && (distance < 32768u64) && (distance <= position)
+  out := (live? | true => distance | false => 0u64).
+
+level6-priced-length(input<[u8]>, position<u64>, word<u64>, width<u64>, maximum<u64>, distance<u64>, previous<u64>) => (out<u64>) :=
+  old-length := bits/and(previous, 511u64)
+  reuse := (bits/shift-right-wrap(previous, 9u64) == distance) && (old-length >= 5u64)
+  prior := bits/wrapping-sub(position, distance)
+  known := (reuse? | true => bt-minimum(old-length - 1u64, maximum) | false => 0u64)
+  extend := reuse && (old-length == 258u64) && (known < maximum)
+  length := (reuse?
+    | true => (extend? | true => level6-extend-tail(input, position, prior, known, maximum) | false => known)
+    | false => level6-test-first-word(input, position, prior, word, width, maximum))
+  out := ((length >= 4u64)? | true => bits/or(length, bits/shift-left-wrap(distance, 9u64)) | false => 0u64).
+
+level6-priced-history-write(history<[u32]>, short-slot<u64>, short<u32>, long-slot<u64>, long<u32>, wide<bool>) => (out<[u32]>) :=
+  ~updated := history
+  updated[bits/wrapping-add(short-slot, 1u64)] = short
+  out := (wide? | true => huff-set32(updated, long-slot, long) | false => updated).
+
+level6-priced-candidate-step(input<[u8]>, history<[u32]>, matches<[u64]>, position<u64>, end<u64>, hash-bits<u64>, previous-short<u64>, previous-long<u64>) => (out<level6-priced-candidates>) :=
+  maximum := bt-minimum(end - position, 258u64)
+  wide := maximum >= 8u64
+  word := (wide? | true => word-readable(input, position) | false => bt-word32(prefix-readable(input, position)))
+  width := (wide? | true => 8u64 | false => 4u64)
+  key := level6-mix-key(bt-narrow32(word))
+  hash := bits/shift-right-wrap(key, 32u64 - hash-bits)
+  longer := bits/wrapping-mul(bits/xor(word, bits/shift-right-wrap(word, 32u64)), 11400714819323198485u64)
+  long-hash := (wide? | true => bits/shift-left-wrap(1u64, hash-bits) + bits/shift-right-wrap(longer, 64u64 - hash-bits) | false => 0u64)
+  previous<u64> := history[bits/wrapping-add(hash, 1u64)]
+  previous8<u64> := (wide? | true => history[bits/wrapping-add(long-hash, 1u64)] | false => 0u32)
+  near := level6-priced-distance(position, key, previous)
+  far := (wide? | true => level6-priced-distance(position, longer, previous8) | false => 0u64)
+  short := ((near != 0u64)? | true => level6-priced-length(input, position, word, width, maximum, near, previous-short) | false => 0u64)
+  long := ((far != 0u64 && far != near)? | true => level6-priced-length(input, position, word, width, maximum, far, previous-long) | false => 0u64)
+  pair := bits/or(short, bits/shift-left-wrap(long, 24u64))
+  indexed := level6-priced-history-write(history, hash, level6-priced-stamp(key, position), long-hash, level6-priced-stamp(longer, position), wide)
+  out := {history: indexed, matches: sequence/append(matches, pair), short: short, long: long}.
+
+level6-priced-candidate-scan(input<[u8]>, history<[u32]>, matches<[u64]>, position<u64>, end<u64>, hash-bits<u64>, previous-short<u64>, previous-long<u64>) => (out<level6-priced-candidates>) :=
+  more := position < end
+  ready := more && (end - position >= 4u64)
+  step := (ready?
+    | true => level6-priced-candidate-step(input, history, matches, position, end, hash-bits, previous-short, previous-long)
+    | false => {history: history, matches: (more? | true => sequence/append(matches, 0u64) | false => matches), short: 0u64, long: 0u64})
+  out := (more?
+    | true => level6-priced-candidate-scan(input, step.history, step.matches, position + 1u64, end, hash-bits, step.short, step.long)
+    | false => step).
+
+level6-priced-greedy(input<[u8]>, matches<[u64]>, freqs<[u32]>, begin<u64>, index<u64>, count<u64>) => (out<[u32]>) :=
+  more := index < count
+  row := (more? | true => matches[bits/wrapping-add(index, 1u64)] | false => 0u64)
+  near := bits/and(row, 16777215u64)
+  far := bits/shift-right-wrap(row, 24u64)
+  near-length := bits/and(near, 511u64)
+  far-length := bits/and(far, 511u64)
+  chosen := ((far-length > near-length)? | true => far | false => near)
+  length := bits/and(chosen, 511u64)
+  distance := bits/shift-right-wrap(chosen, 9u64)
+  literal := (more && length == 0u64)
+  start := (literal? | true => byte-readable(input, begin + index) | false => 0u64)
+  next := (literal? | true => optimal-tally-increment(freqs, start)
+    | false => (more? | true => optimal-packed-tally-match(freqs, length, distance, deflate-table-length-slots, deflate-table-offset-slots) | false => freqs))
+  advance := (literal? | true => 1u64 | false => length)
+  out := (more? | true => level6-priced-greedy(input, matches, next, begin, index + advance, count) | false => freqs).
+
+level6-priced-path-choice(nodes<[u64]>, costs<[u32]>, at<u64>, length<u64>, distance-bits<u64>, distance-cost<u64>, best<u64>) => (out<u64>) :=
+  tail := nodes[bits/wrapping-add(bits/wrapping-add(at, length), 1u64)]
+  length-cost := bt-word32(huff-get32(costs, length))
+  total := bits/wrapping-add(bits/wrapping-add(length-cost, distance-cost), bits/and(tail, 4294967295u64))
+  choice := bits/or(bits/shift-left-wrap(bits/or(distance-bits, length), 32u64), total)
+  out := ((total < bits/and(best, 4294967295u64))? | true => choice | false => best).
+
+level6-priced-path-probe(nodes<[u64]>, costs<[u32]>, at<u64>, packed<u64>, best<u64>) => (out<u64>) :=
+  length := bits/and(packed, 511u64)
+  distance := bits/shift-right-wrap(packed, 9u64)
+  distance-bits := bits/and(packed, 16776704u64)
+  use := length >= 4u64
+  slot := (use? | true => level6-offset-slot(distance) | false => 0u64)
+  offset := (use? | true => bt-word32(huff-get32(costs, 515u64 + slot)) | false => 0u64)
+  full := (use? | true => level6-priced-path-choice(nodes, costs, at, length, distance-bits, offset, best) | false => best)
+  shorter := ((length >= 5u64)? | true => level6-priced-path-choice(nodes, costs, at, length - 1u64, distance-bits, offset, full) | false => full)
+  out := ((length >= 6u64)? | true => level6-priced-path-choice(nodes, costs, at, length - 2u64, distance-bits, offset, shorter) | false => shorter).
+
+level6-priced-path-store(nodes<[u64]>, at<u64>, choice<u64>) => (out<[u64]>) :=
+  ~next := nodes
+  next[bits/wrapping-add(at, 1u64)] = choice
+  out := next.
+
+level6-priced-path-pass(input<[u8]>, matches<[u64]>, nodes<[u64]>, costs<[u32]>, begin<u64>, remaining<u64>) => (out<[u64]>) :=
+  more := remaining != 0u64
+  at := bits/wrapping-sub(remaining, 1u64)
+  row := (more? | true => matches[remaining] | false => 0u64)
+  symbol := (more? | true => byte-readable(input, begin + at) | false => 0u64)
+  next-cost := (more? | true => bits/and(nodes[remaining + 1u64], 4294967295u64) | false => 0u64)
+  literal := bt-word32(huff-get32(costs, 259u64 + symbol)) + next-cost
+  short := ((row != 0u64)? | true => level6-priced-path-probe(nodes, costs, at, bits/and(row, 16777215u64), literal) | false => literal)
+  long := ((row >= 16777216u64)? | true => level6-priced-path-probe(nodes, costs, at, bits/shift-right-wrap(row, 24u64), short) | false => short)
+  updated := (more? | true => level6-priced-path-store(nodes, at, long) | false => nodes)
+  out := (more? | true => level6-priced-path-pass(input, matches, updated, costs, begin, at) | false => updated).
+
+level6-priced-path-tokens(nodes<[u64]>, tokens<[u64]>, at<u64>, end<u64>) => (out<[u64]>) :=
+  more := at < end
+  choice := (more? | true => bits/shift-right-wrap(nodes[bits/wrapping-add(at, 1u64)], 32u64) | false => 0u64)
+  match := choice != 0u64
+  length := (match? | true => bits/and(choice, 511u64) | false => 1u64)
+  token := bits/or(bits/shift-left-wrap(at, 25u64), choice)
+  run := (match? | true => sequence/append(tokens, token) | false => tokens)
+  out := (more? | true => level6-priced-path-tokens(nodes, run, at + length, end) | false => run).
+
+level6-priced-blocks(input<[u8]>, bytes<[u8]>, bitbuf<u64>, bitcount<u64>, history<[u32]>, fixed<[u32]>, begin<u64>, length<u64>, hash-bits<u64>) => (out<path-written>) :=
+  stop := begin + bt-minimum(length - begin, 131072u64)
+  count := stop - begin
+  matches := level6-priced-candidate-scan(input, history, sequence/with-capacity(0u64, count), begin, stop, hash-bits, 0u64, 0u64)
+  initial := [((i == 256u64)? | true => 1u32 | false => 0u32) | i <- 0u64..=319u64]
+  greedy := level6-priced-greedy(input, matches.matches, initial, begin, 0u64, count)
+  codebook := optimal-build-parse-codes(greedy, deflate-table-permutation, deflate-table-reversed, false)
+  costs := optimal-set-packed-costs-from-codes(codebook.tallied.codewords, optimal-read-fixed-packed-costs())
+  nodes := level6-priced-path-pass(input, matches.matches, [0u64 | i <- 0u64..=count], costs, begin, count)
+  tokens := level6-priced-path-tokens(nodes, sequence/with-capacity(0u64, count / 4u64), 0u64, count)
+  frequencies := level6-small-frequencies(input, tokens, initial, begin, begin, stop, 0u64, sequence/length(tokens))
+  final := stop == length
+  written := level6-flush-adaptive(bytes, bitbuf, bitcount, input, begin, stop, tokens, frequencies, fixed, (final? | true => 1u64 | false => 0u64))
+  out := (final?
+    | true => written
+    | false => level6-priced-blocks(input, written.bytes, written.bitbuf, written.bitcount, matches.history, fixed, stop, length, hash-bits)).
+
+level6-priced-compress(input<[u8]>, output<[u8]>, length<u64>) => (out<[u8]>) :=
+  hash-bits := ((length <= 4096u64)? | true => 12u64 | false => ((length <= 16384u64)? | true => 14u64 | false => 16u64))
+  cells := 2u64 * bits/shift-left-wrap(1u64, hash-bits)
+  history := [0u32 | i <- 0u64..=cells, i < cells]
+  bytes := sequence/reserve(output, deflate-compress-bound(length))
+  fixed := sequence/reserve(deflate-fixed-main-codewords, 0u64)
+  stream := level6-priced-blocks(input, bytes, 0u64, 0u64, history, fixed, 0u64, length, hash-bits)
+  out := ((stream.bitcount > 0u64)? | true => sequence/append(stream.bytes, huff-byte(stream.bitbuf)) | false => stream.bytes).
+
+level6-reference-compress-mixed(input<[u8]>, output<[u8]>, length<u64>) => (out<[u8]>) :=
+  candidate := (length >= 41472u64? | true => level6-find-stored-island(input, length) | false => {begin: 0u64, end: 0u64, ready: false})
+  out := (candidate.ready?
+    | true => level6-hybrid-encode(input, output, length, candidate.begin, candidate.end)
+    | false => level6-priced-compress(input, output, length)).
+
+deflate-compress-level6-into(input<[u8]>, output<[u8]>) => (out<[u8]>) :=
+  length := sequence/length(input)
+  stored := ((length <= 31u64)? | true => true | false => level6-incompressible(input, length))
+  symbol := (length >= 512u64? | true => byte-readable(input, 0u64) | false => 0u64)
+  word := bits/wrapping-mul(symbol, 72340172838076673u64)
+  repeated := ((length >= 512u64 && !stored)? | true => level6-reference-is-repeated(input, word, 0u64, length) | false => false)
+  period := ((length >= 512u64 && !stored && !repeated)?
+    | true => level6-find-reference-period(input, word-readable(input, 0u64), length, 2u64)
+    | false => 0u64)
+  minimum := ((period != 0u64)? | true => optimal-minimum-match(input, 0u64, length) | false => 0u64)
+  periodic := level6-valid-reference-period(input, period, minimum)
+  sparse := ((length >= 4096u64 && length <= 65535u64 && !stored && !repeated)?
+    | true => level6-sparse-repeats(input, 0u64, length - 131u64)
+    | false => false)
+  literals := (sparse? | true => level6-sparse-anchors(input, length) | false => false)
+  out := (stored?
+    | true => deflate-store-uncompressed(input, output)
+    | false => ((length <= 256u64)?
+      | true => level6-reference-small-block(input, output, length)
+      | false => (repeated?
+      | true => level6-reference-compress-repeated(input, output, symbol, length)
+      | false => (periodic?
+        | true => level6-reference-compress-periodic(input, output, period, minimum, length)
+        | false => (literals? | true => level6-reference-compress-literals(input, output, length) | false => level6-reference-compress-mixed(input, output, length)))))).
+
+deflate-compress-level6-into(input<[u8]>, output<[u8]>)

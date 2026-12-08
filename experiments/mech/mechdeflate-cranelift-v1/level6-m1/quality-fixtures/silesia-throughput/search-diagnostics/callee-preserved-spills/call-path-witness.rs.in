@@ -1,0 +1,202 @@
+
+fn emit_repeated_reads(
+    b: &mut FunctionBuilder<'_>,
+    values: &[cranelift_codegen::ir::Value],
+    output: cranelift_codegen::ir::Value,
+    seed: cranelift_codegen::ir::Value,
+    passes: std::ops::Range<i64>,
+) {
+    for pass in passes {
+        for (index, &value) in values.iter().enumerate() {
+            let word = b.ins().iadd(value, seed);
+            let word = b.ins().iadd_imm(word, pass * 19 + index as i64 * 7);
+            b.ins().store(MemFlags::trusted(), word, output, (pass * 64 + index as i64) as i32 * 8);
+        }
+    }
+}
+
+fn compile_call_join(module: &mut JITModule, slots: u8, name: &str) -> (FuncId, Vec<u8>) {
+    let mut ctx = module.make_context();
+    ctx.set_disasm(true);
+    ctx.func.aarch64_fp_spill_slots = slots;
+    ctx.func.signature.params = vec![AbiParam::new(types::I64); 4];
+    let function = module.declare_function(name, Linkage::Local, &ctx.func.signature).unwrap();
+    let mut callback_signature = module.make_signature();
+    callback_signature.params.push(AbiParam::new(types::I64));
+    callback_signature.returns.push(AbiParam::new(types::I64));
+
+    let mut builder = FunctionBuilderContext::new();
+    let mut b = FunctionBuilder::new(&mut ctx.func, &mut builder);
+    let entry = b.create_block();
+    let call_again = b.create_block();
+    let skip_call = b.create_block();
+    let join = b.create_block();
+    b.append_block_params_for_function_params(entry);
+    b.append_block_param(join, types::I64);
+    b.switch_to_block(entry);
+    let [input, output, seed, callback] = b.block_params(entry).try_into().unwrap();
+    let values: Vec<_> = (0..64).map(|index| {
+        b.ins().load(types::I64, MemFlags::trusted(), input, index * 8)
+    }).collect();
+    let signature = b.import_signature(callback_signature);
+    let first_call = b.ins().call_indirect(signature, callback, &[seed]);
+    let initial = b.inst_results(first_call)[0];
+    emit_repeated_reads(&mut b, &values, output, initial, 0..3);
+    let low = b.ins().band_imm(seed, 1);
+    let take_call = b.ins().icmp_imm(IntCC::NotEqual, low, 0);
+    b.ins().brif(take_call, call_again, &[], skip_call, &[]);
+    b.switch_to_block(call_again);
+    let next_call = b.ins().call_indirect(signature, callback, &[initial]);
+    let after = b.inst_results(next_call)[0];
+    b.ins().jump(join, &[after.into()]);
+    b.switch_to_block(skip_call);
+    b.ins().jump(join, &[initial.into()]);
+    b.switch_to_block(join);
+    let next = b.block_params(join)[0];
+    emit_repeated_reads(&mut b, &values, output, next, 3..7);
+    b.ins().return_(&[]);
+    b.seal_all_blocks();
+    b.finalize();
+    module.define_function(function, &mut ctx).unwrap();
+    (function, ctx.compiled_code().unwrap().buffer.data().to_vec())
+}
+
+#[test]
+fn mirrored_reads_across_call_free_paths_keep_the_current_spill_value() {
+    let mut module = jit(&[("opt_level", "none"), ("regalloc_checker", "true")]);
+    let (original, plain) = compile_call_join(&mut module, 0, "plain_call_join");
+    let (mirrored, fresh) = compile_call_join(&mut module, 12, "mirrored_call_join");
+    assert_ne!(plain, fresh);
+    assert!(fresh.chunks_exact(4).any(|word| {
+        let opcode = u32::from_le_bytes(word.try_into().unwrap());
+        opcode & 0xfffffc00 == 0x9e660000 && (8..=15).contains(&((opcode >> 5) & 31))
+    }));
+    module.finalize_definitions().unwrap();
+    type Entry = unsafe extern "C" fn(*const u64, *mut u64, u64, u64);
+    // Both definitions were compiled against the same four-word ABI.
+    let original: Entry = unsafe { std::mem::transmute(module.get_finalized_function(original)) };
+    let mirrored: Entry = unsafe { std::mem::transmute(module.get_finalized_function(mirrored)) };
+    let input: [u64; 64] = std::array::from_fn(|index| STEP.wrapping_mul(index as u64 + 1));
+    let callback = high_half_callback as *const () as u64;
+    for seed in 0..256u64 {
+        let mut a = [0; 64 * 7];
+        let mut b = [0; 64 * 7];
+        // Every load and store is inside these live arrays. The callback
+        // implements the imported one-word C signature.
+        unsafe {
+            original(input.as_ptr(), a.as_mut_ptr(), seed, callback);
+            let errors = check_postallocated_callee_saves(
+                mirrored, input.as_ptr(), b.as_mut_ptr(), seed, callback,
+            );
+            assert_eq!(errors, 0, "JIT function must restore every preserved half");
+        }
+        assert_eq!(a, b);
+        let first = seed.rotate_left(13).wrapping_add(STEP);
+        let second = if seed & 1 == 1 { first.rotate_left(13).wrapping_add(STEP) } else { first };
+        for pass in 0..7 {
+            let base = if pass < 3 { first } else { second };
+            for index in 0..64 {
+                assert_eq!(b[pass * 64 + index], input[index].wrapping_add(base).wrapping_add((pass * 19 + index * 7) as u64));
+            }
+        }
+    }
+    eprintln!("Call-join witness: 512 calls, both branch outcomes, register checker enabled");
+}
+
+unsafe extern "C" {
+    fn check_postallocated_callee_saves(
+        body: unsafe extern "C" fn(*const u64, *mut u64, u64, u64),
+        input: *const u64, output: *mut u64, seed: u64, callback: u64,
+    ) -> u64;
+}
+
+extern "C" fn high_half_callback(seed: u64) -> u64 {
+    // The callback may destroy each upper half. Its Rust ABI still restores
+    // the low half of any callee-saved vector register it uses.
+    unsafe {
+        std::arch::asm!(
+            "ins v8.d[1], {seed}", "ins v9.d[1], {seed}",
+            "ins v10.d[1], {seed}", "ins v11.d[1], {seed}",
+            "ins v12.d[1], {seed}", "ins v13.d[1], {seed}",
+            "ins v14.d[1], {seed}", "ins v15.d[1], {seed}",
+            seed = in(reg) seed,
+            lateout("v8") _, lateout("v9") _, lateout("v10") _, lateout("v11") _,
+            lateout("v12") _, lateout("v13") _, lateout("v14") _, lateout("v15") _,
+            options(nostack, nomem, preserves_flags),
+        );
+    }
+    clobber_callback(seed)
+}
+std::arch::global_asm!(
+    ".text",
+    ".p2align 2",
+    ".globl _check_postallocated_callee_saves",
+    "_check_postallocated_callee_saves:",
+    "stp x29, x30, [sp, #-80]!",
+    "mov x29, sp",
+    "stp d8, d9, [sp, #16]",
+    "stp d10, d11, [sp, #32]",
+    "stp d12, d13, [sp, #48]",
+    "stp d14, d15, [sp, #64]",
+    "mov x9, #224",
+    "fmov d8, x9",
+    "mov x9, #225",
+    "fmov d9, x9",
+    "mov x9, #226",
+    "fmov d10, x9",
+    "mov x9, #227",
+    "fmov d11, x9",
+    "mov x9, #228",
+    "fmov d12, x9",
+    "mov x9, #229",
+    "fmov d13, x9",
+    "mov x9, #230",
+    "fmov d14, x9",
+    "mov x9, #231",
+    "fmov d15, x9",
+    "mov x16, x0",
+    "mov x0, x1",
+    "mov x1, x2",
+    "mov x2, x3",
+    "mov x3, x4",
+    "blr x16",
+    "mov x0, #0",
+    "fmov x9, d8",
+    "cmp x9, #224",
+    "cset x10, ne",
+    "orr x0, x0, x10",
+    "fmov x9, d9",
+    "cmp x9, #225",
+    "cset x10, ne",
+    "orr x0, x0, x10",
+    "fmov x9, d10",
+    "cmp x9, #226",
+    "cset x10, ne",
+    "orr x0, x0, x10",
+    "fmov x9, d11",
+    "cmp x9, #227",
+    "cset x10, ne",
+    "orr x0, x0, x10",
+    "fmov x9, d12",
+    "cmp x9, #228",
+    "cset x10, ne",
+    "orr x0, x0, x10",
+    "fmov x9, d13",
+    "cmp x9, #229",
+    "cset x10, ne",
+    "orr x0, x0, x10",
+    "fmov x9, d14",
+    "cmp x9, #230",
+    "cset x10, ne",
+    "orr x0, x0, x10",
+    "fmov x9, d15",
+    "cmp x9, #231",
+    "cset x10, ne",
+    "orr x0, x0, x10",
+    "ldp d8, d9, [sp, #16]",
+    "ldp d10, d11, [sp, #32]",
+    "ldp d12, d13, [sp, #48]",
+    "ldp d14, d15, [sp, #64]",
+    "ldp x29, x30, [sp], #80",
+    "ret",
+);

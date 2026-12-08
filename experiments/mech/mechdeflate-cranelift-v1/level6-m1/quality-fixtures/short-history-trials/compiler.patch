@@ -1,0 +1,442 @@
+diff --git a/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/identity_routes/mod.rs b/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/identity_routes/mod.rs
+index c125dab794..254ef4f859 100644
+--- a/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/identity_routes/mod.rs
++++ b/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/identity_routes/mod.rs
+@@ -162,7 +162,7 @@ pub(super) fn optimize(
+     report.candidates = edges.len();
+     let plans = edges
+         .into_iter()
+-        .filter_map(|edge| route::find(f, dom, &uses, edge, known.clone(), equate_transports))
++        .filter_map(|edge| route::find(f, cfg, dom, &uses, edge, known.clone(), equate_transports))
+         .collect::<Vec<_>>();
+     drop(uses);
+     let targets = plans.iter().map(|p| p.target).collect::<BTreeSet<_>>();
+diff --git a/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/identity_routes/route.rs b/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/identity_routes/route.rs
+index 764b86df4c..23403121d8 100644
+--- a/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/identity_routes/route.rs
++++ b/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/identity_routes/route.rs
+@@ -5,6 +5,7 @@ use super::super::word_ranges::{Facts, Range};
+ use super::values::{self, Word};
+ use crate::native_artifact::program::compact::checked_entry::loop_boundary;
+ use cranelift_codegen::dominator_tree::DominatorTree;
++use cranelift_codegen::flowgraph::ControlFlowGraph;
+ use cranelift_codegen::ir::{Block, Function, Inst, InstructionData as Data, Opcode, Value};
+ use std::collections::{BTreeMap, BTreeSet};
+ 
+@@ -71,6 +72,7 @@ fn identical_comparison(f: &Function, inst: Inst, words: &BTreeMap<Value, Word>)
+ 
+ pub(super) fn find(
+     f: &Function,
++    cfg: &ControlFlowGraph,
+     dom: &DominatorTree,
+     uses: &Uses,
+     edge: Edge,
+@@ -194,6 +196,9 @@ pub(super) fn find(
+     for value in definitions {
+         let owner = values::owner(f, value)?;
+         if live_outs.required(dom, value, owner)? {
++            if !live_outs.existing_inputs_available(cfg, dom, owner) {
++                return None;
++            }
+             repairs.insert(
+                 value,
+                 values::forward(f, value, &words, &known, &skipped, &source_known)?,
+diff --git a/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/identity_routes/tests.rs b/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/identity_routes/tests.rs
+index 0e5ac6a2d0..89846d1013 100644
+--- a/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/identity_routes/tests.rs
++++ b/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/identity_routes/tests.rs
+@@ -181,6 +181,66 @@ fn expected(flag: u64, mut payload: u64, n: u64, mut bits: u64, variant: &str) -
+     }
+     (payload ^ bits, memory)
+ }
++
++#[test]
++fn identity_route_preserves_transport_inputs_through_a_shared_predecessor() {
++    let module = JITModule::new(JITBuilder::new(default_libcall_names()).unwrap());
++    let mut context = module.make_context();
++    context.func.signature.params = vec![AbiParam::new(types::I64); 3];
++    let mut state = FunctionBuilderContext::new();
++    let mut builder = FunctionBuilder::new(&mut context.func, &mut state);
++    let entry = builder.create_block();
++    let start = builder.create_block();
++    let ordinary = builder.create_block();
++    let owner = builder.create_block();
++    let target = builder.create_block();
++    let shared = builder.create_block();
++    let done = builder.create_block();
++    builder.append_block_params_for_function_params(entry);
++    builder.append_block_param(owner, types::I64);
++    builder.append_block_param(owner, types::I64);
++    builder.switch_to_block(entry);
++    let [choose, input, address] = builder.block_params(entry).try_into().unwrap();
++    builder.ins().brif(choose, start, &[], ordinary, &[]);
++    builder.switch_to_block(start);
++    let zero = builder.ins().iconst(types::I64, 0);
++    builder.ins().jump(owner, &[zero.into(), input.into()]);
++    builder.switch_to_block(ordinary);
++    let payload = builder.ins().iconst(types::I64, 7);
++    builder.ins().jump(owner, &[input.into(), payload.into()]);
++    builder.switch_to_block(owner);
++    let [flag, payload] = builder.block_params(owner).try_into().unwrap();
++    let selected = builder.ins().icmp_imm(IntCC::Equal, flag, 0);
++    builder.ins().brif(selected, target, &[], shared, &[]);
++    builder.switch_to_block(target);
++    builder.ins().store(MemFlags::new(), payload, address, 0);
++    builder.ins().jump(shared, &[]);
++    builder.switch_to_block(shared);
++    let repeat = builder.ins().load(types::I64, MemFlags::new(), address, 8);
++    builder.ins().brif(repeat, target, &[], done, &[]);
++    builder.switch_to_block(done);
++    builder.ins().return_(&[]);
++    builder.seal_all_blocks();
++    builder.finalize();
++
++    context.flowgraph();
++    context.verify(module.isa()).unwrap();
++    let report = super::optimize(
++        &mut context.func,
++        &context.cfg,
++        &context.domtree,
++        None,
++        false,
++    );
++    context.flowgraph();
++    context.verify(module.isa()).unwrap();
++    assert!(
++        !report.routes.iter().any(|route| {
++            route.source_block == start.as_u32() && route.target == target.as_u32()
++        })
++    );
++}
++
+ #[test]
+ fn identity_routes_repair_detaches_shared_calls_only_when_arguments_change() {
+     check_repair_call_lists(rewrite);
+diff --git a/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/route_uses/mod.rs b/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/route_uses/mod.rs
+index 7018e246e1..f092b769a9 100644
+--- a/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/route_uses/mod.rs
++++ b/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/route_uses/mod.rs
+@@ -3,6 +3,7 @@
+ mod reach;
+ 
+ use cranelift_codegen::dominator_tree::DominatorTree;
++use cranelift_codegen::flowgraph::ControlFlowGraph;
+ use cranelift_codegen::ir::{Block, Function, Value};
+ use std::{
+     collections::{BTreeMap, BTreeSet},
+@@ -73,6 +74,33 @@ pub(super) struct LiveOuts<'a> {
+ }
+ 
+ impl LiveOuts<'_> {
++    fn reachable_from_target(&mut self, owner: Block) -> &[bool] {
++        self.reach.entry(owner).or_insert_with(|| {
++            self.uses
++                .reach
++                .reachable(self.target.as_u32() as usize, owner.as_u32() as usize)
++        })
++    }
++
++    pub fn existing_inputs_available(
++        &mut self,
++        cfg: &ControlFlowGraph,
++        dom: &DominatorTree,
++        owner: Block,
++    ) -> bool {
++        // A repair adds this value to every old edge into the target. A
++        // predecessor reached from the target without redefining the value
++        // must take it from the target's transport phi. If the target did
++        // not already dominate that predecessor, the predecessor would
++        // require a separate merge of the old and newly forwarded values.
++        let target = self.target;
++        cfg.pred_iter(target).all(|pred| {
++            pred.block == owner
++                || dom.block_dominates(target, pred.block)
++                || !self.reachable_from_target(owner)[pred.block.as_u32() as usize]
++        })
++    }
++
+     pub fn required(&mut self, dom: &DominatorTree, value: Value, owner: Block) -> Option<bool> {
+         if owner == self.target {
+             return Some(false);
+@@ -94,12 +122,7 @@ impl LiveOuts<'_> {
+                 // dominance by joining an entry-to-target path avoiding it.
+                 continue;
+             }
+-            let reachable = self.reach.entry(owner).or_insert_with(|| {
+-                self.uses
+-                    .reach
+-                    .reachable(self.target.as_u32() as usize, owner.as_u32() as usize)
+-            });
+-            if reachable[block.as_u32() as usize] {
++            if self.reachable_from_target(owner)[block.as_u32() as usize] {
+                 return None;
+             }
+         }
+diff --git a/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/threaded_edges/mod.rs b/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/threaded_edges/mod.rs
+index c3232971ae..492cf77420 100644
+--- a/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/threaded_edges/mod.rs
++++ b/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/threaded_edges/mod.rs
+@@ -176,6 +176,7 @@ fn optimize_with_index(
+         .filter_map(|edge| {
+             route::find(
+                 f,
++                cfg,
+                 dom,
+                 edge,
+                 &mut known,
+diff --git a/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/threaded_edges/route.rs b/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/threaded_edges/route.rs
+index 7ea50d01d5..489a9acd7c 100644
+--- a/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/threaded_edges/route.rs
++++ b/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/threaded_edges/route.rs
+@@ -5,6 +5,7 @@ use super::super::word_ranges::{Facts, Range};
+ use super::values::{self, Word};
+ use crate::native_artifact::program::compact::checked_entry::loop_boundary;
+ use cranelift_codegen::dominator_tree::DominatorTree;
++use cranelift_codegen::flowgraph::ControlFlowGraph;
+ use cranelift_codegen::ir::{Block, Function, Inst, InstructionData as Data, Opcode, Value};
+ use std::collections::{BTreeMap, BTreeSet};
+ 
+@@ -65,6 +66,7 @@ impl Drop for SourceRanges<'_> {
+ 
+ pub(super) fn find(
+     f: &Function,
++    cfg: &ControlFlowGraph,
+     dom: &DominatorTree,
+     edge: Edge,
+     known: &mut BTreeMap<Value, Range>,
+@@ -202,11 +204,16 @@ pub(super) fn find(
+     for value in definitions {
+         let owner = values::owner(f, value)?;
+         let used = if let Some(query) = &mut live_outs {
+-            query.required(dom, value, owner)?
++            let used = query.required(dom, value, owner)?;
++            if used && !query.existing_inputs_available(cfg, dom, owner) {
++                return None;
++            }
++            used
+         } else {
+             let mut pending = vec![target];
+             visits.begin();
+             let mut used = false;
++            let mut shared_predecessor = false;
+             while let Some(block) = pending.pop() {
+                 // A fresh definition starts a new activation of this value.
+                 if block == owner || !visits.insert(block) {
+@@ -220,7 +227,11 @@ pub(super) fn find(
+                         uses |= call
+                             .args(&f.dfg.value_lists)
+                             .any(|a| a.as_value() == Some(value));
+-                        pending.push(call.block(&f.dfg.value_lists));
++                        let destination = call.block(&f.dfg.value_lists);
++                        if destination == target && !dom.block_dominates(target, block) {
++                            shared_predecessor = true;
++                        }
++                        pending.push(destination);
+                     }
+                     if uses {
+                         if !dom.block_dominates(target, block)
+@@ -232,6 +243,9 @@ pub(super) fn find(
+                     }
+                 }
+             }
++            if used && shared_predecessor {
++                return None;
++            }
+             used
+         };
+         if used {
+diff --git a/hosts/gpu/src/native_artifact/program/codegen/numeric_words.rs b/hosts/gpu/src/native_artifact/program/codegen/numeric_words.rs
+index 937e9ca488..df2a402a94 100644
+--- a/hosts/gpu/src/native_artifact/program/codegen/numeric_words.rs
++++ b/hosts/gpu/src/native_artifact/program/codegen/numeric_words.rs
+@@ -290,6 +290,16 @@ pub(super) fn frame_words(
+     Ok(())
+ }
+ 
++pub(in crate::native_artifact) fn has_linear_order(schema: &mech_core::SchemaBody) -> bool {
++    // The same entry witness that lends this view has already checked the
++    // current owner's exact schema and dimensions. A unit dimension makes
++    // column-major source order identical to row-major backing order. Derive
++    // this immutable fact from that witness, never from a previous view.
++    matches!(schema, mech_core::SchemaBody::Matrix { dimensions, .. }
++        if dimensions.len() == 2 && dimensions.iter().any(|dimension|
++            matches!(dimension, mech_core::DimensionExpr::Constant(1))))
++}
++
+ /// Map an admitted zero-based logical ordinal into canonical matrix backing.
+ /// The original one-based bounds check must precede this shared operation.
+ pub(in crate::native_artifact) fn linear_ordinal(
+@@ -299,14 +309,7 @@ pub(in crate::native_artifact) fn linear_ordinal(
+     columns: Value,
+     schema: &mech_core::SchemaBody,
+ ) -> Value {
+-    // The same entry witness that lends this view has already checked the
+-    // current owner's exact schema and dimensions. A unit dimension makes
+-    // column-major source order identical to row-major backing order. Derive
+-    // this immutable fact from that witness, never from a previous view.
+-    let vector = matches!(schema, mech_core::SchemaBody::Matrix { dimensions, .. }
+-        if dimensions.len() == 2 && dimensions.iter().any(|dimension|
+-            matches!(dimension, mech_core::DimensionExpr::Constant(1))));
+-    if vector {
++    if has_linear_order(schema) {
+         ordinal
+     } else {
+         // Generic schemas can still carry a current row or column vector.
+diff --git a/hosts/gpu/src/native_artifact/program/compact/emit.rs b/hosts/gpu/src/native_artifact/program/compact/emit.rs
+index 0f69751877..637c14b623 100644
+--- a/hosts/gpu/src/native_artifact/program/compact/emit.rs
++++ b/hosts/gpu/src/native_artifact/program/compact/emit.rs
+@@ -1869,6 +1869,9 @@ fn define_entry<M: ResourceModule>(
+                         observe,
+                         shared.matrix_word.filter(|_| worker.is_none() && memory),
+                         pack,
++                        plan.values()[pack.source.get() as usize]
++                            .definition()
++                            .body(),
+                         blocks[pack.next as usize].unwrap(),
+                         error,
+                     )?;
+@@ -2289,7 +2292,16 @@ fn define_entry<M: ResourceModule>(
+         // sees aliases exposed by CFG/identity forwarding; packet loads stay opaque.
+         let mut bit_counts =
+             crate::native_artifact::codegen::common::bit_counts::optimize(&mut context.func);
+-        let cleanup = cfg_cleanup::optimize(&controls, &mut context, module.isa())?;
++        let cleanup =
++            cfg_cleanup::optimize(&controls, &mut context, module.isa()).map_err(|error| {
++                if let Err(details) = context.verify(module.isa()) {
++                    backend(format_args!(
++                        "compact CFG cleanup failed verification: {details}"
++                    ))
++                } else {
++                    error
++                }
++            })?;
+         let current_predicates = compiler_inputs
+             .var_os("MECH_CURRENT_PREDICATES")
+             .is_some()
+diff --git a/hosts/gpu/src/native_artifact/program/compact/word_packs.rs b/hosts/gpu/src/native_artifact/program/compact/word_packs.rs
+index e028ab4d91..958200541a 100644
+--- a/hosts/gpu/src/native_artifact/program/compact/word_packs.rs
++++ b/hosts/gpu/src/native_artifact/program/compact/word_packs.rs
+@@ -3,7 +3,10 @@
+ use super::{arrays::Arrays, layout::Layout, owner_flow::OwnerFlow};
+ use crate::native_artifact::codegen::common::ssa_words::Words;
+ use crate::native_artifact::program::{
+-    codegen::numeric_read_packs::{self, Pack},
++    codegen::{
++        numeric_read_packs::{self, Pack},
++        numeric_words::has_linear_order,
++    },
+     prepare::PreparedNativeProgram,
+ };
+ use crate::native_artifact::{NativeCompileError, compiler::backend};
+@@ -206,6 +209,7 @@ pub(super) fn emit<M: Module>(
+     observe: bool,
+     matrix_word: Option<FuncId>,
+     pack: &Pack,
++    source: &mech_core::SchemaBody,
+     next: Block,
+     error: Block,
+ ) -> Result<(), NativeCompileError> {
+@@ -218,13 +222,17 @@ pub(super) fn emit<M: Module>(
+         ));
+     }
+     let base = words.read(b, layout.slot(pack.base.get()));
+-    let length = words.read(b, base_slot + 1);
+-    let rows = words.read(b, base_slot + 3);
+-    let columns = words.read(b, base_slot + 4);
+-    let row = b.ins().icmp_imm(IntCC::Equal, rows, 1);
+-    let column = b.ins().icmp_imm(IntCC::Equal, columns, 1);
+-    let mut valid = b.ins().bor(row, column);
+-    if let Some(helper) = matrix_word.filter(|_| pack.source_window) {
++    let flat = has_linear_order(source);
++    let matrix = (!flat).then(|| {
++        let rows = words.read(b, base_slot + 3);
++        let columns = words.read(b, base_slot + 4);
++        let row = b.ins().icmp_imm(IntCC::Equal, rows, 1);
++        let column = b.ins().icmp_imm(IntCC::Equal, columns, 1);
++        (rows, columns, b.ins().bor(row, column))
++    });
++    if let (Some(helper), Some((rows, columns, valid))) =
++        (matrix_word.filter(|_| pack.source_window), matrix)
++    {
+         let ordinal = b.ins().iadd_imm(base, pack.offset.wrapping_sub(1) as i64);
+         let pointer = words.read(b, base_slot);
+         let value = admitted_matrix_word(
+@@ -244,22 +252,33 @@ pub(super) fn emit<M: Module>(
+         b.switch_to_block(original);
+         return Ok(());
+     }
+-    let end = b.ins().iconst(types::I64, pack.end as i64);
+-    let enough = b.ins().icmp(IntCC::UnsignedGreaterThanOrEqual, length, end);
+-    let available = b.ins().isub(length, end);
+-    let fits = b
+-        .ins()
+-        .icmp(IntCC::UnsignedLessThanOrEqual, base, available);
+-    valid = b.ins().band(valid, enough);
+-    valid = b.ins().band(valid, fits);
+-    if pack.offset == 0 {
+-        let nonzero = b.ins().icmp_imm(IntCC::NotEqual, base, 0);
+-        valid = b.ins().band(valid, nonzero);
+-    }
+-    let fast = b.create_block();
+-    let fallback = b.create_block();
+-    b.ins().brif(valid, fast, &[], fallback, &[]);
+-    b.switch_to_block(fast);
++    let fallback = if flat && pack.source_window {
++        None
++    } else {
++        let mut valid = matrix
++            .map(|(_, _, valid)| valid)
++            .unwrap_or_else(|| b.ins().iconst(types::I8, 1));
++        if !pack.source_window {
++            let length = words.read(b, base_slot + 1);
++            let end = b.ins().iconst(types::I64, pack.end as i64);
++            let enough = b.ins().icmp(IntCC::UnsignedGreaterThanOrEqual, length, end);
++            let available = b.ins().isub(length, end);
++            let fits = b
++                .ins()
++                .icmp(IntCC::UnsignedLessThanOrEqual, base, available);
++            valid = b.ins().band(valid, enough);
++            valid = b.ins().band(valid, fits);
++            if pack.offset == 0 {
++                let nonzero = b.ins().icmp_imm(IntCC::NotEqual, base, 0);
++                valid = b.ins().band(valid, nonzero);
++            }
++        }
++        let fast = b.create_block();
++        let fallback = b.create_block();
++        b.ins().brif(valid, fast, &[], fallback, &[]);
++        b.switch_to_block(fast);
++        Some(fallback)
++    };
+     if let (Some(observer), Some(storage)) = (observer, storage) {
+         let at = b
+             .ins()
+@@ -281,13 +300,19 @@ pub(super) fn emit<M: Module>(
+         );
+     }
+     b.ins().jump(next, &[]);
+-    b.switch_to_block(fallback);
+-    if let (Some(observer), Some(storage)) = (observer, storage) {
+-        let at = b
+-            .ins()
+-            .iconst(types::I64, (pack.first as u64 | (1 << 63)) as i64);
+-        let no = b.ins().iconst(types::I64, 0);
+-        b.ins().call(observer, &[storage.heap, at, no]);
++    if let Some(fallback) = fallback {
++        b.switch_to_block(fallback);
++        if let (Some(observer), Some(storage)) = (observer, storage) {
++            let at = b
++                .ins()
++                .iconst(types::I64, (pack.first as u64 | (1 << 63)) as i64);
++            let no = b.ins().iconst(types::I64, 0);
++            b.ins().call(observer, &[storage.heap, at, no]);
++        }
++    } else {
++        // Keep the original source blocks available to the emitter and CFG cleanup.
++        let original = b.create_block();
++        b.switch_to_block(original);
+     }
+     Ok(())
+ }

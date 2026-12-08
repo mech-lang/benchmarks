@@ -1,0 +1,387 @@
+--- a/vendor/cranelift-codegen/src/ir/function.rs
++++ b/vendor/cranelift-codegen/src/ir/function.rs
+@@ -228,6 +228,8 @@
+     pub aarch64_hoist_indexed_load_bases: bool,
+     /// Maximum private integer spill cells kept in unused caller-saved FP registers.
+     pub aarch64_fp_spill_slots: u8,
++    /// Optional frame offsets to prioritize among proved private integer spill cells.
++    pub aarch64_fp_spill_preferred_offsets: Vec<u32>,
+     /// Retain paired spill reloads and mirror their cached cells to memory.
+     pub aarch64_fp_spill_keep_pairs: bool,
+ 
+@@ -295,6 +297,7 @@
+         self.aarch64_hoist_prefetch_bases = false;
+         self.aarch64_hoist_indexed_load_bases = false;
+         self.aarch64_fp_spill_slots = 0;
++        self.aarch64_fp_spill_preferred_offsets.clear();
+         self.aarch64_fp_spill_keep_pairs = false;
+         self.aarch64_block_layout.clear();
+         self.aarch64_block_layout_literal_start = None;
+@@ -506,6 +509,7 @@
+                 aarch64_hoist_prefetch_bases: false,
+                 aarch64_hoist_indexed_load_bases: false,
+                 aarch64_fp_spill_slots: 0,
++                aarch64_fp_spill_preferred_offsets: Vec::new(),
+                 aarch64_fp_spill_keep_pairs: false,
+                 aarch64_block_layout: Vec::new(),
+                 aarch64_block_layout_literal_start: None,
+--- a/vendor/cranelift-codegen/src/isa/aarch64/fp_spill_cache.rs
++++ b/vendor/cranelift-codegen/src/isa/aarch64/fp_spill_cache.rs
+@@ -2,7 +2,7 @@
+ use super::inst::Inst;
+ use crate::isa::CallConv;
+ use crate::machinst::{CallType, MachInst, VCode};
+-use alloc::{format, string::String, vec, vec::Vec};
++use alloc::{collections::VecDeque, format, string::String, vec, vec::Vec};
+ use core::fmt::Write;
+ use regalloc2::{Allocation, Block, Edit, Function, Output, PReg, PRegSet, ProgPoint, RegClass};
+ 
+@@ -113,7 +113,13 @@
+     paired
+ }
+ 
+-pub(super) fn apply(code: &VCode<Inst>, output: &mut Output, limit: u8, keep_pairs: bool) -> Plan {
++pub(super) fn apply(
++    code: &VCode<Inst>,
++    output: &mut Output,
++    limit: u8,
++    keep_pairs: bool,
++    preferred_offsets: &[u32],
++) -> Plan {
+     if code.abi.call_conv() != CallConv::AppleAarch64 {
+         return Plan::rejected("unaudited calling convention");
+     }
+@@ -123,17 +129,22 @@
+     if !code.debug_value_labels().is_empty() || !output.debug_locations.is_empty() {
+         return Plan::rejected("debug value locations");
+     }
++    let mut call_aware = false;
+     let mut used = PRegSet::default();
+     let mut cells = vec![Cell::default(); output.num_spillslots];
+     for block_index in 0..code.num_blocks() {
+         for inst in code.block_insns(Block::new(block_index)).iter() {
+-            if code[inst].call_type() != CallType::None || code[inst].is_safepoint() {
+-                return Plan::rejected("call or safepoint");
++            if invalidates_call_cache(code, inst) {
++                if limit == 0 {
++                    return Plan::rejected("call or safepoint");
++                }
++                call_aware = true;
++            } else {
++                used.union_from(code.inst_clobbers(inst));
+             }
+             if code.get_user_stack_map(inst).is_some() {
+                 return Plan::rejected("user stack map");
+             }
+-            used.union_from(code.inst_clobbers(inst));
+             for (operand, &allocation) in code
+                 .inst_operands(inst)
+                 .iter()
+@@ -201,7 +212,9 @@
+             index += 1;
+         }
+     }
+-    for ((_, Edit::Move { from, to }), weight) in output.edits.iter().zip(edit_weights) {
++    for ((_, Edit::Move { from, to }), weight) in
++        output.edits.iter().zip(edit_weights.iter().copied())
++    {
+         if let Some(slot) = from.as_stack() {
+             let cell = &mut cells[slot.index()];
+             cell.reads = cell.reads.saturating_add(weight);
+@@ -215,9 +228,35 @@
+         .iter()
+         .enumerate()
+         .filter(|(_, cell)| !cell.blocked && cell.reads != 0 && cell.writes != 0)
+-        .map(|(slot, cell)| (slot, cell.reads.saturating_add(cell.writes)))
++        .map(|(slot, cell)| {
++            (
++                slot,
++                if call_aware {
++                    cell.reads
++                } else {
++                    cell.reads.saturating_add(cell.writes)
++                },
++            )
++        })
+         .collect::<Vec<_>>();
+-    ranked.sort_unstable_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
++    if preferred_offsets.is_empty() {
++        ranked.sort_unstable_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
++    } else {
++        let offset = u64::from(code.abi.spill_area_offset());
++        ranked.retain_mut(|(slot, priority)| {
++            let home = offset + *slot as u64 * 8;
++            if let Some(rank) = preferred_offsets
++                .iter()
++                .position(|&target| home == u64::from(target))
++            {
++                *priority = rank as u64;
++                true
++            } else {
++                false
++            }
++        });
++        ranked.sort_unstable_by_key(|&(_, rank)| rank);
++    }
+     let paired = if keep_pairs {
+         paired_reloads(&output.edits)
+     } else {
+@@ -238,9 +277,20 @@
+             register,
+             weighted_reads: cells[slot].reads,
+             weighted_writes: cells[slot].writes,
+-            mirrored: mirrored_cells[slot],
++            mirrored: call_aware || mirrored_cells[slot],
+         })
+         .collect::<Vec<_>>();
++    if call_aware {
++        return mirror_in_call_free_paths(
++            code,
++            output,
++            assignments,
++            unused_registers,
++            &paired,
++            &edit_weights,
++            !preferred_offsets.is_empty(),
++        );
++    }
+     let mut registers = vec![None; cells.len()];
+     for assignment in &assignments {
+         registers[assignment.slot] = Some(assignment.register);
+@@ -342,3 +392,193 @@
+         retained_pair_reads,
+     }
+ }
++
++fn invalidates_call_cache(code: &VCode<Inst>, inst: regalloc2::Inst) -> bool {
++    code[inst].call_type() != CallType::None || code[inst].is_safepoint()
++}
++
++#[derive(Clone, Copy)]
++enum MirrorEdit {
++    Keep,
++    Fill { source: Allocation, cache: usize },
++    Reload { cache: usize },
++}
++
++struct CallPathMirror<'a> {
++    code: &'a VCode<Inst>,
++    edits: &'a [(ProgPoint, Edit)],
++    selected: &'a [Option<usize>],
++    paired: &'a [bool],
++}
++
++impl CallPathMirror<'_> {
++    fn at_edit(&self, index: usize, valid: &mut u32) -> MirrorEdit {
++        let Edit::Move { from, to } = self.edits[index].1;
++        if let Some(cache) = to.as_stack().and_then(|slot| self.selected[slot.index()]) {
++            *valid |= 1 << cache;
++            return MirrorEdit::Fill {
++                source: from,
++                cache,
++            };
++        }
++        if let Some(cache) = from.as_stack().and_then(|slot| self.selected[slot.index()])
++            && !self.paired[index]
++        {
++            let bit = 1 << cache;
++            if *valid & bit != 0 {
++                return MirrorEdit::Reload { cache };
++            }
++            *valid |= bit;
++            return MirrorEdit::Fill { source: to, cache };
++        }
++        MirrorEdit::Keep
++    }
++
++    fn transfer(
++        &self,
++        block: Block,
++        mut valid: u32,
++        mut visit: impl FnMut(usize, MirrorEdit),
++    ) -> u32 {
++        let instructions = self.code.block_insns(block);
++        let before_first = ProgPoint::before(instructions.first());
++        let mut index = self
++            .edits
++            .partition_point(|&(point, _)| point < before_first);
++        for inst in instructions.iter() {
++            let before = ProgPoint::before(inst);
++            while let Some((point, _)) = self.edits.get(index) {
++                if *point > before {
++                    break;
++                }
++                visit(index, self.at_edit(index, &mut valid));
++                index += 1;
++            }
++            if invalidates_call_cache(self.code, inst) {
++                valid = 0;
++            }
++        }
++        // A terminal instruction's after-edits may be on only one outgoing
++        // path. Leave them alone and drop the incoming cache facts.
++        if self
++            .edits
++            .get(index)
++            .is_some_and(|(point, _)| *point <= ProgPoint::after(instructions.last()))
++        {
++            return 0;
++        }
++        valid
++    }
++}
++
++fn mirror_in_call_free_paths(
++    code: &VCode<Inst>,
++    output: &mut Output,
++    assignments: Vec<Assignment>,
++    available: Vec<PReg>,
++    paired: &[bool],
++    weights: &[u64],
++    profiled: bool,
++) -> Plan {
++    let mut selected = vec![None; output.num_spillslots];
++    for (index, assignment) in assignments.iter().enumerate() {
++        selected[assignment.slot] = Some(index);
++    }
++    let pass = CallPathMirror {
++        code,
++        edits: &output.edits,
++        selected: &selected,
++        paired,
++    };
++    // The original spill cell remains authoritative at every program point.
++    // A cached value can replace a reload only if every reachable incoming
++    // path has refreshed that cell's mirror since the last call/clobber.
++    let entry = code.entry_block();
++    let mut incoming = vec![None; code.num_blocks()];
++    incoming[entry.index()] = Some(0);
++    let mut queue = VecDeque::from([entry]);
++    let mut queued = vec![false; code.num_blocks()];
++    queued[entry.index()] = true;
++    while let Some(block) = queue.pop_front() {
++        queued[block.index()] = false;
++        let exit = pass.transfer(block, incoming[block.index()].unwrap(), |_, _| {});
++        for &successor in code.block_succs(block) {
++            let fact = &mut incoming[successor.index()];
++            let meet = Some(fact.map_or(exit, |value| value & exit));
++            if *fact != meet {
++                *fact = meet;
++                if !core::mem::replace(&mut queued[successor.index()], true) {
++                    queue.push_back(successor);
++                }
++            }
++        }
++    }
++    let mut edits = vec![MirrorEdit::Keep; output.edits.len()];
++    let mut saved = vec![0u64; assignments.len()];
++    let mut filled = vec![0u64; assignments.len()];
++    for (block, facts) in incoming.into_iter().enumerate() {
++        if let Some(valid) = facts {
++            pass.transfer(Block::new(block), valid, |index, edit| {
++                edits[index] = edit;
++                match edit {
++                    MirrorEdit::Fill { cache, .. } => {
++                        filled[cache] = filled[cache].saturating_add(weights[index]);
++                    }
++                    MirrorEdit::Reload { cache } => {
++                        saved[cache] = saved[cache].saturating_add(weights[index]);
++                    }
++                    MirrorEdit::Keep => {}
++                }
++            });
++        }
++    }
++    let enabled: Vec<_> = saved
++        .iter()
++        .zip(&filled)
++        .map(|(reads, fills)| if profiled { *reads != 0 } else { reads > fills })
++        .collect();
++    let mut rewritten_moves = 0;
++    let mut mirrored_writes = 0;
++    for ((point, original), change) in core::mem::take(&mut output.edits).into_iter().zip(edits) {
++        match change {
++            MirrorEdit::Reload { cache } if enabled[cache] => {
++                let Edit::Move { to, .. } = original;
++                output.edits.push((
++                    point,
++                    Edit::Move {
++                        from: Allocation::reg(assignments[cache].register),
++                        to,
++                    },
++                ));
++                rewritten_moves += 1;
++            }
++            MirrorEdit::Fill { source, cache } if enabled[cache] => {
++                output.edits.push((point, original));
++                output.edits.push((
++                    point,
++                    Edit::Move {
++                        from: source,
++                        to: Allocation::reg(assignments[cache].register),
++                    },
++                ));
++                mirrored_writes += 1;
++                rewritten_moves += 1;
++            }
++            _ => output.edits.push((point, original)),
++        }
++    }
++    output.stats.edits_count = output.edits.len();
++    Plan {
++        rejected: None,
++        spill_area_offset: code.abi.spill_area_offset(),
++        unused_registers: available,
++        assignments: assignments
++            .into_iter()
++            .zip(enabled)
++            .filter_map(|(assignment, enabled)| enabled.then_some(assignment))
++            .collect(),
++        rewritten_moves,
++        mirrored_writes,
++        retained_pair_reads: 0,
++    }
++}
+--- a/vendor/cranelift-codegen/src/isa/aarch64/mod.rs
++++ b/vendor/cranelift-codegen/src/isa/aarch64/mod.rs
+@@ -111,6 +111,7 @@
+                     &mut regalloc_result,
+                     func.aarch64_fp_spill_slots,
+                     func.aarch64_fp_spill_keep_pairs,
++                    &func.aarch64_fp_spill_preferred_offsets,
+                 )
+             } else {
+                 fp_spill_cache::Plan::rejected("source debug tags")
+--- a/hosts/gpu/src/native_artifact/program/compact/emit.rs
++++ b/hosts/gpu/src/native_artifact/program/compact/emit.rs
+@@ -905,6 +905,10 @@
+             && compiler_inputs
+                 .var_os("MECH_COMPACT_FORWARD_SPILL_RELOADS")
+                 .is_some();
++        if outline_allowed && memory && !is_helper && module.isa().name() == "aarch64" {
++            super::phase_layout::apply_fp_spill_cache(compiler_inputs, &mut context, checked_symbol)
++                .map_err(backend)?;
++        }
+         context.func.aarch64_prefer_preserved_regs = outline_allowed
+             && memory
+             && compiler_inputs
+--- a/hosts/gpu/src/native_artifact/program/compact/phase_layout.rs
++++ b/hosts/gpu/src/native_artifact/program/compact/phase_layout.rs
+@@ -66,6 +66,17 @@
+                 context.func.aarch64_fp_spill_slots = count;
+             }
+         }
++    }
++    if let Ok(profiles) = compiler_inputs.var("MECH_COMPACT_FP_SPILL_PRIORITY")
++        && let Some(fields) = profiles
++            .split(';')
++            .filter_map(|profile| profile.split_once('@'))
++            .find_map(|(target, fields)| (target == symbol).then_some(fields))
++    {
++        context.func.aarch64_fp_spill_preferred_offsets = fields
++            .split(',')
++            .map(|field| field.parse::<u32>().map_err(io::Error::other))
++            .collect::<io::Result<Vec<_>>>()?;
+     }
+     Ok(())
+ }

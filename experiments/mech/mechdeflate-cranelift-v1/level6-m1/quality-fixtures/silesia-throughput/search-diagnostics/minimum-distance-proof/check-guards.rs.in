@@ -1,0 +1,166 @@
+mod native_artifact {
+    #[allow(dead_code)]
+    #[path = "@GUARD_SOURCE@"]
+    mod unsigned_guard_facts;
+
+    use cranelift_codegen::{
+        Context,
+        ir::{Function, Inst, InstBuilder, condcodes::IntCC, types, AbiParam, Signature},
+        isa::CallConv,
+        settings,
+    };
+    use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext};
+
+    #[derive(Clone, Copy, Debug)]
+    enum Case {
+        DirectOrders,
+        ConstantNonWrap,
+        MissingNonWrap,
+        MissingEnvelope,
+        WrongWidth,
+        SharedSuccessor,
+        SelectMinimum,
+        DiamondMinimum,
+        SelectMaximum,
+        SignedMinimum,
+        ExtraMinimumArm,
+    }
+
+    fn build(case: Case) -> (Context, Inst) {
+        let mut context = Context::new();
+        let mut signature = Signature::new(CallConv::AppleAarch64);
+        signature.params = vec![AbiParam::new(types::I64); 4];
+        signature.returns.push(AbiParam::new(types::I64));
+        context.func = Function::with_name_signature(Default::default(), signature);
+        let mut scratch = FunctionBuilderContext::new();
+        let mut builder = FunctionBuilder::new(&mut context.func, &mut scratch);
+        let entry = builder.create_block();
+        let envelope = builder.create_block();
+        let span = builder.create_block();
+        let visible = builder.create_block();
+        let yes = builder.create_block();
+        let no = builder.create_block();
+        builder.append_block_params_for_function_params(entry);
+        builder.switch_to_block(entry);
+        let base = builder.block_params(entry)[0];
+        let delta = builder.block_params(entry)[1];
+        let length = builder.block_params(entry)[2];
+        let branch_selector = builder.block_params(entry)[3];
+
+        if matches!(case, Case::SharedSuccessor) {
+            let bypass = builder.ins().icmp_imm(IntCC::Equal, branch_selector, 1);
+            builder.ins().brif(bypass, span, &[], envelope, &[]);
+        } else {
+            builder.ins().jump(envelope, &[]);
+        }
+        builder.switch_to_block(envelope);
+        if matches!(case, Case::MissingEnvelope) {
+            builder.ins().jump(span, &[]);
+        } else {
+            let four = builder.ins().iconst(types::I64, 4);
+            let first_limit = builder.ins().isub(length, four);
+            let in_span = builder.ins().icmp(IntCC::UnsignedLessThanOrEqual, base, first_limit);
+            builder.ins().brif(in_span, span, &[], no, &[]);
+        }
+        builder.switch_to_block(span);
+        match case {
+            Case::MissingNonWrap => {
+                builder.ins().jump(visible, &[]);
+            }
+            Case::ConstantNonWrap => {
+                let positive_base = builder.ins().icmp_imm(IntCC::UnsignedGreaterThanOrEqual, base, 32768);
+                let inside = builder.create_block();
+                builder.ins().brif(positive_base, inside, &[], no, &[]);
+                builder.switch_to_block(inside);
+                let small_delta = builder.ins().icmp_imm(IntCC::UnsignedLessThan, delta, 32768);
+                builder.ins().brif(small_delta, visible, &[], no, &[]);
+            }
+            Case::SelectMinimum | Case::DiamondMinimum | Case::SelectMaximum
+            | Case::SignedMinimum | Case::ExtraMinimumArm => {
+                let cap = builder.ins().iconst(types::I64, 32767);
+                let predicate = if matches!(case, Case::SignedMinimum) {
+                    IntCC::SignedLessThan
+                } else {
+                    IntCC::UnsignedLessThan
+                };
+                let minimum = if matches!(case, Case::DiamondMinimum | Case::ExtraMinimumArm) {
+                    let choose = builder.create_block();
+                    let take_base = builder.create_block();
+                    let pass_base = builder.create_block();
+                    let take_cap = builder.create_block();
+                    let join = builder.create_block();
+                    builder.append_block_param(join, types::I64);
+                    if matches!(case, Case::ExtraMinimumArm) {
+                        let bypass = builder.ins().icmp_imm(IntCC::Equal, branch_selector, 1);
+                        builder.ins().brif(bypass, join, &[cap.into()], choose, &[]);
+                    } else {
+                        builder.ins().jump(choose, &[]);
+                    }
+                    builder.switch_to_block(choose);
+                    let compare = builder.ins().icmp(predicate, base, cap);
+                    builder.ins().brif(compare, take_base, &[], take_cap, &[]);
+                    builder.switch_to_block(take_base);
+                    builder.ins().jump(pass_base, &[]);
+                    builder.switch_to_block(pass_base);
+                    builder.ins().jump(join, &[base.into()]);
+                    builder.switch_to_block(take_cap);
+                    builder.ins().jump(join, &[cap.into()]);
+                    builder.switch_to_block(join);
+                    builder.block_params(join)[0]
+                } else {
+                    let compare = builder.ins().icmp(predicate, base, cap);
+                    if matches!(case, Case::SelectMaximum) {
+                        builder.ins().select(compare, cap, base)
+                    } else {
+                        builder.ins().select(compare, base, cap)
+                    }
+                };
+                let non_wrap = builder.ins().icmp(IntCC::UnsignedLessThanOrEqual, delta, minimum);
+                builder.ins().brif(non_wrap, visible, &[], no, &[]);
+            }
+            _ => {
+                let non_wrap = builder.ins().icmp(IntCC::UnsignedLessThanOrEqual, delta, base);
+                builder.ins().brif(non_wrap, visible, &[], no, &[]);
+            }
+        }
+        builder.switch_to_block(visible);
+        let address = builder.ins().isub(base, delta);
+        let offset = if matches!(case, Case::WrongWidth) { -5 } else { -4 };
+        let second_limit = builder.ins().iadd_imm(length, offset);
+        let fits = builder.ins().icmp(IntCC::UnsignedLessThanOrEqual, address, second_limit);
+        let guard = builder.ins().brif(fits, yes, &[], no, &[]);
+        builder.switch_to_block(yes);
+        builder.ins().return_(&[address]);
+        builder.switch_to_block(no);
+        let zero = builder.ins().iconst(types::I64, 0);
+        builder.ins().return_(&[zero]);
+        builder.seal_all_blocks();
+        builder.finalize();
+        (context, guard)
+    }
+
+    pub fn check() {
+        let flags = settings::Flags::new(settings::builder());
+        for (case, expected_fold) in [
+            (Case::DirectOrders, true), (Case::ConstantNonWrap, true),
+            (Case::MissingNonWrap, false), (Case::MissingEnvelope, false),
+            (Case::WrongWidth, false), (Case::SharedSuccessor, false),
+            (Case::SelectMinimum, true), (Case::DiamondMinimum, true),
+            (Case::SelectMaximum, false), (Case::SignedMinimum, false),
+            (Case::ExtraMinimumArm, false),
+        ] {
+            let (mut context, guard) = build(case);
+            context.verify(&flags).expect("verify original guard graph");
+            let _ = unsigned_guard_facts::optimize_with_ranges(&mut context, &[], true, false);
+            context.verify(&flags).expect("verify rewritten guard graph");
+            let folded = context.func.dfg.insts[guard].opcode()
+                == cranelift_codegen::ir::Opcode::Jump;
+            assert_eq!(folded, expected_fold, "{case:?}");
+            println!("{case:?} passed");
+        }
+    }
+}
+
+fn main() {
+    native_artifact::check();
+}

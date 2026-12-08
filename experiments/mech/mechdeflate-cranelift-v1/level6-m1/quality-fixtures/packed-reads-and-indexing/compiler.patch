@@ -1,0 +1,190 @@
+diff --git a/hosts/gpu/src/native_artifact/program/codegen/numeric_words.rs b/hosts/gpu/src/native_artifact/program/codegen/numeric_words.rs
+index 937e9ca488..df2a402a94 100644
+--- a/hosts/gpu/src/native_artifact/program/codegen/numeric_words.rs
++++ b/hosts/gpu/src/native_artifact/program/codegen/numeric_words.rs
+@@ -290,6 +290,16 @@ pub(super) fn frame_words(
+     Ok(())
+ }
+ 
++pub(in crate::native_artifact) fn has_linear_order(schema: &mech_core::SchemaBody) -> bool {
++    // The same entry witness that lends this view has already checked the
++    // current owner's exact schema and dimensions. A unit dimension makes
++    // column-major source order identical to row-major backing order. Derive
++    // this immutable fact from that witness, never from a previous view.
++    matches!(schema, mech_core::SchemaBody::Matrix { dimensions, .. }
++        if dimensions.len() == 2 && dimensions.iter().any(|dimension|
++            matches!(dimension, mech_core::DimensionExpr::Constant(1))))
++}
++
+ /// Map an admitted zero-based logical ordinal into canonical matrix backing.
+ /// The original one-based bounds check must precede this shared operation.
+ pub(in crate::native_artifact) fn linear_ordinal(
+@@ -299,14 +309,7 @@ pub(in crate::native_artifact) fn linear_ordinal(
+     columns: Value,
+     schema: &mech_core::SchemaBody,
+ ) -> Value {
+-    // The same entry witness that lends this view has already checked the
+-    // current owner's exact schema and dimensions. A unit dimension makes
+-    // column-major source order identical to row-major backing order. Derive
+-    // this immutable fact from that witness, never from a previous view.
+-    let vector = matches!(schema, mech_core::SchemaBody::Matrix { dimensions, .. }
+-        if dimensions.len() == 2 && dimensions.iter().any(|dimension|
+-            matches!(dimension, mech_core::DimensionExpr::Constant(1))));
+-    if vector {
++    if has_linear_order(schema) {
+         ordinal
+     } else {
+         // Generic schemas can still carry a current row or column vector.
+diff --git a/hosts/gpu/src/native_artifact/program/compact/emit.rs b/hosts/gpu/src/native_artifact/program/compact/emit.rs
+index 0f69751877..230a5cf5b0 100644
+--- a/hosts/gpu/src/native_artifact/program/compact/emit.rs
++++ b/hosts/gpu/src/native_artifact/program/compact/emit.rs
+@@ -1869,6 +1869,7 @@ fn define_entry<M: ResourceModule>(
+                         observe,
+                         shared.matrix_word.filter(|_| worker.is_none() && memory),
+                         pack,
++                        plan.values()[pack.source.get() as usize].definition().body(),
+                         blocks[pack.next as usize].unwrap(),
+                         error,
+                     )?;
+@@ -2289,7 +2290,13 @@ fn define_entry<M: ResourceModule>(
+         // sees aliases exposed by CFG/identity forwarding; packet loads stay opaque.
+         let mut bit_counts =
+             crate::native_artifact::codegen::common::bit_counts::optimize(&mut context.func);
+-        let cleanup = cfg_cleanup::optimize(&controls, &mut context, module.isa())?;
++        let cleanup = cfg_cleanup::optimize(&controls, &mut context, module.isa()).map_err(|error| {
++            if let Err(details) = context.verify(module.isa()) {
++                backend(format_args!("compact CFG cleanup failed verification: {details}"))
++            } else {
++                error
++            }
++        })?;
+         let current_predicates = compiler_inputs
+             .var_os("MECH_CURRENT_PREDICATES")
+             .is_some()
+diff --git a/hosts/gpu/src/native_artifact/program/compact/word_packs.rs b/hosts/gpu/src/native_artifact/program/compact/word_packs.rs
+index e028ab4d91..958200541a 100644
+--- a/hosts/gpu/src/native_artifact/program/compact/word_packs.rs
++++ b/hosts/gpu/src/native_artifact/program/compact/word_packs.rs
+@@ -3,7 +3,10 @@
+ use super::{arrays::Arrays, layout::Layout, owner_flow::OwnerFlow};
+ use crate::native_artifact::codegen::common::ssa_words::Words;
+ use crate::native_artifact::program::{
+-    codegen::numeric_read_packs::{self, Pack},
++    codegen::{
++        numeric_read_packs::{self, Pack},
++        numeric_words::has_linear_order,
++    },
+     prepare::PreparedNativeProgram,
+ };
+ use crate::native_artifact::{NativeCompileError, compiler::backend};
+@@ -206,6 +209,7 @@ pub(super) fn emit<M: Module>(
+     observe: bool,
+     matrix_word: Option<FuncId>,
+     pack: &Pack,
++    source: &mech_core::SchemaBody,
+     next: Block,
+     error: Block,
+ ) -> Result<(), NativeCompileError> {
+@@ -218,13 +222,17 @@ pub(super) fn emit<M: Module>(
+         ));
+     }
+     let base = words.read(b, layout.slot(pack.base.get()));
+-    let length = words.read(b, base_slot + 1);
+-    let rows = words.read(b, base_slot + 3);
+-    let columns = words.read(b, base_slot + 4);
+-    let row = b.ins().icmp_imm(IntCC::Equal, rows, 1);
+-    let column = b.ins().icmp_imm(IntCC::Equal, columns, 1);
+-    let mut valid = b.ins().bor(row, column);
+-    if let Some(helper) = matrix_word.filter(|_| pack.source_window) {
++    let flat = has_linear_order(source);
++    let matrix = (!flat).then(|| {
++        let rows = words.read(b, base_slot + 3);
++        let columns = words.read(b, base_slot + 4);
++        let row = b.ins().icmp_imm(IntCC::Equal, rows, 1);
++        let column = b.ins().icmp_imm(IntCC::Equal, columns, 1);
++        (rows, columns, b.ins().bor(row, column))
++    });
++    if let (Some(helper), Some((rows, columns, valid))) =
++        (matrix_word.filter(|_| pack.source_window), matrix)
++    {
+         let ordinal = b.ins().iadd_imm(base, pack.offset.wrapping_sub(1) as i64);
+         let pointer = words.read(b, base_slot);
+         let value = admitted_matrix_word(
+@@ -244,22 +252,33 @@ pub(super) fn emit<M: Module>(
+         b.switch_to_block(original);
+         return Ok(());
+     }
+-    let end = b.ins().iconst(types::I64, pack.end as i64);
+-    let enough = b.ins().icmp(IntCC::UnsignedGreaterThanOrEqual, length, end);
+-    let available = b.ins().isub(length, end);
+-    let fits = b
+-        .ins()
+-        .icmp(IntCC::UnsignedLessThanOrEqual, base, available);
+-    valid = b.ins().band(valid, enough);
+-    valid = b.ins().band(valid, fits);
+-    if pack.offset == 0 {
+-        let nonzero = b.ins().icmp_imm(IntCC::NotEqual, base, 0);
+-        valid = b.ins().band(valid, nonzero);
+-    }
+-    let fast = b.create_block();
+-    let fallback = b.create_block();
+-    b.ins().brif(valid, fast, &[], fallback, &[]);
+-    b.switch_to_block(fast);
++    let fallback = if flat && pack.source_window {
++        None
++    } else {
++        let mut valid = matrix
++            .map(|(_, _, valid)| valid)
++            .unwrap_or_else(|| b.ins().iconst(types::I8, 1));
++        if !pack.source_window {
++            let length = words.read(b, base_slot + 1);
++            let end = b.ins().iconst(types::I64, pack.end as i64);
++            let enough = b.ins().icmp(IntCC::UnsignedGreaterThanOrEqual, length, end);
++            let available = b.ins().isub(length, end);
++            let fits = b
++                .ins()
++                .icmp(IntCC::UnsignedLessThanOrEqual, base, available);
++            valid = b.ins().band(valid, enough);
++            valid = b.ins().band(valid, fits);
++            if pack.offset == 0 {
++                let nonzero = b.ins().icmp_imm(IntCC::NotEqual, base, 0);
++                valid = b.ins().band(valid, nonzero);
++            }
++        }
++        let fast = b.create_block();
++        let fallback = b.create_block();
++        b.ins().brif(valid, fast, &[], fallback, &[]);
++        b.switch_to_block(fast);
++        Some(fallback)
++    };
+     if let (Some(observer), Some(storage)) = (observer, storage) {
+         let at = b
+             .ins()
+@@ -281,13 +300,19 @@ pub(super) fn emit<M: Module>(
+         );
+     }
+     b.ins().jump(next, &[]);
+-    b.switch_to_block(fallback);
+-    if let (Some(observer), Some(storage)) = (observer, storage) {
+-        let at = b
+-            .ins()
+-            .iconst(types::I64, (pack.first as u64 | (1 << 63)) as i64);
+-        let no = b.ins().iconst(types::I64, 0);
+-        b.ins().call(observer, &[storage.heap, at, no]);
++    if let Some(fallback) = fallback {
++        b.switch_to_block(fallback);
++        if let (Some(observer), Some(storage)) = (observer, storage) {
++            let at = b
++                .ins()
++                .iconst(types::I64, (pack.first as u64 | (1 << 63)) as i64);
++            let no = b.ins().iconst(types::I64, 0);
++            b.ins().call(observer, &[storage.heap, at, no]);
++        }
++    } else {
++        // Keep the original source blocks available to the emitter and CFG cleanup.
++        let original = b.create_block();
++        b.switch_to_block(original);
+     }
+     Ok(())
+ }

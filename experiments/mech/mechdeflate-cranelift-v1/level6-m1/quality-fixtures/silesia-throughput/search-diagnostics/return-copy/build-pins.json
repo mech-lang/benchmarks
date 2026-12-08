@@ -1,0 +1,63 @@
+{
+  "base": {
+    "worker": "08831f6b12612c36852855300ad2256832225c001d2ec5fec0ba3bf1d2f59728",
+    "object": "162f1ca1d491fc819678fec386d6699fbc73ff143aae8c6c46d0efabd75a0964"
+  },
+  "link_inputs": {
+    "host": "7f685f7c700ff66897f2845cfb99e4490e53adcc04f80544f7bd91c79b2f7f80",
+    "runtime": "29c8b6f34384ee7727fb1f802ac7d8af459766086309b1730de2f2eeadcae8b3",
+    "allocator": "38c6ec82a41e90a96bb9f1ae2c89058a77909da3fbb69c16e542ae5c858bf874"
+  },
+  "variants": {
+    "paired-return-copies": {
+      "worker": "44ac57f656cb9fc856e80647637eb0c705bf4005d435b9ebf7b1570aee15eb11",
+      "object": "5d7625bb56b9d4f30906c5c01c9533a1aef6b0cc3f3f638b4e421ddbf7143c69",
+      "recipe": "pair-return-copies.py"
+    },
+    "coalesced-return-slots": {
+      "worker": "0b0a2c1ded4b9500774bd5c76a4ec8f8c8eff928e62895dac2c840600956c4b2",
+      "object": "8e17d63ca44102ca0755b316ab5c2ead5dd4e365879e8f6d6ba208e6bd688e3f",
+      "recipe": "coalesce-return-slots.py"
+    },
+    "compact-selection-gates": {
+      "worker": "ffa55cd6b89afd6e60ae0567b5f0acce7cb6140266f6699d1ec8c9b9766a5b83",
+      "object": "b4940b954c704b7f9562ef7c89ad034535765532232294b09fe52e730e8e63e9",
+      "recipe": "compact-selection-gates.py"
+    },
+    "compact-count-update": {
+      "worker": "ee92b735c3361eb8bfce99c11375ca9758fd1522c1f4a26e71c7c3697fcf3d3d",
+      "object": "16c66b4dfeb18132cdeac2fb7a26d48c1f5c7ccc4ea50d91fe4df4dd670aae7f",
+      "recipe": "compact-count-update.py"
+    },
+    "coalesced-count-update": {
+      "worker": "f775c5058130947818fca52ef4cef63a1e76e5bb83b44f791121fd12893d06f0",
+      "object": "84dc9c238033d8084f8748b44cbc4c29d8f9873bf1968a119639d9e0d1740fee",
+      "recipe": "combine-proved-words.py",
+      "components": [
+        "coalesced-return-slots/transform.json",
+        "compact-count-update/transform.json"
+      ]
+    }
+  },
+  "inputs": {
+    "layout.json": "4ca222166b5a9243b552f13809dcad614fa82133d7c7381fcd9a227ed23933aa",
+    "parent-summary.json": "54fa722d886d09293036e0c42a98315664e705ee6ab5dfd6d40c298b55c2f657",
+    "original-parser/region.bin": "eacf376111ac93d650df5a79e0c2a717287337e22d11b470c20956d54eab77f3",
+    "original-parser/region.relocs": "794bfe1842edc4fd4bd60e938786657c64854dae4876fbba7f2c8965a97d08f1",
+    "replace-region.py": "3c3d1bd9d980345a8e5fea43e95824395318912e6ddbd40cc050d78384081a77",
+    "check-link.py": "37c0848621a34243ff56557148b891ced1dce993e2c691fc203c5c9900d2e1af",
+    "check-anchor.py": "6f7b83f7ce282e7319cb9bcfdef159d05afefe3d5b21dde5d1b1ae18f074c5e9",
+    "check-shift-only.py": "34981b5c13470b1c95f66ce4f6340d052f7529a67277916a242aa2014c7f15fc",
+    "liveness.py": "80f74cf216f127ab6fd6cc1b804c6b729593e9e978af1266438d5c6bc668bb6c",
+    "pair-return-copies.py": "7877dd96f27563a9c1e9638d6ee4c6a5c8cf818f17dd8aa7eb16f94aea78ad0d",
+    "paired-return-copies/transform.json": "5244155dfeae70afeb80b8443b0f4a86cd0ddc67479b00dd5155ea2167b3afb6",
+    "coalesce-return-slots.py": "67e680810cf3ff5f12121ca1e316c1269b43335668478a22112f9088c86b4e15",
+    "coalesced-return-slots/transform.json": "4e571e57a88385e1b7b8f8b7862f41ac675507cf48c814d31cf0d1566c4ed025",
+    "compact-selection-gates.py": "f47d0b63950a2795157c8651bce46a669079489d7fa049a4392d85b4b3553438",
+    "compact-selection-gates/transform.json": "7f2b5e397ef7eb425a2b05ed43263d13084dc4d9e34a004e44bf8daad34d15c9",
+    "compact-count-update.py": "0f2ddb66b00044f5151d195fc50a9bb889622026f56043787a0909ed010e6789",
+    "compact-count-update/transform.json": "4adbd1ee56c212a076b851107630048cfcd7f6db5060b43be30bcf288469e431",
+    "combine-proved-words.py": "db17af3141fed938db3444b561a9c9b3c4f5edf750df34baf1e55c04ebdb7109",
+    "coalesced-count-update/transform.json": "9dd63affc8253f3165d408036a62afac2a723bb91594bc1c6b80d42ae5542bdc"
+  }
+}

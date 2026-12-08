@@ -1,0 +1,351 @@
+--- a/src/native_artifact/program/compact/checked_traversals.rs
++++ b/src/native_artifact/program/compact/checked_traversals.rs
+@@ -1,10 +1,13 @@
+ //! Share repeated checked regions with explicit continuation boundaries.
+ use super::{body_relocations::matching_relocations, checked_byte_append::ShortAppend};
+-use crate::native_artifact::codegen::compilation_inputs::CompilationInputs;
++use crate::native_artifact::codegen::{
++    compilation_inputs::CompilationInputs,
++    options::{CompilationControls, OptimizationOptions},
++};
+ use crate::native_artifact::{
+     NativeCompileError,
+     compiler::{backend, compiled_stack_bytes},
+-    program::codegen::cfg_cleanup::{controller_passthrough, eliminate_dead_values},
++    program::codegen::cfg_cleanup::{self, controller_passthrough, eliminate_dead_values},
+ };
+ use cranelift_codegen::{
+     Context,
+@@ -1269,6 +1272,7 @@
+     stack: u64,
+     traversals: Vec<Traversal>,
+     short_append: Option<ShortAppend>,
++    inline_phase: Option<Function>,
+ }
+ 
+ pub(super) fn share<M: Module>(
+@@ -1470,6 +1474,22 @@
+     let resume_register_outputs = region_kind == RegionKind::Phase
+         && compiler_inputs
+             .var_os("MECH_COMPACT_PHASE_RESUME_REGISTER_OUTPUTS")
++            .is_some();
++    let prefer_caller_registers = region_kind == RegionKind::Phase
++        && compiler_inputs
++            .var_os("MECH_COMPACT_PHASE_LEAF_CALLER_REGISTERS")
++            .is_some();
++    let clean_local_phase = region_kind == RegionKind::Phase
++        && compiler_inputs
++            .var_os("MECH_COMPACT_PHASE_LOCAL_CLEANUP")
++            .is_some();
++    let thread_local_phase = region_kind == RegionKind::Phase
++        && compiler_inputs
++            .var_os("MECH_COMPACT_PHASE_THREAD_STATE_DISPATCH")
++            .is_some();
++    let inline_local_phase = region_kind == RegionKind::Phase
++        && compiler_inputs
++            .var_os("MECH_COMPACT_PHASE_INLINE_OPTIMIZED_BODY")
+             .is_some();
+     let order = OnceCell::new();
+     let mut groups: Vec<Prepared> = Vec::new();
+@@ -1544,6 +1564,50 @@
+                 );
+             }
+         }
++        if prefer_caller_registers
++            && !context
++                .func
++                .layout
++                .blocks()
++                .flat_map(|block| context.func.layout.block_insts(block))
++                .any(|inst| context.func.dfg.insts[inst].opcode().is_call())
++        {
++            context.func.aarch64_prefer_preserved_regs = false;
++        }
++        if clean_local_phase || thread_local_phase {
++            let controls =
++                CompilationControls::with_inputs(OptimizationOptions::default(), compiler_inputs);
++            if clean_local_phase {
++                let local = cfg_cleanup::optimize(&controls, &mut context, module.isa())?;
++                eprintln!(
++                    "compact checked {kind} {} local CFG: {} to {} blocks",
++                    candidate.header, local.before_blocks, local.after_blocks,
++                );
++            }
++            if thread_local_phase {
++                let mut routes = cfg_cleanup::RouteSequence::new(
++                    &controls,
++                    &mut context,
++                    module.isa(),
++                    cfg_cleanup::RouteCleanup::Ordered,
++                );
++                let selected = routes.thread_dispatch()?;
++                eprintln!(
++                    "compact checked {kind} {} local dispatch: {} edges, {} conditions, {} carried arguments",
++                    candidate.header,
++                    selected.threaded_edges,
++                    selected.selected_conditions,
++                    selected.repair_parameters,
++                );
++            }
++            cfg_cleanup::optimize_final_batched_routes(
++                &controls,
++                &mut context,
++                module.isa(),
++                false,
++            )?;
++            context.verify(module.isa()).map_err(backend)?;
++        }
+         if pair_words {
+             let result = (!traversal.register_outputs).then(|| {
+                 let entry = context.func.layout.entry_block().expect("region entry");
+@@ -1644,6 +1708,8 @@
+         } else {
+             None
+         };
++        let inline_phase =
++            (inline_local_phase && traversal.cleanup.is_some()).then(|| context.func.clone());
+         context.verify(module.isa()).map_err(backend)?;
+         let function = module
+             .declare_function(
+@@ -1734,6 +1800,7 @@
+                 stack,
+                 traversals: vec![traversal],
+                 short_append,
++                inline_phase,
+             });
+         }
+     }
+@@ -2037,6 +2104,10 @@
+         } else {
+             selected.function
+         };
++        let inline_phase = selected.inline_phase.is_some();
++        if let Some(body) = selected.inline_phase {
++            short_bodies.insert(target, body);
++        }
+         for traversal in &selected.traversals {
+             traversal.replace(module, root, target, packets, observer, cold);
+         }
+@@ -2053,6 +2124,9 @@
+         }
+         if selected.traversals[0].cleanup.is_some() {
+             entry["caller_cleanup"] = serde_json::json!(true);
++        }
++        if inline_phase {
++            entry["caller_inlined"] = serde_json::json!(true);
+         }
+         if selected
+             .traversals
+@@ -2123,8 +2197,7 @@
+     if !short_bodies.is_empty() {
+         let bodies = short_bodies.iter().map(|(&id, body)| (id, body)).collect();
+         let mut context = Context::for_function(root.clone());
+-        // The short body retains the call to the original checked continuation.
+-        // Its inlined hot path returns through the same continuation arguments.
++        // Inline only the selected, verified bodies through their exact native ABI.
+         if context
+             .inline(super::inlining::OnceCalled(&bodies))
+             .map_err(backend)?
+--- a/src/native_artifact/program/compact/checked_traversal_tests.rs
++++ b/src/native_artifact/program/compact/checked_traversal_tests.rs
+@@ -248,12 +248,17 @@
+     let direct = "MECH_COMPACT_PHASE_DIRECT_CAPTURE_ABI";
+     let resume = "MECH_COMPACT_PHASE_RESUME_REGISTER_OUTPUTS";
+     let cleanup = "MECH_COMPACT_PHASE_DEFER_CLEANUP";
++    let local = "MECH_COMPACT_PHASE_LOCAL_CLEANUP";
++    let thread = "MECH_COMPACT_PHASE_THREAD_STATE_DISPATCH";
++    let inline = "MECH_COMPACT_PHASE_INLINE_OPTIMIZED_BODY";
+     for options in [
+         &[direct][..],
+         &[resume][..],
+         &[direct, resume][..],
+         &[cleanup][..],
+         &[direct, resume, cleanup][..],
++        &[direct, resume, cleanup, local, thread][..],
++        &[direct, resume, cleanup, local, thread, inline][..],
+     ] {
+         let mut module = JITModule::new(jit_builder());
+         let original = define(&mut module, false, 13, false, 4, &[]);
+--- a/src/native_artifact/program/compact/emit.rs
++++ b/src/native_artifact/program/compact/emit.rs
+@@ -2658,6 +2658,22 @@
+             )?;
+             eprintln!("compact root coalesced identical arguments: {removed}");
+         }
++        if outline_allowed && !shared.checked && worker.is_none()
++            && let Ok(mode) = compiler_inputs.var("MECH_COMPACT_LATE_STATE_DISPATCH")
++        {
++            let mut routes = cfg_cleanup::RouteSequence::new(
++                &controls, &mut context, module.isa(), cfg_cleanup::RouteCleanup::Ordered,
++            );
++            let report = if mode == "finite" {
++                routes.thread_dispatch()?
++            } else {
++                routes.thread_loops()?
++            };
++            eprintln!(
++                "compact late state dispatch: {} edges, {} conditions, {} repair parameters",
++                report.threaded_edges, report.selected_conditions, report.repair_parameters,
++            );
++        }
+         let schedule = if outline_allowed {
+             compiler_inputs.final_cleanup()
+         } else {
+--- a/src/native_artifact/program/codegen/cfg_cleanup/route_sequence.rs
++++ b/src/native_artifact/program/codegen/cfg_cleanup/route_sequence.rs
+@@ -53,6 +53,14 @@
+     }
+ 
+     pub fn thread_loops(&mut self) -> Result<threaded_edges::Report, NativeCompileError> {
++        self.thread(false)
++    }
++
++    pub fn thread_dispatch(&mut self) -> Result<threaded_edges::Report, NativeCompileError> {
++        self.thread(true)
++    }
++
++    fn thread(&mut self, finite_dispatch: bool) -> Result<threaded_edges::Report, NativeCompileError> {
+         self.reuse_for_identity = false;
+         if !self.controls.enabled(OptimizationPass::CfgCleanup)
+             || !self.controls.enabled(OptimizationPass::LoopEdgeThreading)
+@@ -61,12 +69,20 @@
+         }
+         self.context.func.dfg.resolve_all_aliases();
+         self.build_graphs();
+-        let report = threaded_edges::optimize(
+-            self.controls.inputs(),
+-            &mut self.context.func,
+-            &self.context.cfg,
+-            &self.context.domtree,
+-        );
++        let report = if finite_dispatch {
++            threaded_edges::optimize_dispatch(
++                &mut self.context.func,
++                &self.context.cfg,
++                &self.context.domtree,
++            )
++        } else {
++            threaded_edges::optimize(
++                self.controls.inputs(),
++                &mut self.context.func,
++                &self.context.cfg,
++                &self.context.domtree,
++            )
++        };
+         self.controls.record_route_work(|work| {
+             work.loop_searches += 1;
+             work.cfg_requests += 1;
+--- a/src/native_artifact/program/codegen/cfg_cleanup/threaded_edges/mod.rs
++++ b/src/native_artifact/program/codegen/cfg_cleanup/threaded_edges/mod.rs
+@@ -101,21 +101,41 @@
+     cfg: &ControlFlowGraph,
+     dom: &DominatorTree,
+ ) -> Report {
+-    optimize_with_index(
++    optimize_edges(
+         f,
+         cfg,
+         dom,
+         compiler_inputs
+             .var_os("MECH_COMPACT_INDEX_LOOP_LIVE_OUTS")
+             .is_some(),
++        false,
+     )
+ }
+ 
++pub(super) fn optimize_dispatch(
++    f: &mut Function,
++    cfg: &ControlFlowGraph,
++    dom: &DominatorTree,
++) -> Report {
++    optimize_edges(f, cfg, dom, true, true)
++}
++
++#[cfg(test)]
+ fn optimize_with_index(
+     f: &mut Function,
+     cfg: &ControlFlowGraph,
+     dom: &DominatorTree,
+     index_live_outs: bool,
++) -> Report {
++    optimize_edges(f, cfg, dom, index_live_outs, false)
++}
++
++fn optimize_edges(
++    f: &mut Function,
++    cfg: &ControlFlowGraph,
++    dom: &DominatorTree,
++    index_live_outs: bool,
++    finite_dispatch: bool,
+ ) -> Report {
+     let mut report = Report::default();
+     // Unknown/exceptional edge values keep the original entry/landing contract.
+@@ -182,17 +202,30 @@
+                 &mut known,
+                 &mut visits,
+                 index_live_outs.then_some(&mut uses),
++                finite_dispatch,
+             )
+         })
+         .collect::<Vec<_>>();
+     drop(uses);
+-    let targets = plans.iter().map(|p| p.target).collect::<BTreeSet<_>>();
+-    // Preserve the original dominance of every new transport phi. No other
+-    // shortcut may bypass its destination, including nested dispatch plans.
+-    let plans = plans
+-        .into_iter()
+-        .filter(|p| p.skipped.is_disjoint(&targets))
+-        .collect::<Vec<_>>();
++    // Preserve the original dominance of every new transport phi. A selected
++    // shortcut cannot bypass another selected shortcut's destination.
++    let plans = if finite_dispatch {
++        let mut plans = plans;
++        plans.sort_by_key(|plan| std::cmp::Reverse(plan.conditions));
++        let mut targets = BTreeSet::new();
++        let mut bypassed = BTreeSet::new();
++        plans.into_iter().filter(|plan| {
++            if bypassed.contains(&plan.target) || !plan.skipped.is_disjoint(&targets) {
++                return false;
++            }
++            targets.insert(plan.target);
++            bypassed.extend(plan.skipped.iter().copied());
++            true
++        }).collect::<Vec<_>>()
++    } else {
++        let targets = plans.iter().map(|p| p.target).collect::<BTreeSet<_>>();
++        plans.into_iter().filter(|p| p.skipped.is_disjoint(&targets)).collect::<Vec<_>>()
++    };
+     let mut groups = BTreeMap::<Block, BTreeSet<Value>>::new();
+     for plan in &plans {
+         groups
+--- a/src/native_artifact/program/codegen/cfg_cleanup/threaded_edges/route.rs
++++ b/src/native_artifact/program/codegen/cfg_cleanup/threaded_edges/route.rs
+@@ -72,6 +72,7 @@
+     known: &mut BTreeMap<Value, Range>,
+     visits: &mut super::visits::Visits,
+     uses: Option<&mut Option<Uses>>,
++    finite_dispatch: bool,
+ ) -> Option<Plan> {
+     let source = f.layout.inst_block(edge.inst)?;
+     if !dom.is_reachable(source) || loop_boundary(f.srcloc(edge.inst)) {
+@@ -100,8 +101,10 @@
+     let source_known = &*source_ranges.known;
+     // A constant current tag is the witness; unrestricted payload words alone
+     // never justify threading. This is not a source enum/type assumption.
++    let tag_max = if finite_dispatch { 2 } else { 1 };
+     if !edge.args.iter().any(|&v| {
+-        values::range(values::source(f, v, source_known)).is_some_and(|r| r.0 == r.1 && r.1 <= 1)
++        values::range(values::source(f, v, source_known))
++            .is_some_and(|r| r.0 == r.1 && r.1 <= tag_max)
+     }) {
+         return None;
+     }
+@@ -182,7 +185,7 @@
+             .collect::<Option<Vec<_>>>()?;
+         target = call.block(&f.dfg.value_lists);
+     }
+-    if !backedge || conditions == 0 || skipped.is_empty() {
++    if (!backedge && !finite_dispatch) || conditions == 0 || skipped.is_empty() {
+         return None;
+     }
+     // Any skipped SSA definition used after the new destination must be

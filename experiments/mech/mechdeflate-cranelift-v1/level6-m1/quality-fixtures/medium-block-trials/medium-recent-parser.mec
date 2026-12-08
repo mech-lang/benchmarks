@@ -1,0 +1,164 @@
+// Four ordinals share one word. The first two tables together retain
+// the eight newest entries per four-byte hash. The third keeps the
+// newest eight-byte key. Only checked comparisons can emit a match.
+<level6-recent-probe> := <{history<[u64]:1,12608> match<u64>}>
+<level6-recent-seek> := <{history<[u64]:1,12608> position<u64> match<u64>}>
+<level6-recent-parse> := <{history<[u64]:1,12608> tokens<[u64]>}>
+<level6-recent-step> := <{history<[u64]:1,12608> tokens<[u64]> position<u64>}>
+
+level6-recent-hash(word<u64>) => (out<u64>) :=
+  out := bits/shift-right-wrap(bits/wrapping-mul(word, 11400714819323198485u64), 52u64).
+
+level6-recent-update(history<[u64]:1,12608>, position<u64>, word<u64>, wide<bool>) => (out<[u64]:1,12608>) :=
+  bucket := bits/wrapping-add(level6-recent-hash(bits/and(word, 4294967295u64)), 1u64)
+  older := bits/wrapping-add(bucket, 4096u64)
+  ordinal := bits/wrapping-add(position, 1u64)
+  first := history[bucket]
+  second := history[older]
+  ~updated := history
+  updated[bucket] = bits/or(bits/shift-left-wrap(first, 16u64), ordinal)
+  updated[older] = bits/or(bits/shift-left-wrap(second, 16u64), bits/shift-right-wrap(first, 48u64))
+  out := (wide?
+    | true => level6-recent-update-long(updated, bits/wrapping-add(level6-recent-hash(word), 8193u64), ordinal)
+    | false => updated).
+
+level6-recent-update-long(history<[u64]:1,12608>, slot<u64>, ordinal<u64>) => (out<[u64]:1,12608>) :=
+  ~updated := history
+  updated[slot] = ordinal
+  out := updated.
+
+level6-recent-query(input<[u8]>, position<u64>, wide<bool>) => (out<u64>) :=
+  out := (wide? | true => word-readable(input, position) | false => bt-word32(prefix-readable(input, position))).
+
+level6-recent-refill(history<[u64]:1,12608>, input<[u8]>, position<u64>, stop<u64>, end<u64>) => (out<[u64]:1,12608>) :=
+  available := end - position
+  more := position < stop && available >= 4u64
+  wide := available >= 8u64
+  out := (more?
+    | true => level6-recent-refill(level6-recent-update(history, position, level6-recent-query(input, position, wide), wide), input, position + 1u64, stop, end)
+    | false => history).
+
+level6-recent-increment(history<[u64]:1,12608>, symbol<u64>) => (out<[u64]:1,12608>) :=
+  slot := bits/wrapping-add(12289u64, symbol)
+  ~updated := history
+  updated[slot] = bits/wrapping-add(history[slot], 1u64)
+  out := updated.
+
+level6-recent-tally-gap(history<[u64]:1,12608>, input<[u8]>, position<u64>, end<u64>) => (out<[u64]:1,12608>) :=
+  out := ((position < end)?
+    | true => level6-recent-tally-gap(level6-recent-increment(history, byte-readable(input, position)), input, position + 1u64, end)
+    | false => history).
+
+level6-recent-tally-match(history<[u64]:1,12608>, length<u64>, distance<u64>) => (out<[u64]:1,12608>) :=
+  len-slot<u64> := huff-get8(deflate-table-length-slots, length)
+  off-slot := optimal-offset-slot(distance, deflate-table-offset-slots)
+  first := level6-recent-increment(history, bits/wrapping-add(257u64, len-slot))
+  out := level6-recent-increment(first, bits/wrapping-add(288u64, off-slot)).
+
+level6-recent-match-length(input<[u8]>, position<u64>, prior<u64>, query<u64>, maximum<u64>) => (out<u64>) :=
+  wide := maximum >= 8u64
+  other := level6-recent-query(input, prior, wide)
+  delta := bits/xor(query, other)
+  prefix := bits/and(delta, 4294967295u64) == 0u64
+  start := (wide? | true => 8u64 | false => 4u64)
+  out := (prefix?
+    | true => (delta == 0u64?
+      | true => extend-length(input, position, prior, start, maximum)
+      | false => bits/shift-right-wrap(bits/trailing-zeros(delta), 3u64))
+    | false => 0u64).
+
+level6-recent-back(input<[u8]>, position<u64>, prior<u64>, maximum<u64>) => (out<u64>) :=
+  one := (maximum >= 1u64?
+    | true => byte-readable(input, bits/wrapping-sub(position, 1u64)) == byte-readable(input, bits/wrapping-sub(prior, 1u64))
+    | false => false)
+  two := ((one && maximum == 2u64)?
+    | true => byte-readable(input, bits/wrapping-sub(position, 2u64)) == byte-readable(input, bits/wrapping-sub(prior, 2u64))
+    | false => false)
+  out := (two? | true => 2u64 | false => (one? | true => 1u64 | false => 0u64)).
+
+// Within one query, the packed comparison orders equal scores by
+// recovered literals, match length, then the nearer predecessor.
+level6-recent-price(input<[u8]>, position<u64>, prior<u64>, length<u64>, covered<u64>, delta<u64>) => (out<u64>) :=
+  room := bt-minimum(2u64, bt-minimum(bt-minimum(position - covered, prior), 258u64 - length))
+  recovered := level6-recent-back(input, position, prior, room)
+  width := bits/wrapping-add(length, recovered)
+  distance := bits/wrapping-sub(position, prior)
+  base<u64> := level6-short-base-gain[bits/wrapping-add(width, 1u64)]
+  offset-extra := bits/wrapping-sub(62u64, bits/leading-zeros(bits/or(bits/wrapping-sub(distance, 1u64), 3u64)))
+  penalty := bits/wrapping-add(offset-extra, 2u64 * bt-saturating-sub(delta, recovered))
+  gain := bt-saturating-sub(bits/wrapping-add(base, 1u64), penalty)
+  word := bits/or(bits/shift-left-wrap(width, 14u64), 16383u64 - distance)
+  span := bits/or(bits/shift-left-wrap(recovered, 23u64), word)
+  out := (gain != 0u64? | true => bits/or(bits/shift-left-wrap(gain, 25u64), span) | false => 0u64).
+
+level6-recent-candidate(input<[u8]>, position<u64>, key<u64>, maximum<u64>, ordinal<u64>, covered<u64>, delta<u64>) => (out<u64>) :=
+  prior := bits/wrapping-sub(ordinal, 1u64)
+  live := ordinal != 0u64 && ordinal <= position
+  length := (live? | true => level6-recent-match-length(input, position, prior, key, maximum) | false => 0u64)
+  out := (length >= 4u64? | true => level6-recent-price(input, position, prior, length, covered, delta) | false => 0u64).
+
+level6-recent-pack-scan(input<[u8]>, position<u64>, key<u64>, maximum<u64>, group<u64>, covered<u64>, delta<u64>, best<u64>) => (out<u64>) :=
+  more := group != 0u64
+  trial := (more? | true => level6-recent-candidate(input, position, key, maximum, bits/and(group, 65535u64), covered, delta) | false => 0u64)
+  better := (trial > best? | true => trial | false => best)
+  next := bits/shift-right-wrap(group, 16u64)
+  out := (next != 0u64? | true => level6-recent-pack-scan(input, position, key, maximum, next, covered, delta, better) | false => better).
+
+level6-recent-probe-ready(history<[u64]:1,12608>, input<[u8]>, position<u64>, covered<u64>, maximum<u64>, delta<u64>) => (out<level6-recent-probe>) :=
+  wide := maximum >= 8u64
+  key := level6-recent-query(input, position, wide)
+  bucket := bits/wrapping-add(level6-recent-hash(bits/and(key, 4294967295u64)), 1u64)
+  recent := history[bucket]
+  older := history[bits/wrapping-add(bucket, 4096u64)]
+  long := (wide? | true => history[bits/wrapping-add(level6-recent-hash(key), 8193u64)] | false => 0u64)
+  best := level6-recent-pack-scan(input, position, key, maximum, recent, covered, delta, 0u64)
+  second := level6-recent-pack-scan(input, position, key, maximum, older, covered, delta, best)
+  other := ((long != 0u64 && long != bits/and(recent, 65535u64))?
+    | true => level6-recent-candidate(input, position, key, maximum, long, covered, delta)
+    | false => 0u64)
+  updated := level6-recent-update(history, position, key, wide)
+  out := {history: updated, match: (other > second? | true => other | false => second)}.
+
+level6-recent-probe-at(history<[u64]:1,12608>, input<[u8]>, position<u64>, covered<u64>, end<u64>, delta<u64>) => (out<level6-recent-probe>) :=
+  out := ((position < end && end - position >= 4u64)?
+    | true => level6-recent-probe-ready(history, input, position, covered, bt-minimum(end - position, 258u64), delta)
+    | false => {history: history, match: 0u64}).
+
+level6-recent-seek-match(history<[u64]:1,12608>, input<[u8]>, position<u64>, covered<u64>, end<u64>) => (out<level6-recent-seek>) :=
+  probe := level6-recent-probe-at(history, input, position, covered, end, 0u64)
+  next := end - position >= 4u64 && probe.match == 0u64
+  out := (next?
+    | true => level6-recent-seek-match(probe.history, input, position + 1u64, covered, end)
+    | false => {history: probe.history, position: position, match: probe.match}).
+
+level6-recent-accept(history<[u64]:1,12608>, input<[u8]>, tokens<[u64]>, position<u64>, covered<u64>, end<u64>, first<u64>) => (out<level6-recent-step>) :=
+  b := level6-recent-probe-at(history, input, position + 1u64, covered, end, 1u64)
+  c := level6-recent-probe-at(b.history, input, position + 2u64, covered, end, 2u64)
+  second := bits/shift-right-wrap(b.match, 25u64) > bits/shift-right-wrap(first, 25u64)
+  best := (second? | true => b.match | false => first)
+  third := bits/shift-right-wrap(c.match, 25u64) > bits/shift-right-wrap(best, 25u64)
+  packed := (third? | true => c.match | false => best)
+  delta := (third? | true => 2u64 | false => (second? | true => 1u64 | false => 0u64))
+  recovered := bits/and(bits/shift-right-wrap(packed, 23u64), 3u64)
+  start := position + delta - recovered
+  length := bits/and(bits/shift-right-wrap(packed, 14u64), 511u64)
+  distance := 16383u64 - bits/and(packed, 16383u64)
+  next := start + length
+  indexed := level6-recent-refill(c.history, input, position + 3u64, next, end)
+  literal := level6-recent-tally-gap(indexed, input, covered, start)
+  tallied := level6-recent-tally-match(literal, length, distance)
+  out := {history: tallied, tokens: sequence/append(tokens, level6-period-token(start, length, distance)), position: next}.
+
+level6-recent-parse-stream(history<[u64]:1,12608>, input<[u8]>, tokens<[u64]>, covered<u64>, end<u64>) => (out<level6-recent-parse>) :=
+  first := level6-recent-seek-match(history, input, covered, covered, end)
+  found := first.match != 0u64
+  next := (found?
+    | true => level6-recent-accept(first.history, input, tokens, first.position, covered, end, first.match)
+    | false => {history: level6-recent-tally-gap(first.history, input, covered, end), tokens: tokens, position: end})
+  out := (found?
+    | true => level6-recent-parse-stream(next.history, input, next.tokens, next.position, end)
+    | false => {history: next.history, tokens: next.tokens}).
+
+level6-recent-empty-history() => (out<[u64]:1,12608>) :=
+  out := [0u64 | i <- 0u64..=12607u64].
+

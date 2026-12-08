@@ -1,0 +1,31 @@
+--- a/src/native_artifact/program/compact/object.rs
++++ b/src/native_artifact/program/compact/object.rs
+@@ -755,7 +755,18 @@
+                 name.starts_with("mech_compact_checked_phase_")
+                     || name.starts_with("mech_compact_early_region_")
+             });
+-        let preselected = checked_body
++        let inline_unobserved_root = declaration.name.as_deref() == Some("mech_compact_closed_v2")
++            && self.isa().name() == "aarch64"
++            && self
++                .compiler_inputs
++                .var_os("MECH_COMPACT_INLINE_UNOBSERVED_ROOT")
++                .is_some()
++            && self
++                .compiler_inputs
++                .var_os("MECH_COMPACT_INLINE_SYMBOLS")
++                .is_some();
++        let inline_body = checked_body || inline_unobserved_root;
++        let preselected = inline_body
+             && self.isa().name() == "aarch64"
+             && self
+                 .compiler_inputs
+@@ -766,7 +777,7 @@
+         if !preselected {
+             context.compile(self.isa(), control)?;
+         }
+-        if checked_body {
++        if inline_body {
+             if !preselected {
+                 self.inline_private_helpers(id, context, control)?;
+             }

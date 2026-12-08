@@ -1,0 +1,95 @@
+--- a/src/native_artifact/codegen/common/unsigned_guard_facts/mod.rs
++++ b/src/native_artifact/codegen/common/unsigned_guard_facts/mod.rs
+@@ -254,6 +254,34 @@
+         _ => return None,
+     };
+     Some((function.dfg.resolve_aliases(base), offset))
++}
++
++#[derive(Clone, Copy, Eq, Ord, PartialEq, PartialOrd)]
++enum Limit {
++    Word(Value),
++    Offset { base: Value, subtrahend: u64 },
++}
++
++impl Limit {
++    fn of(function: &Function, value: Value) -> Self {
++        let value = function.dfg.resolve_aliases(value);
++        // Offset keys prove equality in the I64 ring even when the offset
++        // wraps. Non-wrapping order is proved separately at the use.
++        match inverse_offset(function, value) {
++            Some((base, subtrahend)) => Self::Offset { base, subtrahend },
++            None => Self::Word(value),
++        }
++    }
++}
++
++fn subtraction(function: &Function, value: Value) -> Option<[Value; 2]> {
++    match definition(function, value)? {
++        D::Binary {
++            opcode: O::Isub,
++            args,
++        } => Some(args.map(|arg| function.dfg.resolve_aliases(arg))),
++        _ => None,
++    }
+ }
+ 
+ fn insert_bound(
+@@ -467,6 +495,26 @@
+             ranges.push((block, target, base, bound, strict));
+         }
+     }
++    let mut selected_limits = BTreeMap::<(Value, Limit), Vec<Block>>::new();
++    for &(_, target, base, bound, _) in &ranges {
++        if let Some(bound) = bound.value() {
++            selected_limits
++                .entry((base, Limit::of(function, bound)))
++                .or_default()
++                .push(target);
++        }
++    }
++    let selected_le = |a: Value, b: Value, block: Block| {
++        a == b
++            || selected_limits
++                .get(&(a, Limit::of(function, b)))
++                .is_some_and(|places| {
++                    places
++                        .iter()
++                        .any(|&at| context.domtree.block_dominates(at, block))
++                })
++    };
++
+     // A bound at a successful read may constrain an earlier checked sum.
+     // Carry it back to the base only where BOTH success facts dominate; this
+     // never speculates the original first overflow/read failure or a debit.
+@@ -547,6 +595,30 @@
+         let (Some(a), Some(b)) = (a.value(), b.value()) else {
+             continue;
+         };
++        let (difference, limit, success) = match cond {
++            IntCC::UnsignedLessThanOrEqual => (a, b, 0),
++            IntCC::UnsignedGreaterThanOrEqual => (b, a, 0),
++            IntCC::UnsignedGreaterThan => (a, b, 1),
++            IntCC::UnsignedLessThan => (b, a, 1),
++            _ => continue,
++        };
++        if let Some([base, delta]) = subtraction(function, difference)
++            && selected_le(base, limit, block)
++            && (selected_le(delta, base, block)
++                || at_range(Operand::Value(delta), block, &upper, &lower).high
++                    <= at_range(Operand::Value(base), block, &upper, &lower).low)
++        {
++            // A non-wrapping unsigned difference cannot exceed its base.
++            // Keep both original guards that establish this order.
++            let call = blocks[success];
++            changes.push((
++                inst,
++                call.block(&function.dfg.value_lists),
++                call.args(&function.dfg.value_lists).collect::<Vec<_>>(),
++            ));
++            continue;
++        }
++
+         let (sum, base, success) = match cond {
+             IntCC::UnsignedGreaterThanOrEqual => (a, b, 0),
+             IntCC::UnsignedLessThanOrEqual => (b, a, 0),

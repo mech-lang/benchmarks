@@ -1,0 +1,113 @@
+--- a/src/machinst/vcode.rs
++++ b/src/machinst/vcode.rs
+@@ -863,6 +863,40 @@
+         (clobbered_regs, function_calls)
+     }
+ 
++    pub(crate) fn checked_emit_order(
++        &self,
++        expected: &str,
++        order: &[u32],
++    ) -> CodegenResult<Vec<BlockIndex>> {
++        let unsupported = || CodegenError::Unsupported("emission block order does not match lowered code".into());
++        if order.len() != self.num_blocks()
++            || order.first().copied() != Some(self.entry.index() as u32)
++            || self.register_profile_input() != expected
++            || !self.debug_value_labels.is_empty()
++            || !self.user_stack_maps.is_empty()
++            || !self.debug_tags.is_empty()
++        {
++            return Err(unsupported());
++        }
++
++        let mut seen = vec![false; self.num_blocks()];
++        let mut hot = Vec::new();
++        for &index in order {
++            let index = index as usize;
++            if core::mem::replace(seen.get_mut(index).ok_or_else(unsupported)?, true) {
++                return Err(unsupported());
++            }
++            let block = BlockIndex::new(index);
++            if !self.block_order.is_cold(block) {
++                hot.push(block);
++            }
++        }
++        if hot.first() != Some(&self.entry) {
++            return Err(unsupported());
++        }
++        Ok(hot)
++    }
++
+     fn arrange_fallthrough(&self, order: &mut SmallVec<[BlockIndex; 16]>) -> Option<()> {
+         let (from, to) = self.block_order.preferred_fallthrough()?;
+         let from_index = order.iter().position(|&block| block == from)?;
+@@ -911,7 +945,7 @@
+         flags: &settings::Flags,
+         ctrl_plane: &mut ControlPlane,
+     ) -> EmitResult {
+-        self.emit_with_cold_epilogue_sharing(regalloc, want_disasm, flags, ctrl_plane, None, false)
++        self.emit_with_cold_epilogue_sharing(regalloc, want_disasm, flags, ctrl_plane, None, false, None)
+     }
+ 
+     pub(crate) fn emit_with_cold_epilogue_sharing(
+@@ -922,6 +956,7 @@
+         ctrl_plane: &mut ControlPlane,
+         cold_epilogue_branch_range: Option<CodeOffset>,
+         fold_single_use_cset: bool,
++        hot_block_order: Option<Vec<BlockIndex>>,
+     ) -> EmitResult {
+         let _tt = timing::vcode_emit();
+         // Emission replaces virtual instruction operands with their allocated
+@@ -950,7 +985,10 @@
+                 final_order.push(block);
+             }
+         }
+-        if self.debug_value_labels.is_empty()
++        if let Some(order) = hot_block_order {
++            final_order.clear();
++            final_order.extend(order);
++        } else if self.debug_value_labels.is_empty()
+             && self.user_stack_maps.is_empty()
+             && self.debug_tags.is_empty()
+             && !flags.machine_code_cfg_info()
+--- a/src/isa/aarch64_compilation_options.rs
++++ b/src/isa/aarch64_compilation_options.rs
+@@ -17,6 +17,8 @@
+ pub struct Aarch64CompilationOptions {
+     /// Reuse a dominating prefetched or indexed base.
+     pub reuse_prefetch_bases: bool,
++    /// Explicit emission order paired with the identity of the lowered function.
++    pub emit_block_order: Option<(alloc::string::String, alloc::vec::Vec<u32>)>,
+     /// Inspect or rewrite eligible loop live ranges.
+     pub loop_live_ranges: bool,
+     /// Reuse a successor subtract on a branch edge.
+--- a/src/isa/aarch64/mod.rs
++++ b/src/isa/aarch64/mod.rs
+@@ -152,6 +152,9 @@
+                 OperatingSystem::Darwin(_) | OperatingSystem::MacOSX { .. }
+             ))
+         .then(|| inst::LabelUse::Branch26.max_neg_range());
++        let hot_block_order = self.compilation_options.emit_block_order.as_ref()
++            .map(|(expected, order)| vcode.checked_emit_order(expected, order))
++            .transpose()?;
+         let mut emit_result = vcode.emit_with_cold_epilogue_sharing(
+             &regalloc_result,
+             want_disasm,
+@@ -159,6 +162,7 @@
+             ctrl_plane,
+             cold_epilogue_branch_range,
+             func.aarch64_fold_single_use_cset,
++            hot_block_order,
+         );
+         if cold_epilogue_branch_range.is_some()
+             && (func.aarch64_share_cold_tails || func.aarch64_share_frame_copies)
+--- a/src/isa/aarch64/cold_epilogues_tests.rs
++++ b/src/isa/aarch64/cold_epilogues_tests.rs
+@@ -175,6 +175,7 @@
+             &mut control,
+             range,
+             false,
++            None,
+         )
+     };
+     let control = emit(None);

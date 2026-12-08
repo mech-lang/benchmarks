@@ -1,0 +1,183 @@
+--- a/src/native_artifact/program/codegen/cfg_cleanup/threaded_edges/route.rs
++++ b/src/native_artifact/program/codegen/cfg_cleanup/threaded_edges/route.rs
+@@ -72,6 +72,7 @@
+     known: &mut BTreeMap<Value, Range>,
+     visits: &mut super::visits::Visits,
+     uses: Option<&mut Option<Uses>>,
++    finite_dispatch: bool,
+ ) -> Option<Plan> {
+     let source = f.layout.inst_block(edge.inst)?;
+     if !dom.is_reachable(source) || loop_boundary(f.srcloc(edge.inst)) {
+@@ -100,8 +101,10 @@
+     let source_known = &*source_ranges.known;
+     // A constant current tag is the witness; unrestricted payload words alone
+     // never justify threading. This is not a source enum/type assumption.
++    let tag_max = if finite_dispatch { 2 } else { 1 };
+     if !edge.args.iter().any(|&v| {
+-        values::range(values::source(f, v, source_known)).is_some_and(|r| r.0 == r.1 && r.1 <= 1)
++        values::range(values::source(f, v, source_known))
++            .is_some_and(|r| r.0 == r.1 && r.1 <= tag_max)
+     }) {
+         return None;
+     }
+@@ -182,7 +185,7 @@
+             .collect::<Option<Vec<_>>>()?;
+         target = call.block(&f.dfg.value_lists);
+     }
+-    if !backedge || conditions == 0 || skipped.is_empty() {
++    if (!backedge && !finite_dispatch) || conditions == 0 || skipped.is_empty() {
+         return None;
+     }
+     // Any skipped SSA definition used after the new destination must be
+--- a/src/native_artifact/program/codegen/cfg_cleanup/threaded_edges/mod.rs
++++ b/src/native_artifact/program/codegen/cfg_cleanup/threaded_edges/mod.rs
+@@ -101,21 +101,41 @@
+     cfg: &ControlFlowGraph,
+     dom: &DominatorTree,
+ ) -> Report {
+-    optimize_with_index(
++    optimize_edges(
+         f,
+         cfg,
+         dom,
+         compiler_inputs
+             .var_os("MECH_COMPACT_INDEX_LOOP_LIVE_OUTS")
+             .is_some(),
++        false,
+     )
+ }
+ 
++pub(super) fn optimize_dispatch(
++    f: &mut Function,
++    cfg: &ControlFlowGraph,
++    dom: &DominatorTree,
++) -> Report {
++    optimize_edges(f, cfg, dom, true, true)
++}
++
++#[cfg(test)]
+ fn optimize_with_index(
+     f: &mut Function,
+     cfg: &ControlFlowGraph,
+     dom: &DominatorTree,
+     index_live_outs: bool,
++) -> Report {
++    optimize_edges(f, cfg, dom, index_live_outs, false)
++}
++
++fn optimize_edges(
++    f: &mut Function,
++    cfg: &ControlFlowGraph,
++    dom: &DominatorTree,
++    index_live_outs: bool,
++    finite_dispatch: bool,
+ ) -> Report {
+     let mut report = Report::default();
+     // Unknown/exceptional edge values keep the original entry/landing contract.
+@@ -182,17 +202,30 @@
+                 &mut known,
+                 &mut visits,
+                 index_live_outs.then_some(&mut uses),
++                finite_dispatch,
+             )
+         })
+         .collect::<Vec<_>>();
+     drop(uses);
+-    let targets = plans.iter().map(|p| p.target).collect::<BTreeSet<_>>();
+-    // Preserve the original dominance of every new transport phi. No other
+-    // shortcut may bypass its destination, including nested dispatch plans.
+-    let plans = plans
+-        .into_iter()
+-        .filter(|p| p.skipped.is_disjoint(&targets))
+-        .collect::<Vec<_>>();
++    // Preserve the original dominance of every new transport phi. A selected
++    // shortcut cannot bypass another selected shortcut's destination.
++    let plans = if finite_dispatch {
++        let mut plans = plans;
++        plans.sort_by_key(|plan| std::cmp::Reverse(plan.conditions));
++        let mut targets = BTreeSet::new();
++        let mut bypassed = BTreeSet::new();
++        plans.into_iter().filter(|plan| {
++            if bypassed.contains(&plan.target) || !plan.skipped.is_disjoint(&targets) {
++                return false;
++            }
++            targets.insert(plan.target);
++            bypassed.extend(plan.skipped.iter().copied());
++            true
++        }).collect::<Vec<_>>()
++    } else {
++        let targets = plans.iter().map(|p| p.target).collect::<BTreeSet<_>>();
++        plans.into_iter().filter(|p| p.skipped.is_disjoint(&targets)).collect::<Vec<_>>()
++    };
+     let mut groups = BTreeMap::<Block, BTreeSet<Value>>::new();
+     for plan in &plans {
+         groups
+--- a/src/native_artifact/program/codegen/cfg_cleanup/route_sequence.rs
++++ b/src/native_artifact/program/codegen/cfg_cleanup/route_sequence.rs
+@@ -53,6 +53,14 @@
+     }
+ 
+     pub fn thread_loops(&mut self) -> Result<threaded_edges::Report, NativeCompileError> {
++        self.thread(false)
++    }
++
++    pub fn thread_dispatch(&mut self) -> Result<threaded_edges::Report, NativeCompileError> {
++        self.thread(true)
++    }
++
++    fn thread(&mut self, finite_dispatch: bool) -> Result<threaded_edges::Report, NativeCompileError> {
+         self.reuse_for_identity = false;
+         if !self.controls.enabled(OptimizationPass::CfgCleanup)
+             || !self.controls.enabled(OptimizationPass::LoopEdgeThreading)
+@@ -61,12 +69,20 @@
+         }
+         self.context.func.dfg.resolve_all_aliases();
+         self.build_graphs();
+-        let report = threaded_edges::optimize(
+-            self.controls.inputs(),
+-            &mut self.context.func,
+-            &self.context.cfg,
+-            &self.context.domtree,
+-        );
++        let report = if finite_dispatch {
++            threaded_edges::optimize_dispatch(
++                &mut self.context.func,
++                &self.context.cfg,
++                &self.context.domtree,
++            )
++        } else {
++            threaded_edges::optimize(
++                self.controls.inputs(),
++                &mut self.context.func,
++                &self.context.cfg,
++                &self.context.domtree,
++            )
++        };
+         self.controls.record_route_work(|work| {
+             work.loop_searches += 1;
+             work.cfg_requests += 1;
+--- a/src/native_artifact/program/compact/emit.rs
++++ b/src/native_artifact/program/compact/emit.rs
+@@ -2658,6 +2658,22 @@
+             )?;
+             eprintln!("compact root coalesced identical arguments: {removed}");
+         }
++        if outline_allowed && !shared.checked && worker.is_none()
++            && let Ok(mode) = compiler_inputs.var("MECH_COMPACT_LATE_STATE_DISPATCH")
++        {
++            let mut routes = cfg_cleanup::RouteSequence::new(
++                &controls, &mut context, module.isa(), cfg_cleanup::RouteCleanup::Ordered,
++            );
++            let report = if mode == "finite" {
++                routes.thread_dispatch()?
++            } else {
++                routes.thread_loops()?
++            };
++            eprintln!(
++                "compact late state dispatch: {} edges, {} conditions, {} repair parameters",
++                report.threaded_edges, report.selected_conditions, report.repair_parameters,
++            );
++        }
+         let schedule = if outline_allowed {
+             compiler_inputs.final_cleanup()
+         } else {

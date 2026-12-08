@@ -1,0 +1,76 @@
+static u32
+l6_estimate_match_length(const struct deflate_lens *lens, u32 length)
+{
+	unsigned slot = deflate_length_slot[length];
+	unsigned bits = lens->litlen[DEFLATE_FIRST_LEN_SYM + slot];
+
+	return (bits ? bits : 9) + deflate_extra_length_bits[slot];
+}
+
+/* Absorb a gap even when the two matches cannot share one source. */
+static bool
+l6_absorb_literals(struct deflate_freqs *freqs, const struct deflate_lens *lens,
+		   const u8 *input_begin, const u8 *cursor,
+		   struct deflate_sequence *left, struct deflate_sequence *right,
+		   u32 left_len, u32 literals, u32 right_len)
+{
+	const u8 *right_begin = cursor + literals;
+	u32 best_left = left_len;
+	u32 best_right = right_len;
+	u32 best = l6_estimate_match_length(lens, left_len) +
+		   l6_estimate_match_length(lens, right_len);
+
+	for (u32 i = 0; i < literals; i++)
+		best += lens->litlen[cursor[i]] ? lens->litlen[cursor[i]] : 9;
+
+	u32 left_room = MIN(DEFLATE_MAX_MATCH_LEN - left_len, literals + right_len - 3);
+	if (left_room >= literals) {
+		u32 shared = lz_extend(cursor, cursor - left->offset, 0, left_room);
+		for (u32 extra = literals; extra <= shared; extra++) {
+			u32 a = left_len + extra;
+			u32 b = right_len - (extra - literals);
+			u32 score = l6_estimate_match_length(lens, a) +
+				    l6_estimate_match_length(lens, b);
+			if (score < best) {
+				best = score;
+				best_left = a;
+				best_right = b;
+			}
+		}
+	}
+	u32 right_room = MIN(DEFLATE_MAX_MATCH_LEN - right_len, literals + left_len - 3);
+	right_room = MIN(right_room, (size_t)(right_begin - input_begin) - right->offset);
+	if (right_room >= literals) {
+		const u8 *src = right_begin - right->offset;
+		u32 shared = 0;
+		while (shared < right_room &&
+		       right_begin[-1 - (ptrdiff_t)shared] == src[-1 - (ptrdiff_t)shared])
+			shared++;
+		for (u32 extra = literals; extra <= shared; extra++) {
+			u32 a = left_len - (extra - literals);
+			u32 b = right_len + extra;
+			u32 score = l6_estimate_match_length(lens, a) +
+				    l6_estimate_match_length(lens, b);
+			if (score < best) {
+				best = score;
+				best_left = a;
+				best_right = b;
+			}
+		}
+	}
+
+	if (best_left == left_len && best_right == right_len)
+		return false;
+
+	for (u32 i = 0; i < literals; i++)
+		freqs->litlen[cursor[i]]--;
+	freqs->litlen[DEFLATE_FIRST_LEN_SYM + deflate_length_slot[left_len]]--;
+	freqs->litlen[DEFLATE_FIRST_LEN_SYM + deflate_length_slot[right_len]]--;
+	freqs->litlen[DEFLATE_FIRST_LEN_SYM + deflate_length_slot[best_left]]++;
+	freqs->litlen[DEFLATE_FIRST_LEN_SYM + deflate_length_slot[best_right]]++;
+	left->litrunlen_and_length = (left->litrunlen_and_length & SEQ_LITRUNLEN_MASK) |
+				     (best_left << SEQ_LENGTH_SHIFT);
+	right->litrunlen_and_length = best_right << SEQ_LENGTH_SHIFT;
+	return true;
+}
+

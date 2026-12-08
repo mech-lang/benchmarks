@@ -1,0 +1,389 @@
+--- a/src/native_artifact/program/compact/immutable_arrays.rs
++++ b/src/native_artifact/program/compact/immutable_arrays.rs
+@@ -18,6 +18,7 @@
+ enum Source {
+     Literal(Literal),
+     Copy(usize),
++    Input(usize),
+     Unknown,
+ }
+ 
+@@ -72,7 +73,8 @@
+         for port in plan.inputs() {
+             let value = port.value().get();
+             for &owner in &layout.ty(value).owners {
+-                views.push(layout.slot(value) + owner - ARRAY_OWNER, Source::Unknown);
++                let slot = layout.slot(value) + owner - ARRAY_OWNER;
++                views.push(slot, Source::Input(slot));
+             }
+         }
+         for constant in plan.constants() {
+@@ -163,8 +165,7 @@
+         self.0.entry(slot).or_default().push(source);
+     }
+ 
+-    pub fn literal(&self, slot: usize) -> Option<Literal> {
+-        let mut literal: Option<Literal> = None;
++    fn visit_origins(&self, slot: usize, mut visit: impl FnMut(&Source) -> Option<()>) -> Option<()> {
+         let mut pending = vec![slot];
+         let mut seen = BTreeSet::new();
+         while let Some(slot) = pending.pop() {
+@@ -173,24 +174,48 @@
+             }
+             for source in self.0.get(&slot)? {
+                 match source {
+-                    Source::Literal(value) => {
+-                        if let Some(known) = &mut literal {
+-                            if value.length != known.length {
+-                                return None;
+-                            }
+-                            known.maximum = known.maximum.max(value.maximum);
+-                            if known.bytes != value.bytes {
+-                                known.bytes = None;
+-                            }
+-                        } else {
+-                            literal = Some(value.clone());
+-                        }
+-                    }
+                     Source::Copy(slot) => pending.push(*slot),
+-                    Source::Unknown => return None,
++                    leaf => visit(leaf)?,
+                 }
+             }
+         }
++        Some(())
++    }
++
++    pub(super) fn input_origin(&self, slot: usize) -> Option<usize> {
++        let mut root = None;
++        self.visit_origins(slot, |source| {
++            let Source::Input(source) = source else {
++                return None;
++            };
++            if root.is_some_and(|known| known != *source) {
++                return None;
++            }
++            root = Some(*source);
++            Some(())
++        })?;
++        root
++    }
++
++    pub fn literal(&self, slot: usize) -> Option<Literal> {
++        let mut literal: Option<Literal> = None;
++        self.visit_origins(slot, |source| {
++            let Source::Literal(value) = source else {
++                return None;
++            };
++            if let Some(known) = &mut literal {
++                if value.length != known.length {
++                    return None;
++                }
++                known.maximum = known.maximum.max(value.maximum);
++                if known.bytes != value.bytes {
++                    known.bytes = None;
++                }
++            } else {
++                literal = Some(value.clone());
++            }
++            Some(())
++        })?;
+         literal
+     }
+ }
+@@ -218,6 +243,24 @@
+         let literal = views.literal(0).unwrap();
+         assert_eq!(literal.bytes.as_deref(), Some([0, 9].as_slice()));
+         assert_eq!((literal.length, literal.maximum), (2, 9));
++    }
++
++    #[test]
++    fn every_definition_must_forward_the_same_input_view() {
++        let mut views = LiteralViews::default();
++        views.push(0, Source::Input(0));
++        views.push(1, Source::Copy(0));
++        views.push(1, Source::Copy(2));
++        views.push(2, Source::Copy(1));
++        assert_eq!(views.input_origin(2), Some(0));
++        assert!(views.literal(2).is_none());
++        views.push(3, Source::Copy(3));
++        assert!(views.input_origin(3).is_none());
++        views.push(4, Source::Copy(0));
++        views.push(4, Source::Unknown);
++        assert!(views.input_origin(4).is_none());
++        views.push(2, Source::Input(2));
++        assert!(views.input_origin(1).is_none());
+     }
+ 
+     #[test]
+--- a/src/native_artifact/program/codegen/numeric_words.rs
++++ b/src/native_artifact/program/codegen/numeric_words.rs
+@@ -318,24 +318,35 @@
+         let one_row = b.ins().icmp_imm(IntCC::Equal, rows, 1);
+         let one_column = b.ins().icmp_imm(IntCC::Equal, columns, 1);
+         let contiguous = b.ins().bor(one_row, one_column);
+-        let general = b.create_block();
+-        let done = b.create_block();
+-        b.append_block_param(done, types::I64);
+-        b.ins()
+-            .brif(contiguous, done, &[ordinal.into()], general, &[]);
+-        b.switch_to_block(general);
+-        let column = b.ins().udiv(ordinal, rows);
+-        // Bounds on the admitted view prove rows > 0. Reuse the quotient:
+-        // column * rows <= ordinal, so this internal remainder cannot overflow.
+-        // Separate urem/udiv lower to duplicate machine divisions on AArch64.
+-        let consumed = b.ins().imul(column, rows);
+-        let row = b.ins().isub(ordinal, consumed);
+-        let row = b.ins().imul(row, columns);
+-        let physical = b.ins().iadd(row, column);
+-        b.ins().jump(done, &[physical.into()]);
+-        b.switch_to_block(done);
+-        b.block_params(done)[0]
+-    }
++        ordinal_with_geometry(b, ordinal, rows, columns, contiguous)
++    }
++}
++
++/// The contiguity condition must describe these same current dimensions.
++pub(in crate::native_artifact) fn ordinal_with_geometry(
++    b: &mut FunctionBuilder<'_>,
++    ordinal: Value,
++    rows: Value,
++    columns: Value,
++    contiguous: Value,
++) -> Value {
++    let general = b.create_block();
++    let done = b.create_block();
++    b.append_block_param(done, types::I64);
++    b.ins()
++        .brif(contiguous, done, &[ordinal.into()], general, &[]);
++    b.switch_to_block(general);
++    let column = b.ins().udiv(ordinal, rows);
++    // Bounds on the admitted view prove rows > 0. Reuse the quotient:
++    // column * rows <= ordinal, so this internal remainder cannot overflow.
++    // Separate urem/udiv lower to duplicate machine divisions on AArch64.
++    let consumed = b.ins().imul(column, rows);
++    let row = b.ins().isub(ordinal, consumed);
++    let row = b.ins().imul(row, columns);
++    let physical = b.ins().iadd(row, column);
++    b.ins().jump(done, &[physical.into()]);
++    b.switch_to_block(done);
++    b.block_params(done)[0]
+ }
+ 
+ /// Canonical linear selection is column-major over row-major physical storage.
+--- a/src/native_artifact/program/compact/word_packs.rs
++++ b/src/native_artifact/program/compact/word_packs.rs
+@@ -5,7 +5,7 @@
+ use crate::native_artifact::program::{
+     codegen::{
+         numeric_read_packs::{self, Pack},
+-        numeric_words::has_linear_order,
++        numeric_words::{has_linear_order, ordinal_with_geometry},
+     },
+     prepare::PreparedNativeProgram,
+ };
+@@ -15,6 +15,43 @@
+ use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext};
+ use cranelift_module::{FuncId, Linkage, Module};
+ use std::collections::{BTreeMap, BTreeSet};
++/// Entry binding for a descriptor transported unchanged by all reaching
++/// definitions. Bounds are still those of the current view on every read.
++#[derive(Clone, Copy)]
++pub(super) struct EntryView {
++    pub pointer: Value,
++    pub length: Value,
++    matrix: Option<(Value, Value, Value)>,
++}
++
++impl EntryView {
++    pub fn new(b: &mut FunctionBuilder<'_>, words: &Words, slot: usize, linear: bool) -> Self {
++        let pointer = words.read(b, slot);
++        let length = words.read(b, slot + 1);
++        let matrix = (!linear).then(|| matrix_geometry(b, words, slot));
++        Self { pointer, length, matrix }
++    }
++
++    pub fn ordinal(self, b: &mut FunctionBuilder<'_>, index: Value) -> Value {
++        match self.matrix {
++            Some((rows, columns, contiguous)) => ordinal_with_geometry(b, index, rows, columns, contiguous),
++            None => index,
++        }
++    }
++}
++
++fn matrix_geometry(
++    b: &mut FunctionBuilder<'_>,
++    words: &Words,
++    slot: usize,
++) -> (Value, Value, Value) {
++    let rows = words.read(b, slot + 3);
++    let columns = words.read(b, slot + 4);
++    let row = b.ins().icmp_imm(IntCC::Equal, rows, 1);
++    let column = b.ins().icmp_imm(IntCC::Equal, columns, 1);
++    (rows, columns, b.ins().bor(row, column))
++}
++
+ pub(super) fn derive(prepared: &PreparedNativeProgram) -> Result<Vec<Pack>, NativeCompileError> {
+     let facts = prepared.metadata().plan.facts();
+     let mut candidates = BTreeMap::new();
+@@ -210,6 +247,7 @@
+     matrix_word: Option<FuncId>,
+     pack: &Pack,
+     source: &mech_core::SchemaBody,
++    entry_view: Option<EntryView>,
+     next: Block,
+     error: Block,
+ ) -> Result<(), NativeCompileError> {
+@@ -222,19 +260,19 @@
+         ));
+     }
+     let base = words.read(b, layout.slot(pack.base.get()));
+-    let flat = has_linear_order(source);
+-    let matrix = (!flat).then(|| {
+-        let rows = words.read(b, base_slot + 3);
+-        let columns = words.read(b, base_slot + 4);
+-        let row = b.ins().icmp_imm(IntCC::Equal, rows, 1);
+-        let column = b.ins().icmp_imm(IntCC::Equal, columns, 1);
+-        (rows, columns, b.ins().bor(row, column))
+-    });
++    let flat = has_linear_order(source) || entry_view.is_some_and(|view| view.matrix.is_none());
++    let matrix = if flat {
++        None
++    } else if let Some(view) = entry_view {
++        view.matrix
++    } else {
++        Some(matrix_geometry(b, words, base_slot))
++    };
+     if let (Some(helper), Some((rows, columns, valid))) =
+         (matrix_word.filter(|_| pack.source_window), matrix)
+     {
+         let ordinal = b.ins().iadd_imm(base, pack.offset.wrapping_sub(1) as i64);
+-        let pointer = words.read(b, base_slot);
++        let pointer = entry_view.map_or_else(|| words.read(b, base_slot), |v| v.pointer);
+         let value = admitted_matrix_word(
+             module, b, helper, pointer, ordinal, rows, columns, valid, pack.width,
+         );
+@@ -259,7 +297,7 @@
+             .map(|(_, _, valid)| valid)
+             .unwrap_or_else(|| b.ins().iconst(types::I8, 1));
+         if !pack.source_window {
+-            let length = words.read(b, base_slot + 1);
++            let length = entry_view.map_or_else(|| words.read(b, base_slot + 1), |v| v.length);
+             let end = b.ins().iconst(types::I64, pack.end as i64);
+             let enough = b.ins().icmp(IntCC::UnsignedGreaterThanOrEqual, length, end);
+             let available = b.ins().isub(length, end);
+@@ -287,7 +325,7 @@
+         b.ins().call(observer, &[storage.heap, at, yes]);
+     }
+     let ordinal = b.ins().iadd_imm(base, pack.offset.wrapping_sub(1) as i64);
+-    let pointer = words.read(b, base_slot);
++    let pointer = entry_view.map_or_else(|| words.read(b, base_slot), |v| v.pointer);
+     let address = b.ins().iadd(pointer, ordinal);
+     let value = numeric_read_packs::load_word(b, Default::default(), address, pack.width);
+     words.write(b, layout.slot(pack.output.get()), value);
+--- a/src/native_artifact/program/compact/emit.rs
++++ b/src/native_artifact/program/compact/emit.rs
+@@ -1287,6 +1287,52 @@
+                 }
+                 eprintln!("compact source empty jumps forwarded: {forwarded}");
+             }
++            let mut entry_views = BTreeMap::new();
++            if worker.is_none() && memory && !observe && !partitioned && !shared.checked
++                && let Ok(mode) = compiler_inputs.var("MECH_COMPACT_BORROW_ENTRY_BYTE_VIEWS")
++            {
++                let sources = super::immutable_arrays::LiteralViews::derive(
++                    compiler_inputs, plan, layout, flow, actions,
++                );
++                let roots = flow.inputs.iter().filter_map(|&id| {
++                    let ty = layout.ty(id).element().ok()?;
++                    if ty.packed_bytes != Some(1) {
++                        return None;
++                    }
++                    let schema = plan.values()[id as usize].definition().body();
++                    let linear = super::super::codegen::numeric_words::has_linear_order(schema);
++                    (linear || mode == "checked").then_some((layout.slot(id), linear))
++                }).collect::<BTreeMap<_, _>>();
++                let read_sources = actions.iter().enumerate().filter_map(|(site, recipe)| {
++                    if let Recipe::Read { source, .. } = recipe
++                        && cfg_reachable[site]
++                    {
++                        return Some(source.get());
++                    }
++                    None
++                });
++                let pack_sources = packs.iter().map(|pack| pack.source.get());
++                let slots = read_sources.chain(pack_sources)
++                    .map(|id| layout.slot(id)).collect::<BTreeSet<_>>();
++                let mut bound = BTreeMap::new();
++                for slot in slots {
++                    if let Some(origin) = sources.input_origin(slot)
++                        && let Some(&linear) = roots.get(&origin)
++                    {
++                        let view = *bound.entry(origin).or_insert_with(|| {
++                            word_packs::EntryView::new(&mut b, &words, origin, linear)
++                        });
++                        entry_views.insert(slot, view);
++                    }
++                }
++                let forwarded_packs = packs.iter().filter(|pack| {
++                    entry_views.contains_key(&layout.slot(pack.source.get()))
++                }).count();
++                eprintln!(
++                    "compact entry byte views: {} roots, {} copied views, {forwarded_packs} word packs",
++                    bound.len(), entry_views.len(),
++                );
++            }
+             let source_blocks = blocks.iter().flatten().copied().collect::<BTreeSet<_>>();
+             let mut remaining = vec![0usize; blocks.len()];
+             for (site, successors) in cfg_successors.iter().enumerate() {
+@@ -1402,24 +1448,30 @@
+                         let base = layout.slot(source.get());
+                         let index = words.read(b, layout.slot(index.get()));
+                         let index = b.ins().iadd_imm(index, -1);
+-                        let length = words.read(b, base + 1);
++                        let entry_view = entry_views.get(&base).copied();
++                        let length = entry_view.map_or_else(|| words.read(b, base + 1), |v| v.length);
+                         let valid = b.ins().icmp(IntCC::UnsignedLessThan, index, length);
+                         guard(b, valid, error, BOUNDS);
+                         let element = layout.ty(source.get()).element()?;
+                         let stride = element
+                             .packed_bytes
+                             .ok_or_else(|| backend("compact read lacks packed stride"))?;
+-                        let rows = words.read(b, base + 3);
+-                        let columns = words.read(b, base + 4);
+-                        let physical = super::super::codegen::numeric_words::linear_ordinal(
+-                            b,
+-                            index,
+-                            rows,
+-                            columns,
+-                            plan.values()[source.get() as usize].definition().body(),
+-                        );
++                        let schema = plan.values()[source.get() as usize].definition().body();
++                        let physical = if let Some(view) = entry_view {
++                            if super::super::codegen::numeric_words::has_linear_order(schema) {
++                                index
++                            } else {
++                                view.ordinal(b, index)
++                            }
++                        } else {
++                            let rows = words.read(b, base + 3);
++                            let columns = words.read(b, base + 4);
++                            super::super::codegen::numeric_words::linear_ordinal(
++                                b, index, rows, columns, schema,
++                            )
++                        };
+                         let bytes = b.ins().imul_imm(physical, stride as i64);
+-                        let pointer = words.read(b, base);
++                        let pointer = entry_view.map_or_else(|| words.read(b, base), |v| v.pointer);
+                         let pointer = b.ins().iadd(pointer, bytes);
+                         let values = packed::load(b, pointer, element)?;
+                         arrays::write(&words, b, layout.slot(output.get()), &values);
+@@ -1872,6 +1924,7 @@
+                         plan.values()[pack.source.get() as usize]
+                             .definition()
+                             .body(),
++                        entry_views.get(&layout.slot(pack.source.get())).copied(),
+                         blocks[pack.next as usize].unwrap(),
+                         error,
+                     )?;
