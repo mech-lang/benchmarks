@@ -732,6 +732,41 @@
   const observer = new ResizeObserver(layout);
   observer.observe(figure);
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', layout);
+  window.drawFinalBenchmarkDots = (frame, staggerFrames, pulseFrames) => {
+    const final = coordinates.at(-1);
+    const endpoints = [...final.marks].sort((a, b) => a[2] - b[2] || a[0] - b[0]);
+    const drawn = [];
+    const background = getComputedStyle(root).backgroundColor;
+    context.save();
+    for (const [index, [key, partition, y]] of endpoints.entries()) {
+      const age = frame - index * staggerFrames;
+      if (age < 0) break;
+      const progress = Math.min(1, age / pulseFrames);
+      const radius = 2.75 + 3 * Math.sin(Math.PI * progress);
+      const color = colors[partition];
+      if (progress < 1) {
+        context.beginPath();
+        dot(final.x, y, 4.5 + 5.5 * progress);
+        context.strokeStyle = color;
+        context.lineWidth = 1.6;
+        context.globalAlpha = .75 * (1 - progress);
+        context.stroke();
+      }
+
+      context.beginPath();
+      dot(final.x, y, radius);
+      context.globalAlpha = 1;
+      context.fillStyle = color;
+      context.fill();
+      context.strokeStyle = background;
+      context.lineWidth = .8;
+      context.stroke();
+      drawn.push({ key, x: final.x, y });
+    }
+    context.restore();
+    return drawn;
+  };
+
   window.renderVideoFrame = (index, zoom = 1, overview = false, paused = false, confidence = 0) => {
     const boundary = boundaryAt.get(index);
     const decision = paused && boundary?.decision ? boundary : null;
