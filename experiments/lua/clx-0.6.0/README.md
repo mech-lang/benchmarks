@@ -53,6 +53,14 @@ observations, CPU time, peak RSS, executable hashes and environment checks.
 Historical language measurements are preserved. Ratios to Mech AOT use its
 retained full-workload medians, rather than a newly measured control cohort.
 
+## Comparison with other Lua entries
+
+The clx sources generally differ from the retained Lua/LuaJIT variants. The
+[upstream comparison](upstream-comparison-v1/) records those identities, the
+smaller input sizes used on clx’s published results page and a serial ten-run
+check of the original and adapted sources at those sizes. These are verification
+measurements; full-suite chart observations remain unchanged.
+
 ## Reproduction
 
 Build clx from the pinned revision using the commands in `toolchain.json`.
