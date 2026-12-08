@@ -284,13 +284,11 @@ try {
     assert.deepEqual(state.checks, passing);
     assert.deepEqual(state.colored, passing);
     const expectedSparkBands = [0, 1].map(cohort => {
+      if (fullSet) return [{ start: 0, role: 0 }];
       const bands = [{ start: 0, role: cohort ^ events[0][5] }];
       const swap = markerFrames[1];
       if (snapshot >= swap) {
         bands.push({ start: 2 + 72 * markerPositions[1], role: cohort ^ events[swap][5] });
-      }
-      if (snapshot >= fullSetStart && bands.at(-1).role !== 0) {
-        bands.push({ start: 2 + 72 * markerPositions[data.fullSetMilestone], role: 0 });
       }
       return bands;
     });

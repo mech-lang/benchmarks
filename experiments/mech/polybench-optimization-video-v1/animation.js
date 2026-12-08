@@ -512,6 +512,7 @@
   const sparkRoleStarts = [0, 1].map(cohort => {
     const runs = [{ index: 0, x: 0, role: plottedRole(cohort, 0) }];
     for (const { index, position } of roleChanges) {
+      if (index >= fullSetBoundary.checkpoint) break;
       const role = plottedRole(cohort, index);
       if (role !== runs.at(-1).role) runs.push({ index, x: sparkX(position), role });
     }
@@ -535,7 +536,7 @@
     return { parity: y(0), points, commands };
   });
 
-  function sparkline(key, index) {
+  function sparkline(key, index, fullSet) {
     const series = sparkSeries[key];
     const cohort = cohortOf(key);
     const spark = document.createElementNS(svgNS, 'svg');
@@ -552,11 +553,12 @@
     };
     add('line', { x1: 2, x2: sparkWidth - 2, y1: series.parity, y2: series.parity, class: 'pv-spark-guide' });
 
-    // Give each role its own horizontal interval on the same measured curve.
+    // Split phases show historical roles. The unified table uses its single active set color.
     const definitions = add('defs', {});
     const pathId = 'pv-spark-path-' + key;
     add('path', { id: pathId, d: series.commands.slice(0, index + 1).join('') }, definitions);
-    const runs = sparkRoleStarts[cohort].filter(run => run.index <= index);
+    const runs = fullSet ? [{ x: 0, role: 0 }]
+      : sparkRoleStarts[cohort].filter(run => run.index <= index);
     for (const [i, run] of runs.entries()) {
       const clipId = pathId + '-clip-' + i;
       const endX = runs[i + 1]?.x ?? sparkWidth;
@@ -570,8 +572,7 @@
     }
 
     const point = series.points[index];
-    // The Full Set decision reuses the previous measurement during the pause.
-    const dotRole = plottedRole(cohort, index);
+    const dotRole = runs.at(-1).role;
     add('circle', { cx: point.x, cy: point.y, r: 1.8, class: 'pv-spark-dot pv-spark-role-' + dotRole });
     return spark;
   }
@@ -619,7 +620,7 @@
           check.textContent = '✓';
           check.setAttribute('aria-label', bounds ? '95% confidence interval below C parity' : 'Below C parity');
         }
-        row.append(label, sparkline(key, index), value, check);
+        row.append(label, sparkline(key, index, fullSet), value, check);
         return row;
       });
       groupTables[cohort].replaceChildren(...rows);
