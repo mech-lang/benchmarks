@@ -23,9 +23,11 @@ assert.equal(finalEntryConfidence.compilerCommit, finalCompiler);
 assert.equal(finalEntryConfidence.confidenceLevel, 0.95);
 assert.equal(Object.keys(finalEntryConfidence.benchmarks).length, data.names.length);
 const finalValues = data.events.at(-1)[9];
+const finalRatios = new Map();
 for (let field = 0; field < finalValues.length; field += 2) {
   const key = finalValues[field];
   const name = data.names[key];
+  finalRatios.set(key, finalValues[field + 1]);
   const { estimate, lower, upper } = finalEntryConfidence.benchmarks[name];
   assert(Math.abs(estimate - finalValues[field + 1]) < 1e-8, 'Confidence estimate differs for ' + name);
   assert.equal(upper, data.entryUpperBounds[finalCompiler][key]);
@@ -171,12 +173,16 @@ try {
     return plots[i-1] + fraction * (plots[i] - plots[i-1]);
   });
   const finalDetailHold = atPlaybackRate(24);
-  const confidenceRowFrames = atPlaybackRate(1);
-  const confidenceHold = 3 * fps;
-  const confidenceFrames = data.names.length * confidenceRowFrames + confidenceHold;
+  const dotStaggerFrames = atPlaybackRate(3);
+  const dotPulseFrames = atPlaybackRate(6);
+  const dotAnimationStep = atPlaybackRate(1);
+  const dotSequenceFrames = (data.names.length - 1) * dotStaggerFrames + dotPulseFrames;
+  const dotHold = atPlaybackRate(27);
+  const highlightFrames = dotSequenceFrames + dotHold;
+  const finalDotOrder = [...finalRatios.keys()].sort((a, b) => finalRatios.get(b) - finalRatios.get(a) || a - b);
   const zoomOutFrames = atPlaybackRate(30);
   const overviewHold = atPlaybackRate(75);
-  frames[last] = finalDetailHold + confidenceFrames + zoomOutFrames + overviewHold;
+  frames[last] = finalDetailHold + highlightFrames + zoomOutFrames + overviewHold;
   const frameCount = frames.reduce((sum, next) => sum + next, introFrames);
   const beforeFrame = [introFrames];
   for (const count of frames) beforeFrame.push(beforeFrame.at(-1) + count);
@@ -185,12 +191,12 @@ try {
   const reviewFrames = [...new Set([0, markerFrames[0]-1, markerFrames[0], pairedStart, pairedStart+24, markerFrames[1],
     Math.round((markerFrames[1] + fullSetStart) / 2), fullSetStart-1, fullSetStart,
     fullSetStart+1, last, ...longest])].sort((a,b)=>a-b);
-  const confidenceStart = beforeFrame[last] + finalDetailHold;
-  const zoomOutStart = confidenceStart + confidenceFrames;
+  const highlightStart = beforeFrame[last] + finalDetailHold;
+  const zoomOutStart = highlightStart + highlightFrames;
   fs.writeFileSync(directory + 'timing.json', JSON.stringify({
     width, height, fps, frameCount, checkpoints: events.length, markerFrames,
-    confidenceStartSecond: confidenceStart / fps,
-    confidenceReviewSecond: (zoomOutStart - 1) / fps,
+    highlightStartSecond: highlightStart / fps,
+    highlightReviewSecond: (zoomOutStart - 1) / fps,
     zoomOutStartSecond: zoomOutStart / fps,
     reviewFrames: [...reviewFrames, 1000+last, 2000+last, ...decisionFrames.map(i => 3000+i)],
     reviewSeconds: [
@@ -239,7 +245,7 @@ try {
     'The two partitions swap optimization and holdout roles.',
     'Optimization proceeds across both partitions.',
   ];
-  async function capture(i, blend = 1, overview = false, paused = false, confidence = 0) {
+  async function capture(i, blend = 1, overview = false, paused = false, confidence = 0, highlight = null) {
     const state = await evaluate('window.renderVideoFrame(' + [i, blend, overview, paused, confidence].join(',') + ')');
     if (confidence) {
       assert.equal(i, last);
@@ -377,9 +383,22 @@ try {
       }
     }
     previous = {i,phase,decision,x:state.x,blend,cameraLeft:state.camera.left,cameraTop:state.camera.upper};
+    if (highlight !== null) {
+      assert.equal(i, last);
+      assert(!overview && !paused && !confidence && blend === 1);
+      const points = await evaluate('window.drawFinalBenchmarkDots(' +
+        [highlight, dotStaggerFrames, dotPulseFrames].join(',') + ')');
+      const count = Math.min(data.names.length, Math.floor(highlight / dotStaggerFrames) + 1);
+      assert.deepEqual(points.map(point => point.key), finalDotOrder.slice(0, count));
+      for (const [index, point] of points.entries()) {
+        assert.equal(point.x, state.x, 'Final dots must remain on the last time coordinate');
+        assert(Number.isFinite(point.y) && (index === 0 || point.y >= points[index - 1].y));
+      }
+    }
     const {data: png} = await step('Page.captureScreenshot', {format:'png', captureBeyondViewport:false});
     return Buffer.from(png,'base64');
   }
+  const captureHighlight = frame => capture(last, 1, false, false, 0, frame);
   const size = await evaluate(`(() => {
     const root = document.getElementById('polybench-video');
     const heading = root.querySelector('.pb-heading');
@@ -416,6 +435,8 @@ try {
       fs.writeFileSync(directory + 'check-' + i + '.png', await capture(i));
     }
     fs.writeFileSync(directory + 'check-confidence.png', await capture(last, 1, false, false, data.names.length));
+    fs.writeFileSync(directory + 'check-dot-cascade.png', await captureHighlight(Math.floor(dotSequenceFrames / 2)));
+    fs.writeFileSync(directory + 'check-final-dots.png', await captureHighlight(dotSequenceFrames));
     fs.writeFileSync(directory+'check-overview-mid.png', await capture(last,.5,true));
     fs.writeFileSync(directory+'check-overview-end.png', await capture(last,1,true));
     console.log('Checked 30 ratios, tick placement, and the final overview.', reviewFrames, size);
@@ -443,10 +464,10 @@ try {
         await submit(await capture(i), ordinaryFrames[i]);
       } else if (i === last) {
         await submit(await capture(i), finalDetailHold);
-        for (let shown = 1; shown <= data.names.length; shown++) {
-          const hold = shown === data.names.length ? confidenceHold : 0;
-          await submit(await capture(i, 1, false, false, shown), confidenceRowFrames + hold);
+        for (let frame = 0; frame < dotSequenceFrames; frame += dotAnimationStep) {
+          await submit(await captureHighlight(frame), Math.min(dotAnimationStep, dotSequenceFrames - frame));
         }
+        await submit(await captureHighlight(dotSequenceFrames), dotHold);
         for (let n = 1; n <= zoomOutFrames; n++) {
           const hold = n === zoomOutFrames ? overviewHold : 0;
           await submit(await capture(i,n/zoomOutFrames,true), 1 + hold);

@@ -20,6 +20,7 @@ struct Specification: Decodable {
     let reviewFrames: [Int]
     let reviewSeconds: [Double]
     let confidenceReviewSecond: Double?
+    let highlightReviewSecond: Double?
 }
 func inspect() throws {
     let args = CommandLine.arguments
@@ -60,6 +61,9 @@ func inspect() throws {
     var reviews = zip(specification.reviewFrames, specification.reviewSeconds).map { (String($0.0), $0.1) }
     if let seconds = specification.confidenceReviewSecond {
         reviews.append(("confidence", seconds))
+    }
+    if let seconds = specification.highlightReviewSecond {
+        reviews.append(("final-dots", seconds))
     }
     for (name, seconds) in reviews {
         let time = CMTime(seconds: seconds, preferredTimescale: Int32(specification.fps))
