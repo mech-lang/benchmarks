@@ -283,7 +283,31 @@ try {
     const passing = expectedOrder.flat().filter(key => passingValues[key] < 1);
     assert.deepEqual(state.checks, passing);
     assert.deepEqual(state.colored, passing);
-    assert.deepEqual(state.sparks, Array(30).fill(snapshot));
+    const expectedSparkBands = [0, 1].map(cohort => {
+      const bands = [{ start: 0, role: cohort ^ events[0][5] }];
+      const swap = markerFrames[1];
+      if (snapshot >= swap) {
+        bands.push({ start: 2 + 72 * markerPositions[1], role: cohort ^ events[swap][5] });
+      }
+      if (snapshot >= fullSetStart && bands.at(-1).role !== 0) {
+        bands.push({ start: 2 + 72 * markerPositions[data.fullSetMilestone], role: 0 });
+      }
+      return bands;
+    });
+    const sparkKeys = expectedOrder.flat();
+    assert.equal(state.sparks.length, sparkKeys.length);
+    for (const [row, spark] of state.sparks.entries()) {
+      const cohort = initial.has(sparkKeys[row]) ? 0 : 1;
+      const expected = expectedSparkBands[cohort];
+      assert.equal(spark.checkpoint, snapshot);
+      assert.deepEqual(spark.bands.map(band => band.color), expected.map(band => roleColors[band.role]));
+      assert.equal(spark.endpoint, roleColors[expected.at(-1).role]);
+      for (const [i, band] of spark.bands.entries()) {
+        assert(Math.abs(band.start - expected[i].start) < 1e-8);
+        assert(Math.abs(band.end - (expected[i + 1]?.start ?? 76)) < 1e-8);
+        assert(band.end > band.start, 'Sparkline colors must occupy separate intervals');
+      }
+    }
     if (!bottomAnchors) bottomAnchors = state.bottom;
     assert.deepEqual(state.bottom, bottomAnchors, 'Bottom text shifted at checkpoint ' + i);
     assert(!state.work.includes('/30'));

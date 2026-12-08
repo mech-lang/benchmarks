@@ -105,7 +105,6 @@
     if (index === 0 || (event[5] === events[index - 1][5] && index !== fullSetBoundary.checkpoint)) return [];
     return [{ index, position: boundaryAt.get(index)?.position ?? plotted[index] }];
   });
-  const roleChangeAt = new Map(roleChanges.map(change => [change.index, change]));
   let boundaryMarkers = [];
   let sweepHead;
   const phaseStarts = [0, ...boundaries.map(boundary => boundary.snapshot)];
@@ -509,62 +508,71 @@
 
   const sparkWidth = 76;
   const sparkHeight = 26;
+  const sparkX = position => 2 + (sparkWidth - 4) * position;
+  const sparkRoleStarts = [0, 1].map(cohort => {
+    const runs = [{ index: 0, x: 0, role: plottedRole(cohort, 0) }];
+    for (const { index, position } of roleChanges) {
+      const role = plottedRole(cohort, index);
+      if (role !== runs.at(-1).role) runs.push({ index, x: sparkX(position), role });
+    }
+    return runs;
+  });
   const sparkSamples = Array.from({length: data.names.length}, () => []);
   for (const event of events) {
     for (let i = 0; i < event[9].length; i += 2) {
       sparkSamples[event[9][i]].push(Math.log(event[9][i + 1]));
     }
   }
-  const sparkSeries = sparkSamples.map((samples, key) => {
+  const sparkSeries = sparkSamples.map(samples => {
     const low = Math.min(0, ...samples);
     const high = Math.max(0, ...samples);
-    const y = (value) => (sparkHeight - 2 - (sparkHeight - 4) * (value - low) / (high - low || 1)).toFixed(2);
-    const points = samples.map((value, i) => ({
-      x: (2 + (sparkWidth - 4) * plotted[i]).toFixed(2),
-      y: y(value),
-      role: plottedRole(cohortOf(key), i)
-    }));
-    const segments = points.map((point, i) => {
-      if (i === 0 || events[i-1][4] !== events[i][4]) return [];
-      const previous = points[i - 1];
-      const change = roleChangeAt.get(i);
-      if (change && change.position < plotted[i]) {
-        const fraction = (change.position - plotted[i - 1]) / (plotted[i] - plotted[i - 1]);
-        const edgeX = (2 + (sparkWidth - 4) * change.position).toFixed(2);
-        const edgeY = (Number(previous.y) + (Number(point.y) - Number(previous.y)) * fraction).toFixed(2);
-        return [
-          { role: previous.role, path: 'M'+previous.x+','+previous.y+'L'+edgeX+','+edgeY },
-          { role: point.role, path: 'M'+edgeX+','+edgeY+'L'+point.x+','+point.y }
-        ];
-      }
-      return [{ role: previous.role, path: 'M'+previous.x+','+previous.y+'L'+point.x+','+point.y }];
+    const y = value => (sparkHeight - 2 - (sparkHeight - 4) * (value - low) / (high - low || 1)).toFixed(2);
+    const points = samples.map((value, i) => ({ x: sparkX(plotted[i]).toFixed(2), y: y(value) }));
+    const commands = points.map(({ x, y }, i) => {
+      const startsRun = i === 0 || events[i - 1][4] !== events[i][4];
+      return (startsRun ? 'M' : 'L') + x + ',' + y;
     });
-    return { parity: y(0), points, segments };
+    return { parity: y(0), points, commands };
   });
 
-  function sparkline(key, index, fullSet) {
+  function sparkline(key, index) {
     const series = sparkSeries[key];
+    const cohort = cohortOf(key);
     const spark = document.createElementNS(svgNS, 'svg');
     spark.setAttribute('class', 'pv-spark');
     spark.setAttribute('viewBox', '0 0 ' + sparkWidth + ' ' + sparkHeight);
     spark.setAttribute('role', 'img');
     spark.setAttribute('aria-label', 'Mech/C history on a fixed log scale');
     spark.dataset.checkpoint = index;
-    const add = (tag, attributes) => {
+    const add = (tag, attributes, parent = spark) => {
       const node = document.createElementNS(svgNS, tag);
-      for (const [name,value] of Object.entries(attributes)) node.setAttribute(name, value);
-      spark.append(node);
+      for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+      parent.append(node);
+      return node;
     };
-    add('line', { x1:2, x2:sparkWidth-2, y1:series.parity, y2:series.parity, class:'pv-spark-guide' });
-    const paths = ['', ''];
-    for (let i = 1; i <= index; i++) {
-      for (const segment of series.segments[i]) paths[segment.role] += segment.path;
+    add('line', { x1: 2, x2: sparkWidth - 2, y1: series.parity, y2: series.parity, class: 'pv-spark-guide' });
+
+    // Give each role its own horizontal interval on the same measured curve.
+    const definitions = add('defs', {});
+    const pathId = 'pv-spark-path-' + key;
+    add('path', { id: pathId, d: series.commands.slice(0, index + 1).join('') }, definitions);
+    const runs = sparkRoleStarts[cohort].filter(run => run.index <= index);
+    for (const [i, run] of runs.entries()) {
+      const clipId = pathId + '-clip-' + i;
+      const endX = runs[i + 1]?.x ?? sparkWidth;
+      const clip = add('clipPath', { id: clipId }, definitions);
+      add('rect', { x: run.x, y: 0, width: endX - run.x, height: sparkHeight }, clip);
+      add('use', {
+        href: '#' + pathId,
+        'clip-path': 'url(#' + clipId + ')',
+        class: 'pv-spark-line pv-spark-role-' + run.role
+      });
     }
-    for (let role = 0; role < 2; role++) {
-      if (paths[role]) add('path', { d:paths[role], class:'pv-spark-line pv-spark-role-'+role });
-    }
+
     const point = series.points[index];
-    add('circle', { cx:point.x, cy:point.y, r:1.8, class:'pv-spark-dot pv-spark-role-'+(fullSet ? 0 : point.role) });
+    // The Full Set decision reuses the previous measurement during the pause.
+    const dotRole = plottedRole(cohort, index);
+    add('circle', { cx: point.x, cy: point.y, r: 1.8, class: 'pv-spark-dot pv-spark-role-' + dotRole });
     return spark;
   }
 
@@ -611,7 +619,7 @@
           check.textContent = '✓';
           check.setAttribute('aria-label', bounds ? '95% confidence interval below C parity' : 'Below C parity');
         }
-        row.append(label, sparkline(key, index, fullSet), value, check);
+        row.append(label, sparkline(key, index), value, check);
         return row;
       });
       groupTables[cohort].replaceChildren(...rows);
@@ -762,7 +770,20 @@
       displayed: groupTables.map(table => [...table.children].map(row => row.querySelector('strong').textContent)),
       checks: groupTables.flatMap(table => [...table.children].filter(row => row.querySelector('.pv-check').textContent === '✓').map(row => Number(row.dataset.key))),
       colored: groupTables.flatMap(table => [...table.children].filter(row => row.classList.contains('is-passing')).map(row => Number(row.dataset.key))),
-      sparks: [...root.querySelectorAll('.pv-spark')].map(spark => Number(spark.dataset.checkpoint)),
+      sparks: [...root.querySelectorAll('.pv-spark')].map(spark => ({
+        checkpoint: Number(spark.dataset.checkpoint),
+        bands: [...spark.querySelectorAll('.pv-spark-line')].map(line => {
+          const clipId = line.getAttribute('clip-path').slice(5, -1);
+          const region = spark.querySelector('#' + clipId + ' rect');
+          const start = Number(region.getAttribute('x'));
+          return {
+            start,
+            end: start + Number(region.getAttribute('width')),
+            color: getComputedStyle(line).stroke
+          };
+        }),
+        endpoint: getComputedStyle(spark.querySelector('.pv-spark-dot')).fill
+      })),
       bottom: [when, ordinal, shaReadout, label].map(node => {
         const { x, y } = node.getBoundingClientRect();
         return [x, y];
