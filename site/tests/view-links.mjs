@@ -64,6 +64,12 @@ try{
   const actualBuild=await page.locator('script[type="module"]').getAttribute('src');
   if(expectedBuild)assert.equal(new URL(actualBuild,base).searchParams.get('v'),expectedBuild,'Expected deployed build');
   await roundtrip(page,'default');
+  const legacyURL=base+'#v=1&view=language&language=luau&variant=luau&languageBenchmark=nbody';
+  const legacy=await open(legacyURL);
+  assert.equal((await snapshot(legacy)).state.languageFocus.variant,'luau','Existing v1 links remain supported');
+  assert.ok(legacy.url().length<legacyURL.length,'Existing language links canonicalize to a shorter URL');
+  await roundtrip(legacy,'Legacy language link becomes a compact link');
+  await legacy.close();
   if(process.env.EXPECTED_LUAU_PROGRAMS){
     for(const [key,mobile] of [['luau',false],['luau-jit',true]]){
       const luau=await open(base+'#v=1&view=language&language='+key+'&variant='+key,mobile?{width:390,height:844}:undefined);
@@ -103,6 +109,7 @@ try{
   await page.locator('#show-global').check();
   await page.locator('#chart-axes').selectOption('samples');
   const hero=await roundtrip(page,'Lean with two active benchmarks and density/global layers');
+  assert.ok(new URL(hero).hash.startsWith('#s=2'),'Copy and address bar use compact state');
   await roundtrip(page,'Same language selection on mobile',{mobile:true});
   await page.locator('[data-view="summary"]').click();
   await roundtrip(page,'Summary with a saved language tab and two active benchmarks');
@@ -173,6 +180,11 @@ try{
   assert.equal(await page.locator('#view-link-fallback').inputValue(),page.url());
   const malformed=await open(base+'#v=1&view=language&language=constructor&family=1&inspect=1&detail.program=__proto__&densityMode=no&traits=__proto__:x');
   assert.equal((await snapshot(malformed)).state.view,'summary');await malformed.close();
+  for(const hash of ['#s=99.invalid','#s=2.!!!','#s=2~__proto__=x']){
+    const invalid=await open(base+hash);
+    assert.equal((await snapshot(invalid)).state.view,'summary','Malformed compact links safely restore defaults');
+    await invalid.close();
+  }
   await page.close();assert.deepEqual(errors,[]);
   const report={schema:'benchmark-view-link-browser-regression.v1',status:'PASSED',url:base,actual_build:actualBuild,initial_lean_summary:leanSummary,cases:rows,
     checks:['fresh-context round trips','desktop/mobile','reload','language reset','comparison','source/helper selection','filters','layers','axes','years','sorts','empty selections','Back/Forward','clipboard','clipboard fallback','malformed URL validation'],page_errors:errors,benchmark_executions:0};

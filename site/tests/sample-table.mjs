@@ -3,6 +3,7 @@ import {createServer} from 'node:http';
 import {readFile,stat,writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {sampleColumns} from '../src/sample_data.mjs';
+import {expandViewHash} from '../src/compact_links.mjs';
 
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE??'playwright');
 const root=path.resolve(process.argv[2]??'site/public'),output=process.argv[3];
@@ -95,7 +96,9 @@ try{
   const json=JSON.parse(await exported(page,'all','json'));assert.equal(json.row_count,expectedObservations);
   assert.equal(await page.evaluate(()=>window.sampleReproductionDigest),expectedReproduction,'Exact browser-delivered reproduction records');
   assert.equal(json.rows.length,expectedObservations);assert.equal(Object.keys(json.programs).length,expectedPrograms);assert.ok(Object.keys(json.files).length>900);
-  for(const r of json.rows){assert.ok(json.programs[r.program_key]);assert.ok(r.implementation_url.includes('detail.program='));
+  for(const r of json.rows){assert.ok(json.programs[r.program_key]);
+    const hash=expandViewHash(new URL(r.implementation_url).hash);assert.ok(hash);
+    assert.equal(new URLSearchParams(hash.slice(1)).get('detail.program'),r.program_key);
     assert.ok(r.source_sha256.every(key=>json.files[key]));}
   assert.deepEqual(csv.map(r=>Number(r[headers.indexOf('seconds')])),json.rows.map(r=>r.seconds));checks.push('complete CSV/JSON exports with exact times, links and source bundles');
   assert.ok(['normalized_application_loc','normalized_loc_rule','normalized_loc_status','qualified_formatted_loc',

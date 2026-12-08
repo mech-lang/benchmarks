@@ -79,6 +79,10 @@ python3 tools/build_site.py
 ```
 
 Generated files are written to `site/public/`.
+Use **Copy short link** in the explorer to share the current visual state. The
+address bar also updates automatically. Compact links retain active benchmarks,
+languages, layers, comparisons, source inspectors and Data selections. Existing
+links remain supported; larger selections still need longer links.
 The **Mech over time** link opens `/metrics/`, with task/family
 filters, compatible comparisons, source, contracts and raw fork observations.
 
@@ -100,6 +104,7 @@ node site/tests/publication.mjs
 node site/tests/benchmark_traits.mjs
 node site/tests/density.mjs
 node site/tests/view_state.mjs
+node site/tests/compact_links.mjs
 node site/tests/sample_data.mjs
 python3 -m unittest discover -s tools/tests -v
 node site/tests/campaigns.mjs

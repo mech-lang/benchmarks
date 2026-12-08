@@ -4,7 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <style data-mech-theme-fallback>html:root { color-scheme: dark; color: var(--mech-text-primary, #f3f3e6); background-color: var(--mech-canvas, #0c1013); }</style>
+  <style data-mech-theme-fallback>
+    html:root {
+      color-scheme: dark;
+      color: var(--text-primary, #f3f3e6);
+      background-color: var(--bg-primary, #0c1013);
+    }
+  </style>
   <meta name="description" content="Compare measured Benchmark Game programs by source lines and execution time. Explore code, timing samples, geometric means, and standard-deviation ellipses.">
   <title>Mech Benchmark Explorer</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23151b21'/%3E%3Cpath d='M7 7v18h18M10 21l6-7 7-5' fill='none' stroke='%23f6c04e' stroke-width='2'/%3E%3Ccircle cx='16' cy='14' r='3' fill='%23f6c04e'/%3E%3C/svg%3E">
@@ -70,7 +76,7 @@
           <select id="focused-benchmark" aria-label="Benchmark to inspect" hidden></select>
           <label class="axes-control">Axes <select id="chart-axes" aria-label="Chart framing"><option value="means" selected>Medians</option><option value="samples">All samples</option></select></label>
           <div class="year-playback"><button id="play-years" class="quiet-button" aria-pressed="false">Play window</button><output id="playback-year" aria-label="Release-year window and playback progress"></output></div>
-          <div class="share-view"><button id="copy-view-link" class="quiet-button">Copy link</button><span id="copy-view-status" role="status" aria-live="polite"></span><input id="view-link-fallback" aria-label="Link to this view" readonly hidden></div>
+          <div class="share-view"><button id="copy-view-link" class="quiet-button" title="Copy a compact link to this exact view">Copy short link</button><span id="copy-view-status" role="status" aria-live="polite"></span><input id="view-link-fallback" aria-label="Link to this view" readonly hidden></div>
         </div>
         <p id="normalized-loc-note" class="profile-note">Normalized application LOC retains the recorded cohort rules. Those rules differ and have known statement/literal-wrapping gaps; this is not a uniformly recertified logical-LOC ranking. Qualified logical units is a separate option for an exact-source subset. Data and source details also show byte, gzip and BPE measurements.</p>
         <p id="formatted-loc-note" class="profile-note" hidden>Qualified formatted LOC counts nonblank, noncomment source lines after the language project's formatter. A total is blank until every counted application source and workload-specific helper has qualified output. Chart positions and median rankings require qualified formatted coordinates; incomplete counts are omitted. Original timing measurements, sources and the fixed best-time baseline are preserved.</p>

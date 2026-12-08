@@ -1,3 +1,5 @@
+import {compactViewHash,expandViewHash} from './compact_links.mjs';
+
 // Versioned, catalog-validated links. Defaults stay compact; empty selections
 // are explicit. URL data never supplies markup, source code or object keys.
 const lists={benchmarks:'benchmarks',languages:'languages',ellipses:'ellipses',disabled:'disabled',collapsedFamilies:'collapsed'};
@@ -7,6 +9,10 @@ const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const sorted=values=>[...values].sort();
 
 export function encodeView(view,defaults){
+  return compactViewHash(encodeLegacyView(view,defaults));
+}
+
+function encodeLegacyView(view,defaults){
   const p=new URLSearchParams({v:'1'});
   const put=(key,value,baseline)=>{if(!equal(value,baseline))p.set(key,String(value));};
   for(const [key,param] of Object.entries(lists))put(param,sorted(view[key]).join(','),sorted(defaults[key]).join(','));
@@ -22,7 +28,8 @@ export function encodeView(view,defaults){
   if(focus){
     p.set('language',focus.selectionKey);
     if(focus.family)p.set('family','1');
-    p.set('variant',focus.variant);p.set('languageBenchmark',focus.benchmark);
+    if(focus.family||focus.variant!==focus.selectionKey)p.set('variant',focus.variant);
+    if(focus.benchmark!==view.focus)p.set('languageBenchmark',focus.benchmark);
     if(focus.program)p.set('languageProgram',focus.program);
     if(focus.comparison)p.set('compare','1');
     if(focus.comparisonLanguage)p.set('with',focus.comparisonLanguage);
@@ -49,12 +56,14 @@ export function encodeView(view,defaults){
   if(view.languageTab&&!focus){
     const tabDefaults={...defaults};
     for(const key of ['dataQuery','dataPage','dataPageSize','dataSelected'])if(Object.hasOwn(defaults,key))tabDefaults[key]=view[key];
-    p.set('tab',encodeView({...view.languageTab,languageTab:null},tabDefaults).slice(1));
+    p.set('tab',encodeLegacyView({...view.languageTab,languageTab:null},tabDefaults).slice(1));
   }
   return '#'+p.toString();
 }
 
 export function decodeView(hash,defaults,spec,nested=false){
+  hash=expandViewHash(hash);
+  if(hash==null)return null;
   const p=new URLSearchParams(hash.replace(/^#/,''));
   if(p.get('v')!=='1'||hash.length>100000)return null;
   const result=structuredClone(defaults);
