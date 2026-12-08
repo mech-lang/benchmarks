@@ -1,0 +1,413 @@
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
+import fs from 'node:fs';
+import { join, resolve, sep } from 'node:path';
+import { finished } from 'node:stream/promises';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { parseArgs } from 'node:util';
+
+const { values, positionals } = parseArgs({
+  options: { preview: { type: 'boolean' }, palette: { type: 'string', default: 'mech' } },
+  allowPositionals: true,
+});
+assert(positionals.length <= 1, 'Usage: node render.mjs [--preview] [--palette mech|original] [output-directory]');
+const { preview = false, palette: paletteName } = values;
+const outputDirectory = resolve(positionals[0] ?? 'polybench-video-output');
+const source = name => fileURLToPath(new URL(name, import.meta.url));
+const data = JSON.parse(fs.readFileSync(source('data.json'), 'utf8'));
+const palettes = JSON.parse(fs.readFileSync(source('palettes.json'), 'utf8'));
+assert(Object.hasOwn(palettes, paletteName), 'Use --palette mech or --palette original');
+const palette = palettes[paletteName];
+const paletteCSS = Object.entries(palette).map(([role, color]) => `  --${role}: ${color};`).join('\n');
+const roleColors = [palette.blue, palette.orange].map(hex =>
+  `rgb(${hex.slice(1).match(/../g).map(channel => Number.parseInt(channel, 16)).join(', ')})`);
+const chromePath = process.env.CHROME_BIN ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+assert(fs.existsSync(chromePath), 'Install Google Chrome or set CHROME_BIN to its executable path');
+assert(preview || process.platform === 'darwin', 'MP4 encoding uses AVFoundation on macOS');
+
+function run(command, args) {
+  const result = spawnSync(command, args, { stdio: 'inherit' });
+  if (result.error) throw result.error;
+  assert.equal(result.status, 0, `${command} failed (${result.signal ?? result.status})`);
+}
+
+async function stop(child) {
+  if (!child?.pid || child.exitCode !== null || child.signalCode !== null) return;
+  const exited = once(child, 'exit');
+  child.kill();
+  await exited;
+}
+
+fs.mkdirSync(outputDirectory, { recursive: true });
+const directory = fs.mkdtempSync(join(outputDirectory, '.render-')) + sep;
+let chrome;
+let encoder;
+try {
+  const html = fs.readFileSync(source('frame.html'), 'utf8')
+    .replace('<!-- PALETTE -->', () => `:root {\n${paletteCSS}\n}`)
+    .replace('<!-- TIMING_DATA -->', () => JSON.stringify(data).replaceAll('<', '\\u003c'))
+    .replace('<!-- ANIMATION_CODE -->', () => fs.readFileSync(source('animation.js'), 'utf8'));
+  fs.writeFileSync(directory + 'preview-frame.html', html);
+  if (!preview) {
+    for (const tool of ['encode', 'inspect']) {
+      run('xcrun', ['swiftc', '-O', '-module-cache-path', directory + 'swift-modules',
+        source(tool + '.swift'), '-o', directory + tool]);
+    }
+  }
+  chrome = spawn(chromePath, [
+    '--headless=new', '--no-first-run', '--no-default-browser-check', '--disable-gpu',
+    '--disable-background-networking', '--host-resolver-rules=MAP * ~NOTFOUND', '--remote-debugging-pipe',
+    '--user-data-dir=' + directory + 'chrome-profile', 'about:blank'
+  ], { stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'] });
+  let log = '';
+  chrome.stderr.on('data', (line) => { log += line.toString(); });
+  const inflight = new Map();
+  const contexts = new Map();
+  const errors = [];
+  let seq = 0;
+  let buffer = '';
+  chrome.stdio[4].on('data', (chunk) => {
+    buffer += chunk.toString();
+    let end;
+    while ((end = buffer.indexOf('\0')) >= 0) {
+      const event = JSON.parse(buffer.slice(0, end));
+      buffer = buffer.slice(end + 1);
+      if (event.method === 'Runtime.executionContextCreated') {
+        const info = event.params.context;
+        if (info.auxData?.isDefault) contexts.set(info.id, event.sessionId);
+      }
+      if (event.method === 'Runtime.exceptionThrown') errors.push(event.params.exceptionDetails);
+      if (event.id !== undefined) {
+        const complete = inflight.get(event.id);
+        if (complete) {
+          inflight.delete(event.id);
+          if (event.error) complete.reject(new Error(event.error.message));
+          else complete.resolve(event.result);
+        }
+      }
+    }
+  });
+  let chromeFailure;
+  function failChrome(error) {
+    chromeFailure ??= error;
+    for (const job of inflight.values()) job.reject(chromeFailure);
+    inflight.clear();
+  }
+  chrome.on('error', failChrome);
+  chrome.on('exit', (code, signal) => {
+    failChrome(new Error(`Chrome exited ${signal ?? code}\n${log.slice(-2200)}`));
+  });
+  chrome.stdio[3].on('error', failChrome);
+  function call(method, params = {}, sessionId) {
+    if (chromeFailure) return Promise.reject(chromeFailure);
+    const id = ++seq;
+    return new Promise((resolve, reject) => {
+      inflight.set(id, {resolve, reject});
+      chrome.stdio[3].write(JSON.stringify({id, method, params, sessionId}) + '\0');
+    });
+  }
+  function wait(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
+  const width = 1920;
+  const height = 1080;
+  const fps = 60;
+  const atPlaybackRate = count => count * fps / 30;
+  const events = data.events;
+  assert.equal(data.names.length, 30);
+  assert.equal(new Set(data.names).size, 30);
+  assert.equal(events.length, data.receipts.length);
+  for (const [index, event] of events.entries()) {
+    assert(event[9].length === 60 && event[9].every((value, position) =>
+      position % 2 === 0 || (Number.isFinite(value) && value > 0)),
+    `Checkpoint ${index + 1} must have all 30 Mech/C ratios`);
+  }
+  assert.equal(new Set(data.receipts.map(row => row[4])).size,events.length);
+  assert(data.receipts.every(row => row[5] === null));
+  const last = events.length - 1;
+  const markerFrames = data.milestones.map(([offset]) => events.findIndex(event => event[0] >= offset));
+  const decisions = new Set(data.decisionMilestones);
+  const decisionFrames = data.decisionMilestones.map(phase => markerFrames[phase]);
+  const fullSetStart = markerFrames[data.fullSetMilestone];
+  assert.deepEqual(data.milestones.map(row => row[2]), ['Thin host', 'Sets swapped', 'Full Set']);
+  assert.equal(data.decisionMilestones.length, 1);
+  assert(decisionFrames.includes(fullSetStart));
+  assert(events[fullSetStart-1][9].every((value, field) => field % 2 === 0 || value < 1));
+  assert(events.slice(markerFrames[1], fullSetStart).every(event => event[5] === 1));
+  const frames = events.map((_, i) => atPlaybackRate(i >= fullSetStart-1 && i < last ? 18 : 4));
+  const ordinaryFrames = [...frames];
+  const boundaryLead = atPlaybackRate(4);
+  const zoomFrames = atPlaybackRate(24);
+  const finalZoomHold = atPlaybackRate(8);
+  for (const [phase, boundary] of markerFrames.entries()) {
+    frames[boundary] += zoomFrames + finalZoomHold + (decisions.has(phase) ? boundaryLead : 0);
+  }
+  const starts = [0, ...markerFrames.map((checkpoint, phase) => checkpoint - Number(decisions.has(phase)))];
+  const work = data.workSeconds;
+  const gaps = work.slice(1).flatMap((end,i) => end-work[i] > data.reportGapLimitSeconds ? [[work[i],end]] : []);
+  const compact = seconds => Math.round((seconds-gaps.reduce((removed,[a,b]) => removed+Math.max(0,Math.min(seconds,b)-a),0))*1000)/1000;
+  const plots = work.map((seconds,i)=>.59*compact(seconds)/compact(work.at(-1))+.41*i/(work.length-1));
+  const markerPositions = markerFrames.map((i, phase) => {
+    if (!decisions.has(phase)) return plots[i];
+    const fraction = (data.milestoneWorkSeconds[phase] - work[i-1]) / (work[i] - work[i-1]);
+    assert(fraction > 0 && fraction < 1);
+    return plots[i-1] + fraction * (plots[i] - plots[i-1]);
+  });
+  const finalDetailHold = atPlaybackRate(24);
+  const zoomOutFrames = atPlaybackRate(30);
+  const overviewHold = atPlaybackRate(75);
+  frames[last] = finalDetailHold + zoomOutFrames + overviewHold;
+  const frameCount = frames.reduce((sum, next) => sum + next, 0);
+  const beforeFrame = [0];
+  for (const count of frames) beforeFrame.push(beforeFrame.at(-1) + count);
+  const pairedStart = data.receipts.findIndex(row => row[2] === 'Archived paired compiled entry');
+  const longest = data.messages.map((message,i) => [message.length,i]).sort((a,b)=>b[0]-a[0]).slice(0,3).map(entry=>entry[1]);
+  const reviewFrames = [...new Set([0, markerFrames[0]-1, markerFrames[0], pairedStart, pairedStart+24, markerFrames[1],
+    Math.round((markerFrames[1] + fullSetStart) / 2), fullSetStart-1, fullSetStart,
+    fullSetStart+1, last, ...longest])].sort((a,b)=>a-b);
+  fs.writeFileSync(directory + 'timing.json', JSON.stringify({
+    width, height, fps, frameCount, checkpoints: events.length, markerFrames,
+    reviewFrames: [...reviewFrames, 1000+last, 2000+last, ...decisionFrames.map(i => 3000+i)],
+    reviewSeconds: [
+      ...reviewFrames.map(i => (beforeFrame[i] + (decisionFrames.includes(i) ? boundaryLead + zoomFrames + finalZoomHold + 1
+        : markerFrames.includes(i) ? boundaryLead + zoomFrames : 1)) / fps),
+      (beforeFrame[last] + finalDetailHold + Math.floor(zoomOutFrames/2) - 1) / fps,
+      (beforeFrame[last] + finalDetailHold + zoomOutFrames + 1) / fps,
+      ...decisionFrames.map(i => (beforeFrame[i] + boundaryLead + zoomFrames) / fps)
+    ]
+  }, null, 2));
+
+  const {targetId} = await call('Target.createTarget', {url:'about:blank'});
+  const {sessionId} = await call('Target.attachToTarget', {targetId, flatten:true});
+  const step = (method, params = {}) => call(method, params, sessionId);
+  await step('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor:1, mobile:false});
+  await step('Runtime.enable');
+  await step('Page.enable');
+  await step('Page.navigate', {url:pathToFileURL(directory + 'preview-frame.html').href});
+  let contextId;
+  for (let i = 0; i < 40 && contextId == null; i++) {
+    await wait(100);
+    for (const [id, owner] of contexts) {
+      if (owner !== sessionId) continue;
+      try {
+        const found = await step('Runtime.evaluate', {contextId:id, expression:'typeof window.renderVideoFrame', returnByValue:true});
+        if (found.result.value === 'function') contextId = id;
+      } catch {}
+    }
+  }
+  assert(contextId, 'Video canvas failed to load');
+  async function evaluate(expression) {
+    const packet = await step('Runtime.evaluate', {contextId, expression, returnByValue:true});
+    if (packet.exceptionDetails) throw new Error(packet.exceptionDetails.exception?.description || packet.exceptionDetails.text);
+    return packet.result.value;
+  }
+  const format = new Intl.NumberFormat('en-US', { minimumFractionDigits:3, maximumFractionDigits:3 });
+  let previous;
+  let bottomAnchors;
+  let legendAnchors;
+  const startingMean = Math.exp(events[0][9].filter((_, field) => field % 2 === 1)
+    .reduce((sum, ratio) => sum + Math.log(ratio), 0) / 30);
+  const initial = new Set(data.original);
+  const collator = new Intl.Collator('en-US', { numeric: true, sensitivity: 'base' });
+  async function capture(i, blend = 1, overview = false, decision = false) {
+    const state = await evaluate('window.renderVideoFrame(' + [i, blend, overview, decision].join(',') + ')');
+    const marker = markerFrames.indexOf(i);
+    const snapshot = decision ? i-1 : i;
+    const phase = markerFrames.filter(start => start <= i).length;
+    const from = !overview && blend < 1 ? phase - 1 : phase;
+    const to = overview ? 0 : phase;
+    const mix = blend * blend * (3 - 2 * blend);
+    const cameraLeft = 1 - Math.exp((1-mix)*Math.log(1-plots[starts[from]]) + mix*Math.log(1-plots[starts[to]]));
+    const top = data.zoomStages;
+    const cameraTop = top[from].upper ** (1 - mix) * top[to].upper ** mix;
+    assert.deepEqual([state.camera.from,state.camera.to],[from,to]);
+    assert(Math.abs(state.camera.left - cameraLeft) < 1e-8);
+    assert(Math.abs(state.camera.upper/cameraTop - 1) < 1e-8);
+    const scan = decision ? markerPositions[marker] : plots[i];
+    const expectedX = state.plotLeft + (state.plotRight - state.plotLeft)*(scan-cameraLeft)/(1-cameraLeft);
+    assert(Math.abs(state.x - expectedX) < 1e-6, 'Incorrect scan position during zoom');
+    assert.deepEqual(state.count, [15,15]);
+    assert.equal(state.cohortRow, false);
+    const reversed = events[i][5];
+    const fullSet = i >= fullSetStart;
+    const roles = fullSet ? [0] : [reversed, reversed ^ 1];
+    assert.deepEqual(state.meanColumns, fullSet ? [] : [0,1].map(cohort =>
+      format.format(events[snapshot][7 + (cohort ^ events[snapshot][5])]) + '×'));
+    assert(state.legendText.every(name => !name.includes('×')), 'Ratios should appear only in the table');
+    assert.deepEqual(state.tableRoles, roles.map(role => role === 0 ? 'Optimization' : 'Holdout'));
+    const legendSplit = fullSet ? events[fullSetStart-1][5] : reversed;
+    const legendRoles = [0,1].map(cohort => cohort ^ legendSplit);
+    assert.deepEqual(state.tableColors, roles.map(role => roleColors[role]));
+    assert.deepEqual(state.legendRoles, legendRoles);
+    assert.deepEqual(state.legendColors, legendRoles.map(role => roleColors[role]));
+    assert.deepEqual(state.legendActive, legendRoles.map(role => !fullSet || role === 0));
+    assert.deepEqual(state.legendText.map(text => text.split(' (')[0]),
+      legendRoles.map(role => role === 0 ? 'Optimization set' : 'Holdout set'));
+    if (!legendAnchors) legendAnchors = state.legendAnchors;
+    assert.deepEqual(state.legendAnchors, legendAnchors, 'Set labels shifted');
+    if (fullSet) assert.equal(state.tableRuleWidth,state.tableWidth,'The full set should have one blue rule');
+    assert.deepEqual(state.phaseMarkers, markerFrames.map((frame, k) => frame === i && (decision || !decisions.has(k))));
+    assert.deepEqual(state.visiblePhases, markerPositions.flatMap((position, k) => position + 1e-9 >= cameraLeft ? [k] : []));
+    assert.equal(state.phaseLabels.length, state.visiblePhases.length);
+    for (const [mark, [x,y,width]] of state.phaseLabels.entries()) {
+      for (const [left,top,otherWidth] of state.phaseLabels.slice(0,mark)) {
+        assert(Math.abs(y-top) >= 22 || x >= left+otherWidth+9 || left >= x+width+9,
+          'Adjacent boundary labels overlap');
+      }
+    }
+    const values = events[snapshot][9].filter((_, field) => field % 2 === 1);
+    const bounds = snapshot >= fullSetStart ? data.entryUpperBounds[data.receipts[snapshot][4]] : null;
+    if (snapshot >= fullSetStart) assert.equal(bounds.length,30);
+    const passingValues = bounds ?? values;
+    const winCount = passingValues.filter(value => value < 1).length;
+    assert.equal(state.wins, winCount + '/30');
+    assert.equal(state.winsLabel,bounds ? 'Confirmed below 1× (95% CI)' : 'Benchmarks below 1×');
+    assert.equal(state.fullSetLabel, 'Full Set Ratio:');
+    assert.equal(state.fullSetLabelSize,25);
+    assert.equal(state.filled, winCount);
+    assert(state.segmentsDrawn, 'Progress notches are not visible at checkpoint ' + i);
+    assert(state.numbersFit, 'A ratio overflows at checkpoint ' + i);
+    assert.deepEqual(state.progress, [winCount,30]);
+    const allMean = Math.pow(values.reduce((product, value) => product * value, 1), 1/30);
+    assert.equal(state.overall, format.format(allMean) + '×');
+    assert.equal(state.speedup, format.format(startingMean / allMean) + '×');
+    assert.equal(state.speedupLabel, 'Speedup since start');
+    assert(state.summaryFits, 'The Full Set Ratio or speedup overflows at checkpoint ' + i);
+    const allNames = data.names.map((name,key) => ({name,key}))
+      .sort((a,b) => collator.compare(a.name,b.name));
+    const order = [0,1].map(cohort => allNames
+      .filter(({key}) => (initial.has(key) ? 0 : 1) === cohort)
+      .map(({key}) => key));
+    const expectedOrder = fullSet ? [allNames.slice(0,15),allNames.slice(15)].map(column => column.map(row => row.key)) : order;
+    assert.deepEqual(state.rows, expectedOrder);
+    assert.deepEqual(state.displayed, expectedOrder.map(group => group.map(key => format.format(values[key]) + '×')));
+    const passing = expectedOrder.flat().filter(key => passingValues[key] < 1);
+    assert.deepEqual(state.checks, passing);
+    assert.deepEqual(state.colored, passing);
+    assert.deepEqual(state.sparks, Array(30).fill(snapshot));
+    if (!bottomAnchors) bottomAnchors = state.bottom;
+    assert.deepEqual(state.bottom, bottomAnchors, 'Bottom text shifted at checkpoint ' + i);
+    assert(!state.work.includes('/30'));
+    const seconds = decision ? data.milestoneWorkSeconds[marker] : data.workSeconds[i];
+    const elapsed = new Intl.NumberFormat('en-US',{minimumFractionDigits:1,maximumFractionDigits:1}).format(seconds/3600);
+    assert.equal(state.work, 'Elapsed Time: ' + elapsed + 'h');
+    const sha = data.receipts[snapshot][4];
+    assert.equal(state.sha, sha.slice(0,10));
+    assert.equal(state.ordinal, '#' + String(snapshot+1).padStart(3,'0'));
+    assert.equal(state.label, data.messages[snapshot]);
+    assert(state.metadataFits, 'Checkpoint text is clipped or split: ' + state.label);
+    if (blend === 1) {
+      const labels = [Math.round(work[starts[to]]/3600), ...top[to].hours, Math.round(work.at(-1)/3600)].map(String);
+      assert.equal(state.xTicks[0], labels[0]);
+      assert.equal(state.xTicks.at(-1), labels.at(-1));
+      assert(state.xTicks.length >= Math.min(3, labels.length));
+      assert.deepEqual(state.xTicks, labels.filter(label => state.xTicks.includes(label)));
+      assert(state.tickMarks.every(mark => mark.opacity >= .89));
+      if (i === starts[to] && !decision) assert(Math.abs(state.x - state.plotLeft) < .01);
+      if (to > 0) assert(state.yTicks.includes(top[to].upper + '×'));
+      if (overview) {
+        assert.equal(state.camera.left, 0);
+        assert.deepEqual(state.visiblePhases, markerFrames.map((_,phase) => phase));
+        assert(state.yTicks.includes('100k×'));
+      }
+    }
+    assert.deepEqual(state.axesTitles, ['Mech/C (log scale)','Elapsed time (hours worked)']);
+    assert.deepEqual(state.tickMarks.map(mark => mark.x), state.tickLabelXs);
+    assert(state.tickMarks.every(mark => mark.length === 8 && mark.width === 1.5));
+    assert.deepEqual(state.scan, [state.x,48,3.8]);
+    assert.equal(state.subtitle, false);
+    if (previous && i > previous.i && phase === previous.phase && blend === 1) {
+      assert(state.x - previous.x >= 1, 'Horizontal progress stalled at checkpoint ' + i);
+    }
+    if (previous && i === previous.i) {
+      if (overview) {
+        assert(i === last && Math.abs(state.x - previous.x) < 1e-8);
+        assert(state.camera.left < previous.cameraLeft && state.camera.upper > previous.cameraTop);
+        assert.equal(state.wins, winCount + '/30');
+      } else if (decision !== previous.decision) {
+        assert(!decision && state.x > previous.x, 'First new compiler result must follow the Full Set marker');
+      } else if (blend > previous.blend) {
+        assert(state.x < previous.x, 'The boundary should slide left as the zoom advances');
+      }
+    }
+    previous = {i,phase,decision,x:state.x,blend,cameraLeft:state.camera.left,cameraTop:state.camera.upper};
+    const {data: png} = await step('Page.captureScreenshot', {format:'png', captureBeyondViewport:false});
+    return Buffer.from(png,'base64');
+  }
+  const size = await evaluate(`(() => {
+    const root = document.getElementById('polybench-video');
+    return { width:root.clientWidth, height:root.clientHeight,
+      figure:root.querySelector('.pb-figure').clientHeight,
+      panel:root.querySelector('.pv-snapshot').clientHeight,
+      panels: [...root.querySelectorAll('[data-table]')].map(e => e.getBoundingClientRect().bottom)
+    };
+  })()`);
+  assert.deepEqual([size.width,size.height], [width,height]);
+  assert(size.figure >= 600 && size.panels.every(bottom=>bottom < height-45), JSON.stringify(size));
+  if (preview) {
+    for (const i of reviewFrames) {
+      const marker = markerFrames.indexOf(i);
+      if (marker >= 0) {
+        const decision = decisions.has(marker);
+        fs.writeFileSync(directory + 'check-' + i + '-before.png', await capture(i, 0, false, decision));
+        fs.writeFileSync(directory + 'check-' + i + '-zoom.png', await capture(i, .5, false, decision));
+        if (decision) fs.writeFileSync(directory + 'check-decision-' + i + '.png', await capture(i, 1, false, true));
+      }
+      fs.writeFileSync(directory + 'check-' + i + '.png', await capture(i));
+    }
+    fs.writeFileSync(directory+'check-overview-mid.png', await capture(last,.5,true));
+    fs.writeFileSync(directory+'check-overview-end.png', await capture(last,1,true));
+    console.log('Checked 30 ratios, tick placement, and the final overview.', reviewFrames, size);
+  } else {
+    const output = directory + 'polybench-optimization.mp4';
+    encoder = spawn(directory+'encode', [width, height, fps, output].map(String), {stdio:['pipe','inherit','inherit']});
+    const done = once(encoder, 'exit');
+    encoder.stdin.on('error', error => { console.error('Video stream error:', error.message); });
+    async function submit(png, count) {
+      const header = Buffer.alloc(8);
+      header.writeUInt32LE(png.length, 0);
+      header.writeUInt32LE(count, 4);
+      if (!encoder.stdin.write(Buffer.concat([header,png]))) {
+        await Promise.race([once(encoder.stdin,'drain'), done.then(([code]) => { throw new Error('Encoder exited ' + code); })]);
+      }
+    }
+    for (let i = 0; i < events.length; i++) {
+      const marker = markerFrames.indexOf(i);
+      if (marker >= 0) {
+        const decision = decisions.has(marker);
+        await submit(await capture(i, 0, false, decision), boundaryLead);
+        for (let n = 1; n <= zoomFrames; n++) {
+          const hold = n === zoomFrames ? finalZoomHold : 0;
+          await submit(await capture(i, n / zoomFrames, false, decision), 1 + hold);
+        }
+        if (decision) await submit(await capture(i),ordinaryFrames[i]);
+      } else if (i === last) {
+        await submit(await capture(i), finalDetailHold);
+        for (let n = 1; n <= zoomOutFrames; n++) {
+          const hold = n === zoomOutFrames ? overviewHold : 0;
+          await submit(await capture(i,n/zoomOutFrames,true), 1 + hold);
+        }
+      } else {
+        await submit(await capture(i), frames[i]);
+      }
+      if ((i + 1) % 50 === 0 || i === last) console.log('Rendered ' + (i + 1) + '/' + events.length + ' checkpoints.');
+    }
+    encoder.stdin.end();
+    await finished(encoder.stdin);
+    const [code] = await done;
+    assert.equal(code,0);
+
+    run(directory + 'inspect', [directory]);
+    console.log('Complete', events.length, 'checkpoints in', frameCount / fps, 'seconds.');
+  }
+  assert.deepEqual(errors, []);
+  for (const name of fs.readdirSync(directory)) {
+    if (name === 'timing.json' || name === 'polybench-optimization.mp4' ||
+        /^(check|decoded)-.*\.png$/.test(name)) {
+      fs.renameSync(directory + name, join(outputDirectory, name));
+    }
+  }
+  console.log('Output directory:', outputDirectory);
+} finally {
+  await Promise.all([stop(chrome), stop(encoder)]);
+  fs.rmSync(directory, { recursive: true, force: true, maxRetries: 3 });
+}

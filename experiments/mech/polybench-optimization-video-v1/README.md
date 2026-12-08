@@ -1,0 +1,70 @@
+# PolyBench optimization history video
+
+[Watch the published animation](https://mech-lang.org/benchmarks/mech-polybench-optimization-60fps.mp4).
+
+This package renders the recorded Mech/C trajectory for all 30 PolyBench MINI
+programs across 298 compiler commits. The 60 fps animation compresses gaps in
+the plotted timeline, shows the Thin host, Sets swapped, and Full Set
+boundaries, and ends on the full timeline.
+
+## Render on macOS
+
+Use Node.js 20 or later, Google Chrome, and the Xcode Command Line Tools. The
+encoder and decoder use macOS AVFoundation. Set `CHROME_BIN` if Chrome is
+installed outside `/Applications`.
+
+From the repository root, render the Mech blog palette:
+
+```sh
+node experiments/mech/polybench-optimization-video-v1/render.mjs /tmp/polybench-video
+```
+
+The output contains `polybench-optimization.mp4`, `timing.json`, and decoded
+review frames. The renderer checks the ratios and milestone behavior and
+verifies the 1920 × 1080 H.264 video at 60 fps. This snapshot produces 2,974
+frames over 49.57 seconds.
+
+The reference Mech-palette video was rendered on macOS 26.2 (arm64) with
+Node.js 26.13.0, Chrome 158.0.8127.108, and Apple Swift 5.10.
+Its SHA-256 is
+`1d0061c6202e959d655fe9184eca3cff2a8a6c23599a1c9bcc5081da24640ea5`.
+
+Preview the milestone and final frames without encoding a video:
+
+```sh
+node experiments/mech/polybench-optimization-video-v1/render.mjs --preview /tmp/polybench-preview
+```
+
+Reproduce the palette of the [first published version](https://gitlab.com/mech-lang/web/website/-/blob/8f9020ee033d5490d0d017e354eda4cecdceb136/public/benchmarks/mech-polybench-optimization-60fps.mp4)
+with `--palette original`:
+
+```sh
+node experiments/mech/polybench-optimization-video-v1/render.mjs --palette original /tmp/polybench-original
+```
+
+## Render inputs
+
+- [data.json](data.json) is the exact timing snapshot used by the video. It
+  includes the individual ratios, cohort membership, compiler SHAs, measurement
+  receipts, active hours, zoom settings, and recorded confidence bounds.
+- [frame.html](frame.html) and [animation.js](animation.js) define the chart,
+  tables, labels, camera, and phase transitions. [palettes.json](palettes.json)
+  maps the published Mech colors to the video. The default uses the blog's
+  dark canvas and cream text, blue for optimization, coral for holdout, gold
+  for milestones and the title, and green for parity. [Mech palette](https://mech-lang.org/benchmarks/mech-palette.css)
+  · [Blog stylesheet](https://mech-lang.org/css/blog.css)
+- [render.mjs](render.mjs) schedules the frames in headless Chrome.
+  [encode.swift](encode.swift) writes the H.264 stream and
+  [inspect.swift](inspect.swift) checks the frame times and decodes review frames.
+
+Each row in `data.json`'s `receipts` records the timing revision and report path
+under `sourceRoot`, plus the associated compiler SHA. The Thin host marker
+begins the compact-host compiled-entry series. The earlier points retain the
+archived managed JIT measurements. The Full Set confidence measurements use the
+saved 95% upper Mech/C bound to mark results below parity. The end snapshot uses
+compiler commit `38373ecb6ea23a8856168c5e5904cca962b362b3`.
+[Compiler PR #1001](https://github.com/mech-lang/mech/pull/1001)
+· [Final timing evidence](https://github.com/mech-lang/mech/tree/c06e7f920691a6286d1eb06947be6ee364a6ed47/hosts/gpu/tests/fixtures/polybench/qualification/parity-confidence/inlined-stencil-placement)
+
+The SHA-256 of `data.json` is
+`8c0513b4abb48e063d45d459e07ab95080b879aae11190a64fc34a7e96ee0d71`.

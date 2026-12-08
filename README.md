@@ -9,6 +9,9 @@ repeatable compiler/runtime campaigns, version comparisons, memory and native
 code size, with downloadable sources and raw observations. See the
 [campaign guide](suite/README.md) to add the next run.
 
+The [PolyBench optimization video sources](experiments/mech/polybench-optimization-video-v1/README.md)
+include the archived timing snapshot and the renderer used for the published video.
+
 **[Project metrics](https://mech-lang.org/metrics/project/)** tracks source size,
 test-file inventories, dependencies, CI observations and repository activity for
 explicit revisions. See the [project metrics guide](suite/project-metrics.md).
