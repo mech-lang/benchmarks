@@ -173,11 +173,10 @@ try {
     return plots[i-1] + fraction * (plots[i] - plots[i-1]);
   });
   const finalDetailHold = atPlaybackRate(24);
-  const dotStaggerFrames = atPlaybackRate(3);
-  const dotPulseFrames = atPlaybackRate(6);
-  const dotAnimationStep = atPlaybackRate(1);
+  const dotStaggerFrames = atPlaybackRate(1);
+  const dotPulseFrames = atPlaybackRate(3);
   const dotSequenceFrames = (data.names.length - 1) * dotStaggerFrames + dotPulseFrames;
-  const dotHold = atPlaybackRate(27);
+  const dotHold = atPlaybackRate(15);
   const highlightFrames = dotSequenceFrames + dotHold;
   const finalDotOrder = [...finalRatios.keys()].sort((a, b) => finalRatios.get(b) - finalRatios.get(a) || a - b);
   const zoomOutFrames = atPlaybackRate(30);
@@ -464,8 +463,8 @@ try {
         await submit(await capture(i), ordinaryFrames[i]);
       } else if (i === last) {
         await submit(await capture(i), finalDetailHold);
-        for (let frame = 0; frame < dotSequenceFrames; frame += dotAnimationStep) {
-          await submit(await captureHighlight(frame), Math.min(dotAnimationStep, dotSequenceFrames - frame));
+        for (let frame = 0; frame < dotSequenceFrames; frame++) {
+          await submit(await captureHighlight(frame), 1);
         }
         await submit(await captureHighlight(dotSequenceFrames), dotHold);
         for (let n = 1; n <= zoomOutFrames; n++) {

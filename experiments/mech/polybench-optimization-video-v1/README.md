@@ -21,8 +21,8 @@ node experiments/mech/polybench-optimization-video-v1/render.mjs /tmp/polybench-
 
 The output contains `polybench-optimization.mp4`, `timing.json`, and decoded
 review frames. The renderer checks the ratios and milestone behavior and
-verifies the 1920 × 1080 H.264 video at 60 fps. This snapshot produces 3,350
-frames over 55.83 seconds. Captions appear in the two-second opening and the
+verifies the 1920 × 1080 H.264 video at 60 fps. This snapshot produces 3,204
+frames over 53.40 seconds. Captions appear in the two-second opening and the
 milestone pauses. The checkpoint number, SHA, and commit message appear during
 the measured steps. At the final checkpoint, the 30 benchmark dots are
 highlighted from top to bottom before the overview zoom-out.
@@ -30,7 +30,7 @@ highlighted from top to bottom before the overview zoom-out.
 The reference Mech-palette video was rendered on macOS 26.2 (arm64) with
 Node.js 26.13.0, Chrome 158.0.8127.108, and Apple Swift 5.10.
 Its SHA-256 is
-`be4a00a7224f31d42111d17947b10388710a55132dc4c46e551605df177e3372`.
+`19b3bbeb5fe43aca062c67dc34f5368f8f11b39b38907b7a7f4db49c1d37d517`.
 
 Preview the milestone and final frames without encoding a video. This also
 exports the separate interval figure as `check-confidence.png`.
