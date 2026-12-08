@@ -27,7 +27,7 @@ frames over 49.57 seconds.
 The reference Mech-palette video was rendered on macOS 26.2 (arm64) with
 Node.js 26.13.0, Chrome 158.0.8127.108, and Apple Swift 5.10.
 Its SHA-256 is
-`f72302a93cae15d72a099d245c8d50995f415f97c79282290893f3935b44c7b4`.
+`dd401089fd8828d6f792b44f891d2fa3a0342d76a3c61e4be5d3c48c24206a56`.
 
 Preview the milestone and final frames without encoding a video:
 

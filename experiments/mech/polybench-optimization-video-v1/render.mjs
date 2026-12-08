@@ -314,7 +314,6 @@ try {
     assert.deepEqual(state.tickMarks.map(mark => mark.x), state.tickLabelXs);
     assert(state.tickMarks.every(mark => mark.length === 8 && mark.width === 1.5));
     assert.deepEqual(state.scan, [state.x,48,3.8]);
-    assert.equal(state.subtitle, false);
     if (previous && i > previous.i && phase === previous.phase && blend === 1) {
       assert(state.x - previous.x >= 1, 'Horizontal progress stalled at checkpoint ' + i);
     }
@@ -335,13 +334,26 @@ try {
   }
   const size = await evaluate(`(() => {
     const root = document.getElementById('polybench-video');
+    const heading = root.querySelector('.pb-heading');
+    const title = heading.querySelector('h1');
+    const subtitle = heading.querySelector('.pv-subtitle');
+    const headerBottom = heading.getBoundingClientRect().bottom;
+    const headingFits = [title, subtitle].every(line => {
+      const bounds = line.getBoundingClientRect();
+      const lineHeight = parseFloat(getComputedStyle(line).lineHeight);
+      return bounds.height <= lineHeight + 0.5 && bounds.bottom <= headerBottom + 0.5 &&
+        line.scrollWidth <= line.clientWidth;
+    });
     return { width:root.clientWidth, height:root.clientHeight,
+      headingFits, title: title.textContent, subtitle: subtitle.textContent,
       figure:root.querySelector('.pb-figure').clientHeight,
       panel:root.querySelector('.pv-snapshot').clientHeight,
       panels: [...root.querySelectorAll('[data-table]')].map(e => e.getBoundingClientRect().bottom)
     };
   })()`);
   assert.deepEqual([size.width,size.height], [width,height]);
+  assert(size.headingFits && size.title.trim() && size.subtitle.trim(),
+    'The title and subtitle must each fit on one line: ' + JSON.stringify(size));
   assert(size.figure >= 600 && size.panels.every(bottom=>bottom < height-45), JSON.stringify(size));
   if (preview) {
     for (const i of reviewFrames) {

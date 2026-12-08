@@ -799,7 +799,6 @@
       plotRight: geometry.right,
       axesTitles: [query('.pv-y-title').textContent, query('.pv-x-title').textContent],
       scan: ['cx','cy','r'].map(attr => Number(sweepHead.getAttribute(attr))),
-      subtitle: Boolean(query('.pv-subtitle')),
       phaseLabels: boundaryMarkers.filter(marker => marker.getAttribute('display') !== 'none').map(marker => {
         const {x,y,width} = marker.querySelector('text').getBBox();
         return [x,y,width];
