@@ -143,6 +143,7 @@ try {
   assert(data.receipts.every(row => row[5] === null));
   const last = events.length - 1;
   const markerFrames = data.milestones.map(([offset]) => events.findIndex(event => event[0] >= offset));
+  const phaseAt = index => markerFrames.filter(start => start <= index).length;
   const decisions = new Set(data.decisionMilestones);
   const decisionFrames = data.decisionMilestones.map(phase => markerFrames[phase]);
   const fullSetStart = markerFrames[data.fullSetMilestone];
@@ -198,8 +199,11 @@ try {
   const highlightStart = beforeFrame[last] + successCaptionFrames;
   const zoomOutStart = highlightStart + highlightFrames;
   const captionStartFrames = [0, ...markerFrames.map(i => beforeFrame[i]), beforeFrame[last]];
-  const openingFadeStart = beforeFrame[1];
-  const underlineFadeStartFrames = [openingFadeStart, ...markerFrames.map(i => beforeFrame[i] + boundaryLead)];
+  // The Full Set decision shows the previous result during its zoom.
+  // The other milestones already show their checkpoint before the next one advances the sweep.
+  const milestoneResumeFrames = markerFrames.map((i, marker) =>
+    decisions.has(marker) ? beforeFrame[i] + boundaryFrames : beforeFrame[i + 1]);
+  const underlineFadeStartFrames = [beforeFrame[1], ...milestoneResumeFrames];
   fs.writeFileSync(directory + 'timing.json', JSON.stringify({
     width, height, fps, frameCount, checkpoints: events.length, markerFrames,
     captionStartFrames, captionLeadFrames, captionDrawFrames, underlineFadeStartFrames, underlineFadeFrames,
@@ -255,10 +259,11 @@ try {
   ];
   const successCaption = 'All 30 benchmarks achieve C parity, with 95% confidence intervals entirely below 1×.';
   async function capture(i, {highlight = null, ...options} = {}) {
-    const {blend = 1, overview = false, captionProgress = null, underlineOpacity = 1, confidence = 0} = options;
+    const {blend = 1, overview = false, milestone = false, captionProgress = null,
+      underlineOpacity = 1, confidence = 0} = options;
     const args = JSON.stringify([i, options]);
     const state = await evaluate('window.renderVideoFrame(...' + args + ')');
-    const paused = captionProgress !== null;
+    if (milestone) assert.equal(underlineOpacity, 1, 'Keep the underline solid through the milestone zoom');
     assert(Math.abs(state.underlineProgress - (captionProgress ?? 0)) < 1e-6, 'Incorrect caption underline length');
     assert(Math.abs(state.underlineOpacity - underlineOpacity) < 1e-6, 'Incorrect caption underline opacity');
     if (confidence) {
@@ -274,10 +279,10 @@ try {
       assert.equal(state.confidence, null);
     }
     const marker = markerFrames.indexOf(i);
-    const beforeBoundary = paused && marker >= 0 && blend === 0;
-    const decision = paused && !beforeBoundary && decisions.has(marker);
+    const beforeBoundary = milestone && marker >= 0 && blend === 0;
+    const decision = milestone && !beforeBoundary && decisions.has(marker);
     const snapshot = beforeBoundary || decision ? i - 1 : i;
-    const phase = markerFrames.filter(start => start <= i).length;
+    const phase = phaseAt(i);
     const from = !overview && blend < 1 ? phase - 1 : phase;
     const to = overview ? 0 : phase;
     const mix = blend * blend * (3 - 2 * blend);
@@ -399,7 +404,7 @@ try {
         assert.equal(previous.captionProgress, 1, 'Complete the success underline before zooming out');
       } else if (previous.beforeBoundary && !beforeBoundary) {
         assert.equal(previous.captionProgress, 1, 'Complete the milestone underline before advancing');
-      } else if (i === 0 && !paused && previous.captionProgress !== null) {
+      } else if (i === 0 && captionProgress === null && previous.captionProgress !== null) {
         assert.equal(previous.captionProgress, 1, 'Complete the opening underline before playback');
       } else if (decision !== previous.decision) {
         assert(!decision && state.x > previous.x, 'First new compiler result must follow the Full Set marker');
@@ -469,13 +474,17 @@ try {
     for (const i of reviewFrames) {
       const marker = markerFrames.indexOf(i);
       if (marker >= 0) {
-        fs.writeFileSync(directory + 'check-' + i + '-before.png', await capture(i, {blend: 0, captionProgress: 0}));
-        fs.writeFileSync(directory + 'check-' + i + '-underlined.png', await capture(i, {blend: 0, captionProgress: 1}));
+        fs.writeFileSync(directory + 'check-' + i + '-before.png', await capture(i, {
+          milestone: true, blend: 0, captionProgress: 0
+        }));
+        fs.writeFileSync(directory + 'check-' + i + '-underlined.png', await capture(i, {
+          milestone: true, blend: 0, captionProgress: 1
+        }));
         fs.writeFileSync(directory + 'check-' + i + '-zoom.png', await capture(i, {
-          blend: .5, captionProgress: 1, underlineOpacity: fadeUnderline(Math.floor(zoomFrames / 2) - 1)
+          milestone: true, blend: .5, captionProgress: 1
         }));
         const reviewName = decisions.has(marker) ? 'check-decision-' : 'check-pause-';
-        fs.writeFileSync(directory + reviewName + i + '.png', await capture(i, {captionProgress: 1, underlineOpacity: 0}));
+        fs.writeFileSync(directory + reviewName + i + '.png', await capture(i, {milestone: true, captionProgress: 1}));
       }
       fs.writeFileSync(directory + 'check-' + i + '.png', await capture(i));
     }
@@ -515,17 +524,29 @@ try {
       }
       await submit(await captureCaption(1), hold + 1);
     }
+    async function submitCheckpoint(i, firstFrame) {
+      const count = ordinaryFrames[i];
+      const offset = firstFrame - underlineFadeStartFrames[phaseAt(i)];
+      const hold = Math.min(count, Math.max(0, -offset));
+      const fadeEnd = Math.min(count, Math.max(0, underlineFadeFrames - offset));
+      if (hold > 0) await submit(await capture(i, {captionProgress: 1}), hold);
+      for (let frame = hold; frame < fadeEnd; frame++) {
+        const underlineOpacity = fadeUnderline(offset + frame);
+        await submit(await capture(i, {captionProgress: 1, underlineOpacity}), 1);
+      }
+      if (fadeEnd < count) await submit(await capture(i), count - fadeEnd);
+    }
     await submitCaption(captionProgress => capture(0, {captionProgress}), introFrames);
     for (let i = 0; i < events.length; i++) {
       if (markerFrames.includes(i)) {
-        await submitCaption(captionProgress => capture(i, {blend: 0, captionProgress}), boundaryLead);
+        await submitCaption(captionProgress => capture(i, {milestone: true, blend: 0, captionProgress}), boundaryLead);
         for (let n = 1; n <= zoomFrames; n++) {
           const hold = n === zoomFrames ? finalZoomHold : 0;
           await submit(await capture(i, {
-            blend: n / zoomFrames, captionProgress: 1, underlineOpacity: fadeUnderline(n - 1)
+            milestone: true, blend: n / zoomFrames, captionProgress: 1
           }), 1 + hold);
         }
-        await submit(await capture(i), ordinaryFrames[i]);
+        await submitCheckpoint(i, beforeFrame[i] + boundaryFrames);
       } else if (i === last) {
         await submitCaption(captionProgress => capture(i, {captionProgress}), successCaptionFrames);
         for (let frame = 0; frame < dotSequenceFrames; frame++) {
@@ -538,14 +559,8 @@ try {
             blend: n / zoomOutFrames, overview: true, captionProgress: 1
           }), 1 + hold);
         }
-      } else if (beforeFrame[i] < openingFadeStart + underlineFadeFrames) {
-        for (let frame = 0; frame < frames[i]; frame++) {
-          const underlineOpacity = fadeUnderline(beforeFrame[i] + frame - openingFadeStart);
-          const captionProgress = underlineOpacity > 0 ? 1 : null;
-          await submit(await capture(i, {captionProgress, underlineOpacity}), 1);
-        }
       } else {
-        await submit(await capture(i), frames[i]);
+        await submitCheckpoint(i, beforeFrame[i]);
       }
       if ((i + 1) % 50 === 0 || i === last) console.log('Rendered ' + (i + 1) + '/' + events.length + ' checkpoints.');
     }

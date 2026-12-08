@@ -40,7 +40,7 @@ svg { display: block; max-width: 100%; height: auto; }
 <section id="polybench-video" aria-label="PolyBench results by hours worked">
   <div class="pb-heading">
     <h1>PolyBench MINI: Mech Compiler Achieves C-Parity</h1>
-    <p class="pv-subtitle">Apple Clang compiled the C baseline at -O3. The full-suite Mech/C ratio fell 1,527-fold over 256 hours and 298 LLM-driven optimization steps.</p>
+    <p class="pv-subtitle">The full-suite Mech/C (Clang) runtime ratio fell 1,527-fold over 256 hours and 298 steps of LLM-driven compiler optimization.</p>
     <svg class="pv-brand-mark" viewBox="128 109 768 768" role="img" aria-label="Mech M">
       <polygon points="146.3603,127.695 876.6568,127.695 876.6568,310.5148 603.4099,310.5148 603.4099,722.3509 420.5901,722.3509 420.5901,310.5148 146.3603,310.5148" />
       <polygon points="146.3603,401.9248 329.1802,401.9248 329.1802,858.9744 146.3603,858.9744" />
@@ -184,18 +184,19 @@ body { margin: 0; }
   color: var(--foreground);
 }
 #polybench-video .pb-heading {
+  --brand-mark-size: 43px;
   grid-area: header;
   position: relative;
   align-content: start;
   gap: 8px;
-  padding-inline-end: 84px;
+  padding-inline-end: calc(var(--brand-mark-size) + 20px);
 }
 #polybench-video .pv-brand-mark {
   position: absolute;
   inset-inline-end: 0;
   top: 0;
-  width: 64px;
-  height: 64px;
+  width: var(--brand-mark-size);
+  height: var(--brand-mark-size);
   fill: none;
   stroke: color-mix(in srgb, var(--muted-foreground) 55%, var(--background));
   stroke-width: 24;

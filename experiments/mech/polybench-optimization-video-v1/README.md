@@ -34,15 +34,16 @@ verifies the 1920 × 1080 H.264 video at 60 fps. This snapshot produces 3,324
 frames over 55.40 seconds. Elapsed time follows the sweep inside the chart and
 just to its right. Each caption stays above the checkpoint number, SHA, and
 commit message until the next phase. The opening and milestone underlines
-draw before each transition and fade as motion resumes. The success caption
-appears when all 30 benchmarks are confirmed below C parity. Its underline
+draw before the timeline advances. At each milestone, the underline stays
+solid through the zoom and fades when the next benchmark checkpoint appears.
+The success caption appears when all 30 benchmarks are confirmed below C parity. Its underline
 finishes before the dots light up from top to bottom and stays visible through
 the overview zoom-out.
 
 The reference Mech-palette video was rendered on macOS 26.2 (arm64) with
 Node.js 26.13.0, Chrome 158.0.8127.108, and Apple Swift 5.10.
 Its SHA-256 is
-`5f89e283933f567cb6ea23fb2b04cb00a188b8970da88ce3bd6ff088f9cd30cf`.
+`5eebd06df726f5c615fc0b7fbb7d65e64a0399642f453f7217fd70b39d461f71`.
 
 Preview the milestone and final frames without encoding a video. This also
 exports the separate interval figure as `check-confidence.png`.

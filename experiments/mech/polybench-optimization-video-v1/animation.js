@@ -773,12 +773,11 @@
   };
 
   window.renderVideoFrame = (index, {
-    blend = 1, overview = false, captionProgress = null, underlineOpacity = 1, confidence = 0
+    blend = 1, overview = false, milestone = false, captionProgress = null, underlineOpacity = 1, confidence = 0
   } = {}) => {
-    const paused = captionProgress !== null;
     const boundary = boundaryAt.get(index);
-    const beforeBoundary = paused && boundary !== undefined && blend === 0;
-    const decision = paused && !beforeBoundary && boundary?.decision ? boundary : null;
+    const beforeBoundary = milestone && boundary !== undefined && blend === 0;
+    const decision = milestone && !beforeBoundary && boundary?.decision ? boundary : null;
     const snapshot = beforeBoundary ? index - 1 : (decision?.snapshot ?? index);
     setCamera(index, blend, overview);
     seek(snapshot, false, decision, index);
