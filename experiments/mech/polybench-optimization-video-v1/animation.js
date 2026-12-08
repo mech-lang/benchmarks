@@ -49,10 +49,10 @@
   const roleNames = ['Optimization', 'Holdout'];
   const partitionNames = ['Partition A', 'Partition B'];
   const phaseCaptions = [
-    'The PolyBench MINI corpus is split into optimization and holdout sets.',
-    'A thin host replaces the managed host, reducing call overhead.',
-    'The two partitions swap optimization and holdout roles.',
-    'Optimization proceeds across both partitions.',
+    'We optimized the compiler on 15 benchmarks and held out 15 to test generalization.',
+    'We switched to a thin host to measure compiled Mech code with less runtime overhead.',
+    'Once the optimization set reached parity, we swapped the sets and optimized the holdout.',
+    'With both sets at parity, we optimized all 30 to get each 95% confidence interval below 1×.',
   ];
   const successCaption = 'All 30 benchmarks achieve C parity, with 95% confidence intervals entirely below 1×.';
   const sourceBase = (revision) => 'https://github.com/mech-lang/mech/blob/' + revision + '/' + data.sourceRoot + '/';
@@ -114,6 +114,7 @@
   const fullSetBoundary = boundaries[data.fullSetMilestone];
   const isFullSet = (index, decision = null) => index >= fullSetBoundary.checkpoint || decision === fullSetBoundary;
   let boundaryMarkers = [];
+  const sweepTimeGap = 8;
   let sweepHead;
   let sweepTime;
   const phaseStarts = [0, ...boundaries.map(boundary => boundary.snapshot)];
@@ -283,16 +284,18 @@
     canvas.height = Math.round(height * pixel);
     context.setTransform(pixel, 0, 0, pixel, 0, 0);
     const left = 108;
-    const right = width - 14;
+    const axisRight = width - 14;
     const top = 48;
-    const bottom = height - 87;
+    const bottom = height - 65;
+    axes.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
+    axes.replaceChildren();
+    sweepTime = svg('text', {class: 'pv-sweep-time', y: bottom - 10}, displayWorkedTime(maximumTime));
+    const right = axisRight - sweepTimeGap - Math.ceil(sweepTime.getComputedTextLength());
     const lower = Math.log10(data.domain[0]);
     const upper = view.logTop;
     const x = (offset) => left + (right - left) * (offset - view.left) / (maximumPlottedTime - view.left);
     const y = (value) => bottom - (bottom - top) * (Math.log10(value) - lower) / (upper - lower);
-    geometry = { width, height, left, right, top, bottom, x, y };
-    axes.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
-    axes.replaceChildren();
+    geometry = { width, height, left, right, axisRight, top, bottom, x, y };
     const axisWord = { class: 'text-small' };
     const grid = { stroke: 'var(--border)', 'stroke-width': 1 };
     const line = (x1, y1, x2, y2, styling = {}) => svg('line', { x1, y1, x2, y2, ...grid, ...styling });
@@ -312,7 +315,7 @@
       if (yp < top - .01 || yp > bottom + .01) continue;
       const parity = value === 1;
       const color = parity ? { stroke: 'var(--muted-foreground)', 'stroke-dasharray': '5 4' } : {};
-      line(left, yp, right, yp, { ...color, opacity });
+      line(left, yp, axisRight, yp, { ...color, opacity });
       const tick = value >= 1000 ? value / 1000 + 'k×' : value + '×';
       text(tick, left - 7, yp + 4, 'end', { class: parity ? 'text-small pb-parity-text pv-y-tick' : 'text-small pv-y-tick', opacity });
       if (parity && width >= 454) {
@@ -327,7 +330,7 @@
       }
     }
     line(left, top, left, bottom);
-    line(left, bottom, right, bottom);
+    line(left, bottom, axisRight, bottom);
 
     const xTicks = tickMix(before.xTicks, after.xTicks, tick => tick.hour);
     xTicks.sort((a,b) => b.opacity - a.opacity || a.tick.position - b.tick.position);
@@ -348,8 +351,7 @@
         class: 'pv-x-mark', stroke: 'var(--muted-foreground)', 'stroke-width': 1.5, opacity: .90 * opacity
       });
     }
-    sweepTime = text('', left, bottom + 50, 'end', { class: 'pv-sweep-time' });
-    text('Elapsed time (hours worked)', (left + right) / 2, height - 9, 'middle',
+    text('Elapsed time (hours worked)', (left + axisRight) / 2, height - 9, 'middle',
          { class: 'text-small pv-x-title' });
 
     const markerLanes = [[], []];
@@ -375,6 +377,7 @@
     });
     highlightBoundary(frame, decisionFrame);
     sweepHead = svg('circle', { class: 'pv-sweep-head', cy: top, r: 3.8, fill: 'var(--foreground)' });
+    axes.append(sweepTime);
 
     const tokens = getComputedStyle(root);
     function resolve(value) {
@@ -489,7 +492,7 @@
     const scanX = decision ? geometry.x(decision.position) : current.x;
     sweepHead.setAttribute('cx', scanX);
     sweepHead.setAttribute('fill', activeBoundary(inspected, decision) ? 'var(--active-boundary)' : 'var(--foreground)');
-    sweepTime.setAttribute('x', scanX);
+    sweepTime.setAttribute('x', scanX + sweepTimeGap);
     sweepTime.textContent = displayWorkedTime(decision?.seconds ?? work[inspected]);
     context.beginPath();
     context.moveTo(scanX, top);
@@ -623,13 +626,13 @@
     }
   }
 
-  function inspect(index, announce = false, decision = null, caption = null) {
+  function inspect(index, announce = false, decision = null, captionCheckpoint = decision?.checkpoint ?? index) {
     const e = events[index];
     const split = decision?.split ?? e[5];
     const fullSet = isFullSet(index, decision);
     const labels = partitionNames.map((name, partition) =>
       name + ' (' + roleNames[fullSet ? 0 : partition ^ split] + ')');
-    phaseCaption.hidden = caption === null;
+    const caption = captionCheckpoint === events.length - 1 ? successCaption : phaseCaptions[phaseAt(captionCheckpoint)];
     phaseCaption.textContent = caption;
     const receipt = data.receipts[index];
     commitOrdinal.textContent = '#' + String(index + 1).padStart(3, '0');
@@ -655,13 +658,13 @@
     if (announce) {
       const meanSummary = labels.map((name, partition) =>
         name + ' ' + display(e[7 + (partition ^ e[5])])).join(', ');
-      const description = caption ?? (commitMessage.textContent + '.');
+      const description = caption + ' ' + commitMessage.textContent + '.';
       const elapsed = displayWorkedTime(decision?.seconds ?? work[index]);
       announcement.textContent = 'Elapsed time ' + elapsed + '. ' + description + ' ' + detail + '. ' + meanSummary;
     }
   }
 
-  function seek(index, announce = false, decision = null, caption = null) {
+  function seek(index, announce = false, decision = null, captionCheckpoint) {
     frame = Math.max(0, Math.min(index, events.length - 1));
     decisionFrame = decision;
     currentPeek = -1;
@@ -670,7 +673,7 @@
     slider.setAttribute('aria-valuetext', hours(work[frame]) + ' worked, result ' + (frame + 1) + ' of ' + events.length);
     draw(frame, frame, decision);
     highlightBoundary(frame, decision);
-    inspect(frame, announce, decision, caption);
+    inspect(frame, announce, decision, captionCheckpoint);
   }
 
   const runTime = 37000;
@@ -777,14 +780,14 @@
     const beforeBoundary = paused && boundary !== undefined && blend === 0;
     const decision = paused && !beforeBoundary && boundary?.decision ? boundary : null;
     const snapshot = beforeBoundary ? index - 1 : (decision?.snapshot ?? index);
-    const caption = index === events.length - 1 ? successCaption : phaseCaptions[phaseAt(index)];
     setCamera(index, blend, overview);
-    seek(snapshot, false, decision, paused ? caption : null);
+    seek(snapshot, false, decision, index);
     if (beforeBoundary) highlightBoundary(index, boundary);
     phaseCaption.style.setProperty('--underline-progress', captionProgress ?? 0);
     phaseCaption.style.setProperty('--underline-opacity', underlineOpacity);
     showConfidence(confidence);
-    const underline = paused ? getComputedStyle(phaseCaption, '::after') : null;
+    const underline = getComputedStyle(phaseCaption, '::after');
+    const timeBounds = sweepTime.getBBox();
     const visible = elements => elements.filter(node => node.getClientRects().length > 0);
     const visibleLegend = visible(legendItems);
     const visibleHeadings = visible(tableHeadings);
@@ -816,13 +819,14 @@
       legendColors: visibleLegend.map(node => getComputedStyle(node.querySelector('.pb-swatch')).backgroundColor),
       work: sweepTime.textContent,
       workX: Number(sweepTime.getAttribute('x')),
+      workInsideChart: timeBounds.x >= geometry.left && timeBounds.x + timeBounds.width <= geometry.axisRight &&
+        timeBounds.y >= geometry.top && timeBounds.y + timeBounds.height <= geometry.bottom,
       workFontSize: parseFloat(getComputedStyle(sweepTime).fontSize),
-      caption: phaseCaption.getClientRects().length ? phaseCaption.textContent : null,
+      caption: phaseCaption.textContent,
       captionFontSize: parseFloat(getComputedStyle(phaseCaption).fontSize),
-      captionAboveCheckpoint: !paused ||
-        phaseCaption.getBoundingClientRect().bottom <= commitReadout.getBoundingClientRect().top,
-      underlineProgress: underline ? new DOMMatrixReadOnly(underline.transform).a : null,
-      underlineOpacity: underline ? Number(underline.opacity) : null,
+      captionAboveCheckpoint: phaseCaption.getBoundingClientRect().bottom <= commitReadout.getBoundingClientRect().top,
+      underlineProgress: new DOMMatrixReadOnly(underline.transform).a,
+      underlineOpacity: Number(underline.opacity),
       checkpoint: commitReadout.getClientRects().length ? {
         ordinal: commitOrdinal.textContent,
         sha: commitSha.textContent,
@@ -886,6 +890,6 @@
       x: Number(sweepHead.getAttribute('cx'))
     };
   };
-  seek(0, false, null, phaseCaptions[0]);
+  seek(0);
   layout();
 })();

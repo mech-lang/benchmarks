@@ -248,10 +248,10 @@ try {
   const initial = new Set(data.original);
   const collator = new Intl.Collator('en-US', { numeric: true, sensitivity: 'base' });
   const phaseCaptions = [
-    'The PolyBench MINI corpus is split into optimization and holdout sets.',
-    'A thin host replaces the managed host, reducing call overhead.',
-    'The two partitions swap optimization and holdout roles.',
-    'Optimization proceeds across both partitions.',
+    'We optimized the compiler on 15 benchmarks and held out 15 to test generalization.',
+    'We switched to a thin host to measure compiled Mech code with less runtime overhead.',
+    'Once the optimization set reached parity, we swapped the sets and optimized the holdout.',
+    'With both sets at parity, we optimized all 30 to get each 95% confidence interval below 1×.',
   ];
   const successCaption = 'All 30 benchmarks achieve C parity, with 95% confidence intervals entirely below 1×.';
   async function capture(i, {highlight = null, ...options} = {}) {
@@ -259,13 +259,8 @@ try {
     const args = JSON.stringify([i, options]);
     const state = await evaluate('window.renderVideoFrame(...' + args + ')');
     const paused = captionProgress !== null;
-    if (paused) {
-      assert(Math.abs(state.underlineProgress - captionProgress) < 1e-6, 'Incorrect caption underline length');
-      assert(Math.abs(state.underlineOpacity - underlineOpacity) < 1e-6, 'Incorrect caption underline opacity');
-    } else {
-      assert.equal(state.underlineProgress, null);
-      assert.equal(state.underlineOpacity, null);
-    }
+    assert(Math.abs(state.underlineProgress - (captionProgress ?? 0)) < 1e-6, 'Incorrect caption underline length');
+    assert(Math.abs(state.underlineOpacity - underlineOpacity) < 1e-6, 'Incorrect caption underline opacity');
     if (confidence) {
       assert.equal(i, last);
       assert.equal(state.confidence.rows.length, confidence);
@@ -362,12 +357,12 @@ try {
     const seconds = decision ? data.milestoneWorkSeconds[marker] : data.workSeconds[snapshot];
     const elapsed = new Intl.NumberFormat('en-US',{minimumFractionDigits:1,maximumFractionDigits:1}).format(seconds/3600);
     assert.equal(state.work, elapsed + 'h');
-    assert.equal(state.workX, state.x, 'Elapsed time must follow the sweep line');
+    assert(state.workX > state.x && state.workInsideChart, 'Elapsed time must stay inside the chart to the right of the sweep');
     assert.equal(state.workFontSize, 16);
     assert.equal(state.captionFontSize, 23);
     assert(state.captionAboveCheckpoint, 'Caption overlaps the checkpoint line');
     const caption = i === last ? successCaption : phaseCaptions[phase];
-    assert.equal(state.caption, paused ? caption : null);
+    assert.equal(state.caption, caption);
     assert.deepEqual(state.checkpoint, {
       ordinal: '#' + String(snapshot + 1).padStart(3, '0'),
       sha: data.receipts[snapshot][4].slice(0, 10),
