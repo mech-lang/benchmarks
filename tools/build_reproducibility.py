@@ -285,6 +285,9 @@ def build(data):
             binary_sha256=p.get('binary_sha256') or row.get('binary_sha256') or (e.get('executable') or e.get('historical_executable') or {}).get('sha256'),evidence=evidence,
             status='gaps' if missing else 'recorded-recipe',missing=missing,
             replay_verified=False,methodology_url=REPO+'/blob/main/docs/methodology.md')
+        if lang=='lua-clx':
+            from qualification.import_clx import bound_reproduction
+            records[key]=bound_reproduction(data,p,ROOT)
         if report_compiler_context and not lang.startswith('mech'):
             records[key]['report_compiler_context']=dict(scope='Report-wide metadata; not established as this implementation\'s compiler identity.',metadata=report_compiler_context)
     return dict(schema='benchmark-reproduction-index.v1',source_revision=SOURCE_REVISION,programs=records,

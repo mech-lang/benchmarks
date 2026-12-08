@@ -243,6 +243,9 @@ def audit(data,models):
         if key in {'revcomp:mech-revcomp-parent-20261022', 'revcomp:mech-revcomp-compacted-20261022', 'revcomp:mech-revcomp-reused-4-20261022', 'revcomp:mech-revcomp-reused-8-20261022'}:
             from qualification.import_mech_revcomp import bound_authorship
             records[key]=bound_authorship(data,p,ROOT)
+        if p['language']=='lua-clx':
+            from qualification.import_clx import bound_authorship
+            records[key]=bound_authorship(data,p,ROOT)
     return records
 
 def main():
