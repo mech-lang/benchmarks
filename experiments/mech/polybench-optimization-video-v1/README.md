@@ -43,7 +43,7 @@ the overview zoom-out.
 The reference Mech-palette video was rendered on macOS 26.2 (arm64) with
 Node.js 26.13.0, Chrome 158.0.8127.108, and Apple Swift 5.10.
 Its SHA-256 is
-`5eebd06df726f5c615fc0b7fbb7d65e64a0399642f453f7217fd70b39d461f71`.
+`a9062e5b4d66be1bb229cc2fd2f624cfde1dc35365a6b1b3706e5344b67e062e`.
 
 Preview the milestone and final frames without encoding a video. This also
 exports the separate interval figure as `check-confidence.png`.
