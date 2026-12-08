@@ -1284,5 +1284,25 @@ export const languageMetadata = {
       "https://docs.ruby-lang.org/en/4.0/jit/zjit_md.html",
       "https://docs.ruby-lang.org/en/4.0/GC.html"
     ]
+  },
+  "lua-clx": {
+    "platform": "native",
+    "runtime": "clx / Apple Clang native executable",
+    "execution": [
+      "aot"
+    ],
+    "typing": "dynamic",
+    "style": [
+      "imperative",
+      "functional"
+    ],
+    "memory": [
+      "gc"
+    ],
+    "note": "Lua compiled ahead of time through C++ with clx --fast. Dynamic Lua loading is disabled. Regex-redux uses PCRE2 JIT inside its native process.",
+    "sources": [
+      "https://github.com/samyeyo/clx",
+      "https://www.lua.org/manual/5.5/manual.html#2.5"
+    ]
   }
 };

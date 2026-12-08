@@ -34,6 +34,7 @@ Exact measured source bundles, organized by language variant, workload, then pro
 - [K (Growler)](k/)
 - [Kotlin (JVM)](kotlin/)
 - [Lean 4 (AOT)](lean4/)
+- [Lua (clx AOT)](lua-clx/)
 - [Lua (interpreted)](lua/)
 - [LuaJIT](luajit/)
 - [Luau (interpreted)](luau/)

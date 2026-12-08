@@ -65,6 +65,7 @@ python3 tools/qualification/clx_run.py --mode build --output BUILD_REPORT
 python3 tools/qualification/clx_run.py --mode bounded --output BOUNDED_REPORT
 python3 tools/qualification/clx_run.py --mode input --output INPUT_REPORT
 python3 tools/qualification/clx_run.py --mode full --output FULL_REPORT \
+  --bounded-report BOUNDED_REPORT/report.json \
   --input-large INPUT_REPORT/large/stdout.bin \
   --input-regex INPUT_REPORT/regex/stdout.bin
 ```
@@ -74,3 +75,20 @@ report and the exact source/executable hashes before measuring. Preserve all
 observations and validate every full output when reproducing the campaign.
 Large stdout files are removed after verification or kept locally as inputs.
 Their sizes and hashes remain recorded.
+
+## Recorded medians
+
+All times are seconds. Mech multiples use its retained Apple M3 AOT medians.
+
+| Workload | Lua clx | Mech AOT | Lua / Mech AOT |
+|---|---:|---:|---:|
+| N-body | 28.645385 | 1.039486 | 27.557× |
+| Mandelbrot | 11.692400 | 0.442217 | 26.440× |
+| K-nucleotide | 29.591948 | 0.513828 | 57.591× |
+| Spectral norm | 1.739430 | 0.086075 | 20.208× |
+| Reverse complement | 12.999462 | 0.122859 | 105.808× |
+| Fannkuch-redux | 76.191164 | 1.702457 | 44.754× |
+| FASTA | 10.698192 | 0.541193 | 19.768× |
+| Binary trees | 22.677651 | 0.394411 | 57.497× |
+| Regex-redux | 2.156220 | 0.489612 | 4.404× |
+| Pi digits | 0.389559 | 0.290062 | 1.343× |

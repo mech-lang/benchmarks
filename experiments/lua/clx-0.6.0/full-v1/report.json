@@ -1,0 +1,1476 @@
+{
+  "schema": "clx-execution.v1",
+  "mode": "full",
+  "status": "PASSED",
+  "started_utc": "2026-12-08T14:03:32.119162+00:00",
+  "sources": {
+    "experiments/lua/clx-0.6.0/source/nbody.lua": "0137e18153d2e2df8b2985717ac4ccef5631aba58a14ec00a4a814a10a50c07d",
+    "experiments/lua/clx-0.6.0/source/mandelbrot.lua": "2603f533a6e5f178d424ad639d8fb5d9c79f4f457348d6a31e1a79c3a31cd7fa",
+    "experiments/lua/clx-0.6.0/source/spectralnorm.lua": "66763b489da57686700131d2c6fb9ef8a9a62610f9fb99e606936e122b8f2cff",
+    "experiments/lua/clx-0.6.0/source/binarytrees.lua": "6ce17c07a1746a899d15ad9adf431e6ada88bc81b30523c3e9d576364eac8ae3",
+    "experiments/lua/clx-0.6.0/source/fannkuchredux.lua": "b8eedfd995695f53ee601ff77f815b9a78cf275345b5b2648a28387481bcee33",
+    "experiments/lua/clx-0.6.0/source/fasta.lua": "f8e6da9dd205767fe7095ab0dd96e55cdd17f3513c090b6f89efa6f16fb4b9a2",
+    "experiments/lua/clx-0.6.0/source/knucleotide.lua": "3102bf322a3c11ec2a864cbde9362e4230dc305c442103ba0efe355d4b980a54",
+    "experiments/lua/clx-0.6.0/source/revcomp.lua": "ffb2030d9456d214088915fe606f56657c34f62479ec29fd0f93bdc1c0c4f83a",
+    "experiments/lua/clx-0.6.0/source/pidigits.lua": "b3dd9b1c33be12791796a34e741682fdacbdbf5066f21d4fc84775fd9011b0a9",
+    "experiments/lua/clx-0.6.0/source/regexredux.lua": "d4561c093e2c87c4f05f00fb72ed256677946cbf0e17fbfb97b01fc366a0879a"
+  },
+  "controller_sha256": "b4ac9ff76ab649279c1cdefea5059bdf03049e365672b113103623dbc5d2a66e",
+  "toolchain": {
+    "schema": "clx-toolchain.v1",
+    "version": "0.6.0",
+    "lua_version": "5.5.1",
+    "repository": "https://github.com/samyeyo/clx",
+    "revision": "f2c0c8b19c860bcad14d2cf364777f26730a0e6a",
+    "compiler": "/private/tmp/mech-clx-toolchain-20261208/build/clx",
+    "compiler_sha256": "1bae8f9b780df597ef43018bebef1832cfb9a709fac7042af9e1300c9894d5aa",
+    "compiler_build": [
+      "cmake -S CLX_SOURCE -B CLX_SOURCE/build -DCMAKE_BUILD_TYPE=Release -DCLX_ARCH=native",
+      "cmake --build CLX_SOURCE/build --parallel 4"
+    ],
+    "cxx_version": "Apple clang version 15.0.0 (clang-1500.3.9.4)\nTarget: arm64-apple-darwin25.2.0\nThread model: posix\nInstalledDir: /Library/Developer/CommandLineTools/usr/bin\n",
+    "build_flags": [
+      "--fast"
+    ],
+    "execution_mode": "aot",
+    "dynamic_lua": false,
+    "profiles": [
+      {
+        "name": "nbody",
+        "benchmark": "nbody",
+        "source": "experiments/lua/clx-0.6.0/source/nbody.lua",
+        "source_sha256": "0137e18153d2e2df8b2985717ac4ccef5631aba58a14ec00a4a814a10a50c07d",
+        "upstream_source": "https://github.com/samyeyo/clx/blob/f2c0c8b19c860bcad14d2cf364777f26730a0e6a/benchmarks/nbody.lua",
+        "upstream_sha256": "52193da7af26be6e3bbd75db746ebf099f204f478bca39228725bce6af952362",
+        "changes": [
+          "Read workload size from the executable argument."
+        ]
+      },
+      {
+        "name": "mandelbrot",
+        "benchmark": "mandelbrot",
+        "source": "experiments/lua/clx-0.6.0/source/mandelbrot.lua",
+        "source_sha256": "2603f533a6e5f178d424ad639d8fb5d9c79f4f457348d6a31e1a79c3a31cd7fa",
+        "upstream_source": "https://github.com/samyeyo/clx/blob/f2c0c8b19c860bcad14d2cf364777f26730a0e6a/benchmarks/mandelbrot.lua",
+        "upstream_sha256": "079a87e53fd1bf0af1b5b2d0aed789a0ba7228ceb7fdda3cde2515dd21ea7f2b",
+        "changes": [
+          "Read workload size from the executable argument.",
+          "Disable floating-point contraction for the exact PBM oracle."
+        ],
+        "build_flags": [
+          "--fast",
+          "-ffp-contract=off"
+        ]
+      },
+      {
+        "name": "spectralnorm",
+        "benchmark": "spectralnorm",
+        "source": "experiments/lua/clx-0.6.0/source/spectralnorm.lua",
+        "source_sha256": "66763b489da57686700131d2c6fb9ef8a9a62610f9fb99e606936e122b8f2cff",
+        "upstream_source": "https://github.com/samyeyo/clx/blob/f2c0c8b19c860bcad14d2cf364777f26730a0e6a/benchmarks/spectralnorm.lua",
+        "upstream_sha256": "e7a569005510f7fb4233e0c9919757ff4adf9688fb8d4275d2be1edd276b9670",
+        "changes": [
+          "Read workload size from the executable argument."
+        ]
+      },
+      {
+        "name": "binarytrees",
+        "benchmark": "binarytrees",
+        "source": "experiments/lua/clx-0.6.0/source/binarytrees.lua",
+        "source_sha256": "6ce17c07a1746a899d15ad9adf431e6ada88bc81b30523c3e9d576364eac8ae3",
+        "upstream_source": "https://github.com/samyeyo/clx/blob/f2c0c8b19c860bcad14d2cf364777f26730a0e6a/benchmarks/binarytrees.lua",
+        "upstream_sha256": "9e29cc835d42183d57b6c3581fdeb0d71ea09b4bc5cc31f712a77efaa792661b",
+        "changes": [
+          "Read workload size from the executable argument."
+        ]
+      },
+      {
+        "name": "fannkuchredux",
+        "benchmark": "fannkuchredux",
+        "source": "experiments/lua/clx-0.6.0/source/fannkuchredux.lua",
+        "source_sha256": "b8eedfd995695f53ee601ff77f815b9a78cf275345b5b2648a28387481bcee33",
+        "upstream_source": "https://github.com/samyeyo/clx/blob/f2c0c8b19c860bcad14d2cf364777f26730a0e6a/benchmarks/fannkuchredux.lua",
+        "upstream_sha256": "ebea7f8047d203d4a4c31fc352200c95c5e58e9965cf4ef0549cb624d5f79689",
+        "changes": [
+          "Read workload size from the executable argument.",
+          "Define the empty-permutation output for the shared edge-input corpus."
+        ]
+      },
+      {
+        "name": "fasta",
+        "benchmark": "fasta",
+        "source": "experiments/lua/clx-0.6.0/source/fasta.lua",
+        "source_sha256": "f8e6da9dd205767fe7095ab0dd96e55cdd17f3513c090b6f89efa6f16fb4b9a2",
+        "upstream_source": "https://github.com/samyeyo/clx/blob/f2c0c8b19c860bcad14d2cf364777f26730a0e6a/benchmarks/fasta.lua",
+        "upstream_sha256": "04726104be9ccf2f0f9658901ac49b38d477f08739b342c833eeac0120b91b3a",
+        "changes": [
+          "Read workload size from the executable argument.",
+          "Use the workload oracle\u2019s strict cumulative-probability boundary."
+        ]
+      },
+      {
+        "name": "knucleotide",
+        "benchmark": "knucleotide",
+        "source": "experiments/lua/clx-0.6.0/source/knucleotide.lua",
+        "source_sha256": "3102bf322a3c11ec2a864cbde9362e4230dc305c442103ba0efe355d4b980a54",
+        "upstream_source": "https://github.com/samyeyo/clx/blob/f2c0c8b19c860bcad14d2cf364777f26730a0e6a/benchmarks/knucleotide.lua",
+        "upstream_sha256": "6658923648628aaf0b64c0050274db247e8a37770206d5985b81af502ee214bd",
+        "changes": [
+          "Read stdin instead of an upstream fixed input filename.",
+          "Recognize the exact THREE record, CR/LF boundaries, comments, EOF, and a following record.",
+          "Print zero for absent queries; retain all seven growing frequency tables."
+        ]
+      },
+      {
+        "name": "revcomp",
+        "benchmark": "revcomp",
+        "source": "experiments/lua/clx-0.6.0/source/revcomp.lua",
+        "source_sha256": "ffb2030d9456d214088915fe606f56657c34f62479ec29fd0f93bdc1c0c4f83a",
+        "upstream_source": null,
+        "changes": [
+          "Locally authored Lua composition using standard buffered I/O, strings, and tables."
+        ]
+      },
+      {
+        "name": "pidigits",
+        "benchmark": "pidigits",
+        "source": "experiments/lua/clx-0.6.0/source/pidigits.lua",
+        "source_sha256": "b3dd9b1c33be12791796a34e741682fdacbdbf5066f21d4fc84775fd9011b0a9",
+        "predecessor_source": "experiments/lua/retained-pidigits-v1/sources/pidigits-lua-6-normalized.lua",
+        "predecessor_sha256": "ce34fae5e45f842c8b414b18fa368e90809165fda0781b8a00da2bc29d50d930",
+        "upstream_source": "https://benchmarksgame-team.pages.debian.net/benchmarksgame/program/pidigits-lua-6.html",
+        "changes": [
+          "Recompile existing Lua application and its normal native library through clx.",
+          "Use the existing gmp module opener alias in the same general binding."
+        ],
+        "build_flags": [
+          "--fast",
+          "--modules",
+          "gmp",
+          "-L/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build",
+          "-L/opt/homebrew/opt/gmp/lib",
+          "-lgmp"
+        ],
+        "application_helpers": [
+          "experiments/lua/clx-0.6.0/support/gmp.c"
+        ]
+      },
+      {
+        "name": "regexredux",
+        "benchmark": "regexredux",
+        "source": "experiments/lua/clx-0.6.0/source/regexredux.lua",
+        "source_sha256": "d4561c093e2c87c4f05f00fb72ed256677946cbf0e17fbfb97b01fc366a0879a",
+        "predecessor_source": "programs/lua/regexredux/regexredux-lua-1/regexredux-lua-1.lua",
+        "predecessor_sha256": "d4561c093e2c87c4f05f00fb72ed256677946cbf0e17fbfb97b01fc366a0879a",
+        "upstream_source": "https://benchmarksgame-team.pages.debian.net/benchmarksgame/program/regexredux-lua-1.html",
+        "changes": [
+          "Recompile existing Lua application and its normal native library through clx."
+        ],
+        "build_flags": [
+          "--fast",
+          "--modules",
+          "rex_pcre2",
+          "-L/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build",
+          "-L/opt/homebrew/opt/pcre2/lib",
+          "-lpcre2-8"
+        ]
+      }
+    ],
+    "pending": {},
+    "native_libraries": {
+      "gmp": "6.3.0",
+      "pcre2": "10.49",
+      "lrexlib": {
+        "repository": "https://github.com/rrthomas/lrexlib",
+        "revision": "037e40b36bf5e594225f956b95aa3c05da3b6a3a",
+        "version": "2.9.4"
+      }
+    }
+  },
+  "cases": [
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/nbody",
+        "50000000"
+      ],
+      "started_utc": "2026-12-08T14:03:32.441503+00:00",
+      "stdin": "/dev/null",
+      "pid": 26252,
+      "exit_code": 0,
+      "elapsed_seconds": 28.525254291,
+      "user_seconds": 28.471942,
+      "system_seconds": 0.038151,
+      "maximum_rss_bytes": 1736704,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:04:00.967164+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/001-nbody-full-1/stdout.bin",
+        "bytes": 26,
+        "sha256": "3e6c9ef9d26cfe312a4cd8e1b81b3f671b88fbce84de543e8c23c206a942504d"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/001-nbody-full-1/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "nbody",
+      "case": "full-1",
+      "valid": true,
+      "environment_before": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      },
+      "environment_after": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      }
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/mandelbrot",
+        "16000"
+      ],
+      "started_utc": "2026-12-08T14:04:01.102746+00:00",
+      "stdin": "/dev/null",
+      "pid": 26303,
+      "exit_code": 0,
+      "elapsed_seconds": 11.6924,
+      "user_seconds": 11.577375,
+      "system_seconds": 0.066164,
+      "maximum_rss_bytes": 1671168,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:04:12.797225+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/002-mandelbrot-full-1/stdout.bin",
+        "bytes": 32000015,
+        "sha256": "609262469ee6a0262ccd03932e557f745c9e7b997ad17835a02a0232a64807be",
+        "retained": false
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/002-mandelbrot-full-1/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "mandelbrot",
+      "case": "full-1",
+      "valid": true,
+      "environment_before": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      },
+      "environment_after": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      }
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/spectralnorm",
+        "5500"
+      ],
+      "started_utc": "2026-12-08T14:04:12.939184+00:00",
+      "stdin": "/dev/null",
+      "pid": 26385,
+      "exit_code": 0,
+      "elapsed_seconds": 1.735730125,
+      "user_seconds": 1.723412,
+      "system_seconds": 0.002803,
+      "maximum_rss_bytes": 2375680,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:04:14.675396+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/003-spectralnorm-full-1/stdout.bin",
+        "bytes": 12,
+        "sha256": "f9d5b5e3eb7657cf1bbba4cc856651864df9cd9fd9a6be9b9bc5fcbb67150deb"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/003-spectralnorm-full-1/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "spectralnorm",
+      "case": "full-1",
+      "valid": true,
+      "environment_before": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      },
+      "environment_after": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      }
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/binarytrees",
+        "21"
+      ],
+      "started_utc": "2026-12-08T14:04:14.806238+00:00",
+      "stdin": "/dev/null",
+      "pid": 26397,
+      "exit_code": 0,
+      "elapsed_seconds": 22.652289709,
+      "user_seconds": 22.539778,
+      "system_seconds": 0.091193,
+      "maximum_rss_bytes": 989511680,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:04:37.458881+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/004-binarytrees-full-1/stdout.bin",
+        "bytes": 455,
+        "sha256": "341de11a51feab3d8122b4b5d6a68b038a2d14434aa9bc2372f39300bf5f48e1"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/004-binarytrees-full-1/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "binarytrees",
+      "case": "full-1",
+      "valid": true,
+      "environment_before": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      },
+      "environment_after": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      }
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/fannkuchredux",
+        "12"
+      ],
+      "started_utc": "2026-12-08T14:04:37.591090+00:00",
+      "stdin": "/dev/null",
+      "pid": 26520,
+      "exit_code": 0,
+      "elapsed_seconds": 76.191163833,
+      "user_seconds": 76.067693,
+      "system_seconds": 0.10144299999999999,
+      "maximum_rss_bytes": 1654784,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:05:53.782515+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/005-fannkuchredux-full-1/stdout.bin",
+        "bytes": 29,
+        "sha256": "4265a65135c506a68d90d6474003fb9030b7ee244a06c046bd89b3932a28ce20"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/005-fannkuchredux-full-1/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "fannkuchredux",
+      "case": "full-1",
+      "valid": true,
+      "environment_before": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      },
+      "environment_after": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      }
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/fasta",
+        "25000000"
+      ],
+      "started_utc": "2026-12-08T14:05:53.914948+00:00",
+      "stdin": "/dev/null",
+      "pid": 26692,
+      "exit_code": 0,
+      "elapsed_seconds": 10.7082115,
+      "user_seconds": 9.950358,
+      "system_seconds": 0.541997,
+      "maximum_rss_bytes": 1753088,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:06:04.624595+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/006-fasta-full-1/stdout.bin",
+        "bytes": 254166745,
+        "sha256": "3fcf4f78104c8a65ef210fe1d469f4e473456c791225f2f1f9114f4986aa09fa",
+        "retained": false
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/006-fasta-full-1/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "fasta",
+      "case": "full-1",
+      "valid": true,
+      "environment_before": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      },
+      "environment_after": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      }
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/knucleotide"
+      ],
+      "started_utc": "2026-12-08T14:06:04.907996+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/input-v1/large/stdout.bin",
+      "pid": 26721,
+      "exit_code": 0,
+      "elapsed_seconds": 29.765922792,
+      "user_seconds": 29.369547,
+      "system_seconds": 0.153306,
+      "maximum_rss_bytes": 1102315520,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:06:34.674248+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/007-knucleotide-full-1/stdout.bin",
+        "bytes": 259,
+        "sha256": "f8c042fe770dda8f870b967605ea40ca2e353f2bdf92e89a327209dd31d445c7"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/007-knucleotide-full-1/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "knucleotide",
+      "case": "full-1",
+      "valid": true,
+      "environment_before": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      },
+      "environment_after": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      }
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:06:34.805113+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/input-v1/large/stdout.bin",
+      "pid": 26771,
+      "exit_code": 0,
+      "elapsed_seconds": 12.999461667,
+      "user_seconds": 11.720305,
+      "system_seconds": 1.173658,
+      "maximum_rss_bytes": 3941335040,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:06:47.805726+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/008-revcomp-full-1/stdout.bin",
+        "bytes": 254166745,
+        "sha256": "e5730d4fd55c464f276e5c6062c80f46e0a735281de15d8c957e2731a9baf70e",
+        "retained": false
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/008-revcomp-full-1/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "full-1",
+      "valid": true,
+      "environment_before": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      },
+      "environment_after": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      }
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/pidigits",
+        "10000"
+      ],
+      "started_utc": "2026-12-08T14:06:48.392753+00:00",
+      "stdin": "/dev/null",
+      "pid": 26798,
+      "exit_code": 0,
+      "elapsed_seconds": 0.389558708,
+      "user_seconds": 0.37015899999999996,
+      "system_seconds": 0.007708,
+      "maximum_rss_bytes": 4096000,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:06:48.782639+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/009-pidigits-full-1/stdout.bin",
+        "bytes": 16893,
+        "sha256": "bdfa7b6c756d96492f472f97aee9cc139bee954d271eacedfd7ace5d2875f06c"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/009-pidigits-full-1/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "pidigits",
+      "case": "full-1",
+      "valid": true,
+      "environment_before": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      },
+      "environment_after": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      }
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/regexredux"
+      ],
+      "started_utc": "2026-12-08T14:06:48.913218+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/input-v1/regex/stdout.bin",
+      "pid": 26805,
+      "exit_code": 0,
+      "elapsed_seconds": 2.115359667,
+      "user_seconds": 1.985944,
+      "system_seconds": 0.064498,
+      "maximum_rss_bytes": 424558592,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:06:51.028973+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/010-regexredux-full-1/stdout.bin",
+        "bytes": 298,
+        "sha256": "a37e6da1d43b332d5c0f4fc25b76090e9095d4c97c25f1a7186385e87706e4af"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/010-regexredux-full-1/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "regexredux",
+      "case": "full-1",
+      "valid": true,
+      "environment_before": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      },
+      "environment_after": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      }
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/nbody",
+        "50000000"
+      ],
+      "started_utc": "2026-12-08T14:06:51.165100+00:00",
+      "stdin": "/dev/null",
+      "pid": 26812,
+      "exit_code": 0,
+      "elapsed_seconds": 28.683694291,
+      "user_seconds": 28.626778,
+      "system_seconds": 0.040486,
+      "maximum_rss_bytes": 1736704,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:07:19.849145+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/011-nbody-full-2/stdout.bin",
+        "bytes": 26,
+        "sha256": "3e6c9ef9d26cfe312a4cd8e1b81b3f671b88fbce84de543e8c23c206a942504d"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/011-nbody-full-2/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "nbody",
+      "case": "full-2",
+      "valid": true,
+      "environment_before": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      },
+      "environment_after": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      }
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/mandelbrot",
+        "16000"
+      ],
+      "started_utc": "2026-12-08T14:07:19.983344+00:00",
+      "stdin": "/dev/null",
+      "pid": 26862,
+      "exit_code": 0,
+      "elapsed_seconds": 11.673998459,
+      "user_seconds": 11.581467,
+      "system_seconds": 0.066232,
+      "maximum_rss_bytes": 1671168,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:07:31.658324+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/012-mandelbrot-full-2/stdout.bin",
+        "bytes": 32000015,
+        "sha256": "609262469ee6a0262ccd03932e557f745c9e7b997ad17835a02a0232a64807be",
+        "retained": false
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/012-mandelbrot-full-2/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "mandelbrot",
+      "case": "full-2",
+      "valid": true,
+      "environment_before": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      },
+      "environment_after": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      }
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/spectralnorm",
+        "5500"
+      ],
+      "started_utc": "2026-12-08T14:07:31.806076+00:00",
+      "stdin": "/dev/null",
+      "pid": 26870,
+      "exit_code": 0,
+      "elapsed_seconds": 1.739430167,
+      "user_seconds": 1.721436,
+      "system_seconds": 0.0033799999999999998,
+      "maximum_rss_bytes": 2392064,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:07:33.545955+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/013-spectralnorm-full-2/stdout.bin",
+        "bytes": 12,
+        "sha256": "f9d5b5e3eb7657cf1bbba4cc856651864df9cd9fd9a6be9b9bc5fcbb67150deb"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/013-spectralnorm-full-2/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "spectralnorm",
+      "case": "full-2",
+      "valid": true,
+      "environment_before": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      },
+      "environment_after": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      }
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/binarytrees",
+        "21"
+      ],
+      "started_utc": "2026-12-08T14:07:33.677601+00:00",
+      "stdin": "/dev/null",
+      "pid": 26877,
+      "exit_code": 0,
+      "elapsed_seconds": 22.677650875,
+      "user_seconds": 22.575587,
+      "system_seconds": 0.082704,
+      "maximum_rss_bytes": 989495296,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:07:56.355572+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/014-binarytrees-full-2/stdout.bin",
+        "bytes": 455,
+        "sha256": "341de11a51feab3d8122b4b5d6a68b038a2d14434aa9bc2372f39300bf5f48e1"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/014-binarytrees-full-2/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "binarytrees",
+      "case": "full-2",
+      "valid": true,
+      "environment_before": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      },
+      "environment_after": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      }
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/fannkuchredux",
+        "12"
+      ],
+      "started_utc": "2026-12-08T14:07:56.487913+00:00",
+      "stdin": "/dev/null",
+      "pid": 26899,
+      "exit_code": 0,
+      "elapsed_seconds": 76.920646208,
+      "user_seconds": 76.77974,
+      "system_seconds": 0.10872799999999999,
+      "maximum_rss_bytes": 1671168,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:09:13.408815+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/015-fannkuchredux-full-2/stdout.bin",
+        "bytes": 29,
+        "sha256": "4265a65135c506a68d90d6474003fb9030b7ee244a06c046bd89b3932a28ce20"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/015-fannkuchredux-full-2/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "fannkuchredux",
+      "case": "full-2",
+      "valid": true,
+      "environment_before": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      },
+      "environment_after": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      }
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/fasta",
+        "25000000"
+      ],
+      "started_utc": "2026-12-08T14:09:13.538034+00:00",
+      "stdin": "/dev/null",
+      "pid": 27004,
+      "exit_code": 0,
+      "elapsed_seconds": 10.698192459,
+      "user_seconds": 10.048966,
+      "system_seconds": 0.548655,
+      "maximum_rss_bytes": 1720320,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:09:24.237034+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/016-fasta-full-2/stdout.bin",
+        "bytes": 254166745,
+        "sha256": "3fcf4f78104c8a65ef210fe1d469f4e473456c791225f2f1f9114f4986aa09fa",
+        "retained": false
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/016-fasta-full-2/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "fasta",
+      "case": "full-2",
+      "valid": true,
+      "environment_before": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      },
+      "environment_after": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      }
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/knucleotide"
+      ],
+      "started_utc": "2026-12-08T14:09:24.523442+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/input-v1/large/stdout.bin",
+      "pid": 27011,
+      "exit_code": 0,
+      "elapsed_seconds": 29.529441041,
+      "user_seconds": 29.403587,
+      "system_seconds": 0.104665,
+      "maximum_rss_bytes": 1102315520,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:09:54.053212+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/017-knucleotide-full-2/stdout.bin",
+        "bytes": 259,
+        "sha256": "f8c042fe770dda8f870b967605ea40ca2e353f2bdf92e89a327209dd31d445c7"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/017-knucleotide-full-2/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "knucleotide",
+      "case": "full-2",
+      "valid": true,
+      "environment_before": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      },
+      "environment_after": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      }
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:09:54.191460+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/input-v1/large/stdout.bin",
+      "pid": 27039,
+      "exit_code": 0,
+      "elapsed_seconds": 12.954077625,
+      "user_seconds": 11.660534,
+      "system_seconds": 1.143279,
+      "maximum_rss_bytes": 3977510912,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:10:07.146702+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/018-revcomp-full-2/stdout.bin",
+        "bytes": 254166745,
+        "sha256": "e5730d4fd55c464f276e5c6062c80f46e0a735281de15d8c957e2731a9baf70e",
+        "retained": false
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/018-revcomp-full-2/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "full-2",
+      "valid": true,
+      "environment_before": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      },
+      "environment_after": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      }
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/pidigits",
+        "10000"
+      ],
+      "started_utc": "2026-12-08T14:10:07.524295+00:00",
+      "stdin": "/dev/null",
+      "pid": 27046,
+      "exit_code": 0,
+      "elapsed_seconds": 0.389426834,
+      "user_seconds": 0.37109899999999996,
+      "system_seconds": 0.007915,
+      "maximum_rss_bytes": 4128768,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:10:07.914099+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/019-pidigits-full-2/stdout.bin",
+        "bytes": 16893,
+        "sha256": "bdfa7b6c756d96492f472f97aee9cc139bee954d271eacedfd7ace5d2875f06c"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/019-pidigits-full-2/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "pidigits",
+      "case": "full-2",
+      "valid": true,
+      "environment_before": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      },
+      "environment_after": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      }
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/regexredux"
+      ],
+      "started_utc": "2026-12-08T14:10:08.049208+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/input-v1/regex/stdout.bin",
+      "pid": 27053,
+      "exit_code": 0,
+      "elapsed_seconds": 2.177722959,
+      "user_seconds": 1.993233,
+      "system_seconds": 0.057641,
+      "maximum_rss_bytes": 424558592,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:10:10.227313+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/020-regexredux-full-2/stdout.bin",
+        "bytes": 298,
+        "sha256": "a37e6da1d43b332d5c0f4fc25b76090e9095d4c97c25f1a7186385e87706e4af"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/020-regexredux-full-2/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "regexredux",
+      "case": "full-2",
+      "valid": true,
+      "environment_before": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      },
+      "environment_after": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      }
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/nbody",
+        "50000000"
+      ],
+      "started_utc": "2026-12-08T14:10:10.359204+00:00",
+      "stdin": "/dev/null",
+      "pid": 27060,
+      "exit_code": 0,
+      "elapsed_seconds": 28.645385042,
+      "user_seconds": 28.592766,
+      "system_seconds": 0.03896,
+      "maximum_rss_bytes": 1720320,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:10:39.004975+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/021-nbody-full-3/stdout.bin",
+        "bytes": 26,
+        "sha256": "3e6c9ef9d26cfe312a4cd8e1b81b3f671b88fbce84de543e8c23c206a942504d"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/021-nbody-full-3/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "nbody",
+      "case": "full-3",
+      "valid": true,
+      "environment_before": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      },
+      "environment_after": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      }
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/mandelbrot",
+        "16000"
+      ],
+      "started_utc": "2026-12-08T14:10:39.140271+00:00",
+      "stdin": "/dev/null",
+      "pid": 27073,
+      "exit_code": 0,
+      "elapsed_seconds": 11.696210416,
+      "user_seconds": 11.613672,
+      "system_seconds": 0.064923,
+      "maximum_rss_bytes": 1671168,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:10:50.838890+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/022-mandelbrot-full-3/stdout.bin",
+        "bytes": 32000015,
+        "sha256": "609262469ee6a0262ccd03932e557f745c9e7b997ad17835a02a0232a64807be",
+        "retained": false
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/022-mandelbrot-full-3/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "mandelbrot",
+      "case": "full-3",
+      "valid": true,
+      "environment_before": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      },
+      "environment_after": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      }
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/spectralnorm",
+        "5500"
+      ],
+      "started_utc": "2026-12-08T14:10:50.983174+00:00",
+      "stdin": "/dev/null",
+      "pid": 27086,
+      "exit_code": 0,
+      "elapsed_seconds": 1.740540292,
+      "user_seconds": 1.72084,
+      "system_seconds": 0.0038429999999999996,
+      "maximum_rss_bytes": 2375680,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:10:52.724079+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/023-spectralnorm-full-3/stdout.bin",
+        "bytes": 12,
+        "sha256": "f9d5b5e3eb7657cf1bbba4cc856651864df9cd9fd9a6be9b9bc5fcbb67150deb"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/023-spectralnorm-full-3/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "spectralnorm",
+      "case": "full-3",
+      "valid": true,
+      "environment_before": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      },
+      "environment_after": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      }
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/binarytrees",
+        "21"
+      ],
+      "started_utc": "2026-12-08T14:10:52.853151+00:00",
+      "stdin": "/dev/null",
+      "pid": 27094,
+      "exit_code": 0,
+      "elapsed_seconds": 22.700944333,
+      "user_seconds": 22.613578,
+      "system_seconds": 0.067075,
+      "maximum_rss_bytes": 989511680,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:11:15.554445+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/024-binarytrees-full-3/stdout.bin",
+        "bytes": 455,
+        "sha256": "341de11a51feab3d8122b4b5d6a68b038a2d14434aa9bc2372f39300bf5f48e1"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/024-binarytrees-full-3/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "binarytrees",
+      "case": "full-3",
+      "valid": true,
+      "environment_before": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      },
+      "environment_after": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      }
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/fannkuchredux",
+        "12"
+      ],
+      "started_utc": "2026-12-08T14:11:15.687727+00:00",
+      "stdin": "/dev/null",
+      "pid": 27105,
+      "exit_code": 0,
+      "elapsed_seconds": 75.86690575,
+      "user_seconds": 75.751033,
+      "system_seconds": 0.097037,
+      "maximum_rss_bytes": 1671168,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:12:31.554795+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/025-fannkuchredux-full-3/stdout.bin",
+        "bytes": 29,
+        "sha256": "4265a65135c506a68d90d6474003fb9030b7ee244a06c046bd89b3932a28ce20"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/025-fannkuchredux-full-3/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "fannkuchredux",
+      "case": "full-3",
+      "valid": true,
+      "environment_before": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      },
+      "environment_after": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      }
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/fasta",
+        "25000000"
+      ],
+      "started_utc": "2026-12-08T14:12:31.668315+00:00",
+      "stdin": "/dev/null",
+      "pid": 27204,
+      "exit_code": 0,
+      "elapsed_seconds": 10.61935725,
+      "user_seconds": 9.996366,
+      "system_seconds": 0.543917,
+      "maximum_rss_bytes": 1720320,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:12:42.288612+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/026-fasta-full-3/stdout.bin",
+        "bytes": 254166745,
+        "sha256": "3fcf4f78104c8a65ef210fe1d469f4e473456c791225f2f1f9114f4986aa09fa",
+        "retained": false
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/026-fasta-full-3/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "fasta",
+      "case": "full-3",
+      "valid": true,
+      "environment_before": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      },
+      "environment_after": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      }
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/knucleotide"
+      ],
+      "started_utc": "2026-12-08T14:12:42.569094+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/input-v1/large/stdout.bin",
+      "pid": 27249,
+      "exit_code": 0,
+      "elapsed_seconds": 29.591947916,
+      "user_seconds": 29.472652,
+      "system_seconds": 0.10420499999999999,
+      "maximum_rss_bytes": 1102299136,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:13:12.161414+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/027-knucleotide-full-3/stdout.bin",
+        "bytes": 259,
+        "sha256": "f8c042fe770dda8f870b967605ea40ca2e353f2bdf92e89a327209dd31d445c7"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/027-knucleotide-full-3/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "knucleotide",
+      "case": "full-3",
+      "valid": true,
+      "environment_before": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      },
+      "environment_after": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      }
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:13:12.290155+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/input-v1/large/stdout.bin",
+      "pid": 27297,
+      "exit_code": 0,
+      "elapsed_seconds": 13.285194167,
+      "user_seconds": 11.843363,
+      "system_seconds": 1.192508,
+      "maximum_rss_bytes": 4250501120,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:13:25.575962+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/028-revcomp-full-3/stdout.bin",
+        "bytes": 254166745,
+        "sha256": "e5730d4fd55c464f276e5c6062c80f46e0a735281de15d8c957e2731a9baf70e",
+        "retained": false
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/028-revcomp-full-3/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "full-3",
+      "valid": true,
+      "environment_before": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      },
+      "environment_after": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      }
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/pidigits",
+        "10000"
+      ],
+      "started_utc": "2026-12-08T14:13:26.024387+00:00",
+      "stdin": "/dev/null",
+      "pid": 27310,
+      "exit_code": 0,
+      "elapsed_seconds": 0.389954417,
+      "user_seconds": 0.36929599999999996,
+      "system_seconds": 0.007925999999999999,
+      "maximum_rss_bytes": 4046848,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:13:26.414690+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/029-pidigits-full-3/stdout.bin",
+        "bytes": 16893,
+        "sha256": "bdfa7b6c756d96492f472f97aee9cc139bee954d271eacedfd7ace5d2875f06c"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/029-pidigits-full-3/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "pidigits",
+      "case": "full-3",
+      "valid": true,
+      "environment_before": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      },
+      "environment_after": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      }
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/regexredux"
+      ],
+      "started_utc": "2026-12-08T14:13:26.548263+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/input-v1/regex/stdout.bin",
+      "pid": 27317,
+      "exit_code": 0,
+      "elapsed_seconds": 2.156220167,
+      "user_seconds": 2.029451,
+      "system_seconds": 0.057804999999999995,
+      "maximum_rss_bytes": 424525824,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:13:28.704867+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/030-regexredux-full-3/stdout.bin",
+        "bytes": 298,
+        "sha256": "a37e6da1d43b332d5c0f4fc25b76090e9095d4c97c25f1a7186385e87706e4af"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/full-v1/030-regexredux-full-3/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "regexredux",
+      "case": "full-3",
+      "valid": true,
+      "environment_before": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      },
+      "environment_after": {
+        "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+        "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+        "competing_jobs": []
+      }
+    }
+  ],
+  "timing_boundary": "Complete native executable process: launch, startup, input, all computation and output, shutdown. Compilation excluded.",
+  "common_mutex_inode": 108471793,
+  "environment_before": {
+    "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+    "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+    "competing_jobs": []
+  },
+  "binaries": {
+    "nbody": "f2861b6a58a479338ba0f86141445175a45ed82951fb6f16debcac7103308bb1",
+    "mandelbrot": "e221786a9c8e739f690305e7168790cf100362236dd9d852b88e9c58f9ae8875",
+    "spectralnorm": "020b480cb3abdae2c8eadccba83b9c217192223bde2251a26c5a212eed7ea481",
+    "binarytrees": "a492c975dcbc91bcad73a2387638665bca0184421f8a8b554410df8370d2fe0c",
+    "fannkuchredux": "55e2a516a0bd68871fab6fe96790841e294c96cd0d59c6677af405de95abbeac",
+    "fasta": "7ed7f09ffe8c6fad3e42ad0e34491941b9562304b291bb7d6a02dc7954fbebc9",
+    "knucleotide": "45ce966225c2d5bbcb835ce1a38991fe85dcff5e0405a7ce445b4af1571a3d46",
+    "revcomp": "6edb4533f468dd126cc9802e31e2c925e8bcdc2672c739e2b20f331630b3a8d7",
+    "pidigits": "8733ebe7fa4d50c5ebc203ca423324ea6658665c8963209066e7fe9a63e61945",
+    "regexredux": "bb20d95d0681e2c1310d20831f442604cc02e8c73295d93886674d2ef27bf431"
+  },
+  "corpus_sha256": "92767a167dafd97745361221cd5a9fe04a2388ba6be7f591756f6153ab3895f1",
+  "bounded_prerequisite_sha256": "e19287bdc5d1d718b110051f085cca5b53cc65cd40d8cc4155bb8659b94ddb4e",
+  "input_large": {
+    "path": "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/input-v1/large/stdout.bin",
+    "sha256": "3fcf4f78104c8a65ef210fe1d469f4e473456c791225f2f1f9114f4986aa09fa"
+  },
+  "active": null,
+  "results": {
+    "nbody": {
+      "samples_seconds": [
+        28.525254291,
+        28.683694291,
+        28.645385042
+      ],
+      "median_seconds": 28.645385042
+    },
+    "mandelbrot": {
+      "samples_seconds": [
+        11.6924,
+        11.673998459,
+        11.696210416
+      ],
+      "median_seconds": 11.6924
+    },
+    "spectralnorm": {
+      "samples_seconds": [
+        1.735730125,
+        1.739430167,
+        1.740540292
+      ],
+      "median_seconds": 1.739430167
+    },
+    "binarytrees": {
+      "samples_seconds": [
+        22.652289709,
+        22.677650875,
+        22.700944333
+      ],
+      "median_seconds": 22.677650875
+    },
+    "fannkuchredux": {
+      "samples_seconds": [
+        76.191163833,
+        76.920646208,
+        75.86690575
+      ],
+      "median_seconds": 76.191163833
+    },
+    "fasta": {
+      "samples_seconds": [
+        10.7082115,
+        10.698192459,
+        10.61935725
+      ],
+      "median_seconds": 10.698192459
+    },
+    "knucleotide": {
+      "samples_seconds": [
+        29.765922792,
+        29.529441041,
+        29.591947916
+      ],
+      "median_seconds": 29.591947916
+    },
+    "revcomp": {
+      "samples_seconds": [
+        12.999461667,
+        12.954077625,
+        13.285194167
+      ],
+      "median_seconds": 12.999461667
+    },
+    "pidigits": {
+      "samples_seconds": [
+        0.389558708,
+        0.389426834,
+        0.389954417
+      ],
+      "median_seconds": 0.389558708
+    },
+    "regexredux": {
+      "samples_seconds": [
+        2.115359667,
+        2.177722959,
+        2.156220167
+      ],
+      "median_seconds": 2.156220167
+    }
+  },
+  "environment_after": {
+    "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+    "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+    "competing_jobs": []
+  },
+  "finished_utc": "2026-12-08T14:13:28.833570+00:00"
+}

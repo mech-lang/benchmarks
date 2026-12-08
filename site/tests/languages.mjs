@@ -48,6 +48,17 @@ if(traits.has('luau')){
 }
 assert.ok(traits.get('nim').memory.has('cycles'));
 assert.ok(!traits.get('nim').memory.has('gc'));
+if(traits.has('lua-clx')){
+ assert.ok(traits.get('lua-clx').execution.has('aot'));
+ assert.ok(!traits.get('lua-clx').execution.has('interpreted'));
+ assert.ok(traits.get('lua-clx').platform.has('native'));
+ assert.ok(traits.get('lua-clx').memory.has('gc'));
+ assert.ok(traits.get('lua-clx').typing.has('dynamic'));
+ if(process.argv[2]){
+  assert.equal(data.languages.find(l=>l.key==='lua-clx').family,'lua');
+  assert.equal(data.benchmarks.filter(b=>b.groups.some(g=>g.language==='lua-clx')).length,10);
+ }
+}
 assert.ok(traits.get('php').execution.has('jit')&&traits.get('php').execution.has('interpreted'));
 const filters=emptyTraitFilters(); filters.platform.add('dotnet'); filters.execution.add('aot');
 assert.deepEqual([...filterLanguageKeys(new Set(traits.keys()),traits,filters)].sort(),['csharp-aot','fsharp-aot']);

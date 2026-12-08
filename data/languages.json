@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "audited_on": "2026-10-20",
-  "scope": "63 measured variants; all classifications explicit.",
+  "scope": "64 measured variants; all classifications explicit.",
   "semantics": {
     "platform": "Runtime/toolchain family, not host OS or instruction set. Specific implementation in runtime.",
     "execution": "Native AOT, native JIT, or interpretation for this measured variant. Several modes may occur across profiles.",
@@ -3066,6 +3066,36 @@
       "runtime_policy": null,
       "displayed_program_count": 19,
       "evidence_scope": "Saved runner/build facts establish implementation and execution. Official language/runtime documentation establishes typing, paradigms, and standard memory models. Historical exact flags and binaries are not claimed to have been reverified."
+    },
+    "lua-clx": {
+      "key": "lua-clx",
+      "label": "Lua (clx AOT)",
+      "family": "lua",
+      "platform": "native",
+      "runtime": "clx / Apple Clang native executable",
+      "execution": [
+        "aot"
+      ],
+      "typing": "dynamic",
+      "style": [
+        "imperative",
+        "functional"
+      ],
+      "memory": [
+        "gc"
+      ],
+      "note": "Lua compiled ahead of time through C++ with clx --fast. Dynamic Lua loading is disabled. Regex-redux uses PCRE2 JIT inside its native process.",
+      "sources": [
+        "https://github.com/samyeyo/clx",
+        "https://www.lua.org/manual/5.5/manual.html#2.5"
+      ],
+      "displayed_program_count": 10,
+      "measurement_basis": [
+        {
+          "path": "experiments/lua/clx-0.6.0/full-v1/report.json",
+          "sha256": "a86c2bb676da81bf7fd117fb4e0997b83ea896707d44ac1e646eb2bc60da8080"
+        }
+      ]
     }
   }
 }

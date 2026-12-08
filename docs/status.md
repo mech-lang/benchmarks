@@ -479,3 +479,5 @@ Compiler improvements are tracked separately in [Mech PR #897](https://github.co
 See [methodology](methodology.md) for admission rules, timing boundaries, and reproduction limits; [language classifications](languages.md) for runtime and language metadata; and [results/current/](../results/current/) for program and sample tables.
 
 The application-LOC correction was published in website build `2b461e654c745e35`. GitLab Pages deployment and all 41 public asset hashes were verified; the live Data and sharing checks each passed 13 cases with no page errors. Publication evidence is retained under `site/publications/source-accounting-v1/`.
+
+Lua (clx AOT) is qualified across all ten workloads with thirty full-size native executable observations on Apple M3. All 149 bounded cases and all complete outputs passed. The [campaign](../experiments/lua/clx-0.6.0/README.md) retains upstream clx / Benchmarks Game source citations, library licenses, build commands, exact versions, normalized source counts, raw receipts and reproduction records. Interpreted Lua and LuaJIT retain their existing measurements.

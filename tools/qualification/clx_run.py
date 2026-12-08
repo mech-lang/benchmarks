@@ -37,6 +37,7 @@ def main():
     parser.add_argument('--samples', type=int, default=3)
     parser.add_argument('--input-large', type=Path)
     parser.add_argument('--input-regex', type=Path)
+    parser.add_argument('--bounded-report', type=Path, default=HERE / 'bounded-all-v2/report.json')
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=False)
     plan = json.loads((HERE / 'toolchain.json').read_text())
@@ -87,15 +88,17 @@ def main():
             if args.mode == 'bounded':
                 cases = [c for c in manifest['cases'] if c['benchmark'] in benches]
             else:
-                bounded = json.loads((HERE / 'bounded-all-v2/report.json').read_text())
+                bounded = json.loads(args.bounded_report.read_text())
                 assert bounded['status'] == 'PASSED' and bounded['sources'] == sources
                 assert all(bounded['binaries'][b] == pins[b] for b in benches)
-                report['bounded_prerequisite_sha256'] = sha(HERE / 'bounded-all-v2/report.json')
+                report['bounded_prerequisite_sha256'] = sha(args.bounded_report)
                 cases = [dict(benchmark=b, case=f'full-{i}', n=FULL[b][0], expected_exit=0)
                          for i in range(1, args.samples + 1) for b in benches]
                 if args.input_large:
                     assert sha(args.input_large) == FULL['fasta'][2]
                     report['input_large'] = dict(path=str(args.input_large), sha256=sha(args.input_large))
+                report['input_pins'] = {str(p): dict(bytes=p.stat().st_size, sha256=sha(p))
+                                        for p in (args.input_large, args.input_regex) if p is not None}
             for i, case in enumerate(cases):
                 b = case['benchmark']
                 assert sha(BUILD / b) == pins[b]
