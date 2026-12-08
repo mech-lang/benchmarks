@@ -40,14 +40,19 @@ svg { display: block; max-width: 100%; height: auto; }
 <section id="polybench-video" aria-label="PolyBench results by hours worked">
   <div class="pb-heading">
     <h1>PolyBench MINI: Mech Compiler Achieves C-Parity</h1>
-    <p class="pv-subtitle">The full-suite Mech/C runtime ratio fell 1,527-fold over 256 hours and 298 steps of LLM-assisted compiler optimization.</p>
+    <p class="pv-subtitle">Apple Clang compiled the C baseline at -O3. The full-suite Mech/C ratio fell 1,527-fold over 256 hours and 298 LLM-driven optimization steps.</p>
+    <svg class="pv-brand-mark" viewBox="128 109 768 768" role="img" aria-label="Mech M">
+      <polygon points="146.3603,127.695 876.6568,127.695 876.6568,310.5148 603.4099,310.5148 603.4099,722.3509 420.5901,722.3509 420.5901,310.5148 146.3603,310.5148" />
+      <polygon points="146.3603,401.9248 329.1802,401.9248 329.1802,858.9744 146.3603,858.9744" />
+      <polygon points="694.8198,401.9248 877.6397,401.9248 877.6397,858.9744 694.8198,858.9744" />
+    </svg>
   </div>
   <div class="pb-legend viz-row" aria-label="Benchmark partitions">
     <span class="pb-key" data-partition="0"><span class="pb-swatch" aria-hidden="true"></span><span data-partition-label>Partition A (Optimization)</span></span>
     <span class="pb-key" data-partition="1"><span class="pb-swatch" aria-hidden="true"></span><span data-partition-label>Partition B (Holdout)</span></span>
   </div>
   <div class="pb-figure">
-    <canvas role="img" aria-label="Logarithmic Mech to C ratios by hours worked for all 30 benchmarks, with long gaps between reports collapsed. Blue identifies Partition A and coral identifies Partition B. The labels show their roles at the current checkpoint. A horizontal line marks C parity. Use the timeline and benchmark controls to inspect results."></canvas>
+    <canvas role="img" aria-label="Logarithmic runtime ratios of Mech to Clang-compiled C by hours worked for all 30 benchmarks, with long gaps between reports collapsed. Blue identifies Partition A and coral identifies Partition B. The labels show their roles at the current checkpoint. A horizontal line marks C parity. Use the timeline and benchmark controls to inspect results."></canvas>
     <svg class="pb-axes" aria-hidden="true"></svg>
     <svg class="pv-confidence" role="img"
       aria-label="Individual 95% confidence intervals for the final compiled-entry results" hidden></svg>
@@ -95,6 +100,7 @@ svg { display: block; max-width: 100%; height: auto; }
       </div>
     </div>
   </div>
+  <footer class="pv-environment">Apple M3 (8-core CPU, 16 GB unified memory) | macOS 26.2 | Mech 0.3.6 with Cranelift 0.131.3 | Apple Clang 15.0.0 | PolyBench/C 4.2.1 beta (MINI)</footer>
 </section>
 <style>
   #polybench-video {
@@ -163,10 +169,12 @@ svg { display: block; max-width: 100%; height: auto; }
 }
 body { margin: 0; }
 #polybench-video {
+  --page-inset: 52px;
+  position: relative;
   box-sizing: border-box;
   width: 1920px;
   height: 1080px;
-  padding: 44px 52px 37px;
+  padding: 44px var(--page-inset) 37px;
   grid-template-columns: minmax(0, 1fr) 836px;
   grid-template-rows: 96px 52px minmax(0, 1fr) 96px;
   grid-template-areas: 'header header' 'legend standings' 'figure standings' 'readout standings';
@@ -175,9 +183,34 @@ body { margin: 0; }
   background: var(--background);
   color: var(--foreground);
 }
-#polybench-video .pb-heading { grid-area: header; align-content: start; gap: 8px; }
+#polybench-video .pb-heading {
+  grid-area: header;
+  position: relative;
+  align-content: start;
+  gap: 8px;
+  padding-inline-end: 84px;
+}
+#polybench-video .pv-brand-mark {
+  position: absolute;
+  inset-inline-end: 0;
+  top: 0;
+  width: 64px;
+  height: 64px;
+  fill: none;
+  stroke: color-mix(in srgb, var(--muted-foreground) 55%, var(--background));
+  stroke-width: 24;
+}
 #polybench-video h1 { margin: 0; font-size: 44px; line-height: 1.12; letter-spacing: -.025em; font-weight: 600; color: var(--title-color); }
 #polybench-video .pv-subtitle { margin: 0; font-size: 22px; line-height: 1.2; color: var(--muted-foreground); }
+#polybench-video .pv-environment {
+  position: absolute;
+  inset-inline: var(--page-inset);
+  bottom: 14px;
+  font-size: 15px;
+  line-height: 19px;
+  color: color-mix(in srgb, var(--muted-foreground) 70%, var(--background));
+  white-space: nowrap;
+}
 #polybench-video .pb-legend { grid-area:legend; display:grid; grid-template-columns:350px minmax(0,1fr); column-gap:26px; align-items:center; }
 #polybench-video .pb-key { display:inline-flex; gap:9px; }
 #polybench-video .pb-key [data-partition-label] { font-size:19px; }

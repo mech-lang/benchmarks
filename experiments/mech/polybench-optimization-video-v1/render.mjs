@@ -199,7 +199,7 @@ try {
   const zoomOutStart = highlightStart + highlightFrames;
   const captionStartFrames = [0, ...markerFrames.map(i => beforeFrame[i]), beforeFrame[last]];
   const openingFadeStart = beforeFrame[1];
-  const underlineFadeStartFrames = [openingFadeStart, ...markerFrames.map(i => beforeFrame[i] + boundaryLead), highlightStart];
+  const underlineFadeStartFrames = [openingFadeStart, ...markerFrames.map(i => beforeFrame[i] + boundaryLead)];
   fs.writeFileSync(directory + 'timing.json', JSON.stringify({
     width, height, fps, frameCount, checkpoints: events.length, markerFrames,
     captionStartFrames, captionLeadFrames, captionDrawFrames, underlineFadeStartFrames, underlineFadeFrames,
@@ -384,7 +384,7 @@ try {
         assert(state.yTicks.includes('100k×'));
       }
     }
-    assert.deepEqual(state.axesTitles, ['Mech/C (log scale)','Elapsed time (hours worked)']);
+    assert.deepEqual(state.axesTitles, ['Mech / Clang-compiled C (log scale)','Elapsed time (hours worked)']);
     assert.deepEqual(state.tickMarks.map(mark => mark.x), state.tickLabelXs);
     assert(state.tickMarks.every(mark => mark.length === 8 && mark.width === 1.5));
     assert.deepEqual(state.scan, [state.x,48,3.8]);
@@ -428,23 +428,28 @@ try {
     const {data: png} = await step('Page.captureScreenshot', {format:'png', captureBeyondViewport:false});
     return Buffer.from(png,'base64');
   }
-  const captureHighlight = frame => capture(last, {
-    captionProgress: 1, underlineOpacity: fadeUnderline(frame), highlight: frame
-  });
+  const captureHighlight = frame => capture(last, {captionProgress: 1, highlight: frame});
   const size = await evaluate(`(() => {
     const root = document.getElementById('polybench-video');
     const heading = root.querySelector('.pb-heading');
     const title = heading.querySelector('h1');
     const subtitle = heading.querySelector('.pv-subtitle');
-    const headerBottom = heading.getBoundingClientRect().bottom;
+    const headingBounds = heading.getBoundingClientRect();
+    const mark = heading.querySelector('.pv-brand-mark').getBoundingClientRect();
+    const environment = root.querySelector('.pv-environment');
+    const footerBounds = environment.getBoundingClientRect();
+    const checkpointBottom = root.querySelector('.pv-checkpoint').getBoundingClientRect().bottom;
     const headingFits = [title, subtitle].every(line => {
       const bounds = line.getBoundingClientRect();
       const lineHeight = parseFloat(getComputedStyle(line).lineHeight);
-      return bounds.height <= lineHeight + 0.5 && bounds.bottom <= headerBottom + 0.5 &&
-        line.scrollWidth <= line.clientWidth;
+      return bounds.height <= lineHeight + 0.5 && bounds.bottom <= headingBounds.bottom + 0.5 &&
+        bounds.right <= mark.left && line.scrollWidth <= line.clientWidth;
     });
     return { width:root.clientWidth, height:root.clientHeight,
       headingFits, title: title.textContent, subtitle: subtitle.textContent,
+      brandFits: mark.width > 0 && mark.right <= headingBounds.right && mark.bottom <= headingBounds.bottom,
+      environmentFits: environment.scrollWidth <= environment.clientWidth &&
+        footerBounds.top >= checkpointBottom && footerBounds.bottom <= root.getBoundingClientRect().bottom,
       figure:root.querySelector('.pb-figure').clientHeight,
       panel:root.querySelector('.pv-snapshot').clientHeight,
       panels: [...root.querySelectorAll('[data-table]')].map(e => e.getBoundingClientRect().bottom)
@@ -453,6 +458,8 @@ try {
   assert.deepEqual([size.width,size.height], [width,height]);
   assert(size.headingFits && size.title.trim() && size.subtitle.trim(),
     'The title and subtitle must each fit on one line: ' + JSON.stringify(size));
+  assert(size.brandFits, 'The Mech mark must fit inside the header');
+  assert(size.environmentFits, 'Machine and toolchain details must fit below the checkpoint line');
   assert(size.figure >= 600 && size.panels.every(bottom=>bottom < height-45), JSON.stringify(size));
   if (preview) {
     fs.writeFileSync(directory + 'check-intro.png', await capture(0, {captionProgress: 0}));
@@ -480,10 +487,10 @@ try {
     fs.writeFileSync(directory + 'check-dot-cascade.png', await captureHighlight(Math.floor(dotSequenceFrames / 2)));
     fs.writeFileSync(directory + 'check-final-dots.png', await captureHighlight(dotSequenceFrames));
     fs.writeFileSync(directory + 'check-overview-mid.png', await capture(last, {
-      blend: .5, overview: true, captionProgress: 1, underlineOpacity: 0
+      blend: .5, overview: true, captionProgress: 1
     }));
     fs.writeFileSync(directory + 'check-overview-end.png', await capture(last, {
-      overview: true, captionProgress: 1, underlineOpacity: 0
+      overview: true, captionProgress: 1
     }));
     console.log('Checked 30 ratios, tick placement, and the final overview.', reviewFrames, size);
   } else {
@@ -528,7 +535,7 @@ try {
         for (let n = 1; n <= zoomOutFrames; n++) {
           const hold = n === zoomOutFrames ? overviewHold : 0;
           await submit(await capture(i, {
-            blend: n / zoomOutFrames, overview: true, captionProgress: 1, underlineOpacity: 0
+            blend: n / zoomOutFrames, overview: true, captionProgress: 1
           }), 1 + hold);
         }
       } else if (beforeFrame[i] < openingFadeStart + underlineFadeFrames) {

@@ -7,6 +7,15 @@ programs across 298 compiler commits. The 60 fps animation compresses gaps in
 the plotted timeline, shows the Thin host, Sets swapped, and Full Set
 boundaries, and ends on the full timeline.
 
+The benchmark host is an Apple M3 Mac with eight CPU cores and 16 GB of unified
+memory, running macOS 26.2. The recorded compiler commits use Mech 0.3.6 and
+Cranelift 0.131.3.
+
+Apple Clang 15.0.0 (`clang-1500.3.9.4`) compiled the PolyBench/C 4.2.1 beta
+MINI reference at `-O3` with `-fno-fast-math` and `-ffp-contract=off`. The 30 C binaries in
+the final compiled-entry comparison match the strict kernel hashes in the
+baseline record. [Archived C build metadata](https://github.com/mech-lang/mech/blob/460e8fe546d0930f66c9fc5d752b81a6ed078df2/hosts/gpu/tests/fixtures/polybench/baseline-m3-mini.json)
+
 ## Render on macOS
 
 Use Node.js 20 or later, Google Chrome, and the Xcode Command Line Tools. The
@@ -24,16 +33,16 @@ review frames. The renderer checks the ratios and milestone behavior and
 verifies the 1920 × 1080 H.264 video at 60 fps. This snapshot produces 3,324
 frames over 55.40 seconds. Elapsed time follows the sweep inside the chart and
 just to its right. Each caption stays above the checkpoint number, SHA, and
-commit message until the next phase. Gold underlines draw before each transition
-and fade as motion resumes. The success caption appears when all 30 benchmarks
-are confirmed below C parity. Its
-underline finishes before the dots light up from top to bottom. The caption
-stays visible through the overview zoom-out.
+commit message until the next phase. The opening and milestone underlines
+draw before each transition and fade as motion resumes. The success caption
+appears when all 30 benchmarks are confirmed below C parity. Its underline
+finishes before the dots light up from top to bottom and stays visible through
+the overview zoom-out.
 
 The reference Mech-palette video was rendered on macOS 26.2 (arm64) with
 Node.js 26.13.0, Chrome 158.0.8127.108, and Apple Swift 5.10.
 Its SHA-256 is
-`d98341dabcff3c3d12464eaa760dae921da8d14e234f0ee5fb1fb2867eeba8d4`.
+`5f89e283933f567cb6ea23fb2b04cb00a188b8970da88ce3bd6ff088f9cd30cf`.
 
 Preview the milestone and final frames without encoding a video. This also
 exports the separate interval figure as `check-confidence.png`.

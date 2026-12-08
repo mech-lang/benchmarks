@@ -244,7 +244,7 @@
       line(px, top, px, bottom, style);
       label((tick === 10 ? '1' : value.toFixed(1)) + '×', px, bottom + 23, 'middle', 'pv-confidence-axis');
     }
-    label('Mech/C (compiled entry)', (left + right) / 2, height - 10, 'middle', 'pv-confidence-axis');
+    label('Mech / Clang-compiled C (compiled entry)', (left + right) / 2, height - 10, 'middle', 'pv-confidence-axis');
 
     const intervalStyle = { class: 'pv-confidence-interval' };
     const rowHeight = (bottom - top) / confidenceResults.length;
@@ -304,7 +304,7 @@
     }, word);
 
     const middleY = (top + bottom) / 2;
-    text('Mech/C (log scale)', 18, middleY, 'middle', {
+    text('Mech / Clang-compiled C (log scale)', 18, middleY, 'middle', {
       class: 'text-small pv-y-title',
       transform: 'rotate(-90 18 ' + middleY + ')',
     });
