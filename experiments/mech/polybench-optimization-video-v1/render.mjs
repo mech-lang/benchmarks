@@ -16,6 +16,22 @@ const { preview = false, palette: paletteName } = values;
 const outputDirectory = resolve(positionals[0] ?? 'polybench-video-output');
 const source = name => fileURLToPath(new URL(name, import.meta.url));
 const data = JSON.parse(fs.readFileSync(source('data.json'), 'utf8'));
+const finalEntryConfidence = JSON.parse(fs.readFileSync(source('final-entry-confidence.json'), 'utf8'));
+data.finalEntryConfidence = finalEntryConfidence;
+const finalCompiler = data.receipts.at(-1)[4];
+assert.equal(finalEntryConfidence.compilerCommit, finalCompiler);
+assert.equal(finalEntryConfidence.confidenceLevel, 0.95);
+assert.equal(Object.keys(finalEntryConfidence.benchmarks).length, data.names.length);
+const finalValues = data.events.at(-1)[9];
+for (let field = 0; field < finalValues.length; field += 2) {
+  const key = finalValues[field];
+  const name = data.names[key];
+  const { estimate, lower, upper } = finalEntryConfidence.benchmarks[name];
+  assert(Math.abs(estimate - finalValues[field + 1]) < 1e-8, 'Confidence estimate differs for ' + name);
+  assert.equal(upper, data.entryUpperBounds[finalCompiler][key]);
+  assert(0 < lower && lower <= estimate && estimate <= upper && upper < 1,
+    'Expected a complete interval strictly below C parity for ' + name);
+}
 const palettes = JSON.parse(fs.readFileSync(source('palettes.json'), 'utf8'));
 assert(Object.hasOwn(palettes, paletteName), 'Use --palette mech or --palette original');
 const palette = palettes[paletteName];
@@ -155,9 +171,12 @@ try {
     return plots[i-1] + fraction * (plots[i] - plots[i-1]);
   });
   const finalDetailHold = atPlaybackRate(24);
+  const confidenceRowFrames = atPlaybackRate(1);
+  const confidenceHold = 3 * fps;
+  const confidenceFrames = data.names.length * confidenceRowFrames + confidenceHold;
   const zoomOutFrames = atPlaybackRate(30);
   const overviewHold = atPlaybackRate(75);
-  frames[last] = finalDetailHold + zoomOutFrames + overviewHold;
+  frames[last] = finalDetailHold + confidenceFrames + zoomOutFrames + overviewHold;
   const frameCount = frames.reduce((sum, next) => sum + next, introFrames);
   const beforeFrame = [introFrames];
   for (const count of frames) beforeFrame.push(beforeFrame.at(-1) + count);
@@ -166,13 +185,18 @@ try {
   const reviewFrames = [...new Set([0, markerFrames[0]-1, markerFrames[0], pairedStart, pairedStart+24, markerFrames[1],
     Math.round((markerFrames[1] + fullSetStart) / 2), fullSetStart-1, fullSetStart,
     fullSetStart+1, last, ...longest])].sort((a,b)=>a-b);
+  const confidenceStart = beforeFrame[last] + finalDetailHold;
+  const zoomOutStart = confidenceStart + confidenceFrames;
   fs.writeFileSync(directory + 'timing.json', JSON.stringify({
     width, height, fps, frameCount, checkpoints: events.length, markerFrames,
+    confidenceStartSecond: confidenceStart / fps,
+    confidenceReviewSecond: (zoomOutStart - 1) / fps,
+    zoomOutStartSecond: zoomOutStart / fps,
     reviewFrames: [...reviewFrames, 1000+last, 2000+last, ...decisionFrames.map(i => 3000+i)],
     reviewSeconds: [
       ...reviewFrames.map(i => (beforeFrame[i] + Number(markerFrames.includes(i)) * boundaryFrames + 1) / fps),
-      (beforeFrame[last] + finalDetailHold + Math.floor(zoomOutFrames/2) - 1) / fps,
-      (beforeFrame[last] + finalDetailHold + zoomOutFrames + 1) / fps,
+      (zoomOutStart + Math.floor(zoomOutFrames/2) - 1) / fps,
+      (zoomOutStart + zoomOutFrames + 1) / fps,
       ...decisionFrames.map(i => (beforeFrame[i] + boundaryLead + zoomFrames) / fps)
     ]
   }, null, 2));
@@ -215,8 +239,20 @@ try {
     'The two partitions swap optimization and holdout roles.',
     'Optimization proceeds across both partitions.',
   ];
-  async function capture(i, blend = 1, overview = false, paused = false) {
-    const state = await evaluate('window.renderVideoFrame(' + [i, blend, overview, paused].join(',') + ')');
+  async function capture(i, blend = 1, overview = false, paused = false, confidence = 0) {
+    const state = await evaluate('window.renderVideoFrame(' + [i, blend, overview, paused, confidence].join(',') + ')');
+    if (confidence) {
+      assert.equal(i, last);
+      assert.equal(state.confidence.rows.length, confidence);
+      assert.equal(new Set(state.confidence.rows.map(row => row.key)).size, confidence);
+      for (const row of state.confidence.rows) {
+        assert(data.names[row.key], 'Invalid confidence row');
+        assert(row.lower <= row.estimate && row.estimate <= row.upper && row.upper < state.confidence.parityX,
+          'Confidence interval must be drawn below the parity line for ' + data.names[row.key]);
+      }
+    } else {
+      assert.equal(state.confidence, null);
+    }
     const marker = markerFrames.indexOf(i);
     const decision = paused && decisions.has(marker);
     const snapshot = decision ? i-1 : i;
@@ -379,6 +415,7 @@ try {
       }
       fs.writeFileSync(directory + 'check-' + i + '.png', await capture(i));
     }
+    fs.writeFileSync(directory + 'check-confidence.png', await capture(last, 1, false, false, data.names.length));
     fs.writeFileSync(directory+'check-overview-mid.png', await capture(last,.5,true));
     fs.writeFileSync(directory+'check-overview-end.png', await capture(last,1,true));
     console.log('Checked 30 ratios, tick placement, and the final overview.', reviewFrames, size);
@@ -406,6 +443,10 @@ try {
         await submit(await capture(i), ordinaryFrames[i]);
       } else if (i === last) {
         await submit(await capture(i), finalDetailHold);
+        for (let shown = 1; shown <= data.names.length; shown++) {
+          const hold = shown === data.names.length ? confidenceHold : 0;
+          await submit(await capture(i, 1, false, false, shown), confidenceRowFrames + hold);
+        }
         for (let n = 1; n <= zoomOutFrames; n++) {
           const hold = n === zoomOutFrames ? overviewHold : 0;
           await submit(await capture(i,n/zoomOutFrames,true), 1 + hold);

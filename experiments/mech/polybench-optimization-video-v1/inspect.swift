@@ -19,6 +19,7 @@ struct Specification: Decodable {
     let checkpoints: Int
     let reviewFrames: [Int]
     let reviewSeconds: [Double]
+    let confidenceReviewSecond: Double?
 }
 func inspect() throws {
     let args = CommandLine.arguments
@@ -56,17 +57,21 @@ func inspect() throws {
     let generator = AVAssetImageGenerator(asset: video)
     generator.requestedTimeToleranceBefore = .zero
     generator.requestedTimeToleranceAfter = .zero
-    for (index, seconds) in zip(specification.reviewFrames, specification.reviewSeconds) {
+    var reviews = zip(specification.reviewFrames, specification.reviewSeconds).map { (String($0.0), $0.1) }
+    if let seconds = specification.confidenceReviewSecond {
+        reviews.append(("confidence", seconds))
+    }
+    for (name, seconds) in reviews {
         let time = CMTime(seconds: seconds, preferredTimescale: Int32(specification.fps))
         let image = try generator.copyCGImage(at: time, actualTime: nil)
-        let path = folder.appendingPathComponent("decoded-\(index).png")
+        let path = folder.appendingPathComponent("decoded-\(name).png")
         guard let destination = CGImageDestinationCreateWithURL(path as CFURL, UTType.png.identifier as CFString, 1, nil) else {
             throw InspectionError.imageEncoding
         }
         CGImageDestinationAddImage(destination, image, nil)
         guard CGImageDestinationFinalize(destination) else { throw InspectionError.imageEncoding }
     }
-    print("Confirmed H.264 MP4, \(Int(size.width))×\(Int(size.height)), \(specification.fps) fps, \(total) frames, \(video.duration.seconds) seconds, and decoded \(specification.reviewFrames.count) review frames.")
+    print("Confirmed H.264 MP4, \(Int(size.width))×\(Int(size.height)), \(specification.fps) fps, \(total) frames, \(video.duration.seconds) seconds, and decoded \(reviews.count) review frames.")
 }
 
 do { try inspect() }
