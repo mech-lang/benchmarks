@@ -1,0 +1,4659 @@
+{
+  "schema": "clx-execution.v1",
+  "mode": "bounded",
+  "status": "PASSED",
+  "started_utc": "2026-12-08T14:02:31.506744+00:00",
+  "sources": {
+    "experiments/lua/clx-0.6.0/source/nbody.lua": "0137e18153d2e2df8b2985717ac4ccef5631aba58a14ec00a4a814a10a50c07d",
+    "experiments/lua/clx-0.6.0/source/mandelbrot.lua": "2603f533a6e5f178d424ad639d8fb5d9c79f4f457348d6a31e1a79c3a31cd7fa",
+    "experiments/lua/clx-0.6.0/source/spectralnorm.lua": "66763b489da57686700131d2c6fb9ef8a9a62610f9fb99e606936e122b8f2cff",
+    "experiments/lua/clx-0.6.0/source/binarytrees.lua": "6ce17c07a1746a899d15ad9adf431e6ada88bc81b30523c3e9d576364eac8ae3",
+    "experiments/lua/clx-0.6.0/source/fannkuchredux.lua": "b8eedfd995695f53ee601ff77f815b9a78cf275345b5b2648a28387481bcee33",
+    "experiments/lua/clx-0.6.0/source/fasta.lua": "f8e6da9dd205767fe7095ab0dd96e55cdd17f3513c090b6f89efa6f16fb4b9a2",
+    "experiments/lua/clx-0.6.0/source/knucleotide.lua": "3102bf322a3c11ec2a864cbde9362e4230dc305c442103ba0efe355d4b980a54",
+    "experiments/lua/clx-0.6.0/source/revcomp.lua": "ffb2030d9456d214088915fe606f56657c34f62479ec29fd0f93bdc1c0c4f83a",
+    "experiments/lua/clx-0.6.0/source/pidigits.lua": "b3dd9b1c33be12791796a34e741682fdacbdbf5066f21d4fc84775fd9011b0a9",
+    "experiments/lua/clx-0.6.0/source/regexredux.lua": "d4561c093e2c87c4f05f00fb72ed256677946cbf0e17fbfb97b01fc366a0879a"
+  },
+  "controller_sha256": "13d6b97d55f6f1dfb14e8964c658e5c18e1a04ad9f87608d8ca5c2badd35d962",
+  "toolchain": {
+    "schema": "clx-toolchain.v1",
+    "version": "0.6.0",
+    "lua_version": "5.5.1",
+    "repository": "https://github.com/samyeyo/clx",
+    "revision": "f2c0c8b19c860bcad14d2cf364777f26730a0e6a",
+    "compiler": "/private/tmp/mech-clx-toolchain-20261208/build/clx",
+    "compiler_sha256": "1bae8f9b780df597ef43018bebef1832cfb9a709fac7042af9e1300c9894d5aa",
+    "compiler_build": [
+      "cmake -S CLX_SOURCE -B CLX_SOURCE/build -DCMAKE_BUILD_TYPE=Release -DCLX_ARCH=native",
+      "cmake --build CLX_SOURCE/build --parallel 4"
+    ],
+    "cxx_version": "Apple clang version 15.0.0 (clang-1500.3.9.4)\nTarget: arm64-apple-darwin25.2.0\nThread model: posix\nInstalledDir: /Library/Developer/CommandLineTools/usr/bin\n",
+    "build_flags": [
+      "--fast"
+    ],
+    "execution_mode": "aot",
+    "dynamic_lua": false,
+    "profiles": [
+      {
+        "name": "nbody",
+        "benchmark": "nbody",
+        "source": "experiments/lua/clx-0.6.0/source/nbody.lua",
+        "source_sha256": "0137e18153d2e2df8b2985717ac4ccef5631aba58a14ec00a4a814a10a50c07d",
+        "upstream_source": "https://github.com/samyeyo/clx/blob/f2c0c8b19c860bcad14d2cf364777f26730a0e6a/benchmarks/nbody.lua",
+        "upstream_sha256": "52193da7af26be6e3bbd75db746ebf099f204f478bca39228725bce6af952362",
+        "changes": [
+          "Read workload size from the executable argument."
+        ]
+      },
+      {
+        "name": "mandelbrot",
+        "benchmark": "mandelbrot",
+        "source": "experiments/lua/clx-0.6.0/source/mandelbrot.lua",
+        "source_sha256": "2603f533a6e5f178d424ad639d8fb5d9c79f4f457348d6a31e1a79c3a31cd7fa",
+        "upstream_source": "https://github.com/samyeyo/clx/blob/f2c0c8b19c860bcad14d2cf364777f26730a0e6a/benchmarks/mandelbrot.lua",
+        "upstream_sha256": "079a87e53fd1bf0af1b5b2d0aed789a0ba7228ceb7fdda3cde2515dd21ea7f2b",
+        "changes": [
+          "Read workload size from the executable argument.",
+          "Disable floating-point contraction for the exact PBM oracle."
+        ],
+        "build_flags": [
+          "--fast",
+          "-ffp-contract=off"
+        ]
+      },
+      {
+        "name": "spectralnorm",
+        "benchmark": "spectralnorm",
+        "source": "experiments/lua/clx-0.6.0/source/spectralnorm.lua",
+        "source_sha256": "66763b489da57686700131d2c6fb9ef8a9a62610f9fb99e606936e122b8f2cff",
+        "upstream_source": "https://github.com/samyeyo/clx/blob/f2c0c8b19c860bcad14d2cf364777f26730a0e6a/benchmarks/spectralnorm.lua",
+        "upstream_sha256": "e7a569005510f7fb4233e0c9919757ff4adf9688fb8d4275d2be1edd276b9670",
+        "changes": [
+          "Read workload size from the executable argument."
+        ]
+      },
+      {
+        "name": "binarytrees",
+        "benchmark": "binarytrees",
+        "source": "experiments/lua/clx-0.6.0/source/binarytrees.lua",
+        "source_sha256": "6ce17c07a1746a899d15ad9adf431e6ada88bc81b30523c3e9d576364eac8ae3",
+        "upstream_source": "https://github.com/samyeyo/clx/blob/f2c0c8b19c860bcad14d2cf364777f26730a0e6a/benchmarks/binarytrees.lua",
+        "upstream_sha256": "9e29cc835d42183d57b6c3581fdeb0d71ea09b4bc5cc31f712a77efaa792661b",
+        "changes": [
+          "Read workload size from the executable argument."
+        ]
+      },
+      {
+        "name": "fannkuchredux",
+        "benchmark": "fannkuchredux",
+        "source": "experiments/lua/clx-0.6.0/source/fannkuchredux.lua",
+        "source_sha256": "b8eedfd995695f53ee601ff77f815b9a78cf275345b5b2648a28387481bcee33",
+        "upstream_source": "https://github.com/samyeyo/clx/blob/f2c0c8b19c860bcad14d2cf364777f26730a0e6a/benchmarks/fannkuchredux.lua",
+        "upstream_sha256": "ebea7f8047d203d4a4c31fc352200c95c5e58e9965cf4ef0549cb624d5f79689",
+        "changes": [
+          "Read workload size from the executable argument.",
+          "Define the empty-permutation output for the shared edge-input corpus."
+        ]
+      },
+      {
+        "name": "fasta",
+        "benchmark": "fasta",
+        "source": "experiments/lua/clx-0.6.0/source/fasta.lua",
+        "source_sha256": "f8e6da9dd205767fe7095ab0dd96e55cdd17f3513c090b6f89efa6f16fb4b9a2",
+        "upstream_source": "https://github.com/samyeyo/clx/blob/f2c0c8b19c860bcad14d2cf364777f26730a0e6a/benchmarks/fasta.lua",
+        "upstream_sha256": "04726104be9ccf2f0f9658901ac49b38d477f08739b342c833eeac0120b91b3a",
+        "changes": [
+          "Read workload size from the executable argument.",
+          "Use the workload oracle\u2019s strict cumulative-probability boundary."
+        ]
+      },
+      {
+        "name": "knucleotide",
+        "benchmark": "knucleotide",
+        "source": "experiments/lua/clx-0.6.0/source/knucleotide.lua",
+        "source_sha256": "3102bf322a3c11ec2a864cbde9362e4230dc305c442103ba0efe355d4b980a54",
+        "upstream_source": "https://github.com/samyeyo/clx/blob/f2c0c8b19c860bcad14d2cf364777f26730a0e6a/benchmarks/knucleotide.lua",
+        "upstream_sha256": "6658923648628aaf0b64c0050274db247e8a37770206d5985b81af502ee214bd",
+        "changes": [
+          "Read stdin instead of an upstream fixed input filename.",
+          "Recognize the exact THREE record, CR/LF boundaries, comments, EOF, and a following record.",
+          "Print zero for absent queries; retain all seven growing frequency tables."
+        ]
+      },
+      {
+        "name": "revcomp",
+        "benchmark": "revcomp",
+        "source": "experiments/lua/clx-0.6.0/source/revcomp.lua",
+        "source_sha256": "ffb2030d9456d214088915fe606f56657c34f62479ec29fd0f93bdc1c0c4f83a",
+        "upstream_source": null,
+        "changes": [
+          "Locally authored Lua composition using standard buffered I/O, strings, and tables."
+        ]
+      },
+      {
+        "name": "pidigits",
+        "benchmark": "pidigits",
+        "source": "experiments/lua/clx-0.6.0/source/pidigits.lua",
+        "source_sha256": "b3dd9b1c33be12791796a34e741682fdacbdbf5066f21d4fc84775fd9011b0a9",
+        "predecessor_source": "experiments/lua/retained-pidigits-v1/sources/pidigits-lua-6-normalized.lua",
+        "predecessor_sha256": "ce34fae5e45f842c8b414b18fa368e90809165fda0781b8a00da2bc29d50d930",
+        "upstream_source": "https://benchmarksgame-team.pages.debian.net/benchmarksgame/program/pidigits-lua-6.html",
+        "changes": [
+          "Recompile existing Lua application and its normal native library through clx.",
+          "Use the existing gmp module opener alias in the same general binding."
+        ],
+        "build_flags": [
+          "--fast",
+          "--modules",
+          "gmp",
+          "-L/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build",
+          "-L/opt/homebrew/opt/gmp/lib",
+          "-lgmp"
+        ],
+        "application_helpers": [
+          "experiments/lua/clx-0.6.0/support/gmp.c"
+        ]
+      },
+      {
+        "name": "regexredux",
+        "benchmark": "regexredux",
+        "source": "experiments/lua/clx-0.6.0/source/regexredux.lua",
+        "source_sha256": "d4561c093e2c87c4f05f00fb72ed256677946cbf0e17fbfb97b01fc366a0879a",
+        "predecessor_source": "programs/lua/regexredux/regexredux-lua-1/regexredux-lua-1.lua",
+        "predecessor_sha256": "d4561c093e2c87c4f05f00fb72ed256677946cbf0e17fbfb97b01fc366a0879a",
+        "upstream_source": "https://benchmarksgame-team.pages.debian.net/benchmarksgame/program/regexredux-lua-1.html",
+        "changes": [
+          "Recompile existing Lua application and its normal native library through clx."
+        ],
+        "build_flags": [
+          "--fast",
+          "--modules",
+          "rex_pcre2",
+          "-L/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build",
+          "-L/opt/homebrew/opt/pcre2/lib",
+          "-lpcre2-8"
+        ]
+      }
+    ],
+    "pending": {},
+    "native_libraries": {
+      "gmp": "6.3.0",
+      "pcre2": "10.49",
+      "lrexlib": {
+        "repository": "https://github.com/rrthomas/lrexlib",
+        "revision": "037e40b36bf5e594225f956b95aa3c05da3b6a3a",
+        "version": "2.9.4"
+      }
+    }
+  },
+  "cases": [
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/nbody",
+        "0"
+      ],
+      "started_utc": "2026-12-08T14:02:31.570843+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/nbody/n-0/stdin.bin",
+      "pid": 25990,
+      "exit_code": 0,
+      "elapsed_seconds": 0.012977667,
+      "user_seconds": 0.0009159999999999999,
+      "system_seconds": 0.001008,
+      "maximum_rss_bytes": 1720320,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:31.584234+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/001-nbody-n-0/stdout.bin",
+        "bytes": 26,
+        "sha256": "34bc4d4151edc6b41bc68a7fe45586dd7470bf3a202be66a5e760a00f47f4580"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/001-nbody-n-0/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "nbody",
+      "case": "n-0",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/nbody",
+        "1"
+      ],
+      "started_utc": "2026-12-08T14:02:31.585747+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/nbody/n-1/stdin.bin",
+      "pid": 25991,
+      "exit_code": 0,
+      "elapsed_seconds": 0.009519833,
+      "user_seconds": 0.000811,
+      "system_seconds": 0.0008629999999999999,
+      "maximum_rss_bytes": 1736704,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:31.595568+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/002-nbody-n-1/stdout.bin",
+        "bytes": 26,
+        "sha256": "d1aaedf80cee1d942f4934b9e887185b58c4c2d6ca5bee063bd50bd21984b8d2"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/002-nbody-n-1/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "nbody",
+      "case": "n-1",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/nbody",
+        "2"
+      ],
+      "started_utc": "2026-12-08T14:02:31.597006+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/nbody/n-2/stdin.bin",
+      "pid": 25992,
+      "exit_code": 0,
+      "elapsed_seconds": 0.009009167,
+      "user_seconds": 0.000772,
+      "system_seconds": 0.000823,
+      "maximum_rss_bytes": 1720320,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:31.606311+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/003-nbody-n-2/stdout.bin",
+        "bytes": 26,
+        "sha256": "00ec6101b633ed9827e030241c6e423e8e57068a51535ba1802270d77f95fbee"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/003-nbody-n-2/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "nbody",
+      "case": "n-2",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/nbody",
+        "10000"
+      ],
+      "started_utc": "2026-12-08T14:02:31.607707+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/nbody/n-10000/stdin.bin",
+      "pid": 25993,
+      "exit_code": 0,
+      "elapsed_seconds": 0.015692209,
+      "user_seconds": 0.006842999999999999,
+      "system_seconds": 0.00089,
+      "maximum_rss_bytes": 1736704,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:31.623710+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/004-nbody-n-10000/stdout.bin",
+        "bytes": 26,
+        "sha256": "f4188900db92329603b17d928ada6fdbbf2c21f29c056e0e86df82d010d74648"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/004-nbody-n-10000/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "nbody",
+      "case": "n-10000",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/mandelbrot",
+        "1"
+      ],
+      "started_utc": "2026-12-08T14:02:31.625558+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/mandelbrot/n-1/stdin.bin",
+      "pid": 25994,
+      "exit_code": 0,
+      "elapsed_seconds": 0.192991625,
+      "user_seconds": 0.002119,
+      "system_seconds": 0.003802,
+      "maximum_rss_bytes": 1654784,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:31.819379+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/005-mandelbrot-n-1/stdout.bin",
+        "bytes": 8,
+        "sha256": "a8ed35a163cba662b15fe455af22d5f91668d6eb59ef9a2aa9e19e1658745819"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/005-mandelbrot-n-1/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "mandelbrot",
+      "case": "n-1",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/mandelbrot",
+        "2"
+      ],
+      "started_utc": "2026-12-08T14:02:31.824436+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/mandelbrot/n-2/stdin.bin",
+      "pid": 25995,
+      "exit_code": 0,
+      "elapsed_seconds": 0.017654083,
+      "user_seconds": 0.00195,
+      "system_seconds": 0.003114,
+      "maximum_rss_bytes": 1654784,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:31.843450+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/006-mandelbrot-n-2/stdout.bin",
+        "bytes": 9,
+        "sha256": "2e4e5f9f953fd314adbaa1326f7020d08d403929fec8e60c1ef777440af987dd"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/006-mandelbrot-n-2/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "mandelbrot",
+      "case": "n-2",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/mandelbrot",
+        "3"
+      ],
+      "started_utc": "2026-12-08T14:02:31.848756+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/mandelbrot/n-3/stdin.bin",
+      "pid": 25996,
+      "exit_code": 0,
+      "elapsed_seconds": 0.014845125,
+      "user_seconds": 0.002021,
+      "system_seconds": 0.001838,
+      "maximum_rss_bytes": 1654784,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:31.864339+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/007-mandelbrot-n-3/stdout.bin",
+        "bytes": 10,
+        "sha256": "283b41658c4a4006825d9a3a188f42018305cdc5a19247921d2470c56121ee76"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/007-mandelbrot-n-3/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "mandelbrot",
+      "case": "n-3",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/mandelbrot",
+        "7"
+      ],
+      "started_utc": "2026-12-08T14:02:31.867558+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/mandelbrot/n-7/stdin.bin",
+      "pid": 25997,
+      "exit_code": 0,
+      "elapsed_seconds": 0.012739542,
+      "user_seconds": 0.0016439999999999998,
+      "system_seconds": 0.0014629999999999999,
+      "maximum_rss_bytes": 1654784,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:31.880909+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/008-mandelbrot-n-7/stdout.bin",
+        "bytes": 14,
+        "sha256": "5c8c0137a526ae1609eb7fd0b4cf7b2502816f9c8fdebab1346e47923d43c108"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/008-mandelbrot-n-7/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "mandelbrot",
+      "case": "n-7",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/mandelbrot",
+        "8"
+      ],
+      "started_utc": "2026-12-08T14:02:31.883565+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/mandelbrot/n-8/stdin.bin",
+      "pid": 25998,
+      "exit_code": 0,
+      "elapsed_seconds": 0.010935375,
+      "user_seconds": 0.001495,
+      "system_seconds": 0.0013369999999999999,
+      "maximum_rss_bytes": 1654784,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:31.894993+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/009-mandelbrot-n-8/stdout.bin",
+        "bytes": 15,
+        "sha256": "5cb3c72ff26073f0dcd32ae46289dcf3ef468694ab383f4b98b1bf33c155f6d3"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/009-mandelbrot-n-8/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "mandelbrot",
+      "case": "n-8",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/mandelbrot",
+        "9"
+      ],
+      "started_utc": "2026-12-08T14:02:31.897468+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/mandelbrot/n-9/stdin.bin",
+      "pid": 25999,
+      "exit_code": 0,
+      "elapsed_seconds": 0.011718291,
+      "user_seconds": 0.0014219999999999999,
+      "system_seconds": 0.0013779999999999999,
+      "maximum_rss_bytes": 1654784,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:31.909652+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/010-mandelbrot-n-9/stdout.bin",
+        "bytes": 25,
+        "sha256": "938f0a0fb19d6e0d884754e89369ae63cf71b840291bc40796692859cec261ce"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/010-mandelbrot-n-9/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "mandelbrot",
+      "case": "n-9",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/mandelbrot",
+        "15"
+      ],
+      "started_utc": "2026-12-08T14:02:31.912354+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/mandelbrot/n-15/stdin.bin",
+      "pid": 26000,
+      "exit_code": 0,
+      "elapsed_seconds": 0.010280375,
+      "user_seconds": 0.001295,
+      "system_seconds": 0.001249,
+      "maximum_rss_bytes": 1654784,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:31.923103+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/011-mandelbrot-n-15/stdout.bin",
+        "bytes": 39,
+        "sha256": "54a9b8222c44b98bb617334737b4932c611208958df4acaee3f9fa7c90d1ee93"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/011-mandelbrot-n-15/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "mandelbrot",
+      "case": "n-15",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/mandelbrot",
+        "16"
+      ],
+      "started_utc": "2026-12-08T14:02:31.925520+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/mandelbrot/n-16/stdin.bin",
+      "pid": 26001,
+      "exit_code": 0,
+      "elapsed_seconds": 0.010394667,
+      "user_seconds": 0.001269,
+      "system_seconds": 0.0012289999999999998,
+      "maximum_rss_bytes": 1654784,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:31.936373+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/012-mandelbrot-n-16/stdout.bin",
+        "bytes": 41,
+        "sha256": "8560a9f45ef36c9d5d15f5024ad4c91a322a4b373d675d163f6cf51f54d5b141"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/012-mandelbrot-n-16/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "mandelbrot",
+      "case": "n-16",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/mandelbrot",
+        "17"
+      ],
+      "started_utc": "2026-12-08T14:02:31.939121+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/mandelbrot/n-17/stdin.bin",
+      "pid": 26002,
+      "exit_code": 0,
+      "elapsed_seconds": 0.01113275,
+      "user_seconds": 0.0013089999999999998,
+      "system_seconds": 0.001367,
+      "maximum_rss_bytes": 1654784,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:31.950719+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/013-mandelbrot-n-17/stdout.bin",
+        "bytes": 60,
+        "sha256": "11a01916753a7774492b5b818545d4d6dfaabcd93de1da2c4eb5dd3597fcaf79"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/013-mandelbrot-n-17/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "mandelbrot",
+      "case": "n-17",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/mandelbrot",
+        "31"
+      ],
+      "started_utc": "2026-12-08T14:02:31.953013+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/mandelbrot/n-31/stdin.bin",
+      "pid": 26003,
+      "exit_code": 0,
+      "elapsed_seconds": 0.010549666,
+      "user_seconds": 0.001246,
+      "system_seconds": 0.001451,
+      "maximum_rss_bytes": 1654784,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:31.964010+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/014-mandelbrot-n-31/stdout.bin",
+        "bytes": 133,
+        "sha256": "b2726bd415c61e7bf15b529c9031b066150fae085d6c780a63e2b05ebce008a1"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/014-mandelbrot-n-31/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "mandelbrot",
+      "case": "n-31",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/mandelbrot",
+        "65"
+      ],
+      "started_utc": "2026-12-08T14:02:31.966277+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/mandelbrot/n-65/stdin.bin",
+      "pid": 26004,
+      "exit_code": 0,
+      "elapsed_seconds": 0.010087458,
+      "user_seconds": 0.001548,
+      "system_seconds": 0.0014449999999999999,
+      "maximum_rss_bytes": 1654784,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:31.977054+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/015-mandelbrot-n-65/stdout.bin",
+        "bytes": 594,
+        "sha256": "0a97ee12fbb91ecc31bace13809cefc85f8ec09b66b597f4b1d9a2b76426875c"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/015-mandelbrot-n-65/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "mandelbrot",
+      "case": "n-65",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/mandelbrot",
+        "129"
+      ],
+      "started_utc": "2026-12-08T14:02:31.979760+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/mandelbrot/n-129/stdin.bin",
+      "pid": 26005,
+      "exit_code": 0,
+      "elapsed_seconds": 0.009946833,
+      "user_seconds": 0.0024159999999999997,
+      "system_seconds": 0.001326,
+      "maximum_rss_bytes": 1671168,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:31.990143+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/016-mandelbrot-n-129/stdout.bin",
+        "bytes": 2204,
+        "sha256": "9285001b8e46c26687a2fd422846eab8601aae328fc69dc3fa8265bcefdd6ba9"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/016-mandelbrot-n-129/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "mandelbrot",
+      "case": "n-129",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/mandelbrot",
+        "200"
+      ],
+      "started_utc": "2026-12-08T14:02:31.992551+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/mandelbrot/n-200/stdin.bin",
+      "pid": 26006,
+      "exit_code": 0,
+      "elapsed_seconds": 0.012286875,
+      "user_seconds": 0.003984,
+      "system_seconds": 0.001359,
+      "maximum_rss_bytes": 1671168,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:32.005247+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/017-mandelbrot-n-200/stdout.bin",
+        "bytes": 5011,
+        "sha256": "97610473750700638fc63d13cfa49d339b67c18e7f26b3f9c9acb61e746472d5"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/017-mandelbrot-n-200/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "mandelbrot",
+      "case": "n-200",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/spectralnorm",
+        "1"
+      ],
+      "started_utc": "2026-12-08T14:02:32.007439+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/spectralnorm/n-1/stdin.bin",
+      "pid": 26007,
+      "exit_code": 0,
+      "elapsed_seconds": 0.194198958,
+      "user_seconds": 0.002231,
+      "system_seconds": 0.004651,
+      "maximum_rss_bytes": 1671168,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:32.202447+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/018-spectralnorm-n-1/stdout.bin",
+        "bytes": 12,
+        "sha256": "90ef14b959beca18ba75fbb936c693828ea88b6d5735c6a685559ee80601bd59"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/018-spectralnorm-n-1/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "spectralnorm",
+      "case": "n-1",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/spectralnorm",
+        "2"
+      ],
+      "started_utc": "2026-12-08T14:02:32.210635+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/spectralnorm/n-2/stdin.bin",
+      "pid": 26008,
+      "exit_code": 0,
+      "elapsed_seconds": 0.018313709,
+      "user_seconds": 0.001864,
+      "system_seconds": 0.002787,
+      "maximum_rss_bytes": 1687552,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:32.230111+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/019-spectralnorm-n-2/stdout.bin",
+        "bytes": 12,
+        "sha256": "057ead07dbe9d60e50a916042eccaaa67142c9ba8bf863244bf9bc73ab499a36"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/019-spectralnorm-n-2/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "spectralnorm",
+      "case": "n-2",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/spectralnorm",
+        "3"
+      ],
+      "started_utc": "2026-12-08T14:02:32.233951+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/spectralnorm/n-3/stdin.bin",
+      "pid": 26009,
+      "exit_code": 0,
+      "elapsed_seconds": 0.01622325,
+      "user_seconds": 0.001818,
+      "system_seconds": 0.0016569999999999998,
+      "maximum_rss_bytes": 1671168,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:32.250788+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/020-spectralnorm-n-3/stdout.bin",
+        "bytes": 12,
+        "sha256": "5fc9125d807dd627a9f3f0d9e2a45f183d08cbbc200ac5b2f81a2fde90bdff1a"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/020-spectralnorm-n-3/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "spectralnorm",
+      "case": "n-3",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/spectralnorm",
+        "5"
+      ],
+      "started_utc": "2026-12-08T14:02:32.253965+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/spectralnorm/n-5/stdin.bin",
+      "pid": 26010,
+      "exit_code": 0,
+      "elapsed_seconds": 0.011994167,
+      "user_seconds": 0.001529,
+      "system_seconds": 0.0013759999999999998,
+      "maximum_rss_bytes": 1671168,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:32.266500+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/021-spectralnorm-n-5/stdout.bin",
+        "bytes": 12,
+        "sha256": "9718ce59aa9b65d76d565495ea85d11576413c0ff63aaef51756f692f1ae6db9"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/021-spectralnorm-n-5/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "spectralnorm",
+      "case": "n-5",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/spectralnorm",
+        "9"
+      ],
+      "started_utc": "2026-12-08T14:02:32.269373+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/spectralnorm/n-9/stdin.bin",
+      "pid": 26011,
+      "exit_code": 0,
+      "elapsed_seconds": 0.013235916,
+      "user_seconds": 0.001531,
+      "system_seconds": 0.001431,
+      "maximum_rss_bytes": 1687552,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:32.283099+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/022-spectralnorm-n-9/stdout.bin",
+        "bytes": 12,
+        "sha256": "5da74e54c86bbfab8ae988dbfa6f00f292a3361df7fb33011d3e5fe683f42fd4"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/022-spectralnorm-n-9/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "spectralnorm",
+      "case": "n-9",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/spectralnorm",
+        "100"
+      ],
+      "started_utc": "2026-12-08T14:02:32.286071+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/spectralnorm/n-100/stdin.bin",
+      "pid": 26012,
+      "exit_code": 0,
+      "elapsed_seconds": 0.012222208,
+      "user_seconds": 0.002309,
+      "system_seconds": 0.001321,
+      "maximum_rss_bytes": 1753088,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:32.298752+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/023-spectralnorm-n-100/stdout.bin",
+        "bytes": 12,
+        "sha256": "a95e11fa07f7b196ef488e73f67afbbbc16cf6a2c6de5f8d54ea49821fe604e6"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/023-spectralnorm-n-100/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "spectralnorm",
+      "case": "n-100",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/binarytrees",
+        "0"
+      ],
+      "started_utc": "2026-12-08T14:02:32.301625+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/binarytrees/n-0/stdin.bin",
+      "pid": 26013,
+      "exit_code": 0,
+      "elapsed_seconds": 0.279047083,
+      "user_seconds": 0.002042,
+      "system_seconds": 0.00224,
+      "maximum_rss_bytes": 1966080,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:32.581198+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/024-binarytrees-n-0/stdout.bin",
+        "bytes": 143,
+        "sha256": "1e93372ab23c98137fc156de0f57f67fb53ced95d810e56cf784bd18f6c439fd"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/024-binarytrees-n-0/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "binarytrees",
+      "case": "n-0",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/binarytrees",
+        "4"
+      ],
+      "started_utc": "2026-12-08T14:02:32.583750+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/binarytrees/n-4/stdin.bin",
+      "pid": 26022,
+      "exit_code": 0,
+      "elapsed_seconds": 0.009210083,
+      "user_seconds": 0.001782,
+      "system_seconds": 0.001487,
+      "maximum_rss_bytes": 1966080,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:32.593372+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/025-binarytrees-n-4/stdout.bin",
+        "bytes": 143,
+        "sha256": "1e93372ab23c98137fc156de0f57f67fb53ced95d810e56cf784bd18f6c439fd"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/025-binarytrees-n-4/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "binarytrees",
+      "case": "n-4",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/binarytrees",
+        "7"
+      ],
+      "started_utc": "2026-12-08T14:02:32.596369+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/binarytrees/n-7/stdin.bin",
+      "pid": 26026,
+      "exit_code": 0,
+      "elapsed_seconds": 0.007927708,
+      "user_seconds": 0.0017879999999999999,
+      "system_seconds": 0.001369,
+      "maximum_rss_bytes": 2031616,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:32.604821+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/026-binarytrees-n-7/stdout.bin",
+        "bytes": 144,
+        "sha256": "3d9a43f3106a474d5f2891d8f02d74ae4bb12795becba68713091f2450c78dda"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/026-binarytrees-n-7/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "binarytrees",
+      "case": "n-7",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/binarytrees",
+        "9"
+      ],
+      "started_utc": "2026-12-08T14:02:32.607106+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/binarytrees/n-9/stdin.bin",
+      "pid": 26027,
+      "exit_code": 0,
+      "elapsed_seconds": 0.009343333,
+      "user_seconds": 0.0029189999999999997,
+      "system_seconds": 0.0011849999999999999,
+      "maximum_rss_bytes": 2129920,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:32.616858+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/027-binarytrees-n-9/stdout.bin",
+        "bytes": 185,
+        "sha256": "fc6ca49b3987467168c413810504d644350f21504f5a51ed658e9f879832ddaf"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/027-binarytrees-n-9/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "binarytrees",
+      "case": "n-9",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/fannkuchredux",
+        "1"
+      ],
+      "started_utc": "2026-12-08T14:02:32.619194+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/fannkuchredux/n-1/stdin.bin",
+      "pid": 26031,
+      "exit_code": 0,
+      "elapsed_seconds": 0.163367208,
+      "user_seconds": 0.0015559999999999999,
+      "system_seconds": 0.00181,
+      "maximum_rss_bytes": 1671168,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:32.783064+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/028-fannkuchredux-n-1/stdout.bin",
+        "bytes": 21,
+        "sha256": "e7f542166d9723160df7a0642f70bd9adc5a2275a5d5684b86420d00d8e5a30a"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/028-fannkuchredux-n-1/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "fannkuchredux",
+      "case": "n-1",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/fannkuchredux",
+        "2"
+      ],
+      "started_utc": "2026-12-08T14:02:32.785843+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/fannkuchredux/n-2/stdin.bin",
+      "pid": 26038,
+      "exit_code": 0,
+      "elapsed_seconds": 0.012959292,
+      "user_seconds": 0.00149,
+      "system_seconds": 0.001377,
+      "maximum_rss_bytes": 1654784,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:32.799179+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/029-fannkuchredux-n-2/stdout.bin",
+        "bytes": 22,
+        "sha256": "1056da674bb6ac2820a0d95b58eb146905291edd7019f1f5146db3c67596779a"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/029-fannkuchredux-n-2/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "fannkuchredux",
+      "case": "n-2",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/fannkuchredux",
+        "3"
+      ],
+      "started_utc": "2026-12-08T14:02:32.801611+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/fannkuchredux/n-3/stdin.bin",
+      "pid": 26039,
+      "exit_code": 0,
+      "elapsed_seconds": 0.010880833,
+      "user_seconds": 0.001389,
+      "system_seconds": 0.001256,
+      "maximum_rss_bytes": 1671168,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:32.812836+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/030-fannkuchredux-n-3/stdout.bin",
+        "bytes": 21,
+        "sha256": "773fd4dac2ff800cc6f45e905bbdcc6ae1016192af8bd4ab802cd33740e3c6d3"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/030-fannkuchredux-n-3/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "fannkuchredux",
+      "case": "n-3",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/fannkuchredux",
+        "4"
+      ],
+      "started_utc": "2026-12-08T14:02:32.814689+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/fannkuchredux/n-4/stdin.bin",
+      "pid": 26040,
+      "exit_code": 0,
+      "elapsed_seconds": 0.010556375,
+      "user_seconds": 0.0012829999999999999,
+      "system_seconds": 0.0012389999999999999,
+      "maximum_rss_bytes": 1671168,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:32.825618+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/031-fannkuchredux-n-4/stdout.bin",
+        "bytes": 21,
+        "sha256": "890d8d8d321817f27ab4b2d922865a014c08b4f5064b41eb070ad475c72c0553"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/031-fannkuchredux-n-4/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "fannkuchredux",
+      "case": "n-4",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/fannkuchredux",
+        "5"
+      ],
+      "started_utc": "2026-12-08T14:02:32.828130+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/fannkuchredux/n-5/stdin.bin",
+      "pid": 26041,
+      "exit_code": 0,
+      "elapsed_seconds": 0.009723833,
+      "user_seconds": 0.001256,
+      "system_seconds": 0.001193,
+      "maximum_rss_bytes": 1671168,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:32.838313+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/032-fannkuchredux-n-5/stdout.bin",
+        "bytes": 22,
+        "sha256": "e9a8b35247e69dddecaf5a1d4427d747d7690dee1f9366bd0f1a5617ee550578"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/032-fannkuchredux-n-5/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "fannkuchredux",
+      "case": "n-5",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/fannkuchredux",
+        "6"
+      ],
+      "started_utc": "2026-12-08T14:02:32.841105+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/fannkuchredux/n-6/stdin.bin",
+      "pid": 26042,
+      "exit_code": 0,
+      "elapsed_seconds": 0.008914833,
+      "user_seconds": 0.0013809999999999998,
+      "system_seconds": 0.001248,
+      "maximum_rss_bytes": 1687552,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:32.850782+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/033-fannkuchredux-n-6/stdout.bin",
+        "bytes": 23,
+        "sha256": "8b3142d97484900e73159068876753e0072acee75e85f0187265281d089bb0de"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/033-fannkuchredux-n-6/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "fannkuchredux",
+      "case": "n-6",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/fannkuchredux",
+        "7"
+      ],
+      "started_utc": "2026-12-08T14:02:32.853693+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/fannkuchredux/n-7/stdin.bin",
+      "pid": 26043,
+      "exit_code": 0,
+      "elapsed_seconds": 0.009524917,
+      "user_seconds": 0.001989,
+      "system_seconds": 0.00115,
+      "maximum_rss_bytes": 1671168,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:32.863666+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/034-fannkuchredux-n-7/stdout.bin",
+        "bytes": 24,
+        "sha256": "2dc0a3cd4a547ba69389f97f3b447bd4d487fe6216c3cacd2f9bf8c908dc127f"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/034-fannkuchredux-n-7/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "fannkuchredux",
+      "case": "n-7",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/fannkuchredux",
+        "8"
+      ],
+      "started_utc": "2026-12-08T14:02:32.866598+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/fannkuchredux/n-8/stdin.bin",
+      "pid": 26045,
+      "exit_code": 0,
+      "elapsed_seconds": 0.0150055,
+      "user_seconds": 0.007192,
+      "system_seconds": 0.0016309999999999999,
+      "maximum_rss_bytes": 1671168,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:32.882067+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/035-fannkuchredux-n-8/stdout.bin",
+        "bytes": 25,
+        "sha256": "66af13d659e1cb5687f27dd8a463a9ce871df7faf2c76f122fe80d1f75ffd3ed"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/035-fannkuchredux-n-8/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "fannkuchredux",
+      "case": "n-8",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/pidigits",
+        "0"
+      ],
+      "started_utc": "2026-12-08T14:02:32.884872+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/pidigits/n-0/stdin.bin",
+      "pid": 26046,
+      "exit_code": 0,
+      "elapsed_seconds": 0.175513375,
+      "user_seconds": 0.00242,
+      "system_seconds": 0.003809,
+      "maximum_rss_bytes": 1949696,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:33.060891+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/036-pidigits-n-0/stdout.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/036-pidigits-n-0/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "pidigits",
+      "case": "n-0",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/pidigits",
+        "1"
+      ],
+      "started_utc": "2026-12-08T14:02:33.068484+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/pidigits/n-1/stdin.bin",
+      "pid": 26052,
+      "exit_code": 0,
+      "elapsed_seconds": 0.015586208,
+      "user_seconds": 0.002149,
+      "system_seconds": 0.003186,
+      "maximum_rss_bytes": 2129920,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:33.085164+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/037-pidigits-n-1/stdout.bin",
+        "bytes": 14,
+        "sha256": "596c1871af06291c3271a166e1060607abffd68b8dce42308a009847de2c9f40"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/037-pidigits-n-1/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "pidigits",
+      "case": "n-1",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/pidigits",
+        "9"
+      ],
+      "started_utc": "2026-12-08T14:02:33.090472+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/pidigits/n-9/stdin.bin",
+      "pid": 26054,
+      "exit_code": 0,
+      "elapsed_seconds": 0.013280291,
+      "user_seconds": 0.002254,
+      "system_seconds": 0.002577,
+      "maximum_rss_bytes": 2146304,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:33.104659+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/038-pidigits-n-9/stdout.bin",
+        "bytes": 14,
+        "sha256": "3e53fc2b63dd136ac6da30bd2e75569a8c0ebbe57ee829ce3ef14abc97cd5d95"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/038-pidigits-n-9/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "pidigits",
+      "case": "n-9",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/pidigits",
+        "10"
+      ],
+      "started_utc": "2026-12-08T14:02:33.109532+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/pidigits/n-10/stdin.bin",
+      "pid": 26057,
+      "exit_code": 0,
+      "elapsed_seconds": 0.0112065,
+      "user_seconds": 0.002457,
+      "system_seconds": 0.002023,
+      "maximum_rss_bytes": 2179072,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:33.121337+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/039-pidigits-n-10/stdout.bin",
+        "bytes": 15,
+        "sha256": "7ea0f183877af01484fe7164276fe2c7cf22e64b513401f44078c86cea239773"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/039-pidigits-n-10/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "pidigits",
+      "case": "n-10",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/pidigits",
+        "11"
+      ],
+      "started_utc": "2026-12-08T14:02:33.124025+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/pidigits/n-11/stdin.bin",
+      "pid": 26058,
+      "exit_code": 0,
+      "elapsed_seconds": 0.010634208,
+      "user_seconds": 0.002176,
+      "system_seconds": 0.0017239999999999998,
+      "maximum_rss_bytes": 2179072,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:33.135308+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/040-pidigits-n-11/stdout.bin",
+        "bytes": 30,
+        "sha256": "3f56cea8613552803edb2a1c3e3fd88c5e38792cbdd6bba5079468c77d83dea0"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/040-pidigits-n-11/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "pidigits",
+      "case": "n-11",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/pidigits",
+        "20"
+      ],
+      "started_utc": "2026-12-08T14:02:33.138876+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/pidigits/n-20/stdin.bin",
+      "pid": 26059,
+      "exit_code": 0,
+      "elapsed_seconds": 0.009119583,
+      "user_seconds": 0.002048,
+      "system_seconds": 0.001542,
+      "maximum_rss_bytes": 2162688,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:33.148492+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/041-pidigits-n-20/stdout.bin",
+        "bytes": 30,
+        "sha256": "322d3599b68a2c0d0e5b43db55ced9f209234ff065b1a138e136b25f6d9590fb"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/041-pidigits-n-20/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "pidigits",
+      "case": "n-20",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/pidigits",
+        "21"
+      ],
+      "started_utc": "2026-12-08T14:02:33.151709+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/pidigits/n-21/stdin.bin",
+      "pid": 26060,
+      "exit_code": 0,
+      "elapsed_seconds": 0.008607958,
+      "user_seconds": 0.001852,
+      "system_seconds": 0.0013549999999999999,
+      "maximum_rss_bytes": 2179072,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:33.160776+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/042-pidigits-n-21/stdout.bin",
+        "bytes": 45,
+        "sha256": "a2f931b149a95b5b4b9786b3265674d55d48fbf7d7e5cb859c78ae999e5c4012"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/042-pidigits-n-21/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "pidigits",
+      "case": "n-21",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/pidigits",
+        "27"
+      ],
+      "started_utc": "2026-12-08T14:02:33.163705+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/pidigits/n-27/stdin.bin",
+      "pid": 26061,
+      "exit_code": 0,
+      "elapsed_seconds": 0.008315125,
+      "user_seconds": 0.001803,
+      "system_seconds": 0.001285,
+      "maximum_rss_bytes": 2179072,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:33.172445+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/043-pidigits-n-27/stdout.bin",
+        "bytes": 45,
+        "sha256": "ab4264eca722a55e8a6458574e6e607450b978c5f95aedc426ae0615c48cbbba"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/043-pidigits-n-27/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "pidigits",
+      "case": "n-27",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/pidigits",
+        "97"
+      ],
+      "started_utc": "2026-12-08T14:02:33.175099+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/pidigits/n-97/stdin.bin",
+      "pid": 26062,
+      "exit_code": 0,
+      "elapsed_seconds": 0.010012584,
+      "user_seconds": 0.00279,
+      "system_seconds": 0.0014039999999999999,
+      "maximum_rss_bytes": 2179072,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:33.185610+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/044-pidigits-n-97/stdout.bin",
+        "bytes": 150,
+        "sha256": "91fdb144a6af8be158456a5f9fa2ae1e45348d8621d5b679000fe04fc54e4230"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/044-pidigits-n-97/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "pidigits",
+      "case": "n-97",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/fasta",
+        "0"
+      ],
+      "started_utc": "2026-12-08T14:02:33.188550+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/fasta/n-0/stdin.bin",
+      "pid": 26063,
+      "exit_code": 0,
+      "elapsed_seconds": 0.179650625,
+      "user_seconds": 0.002075,
+      "system_seconds": 0.002921,
+      "maximum_rss_bytes": 1703936,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:33.369191+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/045-fasta-n-0/stdout.bin",
+        "bytes": 77,
+        "sha256": "585adac6f7b1f9bbad88ad6c7256cf6fe5238b9dac6bb56cfc1eb303d4634db1"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/045-fasta-n-0/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "fasta",
+      "case": "n-0",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/fasta",
+        "1"
+      ],
+      "started_utc": "2026-12-08T14:02:33.374824+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/fasta/n-1/stdin.bin",
+      "pid": 26064,
+      "exit_code": 0,
+      "elapsed_seconds": 0.015770417,
+      "user_seconds": 0.0019749999999999998,
+      "system_seconds": 0.002704,
+      "maximum_rss_bytes": 1703936,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:33.391670+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/046-fasta-n-1/stdout.bin",
+        "bytes": 90,
+        "sha256": "bc2d94bbf4bc00febcf2923e99da45fae29b0739d79c642c4a63538a58bf124c"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/046-fasta-n-1/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "fasta",
+      "case": "n-1",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/fasta",
+        "2"
+      ],
+      "started_utc": "2026-12-08T14:02:33.397056+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/fasta/n-2/stdin.bin",
+      "pid": 26065,
+      "exit_code": 0,
+      "elapsed_seconds": 0.0138285,
+      "user_seconds": 0.0017549999999999998,
+      "system_seconds": 0.002389,
+      "maximum_rss_bytes": 1703936,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:33.411763+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/047-fasta-n-2/stdout.bin",
+        "bytes": 100,
+        "sha256": "6a88bbb8e503afd1f389eff7440feceb134b1f525ccfdd93459a9043c5955ac0"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/047-fasta-n-2/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "fasta",
+      "case": "n-2",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/fasta",
+        "29"
+      ],
+      "started_utc": "2026-12-08T14:02:33.416133+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/fasta/n-29/stdin.bin",
+      "pid": 26066,
+      "exit_code": 0,
+      "elapsed_seconds": 0.013124625,
+      "user_seconds": 0.0018449999999999999,
+      "system_seconds": 0.00158,
+      "maximum_rss_bytes": 1720320,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:33.429856+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/048-fasta-n-29/stdout.bin",
+        "bytes": 373,
+        "sha256": "969c687cb04ef79ef68ba80582c6e2a20a5bfab76cdeab0110433ee5a7bd9657"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/048-fasta-n-29/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "fasta",
+      "case": "n-29",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/fasta",
+        "30"
+      ],
+      "started_utc": "2026-12-08T14:02:33.433633+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/fasta/n-30/stdin.bin",
+      "pid": 26067,
+      "exit_code": 0,
+      "elapsed_seconds": 0.012597708,
+      "user_seconds": 0.001495,
+      "system_seconds": 0.0014629999999999999,
+      "maximum_rss_bytes": 1720320,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:33.446724+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/049-fasta-n-30/stdout.bin",
+        "bytes": 383,
+        "sha256": "4614e8f02cb5252cebed238fe1744f81bd0c87b828437c1d7aea98086daa0cee"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/049-fasta-n-30/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "fasta",
+      "case": "n-30",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/fasta",
+        "31"
+      ],
+      "started_utc": "2026-12-08T14:02:33.449959+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/fasta/n-31/stdin.bin",
+      "pid": 26068,
+      "exit_code": 0,
+      "elapsed_seconds": 0.01114975,
+      "user_seconds": 0.0013729999999999999,
+      "system_seconds": 0.001336,
+      "maximum_rss_bytes": 1720320,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:33.461593+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/050-fasta-n-31/stdout.bin",
+        "bytes": 394,
+        "sha256": "c3011a2455e766d0e4d199164c0c6f41e46fd866586da89f65ba7ff9364a2f7d"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/050-fasta-n-31/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "fasta",
+      "case": "n-31",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/fasta",
+        "60"
+      ],
+      "started_utc": "2026-12-08T14:02:33.465117+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/fasta/n-60/stdin.bin",
+      "pid": 26069,
+      "exit_code": 0,
+      "elapsed_seconds": 0.011400166,
+      "user_seconds": 0.001424,
+      "system_seconds": 0.001398,
+      "maximum_rss_bytes": 1720320,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:33.477017+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/051-fasta-n-60/stdout.bin",
+        "bytes": 687,
+        "sha256": "d4f1059c3c47b7de5d11ab3d78778ab3141c15555a91bfd6a56f2b9b10fe272b"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/051-fasta-n-60/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "fasta",
+      "case": "n-60",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/fasta",
+        "61"
+      ],
+      "started_utc": "2026-12-08T14:02:33.480654+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/fasta/n-61/stdin.bin",
+      "pid": 26070,
+      "exit_code": 0,
+      "elapsed_seconds": 0.011217625,
+      "user_seconds": 0.001333,
+      "system_seconds": 0.00139,
+      "maximum_rss_bytes": 1720320,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:33.492333+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/052-fasta-n-61/stdout.bin",
+        "bytes": 700,
+        "sha256": "2cc46407f201985a5d635236e4a016eec338b3b4a6f00149521043ddefe84926"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/052-fasta-n-61/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "fasta",
+      "case": "n-61",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/fasta",
+        "287"
+      ],
+      "started_utc": "2026-12-08T14:02:33.495215+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/fasta/n-287/stdin.bin",
+      "pid": 26071,
+      "exit_code": 0,
+      "elapsed_seconds": 0.01046775,
+      "user_seconds": 0.0014269999999999999,
+      "system_seconds": 0.0013759999999999998,
+      "maximum_rss_bytes": 1703936,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:33.506154+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/053-fasta-n-287/stdout.bin",
+        "bytes": 2996,
+        "sha256": "d4cde0829fe7376ffc0a61f248d1d44db166b73a79578b869f97ba1cda4d7037"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/053-fasta-n-287/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "fasta",
+      "case": "n-287",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/fasta",
+        "574"
+      ],
+      "started_utc": "2026-12-08T14:02:33.508915+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/fasta/n-574/stdin.bin",
+      "pid": 26072,
+      "exit_code": 0,
+      "elapsed_seconds": 0.011063542,
+      "user_seconds": 0.0016519999999999998,
+      "system_seconds": 0.0015739999999999999,
+      "maximum_rss_bytes": 1703936,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:33.520454+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/054-fasta-n-574/stdout.bin",
+        "bytes": 5914,
+        "sha256": "708ec5a72487245c30630213306bf706585836d0b5db926500ff408b15ef5bc8"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/054-fasta-n-574/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "fasta",
+      "case": "n-574",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/fasta",
+        "20000"
+      ],
+      "started_utc": "2026-12-08T14:02:33.523355+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/fasta/n-20000/stdin.bin",
+      "pid": 26073,
+      "exit_code": 0,
+      "elapsed_seconds": 0.020633292,
+      "user_seconds": 0.012294999999999999,
+      "system_seconds": 0.00188,
+      "maximum_rss_bytes": 1720320,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:33.544420+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/055-fasta-n-20000/stdout.bin",
+        "bytes": 203411,
+        "sha256": "0ce07366d3a3bf8dd9dd7b993c1d6490687a5bea1c7919bce5673d4349b491b7"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/055-fasta-n-20000/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "fasta",
+      "case": "n-20000",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/regexredux"
+      ],
+      "started_utc": "2026-12-08T14:02:33.546967+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/regexredux/all-replacements/stdin.bin",
+      "pid": 26074,
+      "exit_code": 0,
+      "elapsed_seconds": 0.203002,
+      "user_seconds": 0.003509,
+      "system_seconds": 0.004356,
+      "maximum_rss_bytes": 2392064,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:33.750588+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/056-regexredux-all-replacements/stdout.bin",
+        "bytes": 254,
+        "sha256": "cab36666f9ebc62cafa303203e3f7031a7eabec7e1b44d00429773b72b153b53"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/056-regexredux-all-replacements/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "regexredux",
+      "case": "all-replacements",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/regexredux"
+      ],
+      "started_utc": "2026-12-08T14:02:33.757510+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/regexredux/records/stdin.bin",
+      "pid": 26075,
+      "exit_code": 0,
+      "elapsed_seconds": 0.017541208,
+      "user_seconds": 0.002451,
+      "system_seconds": 0.0026049999999999997,
+      "maximum_rss_bytes": 2424832,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:33.776007+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/057-regexredux-records/stdout.bin",
+        "bytes": 254,
+        "sha256": "4ec84e9ad994dc5841d07441b18fb0b64da1695742d13e6cf7a48e8066487f52"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/057-regexredux-records/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "regexredux",
+      "case": "records",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/regexredux"
+      ],
+      "started_utc": "2026-12-08T14:02:33.779460+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/regexredux/header-eof/stdin.bin",
+      "pid": 26076,
+      "exit_code": 0,
+      "elapsed_seconds": 0.015089916,
+      "user_seconds": 0.002646,
+      "system_seconds": 0.0020729999999999998,
+      "maximum_rss_bytes": 2392064,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:33.794933+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/058-regexredux-header-eof/stdout.bin",
+        "bytes": 254,
+        "sha256": "9b4606a445208bbf134ef6f4e9731824919ffc90b8b07b18215a1945f38593e2"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/058-regexredux-header-eof/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "regexredux",
+      "case": "header-eof",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/regexredux"
+      ],
+      "started_utc": "2026-12-08T14:02:33.797306+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/regexredux/replacement-boundaries/stdin.bin",
+      "pid": 26077,
+      "exit_code": 0,
+      "elapsed_seconds": 0.0135415,
+      "user_seconds": 0.002126,
+      "system_seconds": 0.001607,
+      "maximum_rss_bytes": 2375680,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:33.811229+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/059-regexredux-replacement-boundaries/stdout.bin",
+        "bytes": 254,
+        "sha256": "6addd585c9972ffd65697bede209df156f70dfc6eba5eb3dbbb0e588406911a2"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/059-regexredux-replacement-boundaries/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "regexredux",
+      "case": "replacement-boundaries",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/regexredux"
+      ],
+      "started_utc": "2026-12-08T14:02:33.814495+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/regexredux/empty/stdin.bin",
+      "pid": 26078,
+      "exit_code": 0,
+      "elapsed_seconds": 0.011538875,
+      "user_seconds": 0.0018419999999999999,
+      "system_seconds": 0.001414,
+      "maximum_rss_bytes": 2392064,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:33.826489+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/060-regexredux-empty/stdout.bin",
+        "bytes": 251,
+        "sha256": "f081054482d3004e3643f41a3e11674f4c63c7c33fc830773b743138667a7aba"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/060-regexredux-empty/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "regexredux",
+      "case": "empty",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:33.829390+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/iupac/stdin.bin",
+      "pid": 26079,
+      "exit_code": 0,
+      "elapsed_seconds": 0.162844541,
+      "user_seconds": 0.002242,
+      "system_seconds": 0.004026,
+      "maximum_rss_bytes": 1720320,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:33.993002+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/061-revcomp-iupac/stdout.bin",
+        "bytes": 59,
+        "sha256": "221f3ce31f284b417e4774fb43cb066c5263a52e4ff4a71e8e5cd2b5000db855"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/061-revcomp-iupac/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "iupac",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:33.999453+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/comment-crlf-eof/stdin.bin",
+      "pid": 26080,
+      "exit_code": 0,
+      "elapsed_seconds": 0.014881125,
+      "user_seconds": 0.001985,
+      "system_seconds": 0.00258,
+      "maximum_rss_bytes": 1736704,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.015251+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/062-revcomp-comment-crlf-eof/stdout.bin",
+        "bytes": 22,
+        "sha256": "b2da7c0f1ffcc8ba81b168b53d499da9d3975a4717ffd3160c5201141557dfb6"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/062-revcomp-comment-crlf-eof/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "comment-crlf-eof",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:34.019503+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/tail/stdin.bin",
+      "pid": 26081,
+      "exit_code": 0,
+      "elapsed_seconds": 0.012320584,
+      "user_seconds": 0.001908,
+      "system_seconds": 0.001695,
+      "maximum_rss_bytes": 1753088,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.032267+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/063-revcomp-tail/stdout.bin",
+        "bytes": 217,
+        "sha256": "679848b0544da05322ac1ae80d4db5932c8af9db4c52b3af3e22ac612f29e9c4"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/063-revcomp-tail/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "tail",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:34.036391+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/empty/stdin.bin",
+      "pid": 26082,
+      "exit_code": 0,
+      "elapsed_seconds": 0.012302375,
+      "user_seconds": 0.001735,
+      "system_seconds": 0.0014739999999999998,
+      "maximum_rss_bytes": 1687552,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.049208+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/064-revcomp-empty/stdout.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/064-revcomp-empty/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "empty",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:34.053003+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/header-eof/stdin.bin",
+      "pid": 26083,
+      "exit_code": 0,
+      "elapsed_seconds": 0.010354416,
+      "user_seconds": 0.0015459999999999998,
+      "system_seconds": 0.001418,
+      "maximum_rss_bytes": 1720320,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.063873+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/065-revcomp-header-eof/stdout.bin",
+        "bytes": 5,
+        "sha256": "54a941417e7d70237d6499a28ff64ea9ac0711a0f6345a74a08c9aa023cad368"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/065-revcomp-header-eof/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "header-eof",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:34.067651+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/preheader-ignored/stdin.bin",
+      "pid": 26084,
+      "exit_code": 0,
+      "elapsed_seconds": 0.010418,
+      "user_seconds": 0.0014349999999999999,
+      "system_seconds": 0.001511,
+      "maximum_rss_bytes": 1736704,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.078518+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/066-revcomp-preheader-ignored/stdout.bin",
+        "bytes": 7,
+        "sha256": "5bc01206261ab71260d1b7855a3a7cb76f0498d8bc2d619137de0ae0415d8e89"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/066-revcomp-preheader-ignored/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "preheader-ignored",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/knucleotide"
+      ],
+      "started_utc": "2026-12-08T14:02:34.081862+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/knucleotide/ties-and-stop/stdin.bin",
+      "pid": 26085,
+      "exit_code": 0,
+      "elapsed_seconds": 0.162056292,
+      "user_seconds": 0.002198,
+      "system_seconds": 0.004431,
+      "maximum_rss_bytes": 1835008,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.244785+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/067-knucleotide-ties-and-stop/stdout.bin",
+        "bytes": 163,
+        "sha256": "9de07a431d2c38e34d24a86542d28efb5badc944dee1abfe1c8830bd0aa82ae7"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/067-knucleotide-ties-and-stop/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "knucleotide",
+      "case": "ties-and-stop",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/knucleotide"
+      ],
+      "started_utc": "2026-12-08T14:02:34.251482+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/knucleotide/one-base/stdin.bin",
+      "pid": 26086,
+      "exit_code": 0,
+      "elapsed_seconds": 0.016639125,
+      "user_seconds": 0.00196,
+      "system_seconds": 0.002875,
+      "maximum_rss_bytes": 1802240,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.269020+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/068-knucleotide-one-base/stdout.bin",
+        "bytes": 70,
+        "sha256": "2f77c6365af9b12e590731f5b7f46f45d295fe12a59487dd0f2cd85ab84b15e4"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/068-knucleotide-one-base/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "knucleotide",
+      "case": "one-base",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/knucleotide"
+      ],
+      "started_utc": "2026-12-08T14:02:34.274193+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/knucleotide/empty/stdin.bin",
+      "pid": 26087,
+      "exit_code": 0,
+      "elapsed_seconds": 0.016755292,
+      "user_seconds": 0.001875,
+      "system_seconds": 0.001704,
+      "maximum_rss_bytes": 1769472,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.291547+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/069-knucleotide-empty/stdout.bin",
+        "bytes": 60,
+        "sha256": "8c9dbdafde27be96f0413a3be0497ccc04c7c54bbfcddf106b1fa39ed7a1682b"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/069-knucleotide-empty/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "knucleotide",
+      "case": "empty",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/knucleotide"
+      ],
+      "started_utc": "2026-12-08T14:02:34.295876+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/knucleotide/missing/stdin.bin",
+      "pid": 26088,
+      "exit_code": 0,
+      "elapsed_seconds": 0.012654458,
+      "user_seconds": 0.001449,
+      "system_seconds": 0.0013239999999999999,
+      "maximum_rss_bytes": 1785856,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.309036+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/070-knucleotide-missing/stdout.bin",
+        "bytes": 60,
+        "sha256": "8c9dbdafde27be96f0413a3be0497ccc04c7c54bbfcddf106b1fa39ed7a1682b"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/070-knucleotide-missing/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "knucleotide",
+      "case": "missing",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/knucleotide"
+      ],
+      "started_utc": "2026-12-08T14:02:34.312466+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/knucleotide/crlf-comment-eof/stdin.bin",
+      "pid": 26089,
+      "exit_code": 0,
+      "elapsed_seconds": 0.011935917,
+      "user_seconds": 0.0014119999999999998,
+      "system_seconds": 0.001271,
+      "maximum_rss_bytes": 1785856,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.324906+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/071-knucleotide-crlf-comment-eof/stdout.bin",
+        "bytes": 126,
+        "sha256": "ee9f7a7ec3053c9fbd8dbd27889682be64d2fd6d1e4354295a1395cac916c6ed"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/071-knucleotide-crlf-comment-eof/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "knucleotide",
+      "case": "crlf-comment-eof",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/knucleotide"
+      ],
+      "started_utc": "2026-12-08T14:02:34.328477+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/knucleotide/embedded-header-comment/stdin.bin",
+      "pid": 26090,
+      "exit_code": 0,
+      "elapsed_seconds": 0.0102415,
+      "user_seconds": 0.0012309999999999999,
+      "system_seconds": 0.0012259999999999999,
+      "maximum_rss_bytes": 1802240,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.339159+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/072-knucleotide-embedded-header-comment/stdout.bin",
+        "bytes": 176,
+        "sha256": "04324f010a0d6307b059dc1ce2e4cba03d304f9fa9c24f505c672a1e0dc68d19"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/072-knucleotide-embedded-header-comment/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "knucleotide",
+      "case": "embedded-header-comment",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/knucleotide"
+      ],
+      "started_utc": "2026-12-08T14:02:34.342363+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/knucleotide/arbitrary-widths/stdin.bin",
+      "pid": 26091,
+      "exit_code": 0,
+      "elapsed_seconds": 0.016219709,
+      "user_seconds": 0.005964,
+      "system_seconds": 0.0015229999999999998,
+      "maximum_rss_bytes": 4128768,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.359061+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/073-knucleotide-arbitrary-widths/stdout.bin",
+        "bytes": 243,
+        "sha256": "78e220a584e4ea619d9ca9b6feff7354cd4950c018b840ffd5f74287117dd930"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/073-knucleotide-arbitrary-widths/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "knucleotide",
+      "case": "arbitrary-widths",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/knucleotide"
+      ],
+      "started_utc": "2026-12-08T14:02:34.362155+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/knucleotide/header-eof/stdin.bin",
+      "pid": 26092,
+      "exit_code": 0,
+      "elapsed_seconds": 0.01004675,
+      "user_seconds": 0.001186,
+      "system_seconds": 0.0011949999999999999,
+      "maximum_rss_bytes": 1769472,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.372629+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/074-knucleotide-header-eof/stdout.bin",
+        "bytes": 60,
+        "sha256": "8c9dbdafde27be96f0413a3be0497ccc04c7c54bbfcddf106b1fa39ed7a1682b"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/074-knucleotide-header-eof/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "knucleotide",
+      "case": "header-eof",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/knucleotide"
+      ],
+      "started_utc": "2026-12-08T14:02:34.375285+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/knucleotide/empty-input/stdin.bin",
+      "pid": 26093,
+      "exit_code": 0,
+      "elapsed_seconds": 0.0104165,
+      "user_seconds": 0.001125,
+      "system_seconds": 0.001276,
+      "maximum_rss_bytes": 1769472,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.386317+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/075-knucleotide-empty-input/stdout.bin",
+        "bytes": 60,
+        "sha256": "8c9dbdafde27be96f0413a3be0497ccc04c7c54bbfcddf106b1fa39ed7a1682b"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/075-knucleotide-empty-input/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "knucleotide",
+      "case": "empty-input",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/knucleotide"
+      ],
+      "started_utc": "2026-12-08T14:02:34.389915+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/knucleotide/exact-token-cr/stdin.bin",
+      "pid": 26094,
+      "exit_code": 0,
+      "elapsed_seconds": 0.009565667,
+      "user_seconds": 0.001151,
+      "system_seconds": 0.001266,
+      "maximum_rss_bytes": 1818624,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.399940+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/076-knucleotide-exact-token-cr/stdout.bin",
+        "bytes": 154,
+        "sha256": "3db337b7afc51bf48b98dc51c90b0f7f442588a31180437e23ce853b0a9a2340"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/076-knucleotide-exact-token-cr/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "knucleotide",
+      "case": "exact-token-cr",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/knucleotide"
+      ],
+      "started_utc": "2026-12-08T14:02:34.402936+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/knucleotide/exact-token-controls/stdin.bin",
+      "pid": 26095,
+      "exit_code": 0,
+      "elapsed_seconds": 0.009676375,
+      "user_seconds": 0.001041,
+      "system_seconds": 0.001095,
+      "maximum_rss_bytes": 1785856,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.413150+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/077-knucleotide-exact-token-controls/stdout.bin",
+        "bytes": 126,
+        "sha256": "ee9f7a7ec3053c9fbd8dbd27889682be64d2fd6d1e4354295a1395cac916c6ed"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/077-knucleotide-exact-token-controls/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "knucleotide",
+      "case": "exact-token-controls",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/knucleotide"
+      ],
+      "started_utc": "2026-12-08T14:02:34.415678+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/knucleotide/tail/stdin.bin",
+      "pid": 26096,
+      "exit_code": 0,
+      "elapsed_seconds": 0.009767833,
+      "user_seconds": 0.0009939999999999999,
+      "system_seconds": 0.001067,
+      "maximum_rss_bytes": 1818624,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.425997+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/078-knucleotide-tail/stdout.bin",
+        "bytes": 180,
+        "sha256": "440e19750a6674f9e29bd927eb0ae295da65d8c9110964959d0638a52e27a16c"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/078-knucleotide-tail/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "knucleotide",
+      "case": "tail",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/fasta",
+        "19"
+      ],
+      "started_utc": "2026-12-08T14:02:34.428795+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/fasta/n-19/stdin.bin",
+      "pid": 26097,
+      "exit_code": 0,
+      "elapsed_seconds": 0.0087885,
+      "user_seconds": 0.001017,
+      "system_seconds": 0.0010299999999999999,
+      "maximum_rss_bytes": 1720320,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.438075+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/079-fasta-n-19/stdout.bin",
+        "bytes": 271,
+        "sha256": "e75074d982baf30070a839b02eccba7819db23b2bd43b897e7670f0e59cd393d"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/079-fasta-n-19/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "fasta",
+      "case": "n-19",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/fasta",
+        "20"
+      ],
+      "started_utc": "2026-12-08T14:02:34.440524+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/fasta/n-20/stdin.bin",
+      "pid": 26098,
+      "exit_code": 0,
+      "elapsed_seconds": 0.008794834,
+      "user_seconds": 0.001024,
+      "system_seconds": 0.001028,
+      "maximum_rss_bytes": 1703936,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.449733+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/080-fasta-n-20/stdout.bin",
+        "bytes": 281,
+        "sha256": "435fc49ae0cd2a9c08e5dc36ab5cf1f0fb43e86f49c5927c96b8923d583db52a"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/080-fasta-n-20/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "fasta",
+      "case": "n-20",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/fasta",
+        "21"
+      ],
+      "started_utc": "2026-12-08T14:02:34.452399+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/fasta/n-21/stdin.bin",
+      "pid": 26099,
+      "exit_code": 0,
+      "elapsed_seconds": 0.00820825,
+      "user_seconds": 0.000959,
+      "system_seconds": 0.000977,
+      "maximum_rss_bytes": 1703936,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.460990+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/081-fasta-n-21/stdout.bin",
+        "bytes": 292,
+        "sha256": "f6bf15c835fc19ff1cff7e90459667bb7714bb5ea625df5c725ca505d6206819"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/081-fasta-n-21/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "fasta",
+      "case": "n-21",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/fasta",
+        "59"
+      ],
+      "started_utc": "2026-12-08T14:02:34.463380+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/fasta/n-59/stdin.bin",
+      "pid": 26100,
+      "exit_code": 0,
+      "elapsed_seconds": 0.007477916,
+      "user_seconds": 0.0010019999999999999,
+      "system_seconds": 0.000977,
+      "maximum_rss_bytes": 1703936,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.471399+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/082-fasta-n-59/stdout.bin",
+        "bytes": 677,
+        "sha256": "00f6b60c806a18f105b90887951eb2755b9cffa0200dc7ca6aed10e35f7e7ecf"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/082-fasta-n-59/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "fasta",
+      "case": "n-59",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/fasta",
+        "1000"
+      ],
+      "started_utc": "2026-12-08T14:02:34.474177+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/fasta/n-1000/stdin.bin",
+      "pid": 26101,
+      "exit_code": 0,
+      "elapsed_seconds": 0.010085958,
+      "user_seconds": 0.0014939999999999999,
+      "system_seconds": 0.0010019999999999999,
+      "maximum_rss_bytes": 1703936,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.484626+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/083-fasta-n-1000/stdout.bin",
+        "bytes": 10245,
+        "sha256": "62d1e8d0df7938d2aefda9a37887e0389231ea72c099c29a51afb6edca1bdc73"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/083-fasta-n-1000/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "fasta",
+      "case": "n-1000",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/knucleotide"
+      ],
+      "started_utc": "2026-12-08T14:02:34.487573+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/knucleotide/specified-composite-space/stdin.bin",
+      "pid": 26102,
+      "exit_code": 0,
+      "elapsed_seconds": 0.008367459,
+      "user_seconds": 0.000962,
+      "system_seconds": 0.0009119999999999999,
+      "maximum_rss_bytes": 1818624,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.496300+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/084-knucleotide-specified-composite-space/stdout.bin",
+        "bytes": 180,
+        "sha256": "440e19750a6674f9e29bd927eb0ae295da65d8c9110964959d0638a52e27a16c"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/084-knucleotide-specified-composite-space/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "knucleotide",
+      "case": "specified-composite-space",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/knucleotide"
+      ],
+      "started_utc": "2026-12-08T14:02:34.498680+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/knucleotide/specified-composite-tab/stdin.bin",
+      "pid": 26103,
+      "exit_code": 0,
+      "elapsed_seconds": 0.009161041,
+      "user_seconds": 0.000968,
+      "system_seconds": 0.0009339999999999999,
+      "maximum_rss_bytes": 1818624,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.508200+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/085-knucleotide-specified-composite-tab/stdout.bin",
+        "bytes": 180,
+        "sha256": "440e19750a6674f9e29bd927eb0ae295da65d8c9110964959d0638a52e27a16c"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/085-knucleotide-specified-composite-tab/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "knucleotide",
+      "case": "specified-composite-tab",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/mandelbrot",
+        "64"
+      ],
+      "started_utc": "2026-12-08T14:02:34.510777+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/mandelbrot/n-64/stdin.bin",
+      "pid": 26104,
+      "exit_code": 0,
+      "elapsed_seconds": 0.0098865,
+      "user_seconds": 0.0012309999999999999,
+      "system_seconds": 0.000949,
+      "maximum_rss_bytes": 1654784,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.521245+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/086-mandelbrot-n-64/stdout.bin",
+        "bytes": 521,
+        "sha256": "54e0a14da37569cba6fa618c771c2704f6711783326b2b42197fc533c8f1337b"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/086-mandelbrot-n-64/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "mandelbrot",
+      "case": "n-64",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/nbody",
+        "10"
+      ],
+      "started_utc": "2026-12-08T14:02:34.523903+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/nbody/n-10/stdin.bin",
+      "pid": 26105,
+      "exit_code": 0,
+      "elapsed_seconds": 0.008611708,
+      "user_seconds": 0.000946,
+      "system_seconds": 0.000963,
+      "maximum_rss_bytes": 1720320,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.532947+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/087-nbody-n-10/stdout.bin",
+        "bytes": 26,
+        "sha256": "b185a8e2643eaaa1267075de26dd31ef64eae0949b7d4330bf0f0fdf03cc93c5"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/087-nbody-n-10/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "nbody",
+      "case": "n-10",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/nbody",
+        "1000"
+      ],
+      "started_utc": "2026-12-08T14:02:34.535672+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/nbody/n-1000/stdin.bin",
+      "pid": 26106,
+      "exit_code": 0,
+      "elapsed_seconds": 0.008949,
+      "user_seconds": 0.001691,
+      "system_seconds": 0.000992,
+      "maximum_rss_bytes": 1720320,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.545144+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/088-nbody-n-1000/stdout.bin",
+        "bytes": 26,
+        "sha256": "76de83d6d51a74f82828547423f516e7815cfe8cfea6290a2831aa173f806de7"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/088-nbody-n-1000/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "nbody",
+      "case": "n-1000",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/pidigits",
+        "100"
+      ],
+      "started_utc": "2026-12-08T14:02:34.548194+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/pidigits/n-100/stdin.bin",
+      "pid": 26107,
+      "exit_code": 0,
+      "elapsed_seconds": 0.010565583,
+      "user_seconds": 0.0023439999999999997,
+      "system_seconds": 0.001088,
+      "maximum_rss_bytes": 2179072,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.559090+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/089-pidigits-n-100/stdout.bin",
+        "bytes": 151,
+        "sha256": "c58ccf8f972ea587a5fc489e902b5b04f8d2512f969228136a604b8acfa66111"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/089-pidigits-n-100/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "pidigits",
+      "case": "n-100",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/regexredux"
+      ],
+      "started_utc": "2026-12-08T14:02:34.562101+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/regexredux/specified-all-count-alternatives/stdin.bin",
+      "pid": 26108,
+      "exit_code": 0,
+      "elapsed_seconds": 0.009266,
+      "user_seconds": 0.0013289999999999999,
+      "system_seconds": 0.001142,
+      "maximum_rss_bytes": 2392064,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.571687+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/090-regexredux-specified-all-count-alternatives/stdout.bin",
+        "bytes": 257,
+        "sha256": "925f2d5ed25d3435c89f1b426bcaaa6aa6c83b65b51cfdb1ecb899cdab5dcf5a"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/090-regexredux-specified-all-count-alternatives/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "regexredux",
+      "case": "specified-all-count-alternatives",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/regexredux"
+      ],
+      "started_utc": "2026-12-08T14:02:34.574278+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/regexredux/specified-overlapping-candidates/stdin.bin",
+      "pid": 26109,
+      "exit_code": 0,
+      "elapsed_seconds": 0.008828833,
+      "user_seconds": 0.00134,
+      "system_seconds": 0.001204,
+      "maximum_rss_bytes": 2375680,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.583446+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/091-regexredux-specified-overlapping-candidates/stdout.bin",
+        "bytes": 254,
+        "sha256": "bf058011a457f0648449e81bab312e66b5748361550a0bcb34300b40b185717f"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/091-regexredux-specified-overlapping-candidates/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "regexredux",
+      "case": "specified-overlapping-candidates",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:34.585976+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/specified-record-boundaries-and-cr/stdin.bin",
+      "pid": 26110,
+      "exit_code": 0,
+      "elapsed_seconds": 0.007448666,
+      "user_seconds": 0.000967,
+      "system_seconds": 0.001005,
+      "maximum_rss_bytes": 1753088,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.593752+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/092-revcomp-specified-record-boundaries-and-cr/stdout.bin",
+        "bytes": 375,
+        "sha256": "18eebc8481b2ca2c6a2b5e04e0b8fb4d6118f0e1f7e0d846c2f489f6cc9fe4c5"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/092-revcomp-specified-record-boundaries-and-cr/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "specified-record-boundaries-and-cr",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/spectralnorm",
+        "10"
+      ],
+      "started_utc": "2026-12-08T14:02:34.596329+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/spectralnorm/n-10/stdin.bin",
+      "pid": 26111,
+      "exit_code": 0,
+      "elapsed_seconds": 0.007774916,
+      "user_seconds": 0.0008839999999999999,
+      "system_seconds": 0.000908,
+      "maximum_rss_bytes": 1703936,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.604411+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/093-spectralnorm-n-10/stdout.bin",
+        "bytes": 12,
+        "sha256": "6020d6749f99e095a27284f3a30ced7e1fba6765bc16a72b4623eb915be16250"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/093-spectralnorm-n-10/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "spectralnorm",
+      "case": "n-10",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:34.606995+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/extended-empty/stdin.bin",
+      "pid": 26112,
+      "exit_code": 0,
+      "elapsed_seconds": 0.007129042,
+      "user_seconds": 0.000908,
+      "system_seconds": 0.000957,
+      "maximum_rss_bytes": 1687552,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.614400+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/094-revcomp-extended-empty/stdout.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/094-revcomp-extended-empty/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "extended-empty",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:34.617216+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/extended-no-header/stdin.bin",
+      "pid": 26113,
+      "exit_code": 0,
+      "elapsed_seconds": 0.008460208,
+      "user_seconds": 0.0009019999999999999,
+      "system_seconds": 0.0009209999999999999,
+      "maximum_rss_bytes": 1671168,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.626036+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/095-revcomp-extended-no-header/stdout.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/095-revcomp-extended-no-header/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "extended-no-header",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:34.628840+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/extended-header-eof/stdin.bin",
+      "pid": 26114,
+      "exit_code": 0,
+      "elapsed_seconds": 0.009022208,
+      "user_seconds": 0.000928,
+      "system_seconds": 0.0013499999999999999,
+      "maximum_rss_bytes": 1720320,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.638257+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/096-revcomp-extended-header-eof/stdout.bin",
+        "bytes": 30,
+        "sha256": "54490514f777a3f164c9a0e6096871225e57fdb110d145434c3f4d09be95e43e"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/096-revcomp-extended-header-eof/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "extended-header-eof",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:34.640756+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/extended-header-lf/stdin.bin",
+      "pid": 26115,
+      "exit_code": 0,
+      "elapsed_seconds": 0.00619625,
+      "user_seconds": 0.0009419999999999999,
+      "system_seconds": 0.0010299999999999999,
+      "maximum_rss_bytes": 1736704,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.647287+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/097-revcomp-extended-header-lf/stdout.bin",
+        "bytes": 8,
+        "sha256": "a9dfd1954ad6321d723aa0e8944858214c2c10e5e51585505abb7448b3957f42"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/097-revcomp-extended-header-lf/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "extended-header-lf",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:34.649934+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/extended-empty-records/stdin.bin",
+      "pid": 26116,
+      "exit_code": 0,
+      "elapsed_seconds": 0.008006416,
+      "user_seconds": 0.0008619999999999999,
+      "system_seconds": 0.000963,
+      "maximum_rss_bytes": 1736704,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.658259+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/098-revcomp-extended-empty-records/stdout.bin",
+        "bytes": 23,
+        "sha256": "6d24f0f675b3ffd474f02b861b632b6741fbabd53d2d8ba90a491cbd06335518"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/098-revcomp-extended-empty-records/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "extended-empty-records",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:34.660905+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/extended-all-iupac/stdin.bin",
+      "pid": 26117,
+      "exit_code": 0,
+      "elapsed_seconds": 0.006696541,
+      "user_seconds": 0.000811,
+      "system_seconds": 0.0009119999999999999,
+      "maximum_rss_bytes": 1720320,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.667929+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/099-revcomp-extended-all-iupac/stdout.bin",
+        "bytes": 40,
+        "sha256": "bba687065e5be8874b062f3dc34af2902b6131610dee3393fff789ca19e565df"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/099-revcomp-extended-all-iupac/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "extended-all-iupac",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:34.670461+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/extended-mixed-records/stdin.bin",
+      "pid": 26118,
+      "exit_code": 0,
+      "elapsed_seconds": 0.0070595,
+      "user_seconds": 0.001041,
+      "system_seconds": 0.001067,
+      "maximum_rss_bytes": 1720320,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.677862+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/100-revcomp-extended-mixed-records/stdout.bin",
+        "bytes": 37,
+        "sha256": "10a9bd7bce0a1f73bca205f7b2225ea956d1cbafc1c0836449a4e547536e68b1"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/100-revcomp-extended-mixed-records/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "extended-mixed-records",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:34.680804+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/extended-binary-header/stdin.bin",
+      "pid": 26119,
+      "exit_code": 0,
+      "elapsed_seconds": 0.007471916,
+      "user_seconds": 0.000856,
+      "system_seconds": 0.0009609999999999999,
+      "maximum_rss_bytes": 1720320,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.688591+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/101-revcomp-extended-binary-header/stdout.bin",
+        "bytes": 24,
+        "sha256": "8abc3ad471944cf531634840ff3b74d80ae044f47ae62c95beac67df301d6a97"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/101-revcomp-extended-binary-header/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "extended-binary-header",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:34.691182+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/extended-comments-and-blanks/stdin.bin",
+      "pid": 26120,
+      "exit_code": 0,
+      "elapsed_seconds": 0.008270792,
+      "user_seconds": 0.000799,
+      "system_seconds": 0.0008529999999999999,
+      "maximum_rss_bytes": 1720320,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.699759+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/102-revcomp-extended-comments-and-blanks/stdout.bin",
+        "bytes": 8,
+        "sha256": "5c781a7b27bf76bd5a8d94e33d480ff63e34e52e324a6356e5bcb556ebde3342"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/102-revcomp-extended-comments-and-blanks/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "extended-comments-and-blanks",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:34.702208+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/extended-unequal-records/stdin.bin",
+      "pid": 26121,
+      "exit_code": 0,
+      "elapsed_seconds": 0.006368333,
+      "user_seconds": 0.0008979999999999999,
+      "system_seconds": 0.000948,
+      "maximum_rss_bytes": 1736704,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.708882+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/103-revcomp-extended-unequal-records/stdout.bin",
+        "bytes": 140,
+        "sha256": "565a4551a099fd85217da7d3759192407bc2929cd1ccf14be50d43b8bda53a2a"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/103-revcomp-extended-unequal-records/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "extended-unequal-records",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:34.711221+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/extended-line-endings-lf/stdin.bin",
+      "pid": 26122,
+      "exit_code": 0,
+      "elapsed_seconds": 0.008688042,
+      "user_seconds": 0.000859,
+      "system_seconds": 0.000939,
+      "maximum_rss_bytes": 1720320,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.720232+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/104-revcomp-extended-line-endings-lf/stdout.bin",
+        "bytes": 24,
+        "sha256": "6e573ffa6fcf3d2f1b0383cf9ea19e37fe7226a0aecf76e3942e64fe8ea07733"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/104-revcomp-extended-line-endings-lf/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "extended-line-endings-lf",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:34.723072+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/extended-line-endings-cr/stdin.bin",
+      "pid": 26123,
+      "exit_code": 0,
+      "elapsed_seconds": 0.007424458,
+      "user_seconds": 0.000816,
+      "system_seconds": 0.000904,
+      "maximum_rss_bytes": 1720320,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.730790+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/105-revcomp-extended-line-endings-cr/stdout.bin",
+        "bytes": 24,
+        "sha256": "6e573ffa6fcf3d2f1b0383cf9ea19e37fe7226a0aecf76e3942e64fe8ea07733"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/105-revcomp-extended-line-endings-cr/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "extended-line-endings-cr",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:34.734086+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/extended-line-endings-crlf/stdin.bin",
+      "pid": 26124,
+      "exit_code": 0,
+      "elapsed_seconds": 0.008464042,
+      "user_seconds": 0.0007959999999999999,
+      "system_seconds": 0.0008839999999999999,
+      "maximum_rss_bytes": 1720320,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.742845+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/106-revcomp-extended-line-endings-crlf/stdout.bin",
+        "bytes": 24,
+        "sha256": "6e573ffa6fcf3d2f1b0383cf9ea19e37fe7226a0aecf76e3942e64fe8ea07733"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/106-revcomp-extended-line-endings-crlf/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "extended-line-endings-crlf",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:34.745233+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/extended-single-line-0/stdin.bin",
+      "pid": 26125,
+      "exit_code": 0,
+      "elapsed_seconds": 0.007506792,
+      "user_seconds": 0.000816,
+      "system_seconds": 0.000906,
+      "maximum_rss_bytes": 1720320,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.753082+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/107-revcomp-extended-single-line-0/stdout.bin",
+        "bytes": 8,
+        "sha256": "de7acb403df956a66bf7043ce12fbd7f9a0b902bfbf06b2e169083806755f2ab"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/107-revcomp-extended-single-line-0/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "extended-single-line-0",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:34.755764+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/extended-single-line-1/stdin.bin",
+      "pid": 26126,
+      "exit_code": 0,
+      "elapsed_seconds": 0.007850458,
+      "user_seconds": 0.0009199999999999999,
+      "system_seconds": 0.0009649999999999999,
+      "maximum_rss_bytes": 1736704,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.763918+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/108-revcomp-extended-single-line-1/stdout.bin",
+        "bytes": 10,
+        "sha256": "abc20c04f5083ffdc7bc4e8620833a338cb03e90c33890a63a103bcf10500ee7"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/108-revcomp-extended-single-line-1/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "extended-single-line-1",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:34.766238+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/extended-single-line-2/stdin.bin",
+      "pid": 26127,
+      "exit_code": 0,
+      "elapsed_seconds": 0.0080785,
+      "user_seconds": 0.000851,
+      "system_seconds": 0.000975,
+      "maximum_rss_bytes": 1720320,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.774641+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/109-revcomp-extended-single-line-2/stdout.bin",
+        "bytes": 11,
+        "sha256": "fd42ea69450aaba9e33a440789b742d2f472906ef29eb779d327f2c734378da4"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/109-revcomp-extended-single-line-2/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "extended-single-line-2",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:34.776998+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/extended-single-line-59/stdin.bin",
+      "pid": 26128,
+      "exit_code": 0,
+      "elapsed_seconds": 0.007131958,
+      "user_seconds": 0.0008719999999999999,
+      "system_seconds": 0.001005,
+      "maximum_rss_bytes": 1720320,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.784482+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/110-revcomp-extended-single-line-59/stdout.bin",
+        "bytes": 68,
+        "sha256": "92976b351dbaf52ae79ddd75f1ae705158278a2a6e5a51c304c567310e9dcada"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/110-revcomp-extended-single-line-59/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "extended-single-line-59",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:34.787125+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/extended-single-line-60/stdin.bin",
+      "pid": 26129,
+      "exit_code": 0,
+      "elapsed_seconds": 0.008333875,
+      "user_seconds": 0.00083,
+      "system_seconds": 0.000841,
+      "maximum_rss_bytes": 1720320,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.795778+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/111-revcomp-extended-single-line-60/stdout.bin",
+        "bytes": 69,
+        "sha256": "3332fc16965878860a4c976dfd87e13267e68c2dbf9c63942fb3ee4a4cd67c19"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/111-revcomp-extended-single-line-60/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "extended-single-line-60",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:34.798275+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/extended-single-line-61/stdin.bin",
+      "pid": 26130,
+      "exit_code": 0,
+      "elapsed_seconds": 0.00715975,
+      "user_seconds": 0.00081,
+      "system_seconds": 0.000905,
+      "maximum_rss_bytes": 1736704,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.805725+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/112-revcomp-extended-single-line-61/stdout.bin",
+        "bytes": 71,
+        "sha256": "4cc2067715d978221c10b1fa7887f541981fe46bf9ded64deb1b56d03450ee77"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/112-revcomp-extended-single-line-61/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "extended-single-line-61",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:34.808009+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/extended-single-line-63/stdin.bin",
+      "pid": 26131,
+      "exit_code": 0,
+      "elapsed_seconds": 0.008513583,
+      "user_seconds": 0.0008719999999999999,
+      "system_seconds": 0.0009029999999999999,
+      "maximum_rss_bytes": 1720320,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.816857+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/113-revcomp-extended-single-line-63/stdout.bin",
+        "bytes": 73,
+        "sha256": "9aaaaf4456a10299ad6de7126ef17a7f1065e60bde35558e81ca4865a0e60b3c"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/113-revcomp-extended-single-line-63/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "extended-single-line-63",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:34.819476+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/extended-single-line-64/stdin.bin",
+      "pid": 26132,
+      "exit_code": 0,
+      "elapsed_seconds": 0.006674792,
+      "user_seconds": 0.000883,
+      "system_seconds": 0.000948,
+      "maximum_rss_bytes": 1720320,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.826466+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/114-revcomp-extended-single-line-64/stdout.bin",
+        "bytes": 74,
+        "sha256": "1e7e4b7a796b6550ffe24ab398ca9684c6be1e82cd95a866a1948880626f0163"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/114-revcomp-extended-single-line-64/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "extended-single-line-64",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:34.828758+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/extended-single-line-65/stdin.bin",
+      "pid": 26133,
+      "exit_code": 0,
+      "elapsed_seconds": 0.007472208,
+      "user_seconds": 0.000874,
+      "system_seconds": 0.000959,
+      "maximum_rss_bytes": 1720320,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.836542+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/115-revcomp-extended-single-line-65/stdout.bin",
+        "bytes": 75,
+        "sha256": "4f418db15fc1911362bab12a8d4a411ee372ceb310dc854d3dc129d5803e797f"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/115-revcomp-extended-single-line-65/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "extended-single-line-65",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:34.839369+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/extended-single-line-126/stdin.bin",
+      "pid": 26134,
+      "exit_code": 0,
+      "elapsed_seconds": 0.008313166,
+      "user_seconds": 0.0009199999999999999,
+      "system_seconds": 0.000988,
+      "maximum_rss_bytes": 1736704,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.847989+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/116-revcomp-extended-single-line-126/stdout.bin",
+        "bytes": 137,
+        "sha256": "85299ea4d8ae7dffbf92187f3a4406a0de0d30763e0ad2ec7df96f36fe22fcdf"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/116-revcomp-extended-single-line-126/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "extended-single-line-126",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:34.850546+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/extended-single-line-127/stdin.bin",
+      "pid": 26135,
+      "exit_code": 0,
+      "elapsed_seconds": 0.007673209,
+      "user_seconds": 0.000834,
+      "system_seconds": 0.000927,
+      "maximum_rss_bytes": 1736704,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.858540+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/117-revcomp-extended-single-line-127/stdout.bin",
+        "bytes": 138,
+        "sha256": "368987581963774943625a9fb719329d137e67792de1a34efa586e4f4bc4cb72"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/117-revcomp-extended-single-line-127/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "extended-single-line-127",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:34.861338+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/extended-single-line-128/stdin.bin",
+      "pid": 26136,
+      "exit_code": 0,
+      "elapsed_seconds": 0.008374625,
+      "user_seconds": 0.00085,
+      "system_seconds": 0.0008979999999999999,
+      "maximum_rss_bytes": 1736704,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.870030+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/118-revcomp-extended-single-line-128/stdout.bin",
+        "bytes": 139,
+        "sha256": "e111546341432efd9840a6ffaa3957fc750bcdeef7d17bd2ad60e45fc66c07b5"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/118-revcomp-extended-single-line-128/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "extended-single-line-128",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:34.872623+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/extended-single-line-129/stdin.bin",
+      "pid": 26137,
+      "exit_code": 0,
+      "elapsed_seconds": 0.007909208,
+      "user_seconds": 0.000931,
+      "system_seconds": 0.0009699999999999999,
+      "maximum_rss_bytes": 1736704,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.880867+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/119-revcomp-extended-single-line-129/stdout.bin",
+        "bytes": 140,
+        "sha256": "9f01f9bc368e825ac124785877c88898ea85d421a2258bb132e7e61d2910bb9d"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/119-revcomp-extended-single-line-129/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "extended-single-line-129",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:34.883943+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/extended-single-line-255/stdin.bin",
+      "pid": 26138,
+      "exit_code": 0,
+      "elapsed_seconds": 0.008304458,
+      "user_seconds": 0.000877,
+      "system_seconds": 0.000918,
+      "maximum_rss_bytes": 1753088,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.892584+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/120-revcomp-extended-single-line-255/stdout.bin",
+        "bytes": 268,
+        "sha256": "89c2d44145cb33e665b4bd1d5a5ca181ec62b60548c3c895a321ab1637cdb02e"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/120-revcomp-extended-single-line-255/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "extended-single-line-255",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:34.895117+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/extended-single-line-256/stdin.bin",
+      "pid": 26139,
+      "exit_code": 0,
+      "elapsed_seconds": 0.008450166,
+      "user_seconds": 0.0008979999999999999,
+      "system_seconds": 0.000937,
+      "maximum_rss_bytes": 1753088,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.903876+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/121-revcomp-extended-single-line-256/stdout.bin",
+        "bytes": 269,
+        "sha256": "3f20f39579c8c8d07f6d848bbccd4a6fa4ec6f81e1c7ad5ec1548b42ce6f1311"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/121-revcomp-extended-single-line-256/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "extended-single-line-256",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:34.906363+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/extended-single-line-257/stdin.bin",
+      "pid": 26140,
+      "exit_code": 0,
+      "elapsed_seconds": 0.008287292,
+      "user_seconds": 0.000914,
+      "system_seconds": 0.000939,
+      "maximum_rss_bytes": 1753088,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.914969+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/122-revcomp-extended-single-line-257/stdout.bin",
+        "bytes": 270,
+        "sha256": "d3dffc9926313949094485ebb1900962b606afe4ed17013daa543af74313090b"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/122-revcomp-extended-single-line-257/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "extended-single-line-257",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:34.917368+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/extended-single-line-1023/stdin.bin",
+      "pid": 26141,
+      "exit_code": 0,
+      "elapsed_seconds": 0.008500708,
+      "user_seconds": 0.0009299999999999999,
+      "system_seconds": 0.0008839999999999999,
+      "maximum_rss_bytes": 1785856,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.926189+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/123-revcomp-extended-single-line-1023/stdout.bin",
+        "bytes": 1049,
+        "sha256": "817f32942f69f60f33da7aabf8cd7eb378553beaba8f0229b24a9ca8b5a5305c"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/123-revcomp-extended-single-line-1023/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "extended-single-line-1023",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:34.928644+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/extended-single-line-1024/stdin.bin",
+      "pid": 26142,
+      "exit_code": 0,
+      "elapsed_seconds": 0.008273666,
+      "user_seconds": 0.000937,
+      "system_seconds": 0.000936,
+      "maximum_rss_bytes": 1802240,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.937246+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/124-revcomp-extended-single-line-1024/stdout.bin",
+        "bytes": 1050,
+        "sha256": "02c9265f7c2ebaff1985e3951af3614dc56914f43a2ee8bf53eed88690b341b4"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/124-revcomp-extended-single-line-1024/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "extended-single-line-1024",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:34.939711+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/extended-single-line-1025/stdin.bin",
+      "pid": 26143,
+      "exit_code": 0,
+      "elapsed_seconds": 0.008928125,
+      "user_seconds": 0.0009889999999999999,
+      "system_seconds": 0.0009689999999999999,
+      "maximum_rss_bytes": 1818624,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.948968+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/125-revcomp-extended-single-line-1025/stdout.bin",
+        "bytes": 1051,
+        "sha256": "f84347b3907919d9cd3f95ae7fc7804449b6e4ecf7435b48b9c7c29c7ecd6316"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/125-revcomp-extended-single-line-1025/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "extended-single-line-1025",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:34.951483+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/extended-single-line-4095/stdin.bin",
+      "pid": 26144,
+      "exit_code": 0,
+      "elapsed_seconds": 0.008338833,
+      "user_seconds": 0.001238,
+      "system_seconds": 0.0009609999999999999,
+      "maximum_rss_bytes": 1884160,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.960148+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/126-revcomp-extended-single-line-4095/stdout.bin",
+        "bytes": 4172,
+        "sha256": "a1f7de40e79f4cf495715c4fc55d27b2049ddad2c09c3c58e3c79b01e045f1e4"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/126-revcomp-extended-single-line-4095/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "extended-single-line-4095",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:34.962669+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/extended-single-line-4096/stdin.bin",
+      "pid": 26145,
+      "exit_code": 0,
+      "elapsed_seconds": 0.007413292,
+      "user_seconds": 0.0011849999999999999,
+      "system_seconds": 0.000962,
+      "maximum_rss_bytes": 1916928,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.970396+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/127-revcomp-extended-single-line-4096/stdout.bin",
+        "bytes": 4173,
+        "sha256": "d033262d8a922f10de261c59213fe7107d4e9e118b9987c7d54b6ebd8ac8059a"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/127-revcomp-extended-single-line-4096/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "extended-single-line-4096",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:34.972900+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/extended-single-line-4097/stdin.bin",
+      "pid": 26146,
+      "exit_code": 0,
+      "elapsed_seconds": 0.008566042,
+      "user_seconds": 0.0012929999999999999,
+      "system_seconds": 0.001034,
+      "maximum_rss_bytes": 1933312,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.981819+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/128-revcomp-extended-single-line-4097/stdout.bin",
+        "bytes": 4174,
+        "sha256": "3e5394d2319473b25764aec9851cc732b101b4992c67dd398749b47ccc2ec19b"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/128-revcomp-extended-single-line-4097/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "extended-single-line-4097",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:34.984389+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/extended-single-line-65535/stdin.bin",
+      "pid": 26147,
+      "exit_code": 0,
+      "elapsed_seconds": 0.01360925,
+      "user_seconds": 0.005782,
+      "system_seconds": 0.0012029999999999999,
+      "maximum_rss_bytes": 3801088,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:34.998325+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/129-revcomp-extended-single-line-65535/stdout.bin",
+        "bytes": 66636,
+        "sha256": "6a4282cb958c0bae7c20f0ee81e2604cf27231cdfa37e1ecbd64d2d6001fa138"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/129-revcomp-extended-single-line-65535/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "extended-single-line-65535",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:35.001189+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/extended-single-line-65536/stdin.bin",
+      "pid": 26148,
+      "exit_code": 0,
+      "elapsed_seconds": 0.013643375,
+      "user_seconds": 0.0055899999999999995,
+      "system_seconds": 0.001166,
+      "maximum_rss_bytes": 3915776,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:35.015146+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/130-revcomp-extended-single-line-65536/stdout.bin",
+        "bytes": 66637,
+        "sha256": "a50cf58e435f253c09280c5a49a98a01fc63748fbed6f165eea0c75bf4624918"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/130-revcomp-extended-single-line-65536/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "extended-single-line-65536",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:35.017645+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/extended-single-line-65537/stdin.bin",
+      "pid": 26149,
+      "exit_code": 0,
+      "elapsed_seconds": 0.01373575,
+      "user_seconds": 0.0055119999999999995,
+      "system_seconds": 0.001155,
+      "maximum_rss_bytes": 4767744,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:35.031653+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/131-revcomp-extended-single-line-65537/stdout.bin",
+        "bytes": 66638,
+        "sha256": "06229a2b61ae0ac9d0854b2f66e88daa1da6d46aa0dc4a5f029ee79392c65259"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/131-revcomp-extended-single-line-65537/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "extended-single-line-65537",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:35.034001+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/extended-single-line-131073/stdin.bin",
+      "pid": 26150,
+      "exit_code": 0,
+      "elapsed_seconds": 0.018607542,
+      "user_seconds": 0.010194,
+      "system_seconds": 0.00137,
+      "maximum_rss_bytes": 6946816,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:35.052893+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/132-revcomp-extended-single-line-131073/stdout.bin",
+        "bytes": 133266,
+        "sha256": "acfeb3450a6901a472ce2d08534ee0be000805d683a73c406a21cc10de577408"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/132-revcomp-extended-single-line-131073/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "extended-single-line-131073",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:35.055418+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/extended-wrapped-1/stdin.bin",
+      "pid": 26151,
+      "exit_code": 0,
+      "elapsed_seconds": 0.008816833,
+      "user_seconds": 0.0007959999999999999,
+      "system_seconds": 0.0007949999999999999,
+      "maximum_rss_bytes": 1769472,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:35.064499+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/133-revcomp-extended-wrapped-1/stdout.bin",
+        "bytes": 277,
+        "sha256": "bf40f861acffb0c13ba4d0c024a6520796ff8aeb16f26d7b13c576da2f0b12b4"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/133-revcomp-extended-wrapped-1/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "extended-wrapped-1",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:35.067150+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/extended-wrapped-7/stdin.bin",
+      "pid": 26152,
+      "exit_code": 0,
+      "elapsed_seconds": 0.007951625,
+      "user_seconds": 0.000775,
+      "system_seconds": 0.0007549999999999999,
+      "maximum_rss_bytes": 1753088,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:35.075366+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/134-revcomp-extended-wrapped-7/stdout.bin",
+        "bytes": 277,
+        "sha256": "bf40f861acffb0c13ba4d0c024a6520796ff8aeb16f26d7b13c576da2f0b12b4"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/134-revcomp-extended-wrapped-7/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "extended-wrapped-7",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:35.077919+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/extended-wrapped-59/stdin.bin",
+      "pid": 26153,
+      "exit_code": 0,
+      "elapsed_seconds": 0.00848375,
+      "user_seconds": 0.000757,
+      "system_seconds": 0.000772,
+      "maximum_rss_bytes": 1769472,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:35.086662+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/135-revcomp-extended-wrapped-59/stdout.bin",
+        "bytes": 277,
+        "sha256": "bf40f861acffb0c13ba4d0c024a6520796ff8aeb16f26d7b13c576da2f0b12b4"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/135-revcomp-extended-wrapped-59/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "extended-wrapped-59",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:35.089218+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/extended-wrapped-60/stdin.bin",
+      "pid": 26154,
+      "exit_code": 0,
+      "elapsed_seconds": 0.007901625,
+      "user_seconds": 0.000783,
+      "system_seconds": 0.00078,
+      "maximum_rss_bytes": 1753088,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:35.097374+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/136-revcomp-extended-wrapped-60/stdout.bin",
+        "bytes": 277,
+        "sha256": "bf40f861acffb0c13ba4d0c024a6520796ff8aeb16f26d7b13c576da2f0b12b4"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/136-revcomp-extended-wrapped-60/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "extended-wrapped-60",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:35.099785+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/extended-wrapped-61/stdin.bin",
+      "pid": 26155,
+      "exit_code": 0,
+      "elapsed_seconds": 0.008855833,
+      "user_seconds": 0.0008179999999999999,
+      "system_seconds": 0.00082,
+      "maximum_rss_bytes": 1769472,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:35.108922+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/137-revcomp-extended-wrapped-61/stdout.bin",
+        "bytes": 277,
+        "sha256": "bf40f861acffb0c13ba4d0c024a6520796ff8aeb16f26d7b13c576da2f0b12b4"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/137-revcomp-extended-wrapped-61/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "extended-wrapped-61",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:35.111869+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/extended-wrapped-127/stdin.bin",
+      "pid": 26156,
+      "exit_code": 0,
+      "elapsed_seconds": 0.007538917,
+      "user_seconds": 0.000881,
+      "system_seconds": 0.0009149999999999999,
+      "maximum_rss_bytes": 1769472,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:35.119717+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/138-revcomp-extended-wrapped-127/stdout.bin",
+        "bytes": 277,
+        "sha256": "bf40f861acffb0c13ba4d0c024a6520796ff8aeb16f26d7b13c576da2f0b12b4"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/138-revcomp-extended-wrapped-127/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "extended-wrapped-127",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:35.122191+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/extended-long-header/stdin.bin",
+      "pid": 26157,
+      "exit_code": 0,
+      "elapsed_seconds": 0.008617125,
+      "user_seconds": 0.001055,
+      "system_seconds": 0.0009069999999999999,
+      "maximum_rss_bytes": 2179072,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:35.131106+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/139-revcomp-extended-long-header/stdout.bin",
+        "bytes": 84008,
+        "sha256": "871720424cf3e77153932db2cef0993d55ba5ac041d3ba8c56930e1652959754"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/139-revcomp-extended-long-header/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "extended-long-header",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:35.133673+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/extended-long-comment/stdin.bin",
+      "pid": 26158,
+      "exit_code": 0,
+      "elapsed_seconds": 0.008165917,
+      "user_seconds": 0.001282,
+      "system_seconds": 0.0009649999999999999,
+      "maximum_rss_bytes": 2506752,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:35.142152+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/140-revcomp-extended-long-comment/stdout.bin",
+        "bytes": 9,
+        "sha256": "cf703267709399b06d181480c01efea0740fff43bd52604fe3d3aee20b1bc676"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/140-revcomp-extended-long-comment/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "revcomp",
+      "case": "extended-long-comment",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:35.145264+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/extended-invalid-space/stdin.bin",
+      "pid": 26159,
+      "exit_code": 1,
+      "elapsed_seconds": 0.008874084,
+      "user_seconds": 0.000972,
+      "system_seconds": 0.0010329999999999998,
+      "maximum_rss_bytes": 1753088,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:35.154493+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/141-revcomp-extended-invalid-space/stdout.bin",
+        "bytes": 3,
+        "sha256": "79cdc354c79d161bee3e3d880cca22d92807a661839a4b09b7d9930d6455f4b3"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/141-revcomp-extended-invalid-space/stderr.bin",
+        "bytes": 103,
+        "sha256": "42f498789faa62e35f98a12a2366c99679cc8b0a6d4f36b796a47ba245a74e1c"
+      },
+      "benchmark": "revcomp",
+      "case": "extended-invalid-space",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:35.156974+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/extended-invalid-tab/stdin.bin",
+      "pid": 26160,
+      "exit_code": 1,
+      "elapsed_seconds": 0.008911916,
+      "user_seconds": 0.000864,
+      "system_seconds": 0.000892,
+      "maximum_rss_bytes": 1753088,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:35.166178+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/142-revcomp-extended-invalid-tab/stdout.bin",
+        "bytes": 3,
+        "sha256": "79cdc354c79d161bee3e3d880cca22d92807a661839a4b09b7d9930d6455f4b3"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/142-revcomp-extended-invalid-tab/stderr.bin",
+        "bytes": 102,
+        "sha256": "7483d0e1297abbf27d952b7d6d917c6b56f3ecad55de4d0956a5f2ff4ba5b77f"
+      },
+      "benchmark": "revcomp",
+      "case": "extended-invalid-tab",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:35.169136+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/extended-invalid-nul/stdin.bin",
+      "pid": 26161,
+      "exit_code": 1,
+      "elapsed_seconds": 0.0105175,
+      "user_seconds": 0.000939,
+      "system_seconds": 0.000949,
+      "maximum_rss_bytes": 1753088,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:35.179960+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/143-revcomp-extended-invalid-nul/stdout.bin",
+        "bytes": 3,
+        "sha256": "79cdc354c79d161bee3e3d880cca22d92807a661839a4b09b7d9930d6455f4b3"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/143-revcomp-extended-invalid-nul/stderr.bin",
+        "bytes": 102,
+        "sha256": "989d030988dd17e884b594774fbe84c9a7e4d5293d9dbd9bbc9de060ccc91c45"
+      },
+      "benchmark": "revcomp",
+      "case": "extended-invalid-nul",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:35.182409+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/extended-invalid-high-byte/stdin.bin",
+      "pid": 26162,
+      "exit_code": 1,
+      "elapsed_seconds": 0.0072175,
+      "user_seconds": 0.000905,
+      "system_seconds": 0.000971,
+      "maximum_rss_bytes": 1753088,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:35.189935+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/144-revcomp-extended-invalid-high-byte/stdout.bin",
+        "bytes": 3,
+        "sha256": "79cdc354c79d161bee3e3d880cca22d92807a661839a4b09b7d9930d6455f4b3"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/144-revcomp-extended-invalid-high-byte/stderr.bin",
+        "bytes": 104,
+        "sha256": "1590f1c635c029e051efebd44a59ac14969a1f76b310b47dc276dcf2911d4d7b"
+      },
+      "benchmark": "revcomp",
+      "case": "extended-invalid-high-byte",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:35.192697+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/extended-inline-header-marker/stdin.bin",
+      "pid": 26163,
+      "exit_code": 1,
+      "elapsed_seconds": 0.008796291,
+      "user_seconds": 0.000904,
+      "system_seconds": 0.0009599999999999999,
+      "maximum_rss_bytes": 1753088,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:35.201826+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/145-revcomp-extended-inline-header-marker/stdout.bin",
+        "bytes": 3,
+        "sha256": "79cdc354c79d161bee3e3d880cca22d92807a661839a4b09b7d9930d6455f4b3"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/145-revcomp-extended-inline-header-marker/stderr.bin",
+        "bytes": 103,
+        "sha256": "0f00cd039ba698f61422b7f4b79ee5c290077cc67a6b857cb714d02f9df7d167"
+      },
+      "benchmark": "revcomp",
+      "case": "extended-inline-header-marker",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:35.204794+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/extended-inline-comment-marker/stdin.bin",
+      "pid": 26164,
+      "exit_code": 1,
+      "elapsed_seconds": 0.008927541,
+      "user_seconds": 0.000878,
+      "system_seconds": 0.00094,
+      "maximum_rss_bytes": 1769472,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:35.214015+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/146-revcomp-extended-inline-comment-marker/stdout.bin",
+        "bytes": 3,
+        "sha256": "79cdc354c79d161bee3e3d880cca22d92807a661839a4b09b7d9930d6455f4b3"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/146-revcomp-extended-inline-comment-marker/stderr.bin",
+        "bytes": 103,
+        "sha256": "921f834dead82f0c472c344f46c7ea550af2fa448294c7685bcea650e6d28530"
+      },
+      "benchmark": "revcomp",
+      "case": "extended-inline-comment-marker",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/revcomp"
+      ],
+      "started_utc": "2026-12-08T14:02:35.216960+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/revcomp/extended-invalid-reverse-order/stdin.bin",
+      "pid": 26165,
+      "exit_code": 1,
+      "elapsed_seconds": 0.008774834,
+      "user_seconds": 0.000928,
+      "system_seconds": 0.00091,
+      "maximum_rss_bytes": 1753088,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:35.226035+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/147-revcomp-extended-invalid-reverse-order/stdout.bin",
+        "bytes": 3,
+        "sha256": "79cdc354c79d161bee3e3d880cca22d92807a661839a4b09b7d9930d6455f4b3"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/147-revcomp-extended-invalid-reverse-order/stderr.bin",
+        "bytes": 103,
+        "sha256": "4c856e726a157f375e14f6bb63697d5f08d4d4e42a45d94abbf2eadf58178faa"
+      },
+      "benchmark": "revcomp",
+      "case": "extended-invalid-reverse-order",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/mandelbrot",
+        "0"
+      ],
+      "started_utc": "2026-12-08T14:02:35.228507+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/mandelbrot/n-0/stdin.bin",
+      "pid": 26166,
+      "exit_code": 0,
+      "elapsed_seconds": 0.008289875,
+      "user_seconds": 0.0008939999999999999,
+      "system_seconds": 0.000949,
+      "maximum_rss_bytes": 1654784,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:35.237105+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/148-mandelbrot-n-0/stdout.bin",
+        "bytes": 7,
+        "sha256": "636415170043dd6d03f2099060158760eed57cd15a545377e78359eca4611a38"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/148-mandelbrot-n-0/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "mandelbrot",
+      "case": "n-0",
+      "valid": true
+    },
+    {
+      "command": [
+        "/private/tmp/mech-clx-20261208/experiments/lua/clx-0.6.0/.build/fannkuchredux",
+        "0"
+      ],
+      "started_utc": "2026-12-08T14:02:35.239765+00:00",
+      "stdin": "/private/tmp/mech-clx-20261208/experiments/shared/bounded-corpus-v1/cases/fannkuchredux/n-0/stdin.bin",
+      "pid": 26167,
+      "exit_code": 0,
+      "elapsed_seconds": 0.008794542,
+      "user_seconds": 0.0009329999999999999,
+      "system_seconds": 0.001004,
+      "maximum_rss_bytes": 1654784,
+      "timed_out": false,
+      "finished_utc": "2026-12-08T14:02:35.248873+00:00",
+      "stdout": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/149-fannkuchredux-n-0/stdout.bin",
+        "bytes": 21,
+        "sha256": "35a317fab9b84a3d07bfd3d1530cb5735d3580f73cd4e4f2d5ab2f535811bde7"
+      },
+      "stderr": {
+        "path": "experiments/lua/clx-0.6.0/bounded-all-v2/149-fannkuchredux-n-0/stderr.bin",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "benchmark": "fannkuchredux",
+      "case": "n-0",
+      "valid": true
+    }
+  ],
+  "timing_boundary": "Complete native executable process: launch, startup, input, all computation and output, shutdown. Compilation excluded.",
+  "common_mutex_inode": 108471793,
+  "environment_before": {
+    "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+    "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+    "competing_jobs": []
+  },
+  "binaries": {
+    "nbody": "f2861b6a58a479338ba0f86141445175a45ed82951fb6f16debcac7103308bb1",
+    "mandelbrot": "e221786a9c8e739f690305e7168790cf100362236dd9d852b88e9c58f9ae8875",
+    "spectralnorm": "020b480cb3abdae2c8eadccba83b9c217192223bde2251a26c5a212eed7ea481",
+    "binarytrees": "a492c975dcbc91bcad73a2387638665bca0184421f8a8b554410df8370d2fe0c",
+    "fannkuchredux": "55e2a516a0bd68871fab6fe96790841e294c96cd0d59c6677af405de95abbeac",
+    "fasta": "7ed7f09ffe8c6fad3e42ad0e34491941b9562304b291bb7d6a02dc7954fbebc9",
+    "knucleotide": "45ce966225c2d5bbcb835ce1a38991fe85dcff5e0405a7ce445b4af1571a3d46",
+    "revcomp": "6edb4533f468dd126cc9802e31e2c925e8bcdc2672c739e2b20f331630b3a8d7",
+    "pidigits": "8733ebe7fa4d50c5ebc203ca423324ea6658665c8963209066e7fe9a63e61945",
+    "regexredux": "bb20d95d0681e2c1310d20831f442604cc02e8c73295d93886674d2ef27bf431"
+  },
+  "corpus_sha256": "92767a167dafd97745361221cd5a9fe04a2388ba6be7f591756f6153ab3895f1",
+  "active": null,
+  "results": {
+    "nbody": {
+      "samples_seconds": [
+        0.012977667,
+        0.009519833,
+        0.009009167,
+        0.015692209,
+        0.008611708,
+        0.008949
+      ],
+      "median_seconds": 0.0092645
+    },
+    "mandelbrot": {
+      "samples_seconds": [
+        0.192991625,
+        0.017654083,
+        0.014845125,
+        0.012739542,
+        0.010935375,
+        0.011718291,
+        0.010280375,
+        0.010394667,
+        0.01113275,
+        0.010549666,
+        0.010087458,
+        0.009946833,
+        0.012286875,
+        0.0098865,
+        0.008289875
+      ],
+      "median_seconds": 0.010935375
+    },
+    "spectralnorm": {
+      "samples_seconds": [
+        0.194198958,
+        0.018313709,
+        0.01622325,
+        0.011994167,
+        0.013235916,
+        0.012222208,
+        0.007774916
+      ],
+      "median_seconds": 0.013235916
+    },
+    "binarytrees": {
+      "samples_seconds": [
+        0.279047083,
+        0.009210083,
+        0.007927708,
+        0.009343333
+      ],
+      "median_seconds": 0.009276708000000002
+    },
+    "fannkuchredux": {
+      "samples_seconds": [
+        0.163367208,
+        0.012959292,
+        0.010880833,
+        0.010556375,
+        0.009723833,
+        0.008914833,
+        0.009524917,
+        0.0150055,
+        0.008794542
+      ],
+      "median_seconds": 0.010556375
+    },
+    "fasta": {
+      "samples_seconds": [
+        0.179650625,
+        0.015770417,
+        0.0138285,
+        0.013124625,
+        0.012597708,
+        0.01114975,
+        0.011400166,
+        0.011217625,
+        0.01046775,
+        0.011063542,
+        0.020633292,
+        0.0087885,
+        0.008794834,
+        0.00820825,
+        0.007477916,
+        0.010085958
+      ],
+      "median_seconds": 0.011183687500000001
+    },
+    "knucleotide": {
+      "samples_seconds": [
+        0.162056292,
+        0.016639125,
+        0.016755292,
+        0.012654458,
+        0.011935917,
+        0.0102415,
+        0.016219709,
+        0.01004675,
+        0.0104165,
+        0.009565667,
+        0.009676375,
+        0.009767833,
+        0.008367459,
+        0.009161041
+      ],
+      "median_seconds": 0.010329000000000001
+    },
+    "revcomp": {
+      "samples_seconds": [
+        0.162844541,
+        0.014881125,
+        0.012320584,
+        0.012302375,
+        0.010354416,
+        0.010418,
+        0.007448666,
+        0.007129042,
+        0.008460208,
+        0.009022208,
+        0.00619625,
+        0.008006416,
+        0.006696541,
+        0.0070595,
+        0.007471916,
+        0.008270792,
+        0.006368333,
+        0.008688042,
+        0.007424458,
+        0.008464042,
+        0.007506792,
+        0.007850458,
+        0.0080785,
+        0.007131958,
+        0.008333875,
+        0.00715975,
+        0.008513583,
+        0.006674792,
+        0.007472208,
+        0.008313166,
+        0.007673209,
+        0.008374625,
+        0.007909208,
+        0.008304458,
+        0.008450166,
+        0.008287292,
+        0.008500708,
+        0.008273666,
+        0.008928125,
+        0.008338833,
+        0.007413292,
+        0.008566042,
+        0.01360925,
+        0.013643375,
+        0.01373575,
+        0.018607542,
+        0.008816833,
+        0.007951625,
+        0.00848375,
+        0.007901625,
+        0.008855833,
+        0.007538917,
+        0.008617125,
+        0.008165917,
+        0.008874084,
+        0.008911916,
+        0.0105175,
+        0.0072175,
+        0.008796291,
+        0.008927541,
+        0.008774834
+      ],
+      "median_seconds": 0.008338833
+    },
+    "pidigits": {
+      "samples_seconds": [
+        0.175513375,
+        0.015586208,
+        0.013280291,
+        0.0112065,
+        0.010634208,
+        0.009119583,
+        0.008607958,
+        0.008315125,
+        0.010012584,
+        0.010565583
+      ],
+      "median_seconds": 0.0105998955
+    },
+    "regexredux": {
+      "samples_seconds": [
+        0.203002,
+        0.017541208,
+        0.015089916,
+        0.0135415,
+        0.011538875,
+        0.009266,
+        0.008828833
+      ],
+      "median_seconds": 0.0135415
+    }
+  },
+  "environment_after": {
+    "power": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t80%; AC attached; not charging present: true",
+    "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10\n",
+    "competing_jobs": []
+  },
+  "finished_utc": "2026-12-08T14:02:35.311648+00:00"
+}
