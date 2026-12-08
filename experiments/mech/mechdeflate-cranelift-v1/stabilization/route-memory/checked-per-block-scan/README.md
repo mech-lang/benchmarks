@@ -8,6 +8,12 @@ The [sealed byte-table receipt](../checked-byte-table-reduction/) supplies the u
 
 The three-session schedule was recovered from the sealed F records. The schedule digest and stored control digest are pinned in this checkpoint. No new timing was performed.
 
+## Whole-entry proof witness
+
+The same compiler refused a small two-loan program that samples input into a private byte table, sums the entries and appends one byte to the caller's prefix. The sampler at 28 → 27 and the reduction were both certified and consumed, and the inventory listed zero remaining nested-loop obligations. Whole-entry ownership, work composition and selected-code costing still prevented archive emission. The witness is independent of the encoder's per-block scan.
+
+With the same compiler and the original Level 12 compile limits, run `--emit compact-library` on the source below and pass the witness configuration as `--compiler-config`. The saved inventory records local proofs, their consumption and the absence of an entry contract. [Source](entry-composition/entry_composition.mec) · [Configuration](entry-composition/compiler.mcfg) · [Compiler output](entry-composition/stderr.gz)
+
 ## Level 6 library admission
 
 The executable comparison is in the published Level 6 benchmark record. The retained compiler from the Level 12 checkpoint was used to diagnose checked admission for the published Level 6 source on M1. [Level 6 benchmark](../../../level6-m1/final-parallel/)

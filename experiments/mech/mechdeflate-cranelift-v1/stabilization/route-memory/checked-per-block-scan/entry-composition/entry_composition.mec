@@ -1,0 +1,43 @@
++> sequence
+
+byte-readable(input<[u8]>, at<u64>) => (out<u64>) :=
+  out<u64> := input[at + 1u64].
+// List.get defaults to zero; the one-based selector is only formed on the
+// readable path, so an arbitrary zero-based U64 offset cannot overflow it.
+byte(input<[u8]>, at<u64>) => (out<u64>) :=
+  out := ((at < sequence/length(input))? | true => byte-readable(input, at) | false => 0u64).
+
+bt-minimum(a<u64>, b<u64>) => (out<u64>) :=
+  out := ((a < b)? | true => a | false => b).
+
+optimal-used-count(used<[u8]>, index<u64>, count<u64>) => (out<u64>) :=
+  out := ((index < 256u64)?
+    | true => optimal-used-count(used, index + 1u64, count + byte(used, index))
+    | false => count).
+
+optimal-mark-used(used<[u8]>, input<[u8]>, at<u64>) => (out<[u8]>) :=
+  ~next := used
+  next[byte(input, at) + 1u64] = 1u8
+  out := next.
+
+optimal-sample-used(used<[u8]>, input<[u8]>, at<u64>, count<u64>, index<u64>) => (out<[u8]>) :=
+  next := ((index < count)? | true => optimal-mark-used(used, input, at + index) | false => used)
+  out := ((index < count)?
+    | true => optimal-sample-used(next, input, at, count, index + 1u64)
+    | false => next).
+
+optimal-sampled-minimum(input<[u8]>, at<u64>, count<u64>) => (out<u64>) :=
+  used := [0u8 | index <- 0u64..=256u64, index < 256u64]
+  sampled := optimal-sample-used(used, input, at, bt-minimum(count, 4096u64), 0u64)
+  out := optimal-choose-minimum(optimal-used-count(sampled, 0u64, 0u64)).
+
+
+
+probe(input<[u8]>, output<[u8]>) => (out<[u8]>) :=
+  used := [0u8 | i <- 0u64..=256u64, i < 256u64]
+  sampled := optimal-sample-used(used, input, 0u64, bt-minimum(sequence/length(input), 4096u64), 0u64)
+  count := optimal-used-count(sampled, 0u64, 0u64)
+  marker := ((count == 0u64)? | true => 0u8 | false => 1u8)
+  out := sequence/append(output, marker).
+
+probe(input<[u8]>, output<[u8]>)
