@@ -1,0 +1,9 @@
+tree-frontier(input<[u8]>, output<[u8]>) => (out<[u8]>) :=
+  ~freqs := [0u32 | ordinal <- 0u64..=320u64, ordinal < 320u64]
+  freqs[2u64] = 1u32
+  freqs[288u64] = 2u32
+  build := optimal-build-parse-codes(freqs, deflate-table-permutation, deflate-table-reversed, sequence/length(input) == 0u64)
+  size := sequence/length(build.tallied.codewords)
+  out := sequence/append(output, huff-byte(size)).
+
+tree-frontier(input<[u8]>, output<[u8]>)
