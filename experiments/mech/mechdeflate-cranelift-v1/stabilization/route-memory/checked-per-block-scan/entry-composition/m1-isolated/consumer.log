@@ -1,0 +1,12 @@
++ ar -r lib/libmechdeflate.a program.o
++ ar -t lib/libmechdeflate.a
++ awk '$1 == "program.o" { ++n } END { exit n != 1 }'
++ ar -p lib/libmechdeflate.a program.o
++ cmp program.o -
++ shasum -a 256 lib/libmechdeflate.a
++ cc -std=c11 -O2 -Wall -Wextra -Werror -DFIXED_WORK=7242650 -Iinclude witness-consumer.c lib/libmechdeflate.a -Wl,-map,link-map.txt -liconv -lresolv -o consumer
+ld: warning: no platform load command found in '/private/tmp/mech-marker-fix.BvVx2R/two-level-package/relocated-witness.BD5OEj/lib/libmechdeflate.a[613](program.o)', assuming: macOS
++ ./consumer
+denied class 4 and native status 0, previous result retained
+denied class 7 and native status 103426, previous result retained
+C11 empty, zero input above sample cap, borrowed prefix, denial, alias retry, and release passed
