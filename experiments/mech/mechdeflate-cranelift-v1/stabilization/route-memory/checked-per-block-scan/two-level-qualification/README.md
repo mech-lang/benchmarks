@@ -17,3 +17,20 @@ The final compiler passed 18 focused tests, the 50 retained regressions, the new
 From this qualification directory, replay the individual builds and the combined build against a standard release executable from the clean compiler checkout. Pass `alphabet-witness` to reproduce the standalone tree refusal and C11 phase run.
 
     bash replay-frontiers.sh /path/to/mech /path/to/release/mech /path/to/new-results alphabet-witness
+
+## Tree and scan starting checkpoint
+
+`tree-scan-start/` records the fresh M1 replay of compiler `52fa386`. The
+relocated alphabet witness returned 0 for empty input and 3 for nonempty
+input. The reduced tree refused edge `409 → 408`, the frozen Level 6 encoder
+refused `1921 → 1920`, and both the frozen Level 12 encoder and combined
+command surfaced `476 → 475`.
+
+Run the asserted starting checkpoint using that compiler checkout and CLI.
+
+    bash replay-frontiers.sh /path/to/mech /path/to/release/mech /path/to/new-results checkpoint-52fa386
+
+The assertion compares terminal refusals, the lowered Tail fingerprint, and
+consumed certificates with the sealed reports. It also checks the relocated
+C11 receipt and rejects an altered commit, tree, or refusal for an unrelated
+reason. The default replay retains its diagnostic capture behavior.

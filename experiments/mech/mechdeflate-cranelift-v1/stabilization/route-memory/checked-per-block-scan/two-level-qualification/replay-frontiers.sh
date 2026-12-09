@@ -6,6 +6,14 @@ checkout=$(cd "${1:?path to the clean compiler checkout}" && pwd)
 compiler_input=${2:?path to the standard release executable}
 compiler=$(cd "$(dirname "$compiler_input")" && pwd)/$(basename "$compiler_input")
 out=${3:?new directory for the replay results}
+mode=${4:-capture}
+case "$mode" in
+    capture|alphabet-witness) ;;
+    checkpoint-52fa386)
+        python3 -B "$recipe/verify-tree-scan-checkpoint.py" --checkout "$checkout"
+        ;;
+    *) printf 'Unknown replay mode %s\n' "$mode" >&2; exit 2 ;;
+esac
 mkdir "$out"
 out=$(cd "$out" && pwd)
 python3 -B "$recipe/../verify-candidate.py" --checkout "$checkout" --frozen-inputs-only
@@ -38,7 +46,7 @@ build level12 libraries/mechdeflate/mechdeflate.mec libraries/mechdeflate/compil
   libraries/mechdeflate/native-compile-limits.json
 run combined bash libraries/mechdeflate/build-two-level.sh "$compiler" "$out/combined"
 
-if [[ ${4:-} == alphabet-witness ]]; then
+if [[ "$mode" != capture ]]; then
     python3 - "$recipe/huffman_tree_frontier.mec" "$out/huffman_tree_frontier.mec" <<'PY_FRONTIER'
 from pathlib import Path
 import sys
@@ -63,4 +71,8 @@ PY_FRONTIER
     "$relocated/consumer" | tee "$out/alphabet-consumer.log"
     cp "$relocated/package/manifest.json" "$out/alphabet-manifest.json"
     cp "$relocated/package/checked-compiler-report.json" "$out/alphabet-report.json"
+fi
+
+if [[ "$mode" == checkpoint-52fa386 ]]; then
+    python3 -B "$recipe/verify-tree-scan-checkpoint.py" --fresh "$out" --negative-checks
 fi
