@@ -42,3 +42,27 @@ if files["archive"]["sha256"] != sys.argv[1]:
     raise SystemExit("Archive digest changed after linking the Level 6 actor")
 print(json.dumps(files, indent=2))
 PY_BINDING
+
+python3 - "$want" "$archive" "$out" > "$out/level12-binding.json" <<'PY_BINDING'
+import hashlib
+import json
+from pathlib import Path
+import sys
+
+want, archive, folder = sys.argv[1:]
+folder = Path(folder)
+inputs = {
+    "archive": Path(archive),
+    "fixture_worker": folder / "fixture-worker",
+    "fixture_link_map": folder / "fixture-link-map.txt",
+    "silesia_worker": folder / "silesia-worker",
+    "silesia_link_map": folder / "silesia-link-map.txt",
+}
+binding = {"symbol": "mechdeflate_invoke_v1", "level": 12}
+for name, path in inputs.items():
+    with path.open("rb") as stream:
+        binding[name] = {"path": str(path), "sha256": hashlib.file_digest(stream, "sha256").hexdigest()}
+if binding["archive"]["sha256"] != want:
+    raise SystemExit("Archive digest changed after linking the Level 12 workers")
+print(json.dumps(binding, indent=2))
+PY_BINDING
