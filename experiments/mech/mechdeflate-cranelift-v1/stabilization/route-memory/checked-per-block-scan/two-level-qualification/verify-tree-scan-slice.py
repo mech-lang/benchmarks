@@ -51,12 +51,35 @@ def verify(stage, sealed):
             "alphabet checked inventory differs")
 
 
+def verify_scan_work(stage, sealed):
+    expected = inventory(gzip.decompress((sealed / "scan.stderr.gz").read_bytes()).decode())
+    tables = expected["nested_byte_tables"]
+    first = tables["first_outstanding"]
+    require(first["reason"] == "checked packed-skip scan requires whole-entry work and heap ownership",
+            "reduced driver did not isolate the scan work gate")
+    expected_scan, = (step for step in tables["scanned_cursors"].values() if step["header"] == first["site"])
+    require(expected_scan["production"]["entry_premises_discharged"],
+            "reduced driver did not retain the production entry premises")
+    actual = refusal((stage / "scan.stderr").read_text(),
+                     int((stage / "scan.exit").read_text()), "scan_work", first)
+    require(actual == expected and not (stage / "package").exists(),
+            "reduced scan work frontier differs")
+    require(hashes(stage / "inputs.sha256") == hashes(sealed / "inputs.sha256"),
+            "reduced scan work inputs differ")
+    require(hashes(stage / "compiler.sha256") == hashes(sealed / "compiler.sha256"),
+            "reduced scan work executable differs")
+    print(f"reduced scan: verified {first['backedge']} with entry premises discharged")
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("fresh", type=Path)
     cli.add_argument("sealed", type=Path)
+    cli.add_argument("--scan-work", type=Path)
     args = cli.parse_args()
     verify(args.fresh, args.sealed)
+    if args.scan_work:
+        verify_scan_work(args.scan_work, args.sealed / "scan-work")
 
 
 if __name__ == "__main__":

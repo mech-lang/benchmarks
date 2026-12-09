@@ -1,5 +1,9 @@
 # Two-level production qualification
 
+The latest standard M1 replay consumes the Level 6 tree, length-count, width-assignment and canonical-code certificates. Level 6 reaches packed-header run encoding. Level 12 discharges the scan entry premises and reaches whole-entry work and ownership. The replay includes both reduced drivers, the relocated alphabet receipt and the refreshed regressions. [Latest tree and scan replay](tree-scan-slice-110d084/)
+
+## Earlier qualification work
+
 Hold integration through #1002. The standard M1 CLI has exercised both frozen encoder sources and the combined release command. The production archive is still pending checked admission. The public Level 6 campaign also requires a real fixture and Silesia smoke run before the full schedule. [Starting checkpoint and actor controls](tools/)
 
 The Level 6 compiler proves three alphabet visits with two backedges. The two initialized rows have 288, 32 and 19 U32 entries in their respective visits, for 678 emitted entries, 684 filter evaluations and six collection terminal visits. The assembler still uses the frozen encoder and saved configuration. The outside C11 witness distinguishes all three visits by returning byte 3 for nonempty input and byte 0 for empty input. [Witness consumer](alphabet-consumer.c) · [Relocated archive digest, report and link map](alphabet-witness/)
