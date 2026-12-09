@@ -68,8 +68,20 @@ case "$mode" in
         ;;
     emit-witness)
         test "$(cat "$stage/witness.exit")" = 0
-        test -s "$stage/witness/lib/libentry_composition.a"
-        test -s "$stage/witness/include/entry_composition.h"
+        mv "$stage/witness" "$stage/relocated-witness"
+        cd "$stage"
+        sed -e 's/mechdeflate\.h/entry_composition.h/g' \
+            -e 's/mechdeflate_/entry_composition_/g' \
+            -e 's/MECHDEFLATE_/ENTRY_COMPOSITION_/g' \
+            "$recipe/entry-composition/m1-isolated/consumer.c" > witness-consumer.c
+        work=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["module"]["fixed_work"])' \
+            relocated-witness/manifest.json)
+        shasum -a 256 relocated-witness/lib/libentry_composition.a > witness-archive.sha256
+        cc -std=c11 -O2 -Wall -Wextra -Werror -D"FIXED_WORK=$work" \
+            -Irelocated-witness/include witness-consumer.c \
+            relocated-witness/lib/libentry_composition.a -Wl,-map,witness-link-map.txt \
+            -liconv -lresolv -o witness-consumer > witness-link.log 2>&1
+        ./witness-consumer | tee witness-consumer.log
         ;;
     emit)
         for name in witness level6 level12; do

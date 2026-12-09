@@ -1,0 +1,6 @@
++> sequence
+
+marker(output<[u8]>, input<[u8]>) => (out<[u8]>) :=
+  mark := ((sequence/length(input) == 0u64)? | true => 6u8 | false => 7u8)
+  out := sequence/append(output, mark).
+marker(output<[u8]>, input<[u8]>)
