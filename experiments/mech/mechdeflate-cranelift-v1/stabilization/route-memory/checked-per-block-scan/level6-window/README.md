@@ -1,0 +1,7 @@
+# Level 6 bounded history window on M1
+
+The frozen Level 6 source consumed the history-window certificate for `level6-repeat-sample` at 778 → 777. The caller establishes 4,096 ≤ input length ≤ 65,535 and starts at most 17 windows. Each window has at most 128 active visits and one terminal visit. The guarded source reads end within the input and the history read and replacement share a slot in the fresh 256-element U32 row. The next iteration carries the returned row. [Compiler revision and tree](compiler-revision.txt) · [Certificate](certificate.json) · [Frozen report](frozen-level6.json.gz)
+
+Source and independently decoded bytecode passed the final full window, slots 0 and 255, and ninth-repeat termination. The checked planner refused oversized windows, oversized slots and an unchanged row supplied to the backedge. The minimized checked history witness also reached compact object emission. All 14 focused tests passed. [Execution log](focused-tests.log.gz)
+
+The first subsequent refusal in the frozen build is `optimal-literal-counts` at 1418 → 1417. Its caller `level6-compress-literals` selects a bounded block endpoint. The local tally needs that length bound and the proof that each selected byte increments and carries the initialized U32 tally row. This is an isolated emitter result with the same frozen source, saved configuration and compile limits. [Refusal](frozen-level6.stderr) · [Frozen inputs](../candidate/pins.json)
