@@ -59,6 +59,13 @@ def verify_refusal(inventory, exit_status, expected, label):
     require(reducers == expected["consumed_reductions"], f"{label}: consumed reduction proofs differ")
 
 
+def cli_inventory(stderr):
+    prefix = "[Checked admission inventory] "
+    reports = [json.loads(line[len(prefix):]) for line in stderr.splitlines() if line.startswith(prefix)]
+    require(len(reports) == 1, "missing or repeated CLI admission inventory")
+    return reports[0]
+
+
 def verify_fresh(stage, checkpoint, checkout, report_format):
     if checkout is None:
         raise SystemExit("A compiler checkout is required to verify fresh refusals")
@@ -73,19 +80,83 @@ def verify_fresh(stage, checkpoint, checkout, report_format):
         require(source_lines[expected["source_line"] - 1].startswith(label + "("),
                 f"{label}: source definition has moved")
         if report_format == "cli":
-            key = "[Checked admission inventory] "
-            inventories = [
-                json.loads(line[len(key):])
-                for line in (stage / f"{name}.stderr").read_text().splitlines()
-                if line.startswith(key)
-            ]
-            require(len(inventories) == 1, f"{label}: missing or repeated admission inventory")
-            inventory = inventories[0]
+            inventory = cli_inventory((stage / f"{name}.stderr").read_text())
         else:
             inventory = json.loads((stage / f"{name}.json").read_text())["checked_admission_inventory"]
         code = int((stage / f"{name}.exit").read_text())
         verify_refusal(inventory, code, expected, label)
         print(f"{label} verified at {expected['first_outstanding']['backedge']}")
+
+
+
+def successor_inventory(name):
+    path = ROOT / "two-level-library" / f"{name}-report.json.gz"
+    return json.loads(gzip.decompress(path.read_bytes()))["checked_admission_inventory"]
+
+
+def verify_successor_observation(name, actual, status):
+    expected = successor_inventory("level12" if name == "combined" else name)
+    actual_tables = actual["nested_byte_tables"]
+    expected_tables = expected["nested_byte_tables"]
+    if name == "witness":
+        require(status == 0 and actual_tables["first_outstanding"] is None,
+                "successor witness: expected successful checked emission")
+    else:
+        require(status == 1, f"successor {name}: expected checked refusal with exit 1")
+        first = expected_tables["first_outstanding"]
+        require(actual_tables["first_outstanding"] == first,
+                f"successor {name}: unexpected lowered edge, origin or outstanding obligation")
+        expected_tail, = (loop for loop in expected["loops"] if loop["header"] == first["site"])
+        actual_tails = [loop for loop in actual["loops"] if loop["header"] == first["site"]]
+        require(len(actual_tails) == 1
+                and actual_tails[0]["canonical_values"] == expected_tail["canonical_values"]
+                and actual_tails[0]["backedges"] == expected_tail["backedges"],
+                f"successor {name}: lowered Tail differs from the pinned source function")
+    for key in ("regions", "reductions", "repeat_scans", "tallies"):
+        consumed = lambda tables: [entry for entry in tables[key] if entry.get("consumed")]
+        require(consumed(actual_tables) == consumed(expected_tables),
+                f"successor {name}: consumed {key} differ")
+    for key in ("scanned_cursors", "whole_entry"):
+        require(actual_tables[key] == expected_tables[key], f"successor {name}: {key} differ")
+
+
+def verify_successor(stage, checkout, successor):
+    stage_identity = (stage / "compiler.inputs").read_text().splitlines()[:2]
+    require(len(stage_identity) == 2, "successor: missing CLI build identity")
+    verify_identity(*stage_identity, successor)
+    source = checkout / "libraries" / "mechdeflate" / "mechdeflate.mec"
+    for name, function, line in (
+        ("level6", "optimal-build-parse-alphabet", 2472),
+        ("level12", "optimal-block-loop", 609),
+    ):
+        require(source.read_text().splitlines()[line - 1].startswith(function + "("),
+                f"{function}: source definition has moved")
+        if name == "level6":
+            assembled = (stage / "mechdeflate_level6.mec").read_text()
+            require(any(row.startswith(function + "(") for row in assembled.splitlines()),
+                    f"{function}: absent from frozen Level 6")
+    for name in ("witness", "level6", "level12", "combined"):
+        status = int((stage / f"{name}.exit").read_text())
+        if name == "witness":
+            report = json.loads((stage / name / "checked-compiler-report.json").read_bytes())
+            inventory = report["checked_admission_inventory"]
+        else:
+            stderr = (stage / f"{name}.stderr").read_text()
+            inventory = cli_inventory(stderr)
+            require(not (stage / name).exists(), f"successor {name}: refusal emitted a package")
+        verify_successor_observation(name, inventory, status)
+        if name != "witness":
+            error = [line for line in stderr.splitlines() if line.startswith("Error: ")]
+            reason = inventory["nested_byte_tables"]["first_outstanding"]["reason"]
+            module = "mechdeflate_level6" if name == "level6" else "mechdeflate"
+            require(len(error) == 1 and "InvalidPlan" in error[0] and reason in error[0]
+                    and f"compiling checked compact library module {module}:" in error[0],
+                    f"successor {name}: terminal CLI diagnostic differs from the refusal")
+        if name == "witness":
+            print("Successor witness emitted through selected code")
+        else:
+            first = inventory["nested_byte_tables"]["first_outstanding"]
+            print(f"Successor {name} verified at {first['backedge']}: {first['reason']}")
 
 
 def verify_negatives(pins, checkpoint):
@@ -117,6 +188,17 @@ def verify_negatives(pins, checkpoint):
         row["proof"]["downstream"]["consuming_read_sites"] = reads
         rejects(label, "attributed reads differ",
                 lambda: verify_refusal(wrong, 1, expected, label))
+    successor = successor_inventory("level12")
+    verify_successor_observation("combined", successor, 1)
+    wrong = copy.deepcopy(successor)
+    wrong["nested_byte_tables"]["first_outstanding"]["reason"] = "unrelated failure"
+    rejects("successor wrong refusal with exit 1", "unexpected lowered edge",
+            lambda: verify_successor_observation("combined", wrong, 1))
+    wrong = copy.deepcopy(successor)
+    wrong["nested_byte_tables"]["scanned_cursors"]["14"]["nonzero_continuation"] = [2158, 2482]
+    rejects("successor wrong continuation", "scanned_cursors differ",
+            lambda: verify_successor_observation("level12", wrong, 1))
+
 
 def verify_receipt(receipt, pins):
     verify_identity(*(receipt / "compiler-revision.txt").read_text().split(), pins)
@@ -150,7 +232,9 @@ def main():
     parser.add_argument("--checkout", type=Path)
     parser.add_argument("--assembled-level6", type=Path)
     parser.add_argument("--receipt", type=Path, default=RECEIPT)
-    parser.add_argument("--frozen-inputs-only", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--frozen-inputs-only", action="store_true")
+    mode.add_argument("--successor", action="store_true")
     parser.add_argument("--fresh", type=Path)
     parser.add_argument("--report-format", choices=("cli", "isolated"), default="cli")
     parser.add_argument("--negative-checks", action="store_true")
@@ -160,8 +244,12 @@ def main():
     for name, digest in checkpoint["witness"]["inputs_sha256"].items():
         require(sha(ROOT / "entry-composition" / name) == digest, f"witness digest differs for {name}")
     verify_receipt(args.receipt, pins)
+    successor = None
+    if args.successor:
+        commit, tree = (ROOT / "two-level-library" / "compiler-revision.txt").read_text().split()
+        successor = dict(pins, compiler_commit=commit, compiler_tree=tree)
     if args.checkout:
-        verify_checkout(args.checkout, pins, checkpoint=not args.frozen_inputs_only)
+        verify_checkout(args.checkout, successor or pins, checkpoint=not args.frozen_inputs_only)
     if args.assembled_level6:
         require(
             sha(args.assembled_level6) == pins["level6_assembled_source_sha256"],
@@ -171,9 +259,26 @@ def main():
         require(not args.frozen_inputs_only, "Fresh checkpoint refusals require the pinned checkout")
         require(sha(args.fresh / "mechdeflate_level6.mec") == pins["level6_assembled_source_sha256"],
                 "assembled Level 6 source differs")
-        verify_fresh(args.fresh, checkpoint, args.checkout, args.report_format)
+        if successor:
+            require(args.checkout is not None and args.report_format == "cli",
+                    "The successor checkpoint requires a checkout and standard CLI reports")
+            verify_successor(args.fresh, args.checkout, successor)
+        else:
+            verify_fresh(args.fresh, checkpoint, args.checkout, args.report_format)
     if args.negative_checks:
         verify_negatives(pins, checkpoint)
+        if successor:
+            for field, actual in (
+                ("commit", (pins["compiler_commit"], successor["compiler_tree"])),
+                ("tree", (successor["compiler_commit"], pins["compiler_tree"])),
+            ):
+                try:
+                    verify_identity(*actual, successor)
+                except SystemExit as error:
+                    require(f"compiler {field}" in str(error), str(error))
+                else:
+                    raise SystemExit(f"accepted wrong successor compiler {field}")
+                print(f"Rejected wrong successor compiler {field}")
     print("Candidate pins, checked refusals, exact sampler read and focused observations verified")
 
 

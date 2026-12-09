@@ -1,6 +1,6 @@
 // Public C ABI timing with the archived persistent fixture wire protocol.
 #import <Foundation/Foundation.h>
-#include "mechdeflate.h"
+#include "fixture-public-abi.h"
 #include <assert.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -9,13 +9,7 @@
 #include <time.h>
 #include <zlib.h>
 
-struct fixture_public;
-extern struct fixture_public *fixture_public_open(uint32_t level);
-extern mechdeflate_status_v1 fixture_public_invoke(struct fixture_public *, mechdeflate_loan_v1,
-                                                    mechdeflate_loan_v1, uint64_t *);
-extern mechdeflate_loan_v1 fixture_public_view(const struct fixture_public *);
-extern int fixture_public_release(struct fixture_public *);
-extern void fixture_public_close(struct fixture_public *);
+
 
 static double now_seconds(void) {
     struct timespec timestamp;

@@ -1,4 +1,4 @@
-#include "mechdeflate.h"
+#include "fixture-public-abi.h"
 #include <stdlib.h>
 #include <time.h>
 

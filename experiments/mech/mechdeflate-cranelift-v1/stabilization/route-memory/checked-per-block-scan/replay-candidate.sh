@@ -7,8 +7,9 @@ mode=${2:-checkpoint}
 verification=(--checkout "$checkout")
 case "$mode" in
     checkpoint) ;;
+    successor) verification+=(--successor) ;;
     emit-witness|emit) verification+=(--frozen-inputs-only) ;;
-    *) printf 'Mode must be checkpoint, emit-witness, or emit\n' >&2; exit 2 ;;
+    *) printf 'Mode must be checkpoint, successor, emit-witness, or emit\n' >&2; exit 2 ;;
 esac
 python3 "$recipe/verify-candidate.py" "${verification[@]}"
 cd "$checkout"
@@ -62,7 +63,17 @@ if [[ "$mode" != emit-witness ]]; then
       "$recipe/level6/native-compile-limits.json"
 fi
 
+if [[ "$mode" == successor ]]; then
+    combined=0
+    bash libraries/mechdeflate/build-two-level.sh "$compiler" "$stage/combined" \
+      > "$stage/combined.stdout" 2> "$stage/combined.stderr" || combined=$?
+    printf '%s\n' "$combined" > "$stage/combined.exit"
+fi
+
 case "$mode" in
+    successor)
+        python3 "$recipe/verify-candidate.py" "${verification[@]}" --fresh "$stage"
+        ;;
     checkpoint)
         python3 "$recipe/verify-candidate.py" --checkout "$checkout" --fresh "$stage"
         ;;
