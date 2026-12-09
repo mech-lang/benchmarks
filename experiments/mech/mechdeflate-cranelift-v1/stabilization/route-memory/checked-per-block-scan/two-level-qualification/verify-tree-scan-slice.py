@@ -24,7 +24,30 @@ def hashes(path):
     return [line.split()[0] for line in path.read_text().splitlines()]
 
 
-def verify(stage, sealed):
+def relocated_ranges(report):
+    # The lexical range factory records the enclosing document revision.
+    # Temporary replay source paths change that identity. All other fields,
+    # including the selected factory, schemas, operands and proof, stay pinned.
+    revision = None
+    for loop in report["loops"]:
+        template = (loop["canonical_values"].get("Collection", {}).get("source", {})
+                    .get("U64Range", {}).get("template"))
+        if not template:
+            continue
+        lexical = template["selected"].get("Lexical")
+        current = template["revision"]
+        if lexical is None:
+            continue
+        require(isinstance(current, list) and len(current) == 32
+                and all(type(byte) is int and 0 <= byte <= 255 for byte in current)
+                and current == lexical["revision"], "relocated range revision is inconsistent")
+        require(revision is None or revision == current, "relocated range revisions disagree")
+        revision = current
+        template["revision"] = lexical["revision"] = "relocated-document"
+    return report
+
+
+def verify(stage, sealed, retained_archive=None):
     require((stage / "compiler.revision").read_bytes()
             == (sealed / "compiler.revision").read_bytes(), "compiler commit or tree differs")
     require(hashes(stage / "compiler.sha256") == hashes(sealed / "compiler.sha256"),
@@ -35,6 +58,8 @@ def verify(stage, sealed):
         actual = refusal((stage / f"{case}.stderr").read_text(),
                          int((stage / f"{case}.exit").read_text()), module, first)
         require(not (stage / case).exists(), f"{case}: refusal emitted a package")
+        if case == "tree":
+            actual, expected = relocated_ranges(actual), relocated_ranges(expected)
         require(actual == expected, f"{case}: checked inventory differs")
         require((stage / f"{case}.stdout").read_bytes() == (sealed / f"{case}.stdout").read_bytes(),
                 f"{case}: standard output differs")
@@ -42,7 +67,7 @@ def verify(stage, sealed):
             require(hashes(stage / f"{case}.inputs.sha256")
                     == hashes(sealed / f"{case}.inputs.sha256"), f"{case}: input hashes differ")
         print(f"{case}: verified {first['backedge']} and exact checked inventory")
-    verify_witness(stage)
+    verify_witness(stage, retained_archive)
     require(hashes(stage / "alphabet.inputs.sha256") == hashes(sealed / "alphabet.inputs.sha256"),
             "alphabet inputs differ")
     report = json.loads((stage / "alphabet-report.json").read_bytes())
@@ -62,7 +87,7 @@ def verify_scan_work(stage, sealed):
             "reduced driver did not retain the production entry premises")
     actual = refusal((stage / "scan.stderr").read_text(),
                      int((stage / "scan.exit").read_text()), "scan_work", first)
-    require(actual == expected and not (stage / "package").exists(),
+    require(relocated_ranges(actual) == relocated_ranges(expected) and not (stage / "package").exists(),
             "reduced scan work frontier differs")
     require(hashes(stage / "inputs.sha256") == hashes(sealed / "inputs.sha256"),
             "reduced scan work inputs differ")
@@ -76,8 +101,9 @@ def main():
     cli.add_argument("fresh", type=Path)
     cli.add_argument("sealed", type=Path)
     cli.add_argument("--scan-work", type=Path)
+    cli.add_argument("--alphabet-archive", type=Path)
     args = cli.parse_args()
-    verify(args.fresh, args.sealed)
+    verify(args.fresh, args.sealed, args.alphabet_archive)
     if args.scan_work:
         verify_scan_work(args.scan_work, args.sealed / "scan-work")
 

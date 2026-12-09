@@ -10,7 +10,7 @@ mode=${4:-capture}
 case "$mode" in
     capture|alphabet-witness) ;;
     checkpoint-52fa386)
-        python3 -B "$recipe/verify-tree-scan-checkpoint.py" --checkout "$checkout"
+        python3 -B "$recipe/verify-tree-scan-checkpoint.py" --checkout "$checkout" --compiler "$compiler"
         ;;
     *) printf 'Unknown replay mode %s\n' "$mode" >&2; exit 2 ;;
 esac
