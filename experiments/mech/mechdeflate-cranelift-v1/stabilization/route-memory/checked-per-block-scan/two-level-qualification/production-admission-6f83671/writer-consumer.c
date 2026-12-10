@@ -46,14 +46,44 @@ static Loan encode(Context *context, Result *result, Loan input, Loan prefix, un
     const Loan output = API(_result_view_v1)(result);
     assert(output.len > prefix.len && output.len <= output.capacity);
     if (prefix.len) assert(memcmp(output.data, saved, prefix.len) == 0);
-    const size_t suffix = output.len - prefix.len;
+    const uint8_t *compressed = output.data + prefix.len;
+    size_t suffix = output.len - prefix.len;
+#ifndef REDUCED_STORED_ONLY
+    uint8_t complete_block[8];
+    if (block_type == 1) {
+        // The reduced writer exports seven complete body bytes. Its public
+        // result has no block header or pending end-of-block bits.
+        assert(input.len == 6 && suffix == 7);
+        uint64_t body = 0;
+        for (size_t i = 0; i < input.len; ++i) {
+            assert(input.data[i] >= 144);
+            const unsigned code = 0x190u + input.data[i] - 144u;
+            unsigned reversed = 0;
+            for (unsigned bit = 0; bit < 9; ++bit) {
+                reversed = (reversed << 1) | ((code >> bit) & 1u);
+            }
+            body |= (uint64_t)reversed << (9 * i);
+        }
+        for (size_t i = 0; i < suffix; ++i) {
+            assert(compressed[i] == (uint8_t)(body >> (8 * i)));
+        }
+        // Build a separate raw block for independent inflation. The fixed
+        // header consumes three bits and the zero end code consumes seven.
+        const uint64_t block = (body << 3) | 3u;
+        for (size_t i = 0; i < sizeof complete_block; ++i) {
+            complete_block[i] = (uint8_t)(block >> (8 * i));
+        }
+        compressed = complete_block;
+        suffix = sizeof complete_block;
+    }
+#endif
     assert(suffix <= UINT_MAX && input.len < UINT_MAX);
-    assert(((output.data[prefix.len] >> 1) & 3) == block_type);
+    assert(((compressed[0] >> 1) & 3) == block_type);
     uint8_t *decoded = malloc(input.len + 1);
     assert(decoded);
     z_stream stream = {0};
     assert(inflateInit2(&stream, -MAX_WBITS) == Z_OK);
-    stream.next_in = output.data + prefix.len;
+    stream.next_in = compressed;
     stream.avail_in = (uInt)suffix;
     stream.next_out = decoded;
     stream.avail_out = (uInt)input.len + 1;
@@ -98,8 +128,8 @@ int main(void) {
     Loan long_input = {long_bytes, 65536, 65536};
     const unsigned long_block = 0;
 #else
-    // Six nine-bit fixed literals, a three-bit header and the seven-bit
-    // terminal code end on a byte boundary in the reduced writer.
+    // Six nine-bit fixed literals fit in the seven complete bytes exported
+    // by this body writer. The separate inflation block occupies eight bytes.
     const uint8_t long_bytes[] = {144, 145, 165, 190, 226, 255};
     const Loan long_input = {long_bytes, sizeof long_bytes, sizeof long_bytes};
     const unsigned long_block = 1;
