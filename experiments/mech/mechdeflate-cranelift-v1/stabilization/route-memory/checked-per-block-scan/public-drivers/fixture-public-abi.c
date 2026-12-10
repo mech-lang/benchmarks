@@ -10,7 +10,7 @@ struct fixture_public {
 struct fixture_public *fixture_public_open(uint32_t level) {
     struct fixture_public *worker = calloc(1, sizeof *worker);
     if (worker == NULL) return NULL;
-    if (mechdeflate_context_create_level_v1(level, UINT64_C(1) << 54, UINT64_C(1) << 30,
+    if (mechdeflate_context_create_level_v1(level, UINT64_MAX, UINT64_C(1) << 30,
                                      UINT64_C(1) << 20, &worker->context).class_code
         != MECHDEFLATE_OK) {
         free(worker);

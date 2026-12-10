@@ -73,7 +73,7 @@ int main(int argc, char **argv) {
         return 2;
     }
     mechdeflate_context_v1 *context = NULL;
-    if (mechdeflate_context_create_level_v1(level, UINT64_C(1) << 54, UINT64_C(1) << 30,
+    if (mechdeflate_context_create_level_v1(level, UINT64_MAX, UINT64_C(1) << 30,
                                      UINT64_C(1) << 20, &context).class_code != MECHDEFLATE_OK) {
         free(input);
         return 4;

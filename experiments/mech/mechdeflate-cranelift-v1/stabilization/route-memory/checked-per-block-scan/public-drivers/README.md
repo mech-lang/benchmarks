@@ -12,6 +12,8 @@ The fixture worker takes a binding JSON file and the fixture case list under the
 
 The Silesia worker takes a corpus file path and accepts the original `--verify` mode. Set `MECHDEFLATE_LEVEL=6` or `MECHDEFLATE_LEVEL=12` for the Mech actor. The worker preloads the input, then creates the context before signalling readiness. Use the existing Silesia campaign for independent inflation, warmups, paired order and aggregation.
 
+Public timing workers request the full per-invocation work allowance so that the checked encoder can reach every frozen corpus case. The production C11 consumer independently tests finite work and backing refusal.
+
 The same link command builds `level6-actor` with the historical Level 6 numeric batch protocol and records the archive, actor and link map in `level6-binding.json`. Run the original 21-session `confirm.py` with `--public-binding /path/to/level6-binding.json`. Use `--smoke` with that binding to verify and inflate the first prefixed fixture and Silesia `xml` and exercise a paired batch on each. The full run verifies all 93 frozen Mech and libdeflate stream digests before timing.
 
 ## Archive-bound Level 12 campaign
