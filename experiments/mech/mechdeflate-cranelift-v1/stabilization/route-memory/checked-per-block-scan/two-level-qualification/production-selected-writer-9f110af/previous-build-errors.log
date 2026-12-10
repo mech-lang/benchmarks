@@ -1,0 +1,20 @@
+error[E0432]: unresolved imports `super::scan_rows`, `super::scan_selectors`, `super::scan_values`
+ --> hosts/gpu/src/native_artifact/program/compact/checked_entry/nested_table/level6_actions.rs:8:5
+  |
+8 |     scan_rows, scan_selectors,
+  |     ^^^^^^^^^  ^^^^^^^^^^^^^^ no `scan_selectors` in `native_artifact::program::compact::checked_entry::nested_table`
+  |     |
+  |     no `scan_rows` in `native_artifact::program::compact::checked_entry::nested_table`
+9 |     scan_values::Transport,
+  |     ^^^^^^^^^^^ could not find `scan_values` in `super`
+  |
+  = help: consider importing this module instead:
+          crate::native_artifact::program::compact::checked_entry::nested_table::scanned_cursor::induction::resources::scan_rows
+  = help: consider importing this module instead:
+          crate::native_artifact::program::compact::checked_entry::nested_table::scanned_cursor::induction::resources::scan_selectors
+
+error[E0614]: type `mech_engine::native_artifact::NativeMatchValue` cannot be dereferenced
+   --> hosts/gpu/src/native_artifact/program/compact/checked_entry/nested_table/level6_actions.rs:155:58
+    |
+155 |         Some(Self { current, result: RowVersion { value: *output, at: site }, selector, bound })
+    |                                                          ^^^^^^^ can't be dereferenced
