@@ -1,6 +1,8 @@
 # Two-level production qualification
 
-The [two-level Apple arm64 package](standard-bounded-block-release/mechdeflate.tar.gz) contains one static library with Levels 6 and 12. Its relocated archive SHA-256 is `4983f48fc434e622ce49696fecb381b09564ec7fdf662ba3c9d5b9d81555aab4`. [Build and integrity checks](standard-bounded-block-release/)
+The [ported Level 6 source](level6-final-source/) matches the final worker on 81 fixtures and all 12 Silesia files using fresh Cranelift diagnostic emission. The checked library build still needs the larger program’s loop and effect certificates. Public timing awaits a new combined archive.
+
+The earlier [two-level Apple arm64 package](standard-bounded-block-release/mechdeflate.tar.gz) contains one static library with Levels 6 and 12. Its relocated archive SHA-256 is `4983f48fc434e622ce49696fecb381b09564ec7fdf662ba3c9d5b9d81555aab4`. [Build and integrity checks](standard-bounded-block-release/)
 
 The C11 consumer and Level 12 smoke passed. The Level 6 smoke failed the required XML digest. All 93 Level 6 archive streams match the earlier parser. The winning serial parent and parallel worker both reproduce all 93 required streams. The replacement must carry the later implementation through checked emission before timing. [Public checks and stream identities](standard-bounded-block-release/public-checks/)
 
