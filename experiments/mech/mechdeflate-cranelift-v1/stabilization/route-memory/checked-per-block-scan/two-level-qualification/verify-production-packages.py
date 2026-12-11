@@ -5,6 +5,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import runpy
 import shutil
 import struct
 import subprocess
@@ -171,8 +172,8 @@ def verify_package(package, compiler_hash, library, levels, pins, expected_archi
     return {"archive_sha256": archive_hash, "levels": summaries}
 
 
-def test_rejection(package, compiler, frozen_archive):
-    arguments = (compiler, "mechdeflate", (6, 12), FROZEN_INPUTS, frozen_archive)
+def test_rejection(package, compiler, frozen_archive, pins=FROZEN_INPUTS):
+    arguments = (compiler, "mechdeflate", (6, 12), pins, frozen_archive)
     with tempfile.TemporaryDirectory(prefix="mechdeflate-package-tamper-") as temp:
         copy = Path(temp) / "package"
         shutil.copytree(package, copy)
@@ -224,7 +225,13 @@ def main():
     parser.add_argument("direct_package", type=Path)
     parser.add_argument("--archive-sha256")
     parser.add_argument("--negative-checks", action="store_true")
+    parser.add_argument("--final-level6", action="store_true",
+                        help="Require the final parser, its profile and its approved limits")
     args = parser.parse_args()
+    pins = FROZEN_INPUTS
+    if args.final_level6:
+        verifier = Path(__file__).resolve().parent / "level6-final-source/verify-inputs.py"
+        pins = {**FROZEN_INPUTS, 6: runpy.run_path(str(verifier))["LEVEL6"]}
     compiler_hash = digest(args.compiler)
     require((args.replay / "compiler.sha256").read_text().split()[0] == compiler_hash,
             "Frozen encoder replay used a different compiler")
@@ -236,9 +243,9 @@ def main():
     ):
         exit_status = (args.replay / f"{label}.exit").read_text().strip()
         require(exit_status == "0", f"{label} standard replay exited {exit_status}")
-        results["packages"][label] = verify_package(args.replay / label, compiler_hash, library, levels, FROZEN_INPUTS)
+        results["packages"][label] = verify_package(args.replay / label, compiler_hash, library, levels, pins)
     results["packages"]["direct"] = verify_package(
-        args.direct_package, compiler_hash, "mechdeflate", (6, 12), FROZEN_INPUTS, args.archive_sha256
+        args.direct_package, compiler_hash, "mechdeflate", (6, 12), pins, args.archive_sha256
     )
     for level in (6, 12):
         standalone = results["packages"][f"level{level}"]["levels"][level]
@@ -248,7 +255,7 @@ def main():
                 require(standalone[field] == combined[field], f"{name} Level {level} differs in {field}")
     if args.negative_checks:
         results["rejected_mutations"] = test_rejection(
-            args.direct_package, compiler_hash, results["packages"]["direct"]["archive_sha256"]
+            args.direct_package, compiler_hash, results["packages"]["direct"]["archive_sha256"], pins
         )
     print(json.dumps(results, indent=2))
 

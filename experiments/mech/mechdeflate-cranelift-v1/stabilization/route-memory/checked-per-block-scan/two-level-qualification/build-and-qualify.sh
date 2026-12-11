@@ -15,7 +15,7 @@ cd "$compiler_checkout"
 
 git show -s --format='%H %T' HEAD > "$run/compiler.revision"
 test -z "$(git status --porcelain --untracked-files=all)"
-python3 -B "$qualification/../verify-candidate.py" --checkout "$compiler_checkout" --frozen-inputs-only
+python3 -B "$qualification/level6-final-source/verify-inputs.py" --checkout "$compiler_checkout"
 rustc +nightly-2026-03-03 -vV > "$run/toolchain.txt"
 uname -m >> "$run/toolchain.txt"
 printf '%s\n' "$target" > "$run/cargo-target"
@@ -42,7 +42,7 @@ run_status() {
 }
 
 run_status frozen-replay bash "$qualification/replay-frontiers.sh" \
-    "$compiler_checkout" "$compiler" "$run/production-builds" alphabet-witness
+    "$compiler_checkout" "$compiler" "$run/production-builds" final-level6
 for name in level6 level12 combined; do
     test "$(cat "$run/production-builds/$name.exit")" = 0
     test -d "$run/production-builds/$name/lib"
@@ -55,7 +55,7 @@ archive="$package/lib/libmechdeflate.a"
 archive_hash=$(shasum -a 256 "$archive" | cut -d ' ' -f 1)
 printf '%s\n' "$archive_hash" > "$run/archive.sha256"
 run_status package-verification python3 -B "$verification/verify-production-packages.py" \
-    "$run/production-builds" "$compiler" "$package" --archive-sha256 "$archive_hash" --negative-checks
+    "$run/production-builds" "$compiler" "$package" --archive-sha256 "$archive_hash" --final-level6 --negative-checks
 run_status consumer-link cc -std=c11 -O2 -Wall -Wextra -Werror \
     -I"$package/include" "$library/tests/production-consumer.c" "$archive" \
     -liconv -lresolv -lz "-Wl,-map,$run/production-consumer.map" -o "$run/production-consumer"

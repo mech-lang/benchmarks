@@ -8,7 +8,7 @@ compiler=$(cd "$(dirname "$compiler_input")" && pwd)/$(basename "$compiler_input
 out=${3:?new directory for the replay results}
 mode=${4:-capture}
 case "$mode" in
-    capture|alphabet-witness) ;;
+    capture|alphabet-witness|final-level6) ;;
     checkpoint-52fa386)
         python3 -B "$recipe/verify-tree-scan-checkpoint.py" --checkout "$checkout" --compiler "$compiler"
         ;;
@@ -16,13 +16,19 @@ case "$mode" in
 esac
 mkdir "$out"
 out=$(cd "$out" && pwd)
-python3 -B "$recipe/../verify-candidate.py" --checkout "$checkout" --frozen-inputs-only
+if [[ "$mode" == final-level6 ]]; then
+    input_check=(python3 -B "$recipe/level6-final-source/verify-inputs.py" --checkout "$checkout")
+    "${input_check[@]}"
+else
+    input_check=(python3 -B "$recipe/../verify-candidate.py")
+    "${input_check[@]}" --checkout "$checkout" --frozen-inputs-only
+fi
 cd "$checkout"
 
 git show -s --format='%H %T' HEAD > "$out/compiler.revision"
 shasum -a 256 "$compiler" > "$out/compiler.sha256"
 python3 libraries/mechdeflate/assemble-level6.py > "$out/mechdeflate_level6.mec"
-python3 -B "$recipe/../verify-candidate.py" --assembled-level6 "$out/mechdeflate_level6.mec"
+"${input_check[@]}" --assembled-level6 "$out/mechdeflate_level6.mec"
 
 run() {
     local name=$1 code=0
