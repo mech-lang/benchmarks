@@ -1,10 +1,12 @@
 # Two-level production qualification
 
-Compiler `0fc7e42d` emits checked v9 objects for both frozen encoders. Source and decoded bytecode produce identical objects and complete selected resource certificates. Both frozen standalone libraries passed the standard CLI package checks. [Standalone archives](standard-frozen-libraries/) · [Local regression checks](standard-frozen-regressions/) [Frozen objects and 185 checks](selected-frozen-encoders-v9/) · [Source and bytecode agreement](selected-frozen-forms-v9/)
+Compiler `8423c35f` proves a minimum advance for each nonterminal Level 12 block. All 93 frozen input and prefix lengths now fit the checked work arithmetic. The earlier standalone Level 12 contract overflowed on nine Silesia cases. Both frozen programs passed source and decoded replay. [Block bounds, object bytes and 186 checks](verified-block-visits-v9/)
 
 The three reduced packages passed the relocated C11 checks. All 12 sealed v8 digests matched. [Reduced scan](standard-reduced-scan-c11/) · [Reduced writers](standard-reduced-writers-c11/) · [Sealed v8 compatibility](standard-linked-and-sealed-v8/)
 
 ## Earlier qualification work
+
+Compiler `0fc7e42d` emits checked v9 objects for both frozen encoders. Source and decoded bytecode produce identical objects and complete selected resource certificates. Both frozen standalone libraries passed the standard CLI package checks. [Standalone archives](standard-frozen-libraries/) · [Local regression checks](standard-frozen-regressions/) [Frozen objects and 185 checks](selected-frozen-encoders-v9/) · [Source and bytecode agreement](selected-frozen-forms-v9/)
 
 An earlier standard M1 replay consumes the Level 6 tree, length-count, width-assignment and canonical-code certificates. Level 6 reaches packed-header run encoding. Level 12 discharges the scan entry premises and reaches whole-entry work and ownership. The replay includes both reduced drivers, the relocated alphabet receipt and the refreshed regressions. [Latest tree and scan replay](tree-scan-slice-110d084/)
 
