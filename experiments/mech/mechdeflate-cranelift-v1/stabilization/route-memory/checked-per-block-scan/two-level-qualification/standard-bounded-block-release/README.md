@@ -7,3 +7,14 @@ The standard CLI was built from compiler `8423c35fd261fd67157560c7c912685d2fcb5c
 All 181 tests passed in the standard [regression run](regressions/). The count includes 26 focused checks, 114 checked-entry tests, 29 invocation tests, five linked checks and seven packaging checks. The selected-work filter passed 44 tests already counted in that run. The two positive and five mutated literal-terminal programs passed in both forms. All 12 regenerated v8 digests matched and all three negative verifier tests passed.
 
 The [separate source and bytecode replay](../verified-block-visits-v9/) records the complete admission inventories, selected resources and object agreement for both frozen encoders.
+
+## Individual encoder checks
+
+The two independent builds verify the frozen source, compiler configuration, limits and selected effects for each encoder. The two-level package is the distribution artifact. Both standalone builds exited successfully. Each archive contains exactly the program object checked in the source and decoded replays.
+
+The [file-based replay](standalone/file-forms/results.json) uses the CLI’s filesystem resolver and the same source paths to preserve document and nominal type identities. The full admission inventories, program revisions, selected resources and object bytes agree across the standard CLI, source replay and decoded replay. The earlier in-memory probe used different document origins and produced the same object bytes.
+
+| Level | Source scopes | Selected code bytes | Stack bytes | v9 nodes | Receipt |
+| --- | ---: | ---: | ---: | ---: | --- |
+| 6 | 209 | 194,328 | 6,016 | 1,445 | [Level 6](standalone/level6/verification.json) |
+| 12 | 81 | 66,836 | 11,504 | 1,219 | [Level 12](standalone/level12/verification.json) |
