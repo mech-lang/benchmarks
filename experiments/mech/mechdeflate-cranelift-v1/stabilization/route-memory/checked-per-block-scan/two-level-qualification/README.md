@@ -1,6 +1,6 @@
 # Two-level production qualification
 
-The [ported Level 6 source](level6-final-source/) matches the final worker on 81 fixtures and all 12 Silesia files using fresh Cranelift diagnostic emission. The checked library build still needs the larger program’s loop and effect certificates. Public timing awaits a new combined archive.
+Both the ported Level 6 encoder and the pinned Level 12 encoder passed standalone and combined checked emission on Apple arm64. The [relocated package](standard-winning-encoder-release/mechdeflate.tar.gz) contains one static library with Level 12 as the default. [Compiler, manifests, package checks and archive identity](standard-winning-encoder-release/) · [Standalone libraries](standard-winning-encoder-release/standalone/)
 
 The earlier [two-level Apple arm64 package](standard-bounded-block-release/mechdeflate.tar.gz) contains one static library with Levels 6 and 12. Its relocated archive SHA-256 is `4983f48fc434e622ce49696fecb381b09564ec7fdf662ba3c9d5b9d81555aab4`. [Build and integrity checks](standard-bounded-block-release/)
 
