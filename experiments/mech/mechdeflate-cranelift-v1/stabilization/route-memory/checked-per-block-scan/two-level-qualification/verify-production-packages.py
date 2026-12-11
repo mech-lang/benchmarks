@@ -39,6 +39,19 @@ def read_json(path):
     return json.loads(path.read_bytes())
 
 
+def record_digest(record):
+    return hashlib.sha256(json.dumps(record, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def check_range_revisions(inventory, revision):
+    for loop in inventory["loops"]:
+        source = loop["canonical_values"].get("Collection", {}).get("source", {})
+        template = source.get("U64Range", {}).get("template")
+        if template and "Lexical" in template["selected"]:
+            require(template["revision"] == template["selected"]["Lexical"]["revision"] == revision,
+                    "Lexical range revision differs from its document")
+
+
 def package_files(package, recorded):
     names = set()
     for member in package.rglob("*"):
@@ -69,7 +82,7 @@ def verify_module(package, files, module, archive, member, base, source, pins):
     for offset, expected in ((8, 9), (64, 9), (112, module["fixed_work"])):
         require(struct.unpack_from("<Q", object_bytes, contract + offset)[0] == expected,
                 f"Emitted v9 contract differs from the binding for {member}")
-    nodes, root = struct.unpack_from("<QQ", object_bytes, contract + 136)
+    nodes, root, selected_fixed = struct.unpack_from("<QQQ", object_bytes, contract + 136)
     require(0 < nodes <= 2048 and root == nodes - 1, f"Invalid v9 work root for {member}")
 
     inputs = {"source": source, "config": "compiler.mcfg", "limits": "native-compile-limits.json"}
@@ -81,8 +94,11 @@ def verify_module(package, files, module, archive, member, base, source, pins):
     lexical = report["source_revision"]
     require(lexical.startswith("ProgramRevision(") and lexical.endswith(")"),
             f"Missing build revision for {member}")
-    revision = bytes(json.loads(lexical.removeprefix("ProgramRevision(")[:-1])).hex()
-    require(provenance["program_revision"] == revision, f"Lexical revision differs for {member}")
+    revision = json.loads(lexical.removeprefix("ProgramRevision(")[:-1])
+    require(len(revision) == 32 and all(type(value) is int and 0 <= value < 256 for value in revision),
+            f"Invalid document revision for {member}")
+    check_range_revisions(report["checked_admission_inventory"], revision)
+    require(provenance["program_revision"] == bytes(revision).hex(), f"Lexical revision differs for {member}")
     primary, = provenance["roots"]
     require(hashlib.sha256(bytes(primary["source_utf8_bytes"])).hexdigest() == pins["source"],
             f"Provenance source bytes differ for {member}")
@@ -94,6 +110,7 @@ def verify_module(package, files, module, archive, member, base, source, pins):
     last = report["object_attempts"][-1]
     require(last["status"] == "emitted", f"Object emission failed for {member}")
     ledger = last["checked_resources"]["production_selected"]
+    require(selected_fixed == ledger["fixed"], f"Fixed selected work differs for {member}")
     require(0 < ledger["code"] <= limits["max_code_bytes"], f"Code limit differs for {member}")
     require(0 < ledger["stack"] == module["native_stack_bytes"] <= limits["max_stack_bytes"],
             f"Stack limit differs for {member}")
@@ -108,6 +125,9 @@ def verify_module(package, files, module, archive, member, base, source, pins):
         "object_sha256": module["sha256"],
         "work_policy": module["work_policy"],
         "serialized_work_nodes": nodes,
+        "inventory_sha256": record_digest(report["checked_admission_inventory"]),
+        "selected_resources_sha256": record_digest(last["checked_resources"]),
+        "work_sha256": hashlib.sha256(object_bytes[contract + 112:contract + 160 + nodes * 24]).hexdigest(),
     }
 
 
@@ -179,7 +199,22 @@ def test_rejection(package, compiler, frozen_archive):
             require(str(error) == "Expected v9 work and contract", str(error))
         else:
             raise ValueError("Changed Level 6 work policy was accepted")
-    return ["changed archive byte", "changed Level 6 work policy"]
+    report = read_json(package / "checked-compiler-report.json")
+    revision = json.loads(report["source_revision"].removeprefix("ProgramRevision(")[:-1])
+    inventory = report["checked_admission_inventory"]
+    for loop in inventory["loops"]:
+        source = loop["canonical_values"].get("Collection", {}).get("source", {})
+        template = source.get("U64Range", {}).get("template")
+        if template and "Lexical" in template["selected"]:
+            template["selected"]["Lexical"]["revision"][0] ^= 1
+            break
+    try:
+        check_range_revisions(inventory, revision)
+    except ValueError as error:
+        require(str(error) == "Lexical range revision differs from its document", str(error))
+    else:
+        raise ValueError("Changed lexical range revision was accepted")
+    return ["changed archive byte", "changed Level 6 work policy", "changed lexical range revision"]
 
 
 def main():
@@ -205,6 +240,12 @@ def main():
     results["packages"]["direct"] = verify_package(
         args.direct_package, compiler_hash, "mechdeflate", (6, 12), FROZEN_INPUTS, args.archive_sha256
     )
+    for level in (6, 12):
+        standalone = results["packages"][f"level{level}"]["levels"][level]
+        for name in ("combined", "direct"):
+            combined = results["packages"][name]["levels"][level]
+            for field in ("inventory_sha256", "selected_resources_sha256", "work_sha256"):
+                require(standalone[field] == combined[field], f"{name} Level {level} differs in {field}")
     if args.negative_checks:
         results["rejected_mutations"] = test_rejection(
             args.direct_package, compiler_hash, results["packages"]["direct"]["archive_sha256"]
