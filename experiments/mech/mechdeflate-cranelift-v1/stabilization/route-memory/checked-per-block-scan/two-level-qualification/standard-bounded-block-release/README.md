@@ -2,13 +2,17 @@
 
 The standard CLI was built from compiler `8423c35fd261fd67157560c7c912685d2fcb5c0c` for `aarch64-apple-darwin`. Its [SHA-256](compiler.sha256), [revision and tree](compiler.revision), [toolchain](toolchain.txt) and [artifact catalog](standard-artifacts.jsonl.gz) identify the build. The checkout used the pinned production sources, configurations and compile limits.
 
-## Distribution archive
+## Two-level archive under qualification
 
 The [relocated package](mechdeflate.tar.gz) contains one `lib/libmechdeflate.a` for Apple arm64, its C header, [manifest](manifest.json), source snapshots, contracts, compiler reports and link map. Select Level 6 or Level 12 at context creation. The default is Level 12. The [archive SHA-256](archive.sha256) is `4983f48fc434e622ce49696fecb381b09564ec7fdf662ba3c9d5b9d81555aab4`.
 
 The standard CLI emitted both standalone encoders and the two-level [replay](replay/). A fresh direct run of [the library builder](https://github.com/mech-lang/mech/blob/8423c35fd261fd67157560c7c912685d2fcb5c0c/libraries/mechdeflate/build-two-level.sh) supplied the relocated public package. Each member of the compressed distribution was checked against its on-disk counterpart. [Package verification](package-verification.stdout) compares both complete admission inventories, selected resources and v9 work across the four builds. Three tamper cases were rejected. The relocated alphabet witness returned 0 and 3.
 
 Run the [build and qualification script](../build-and-qualify.sh) with the clean compiler checkout, evidence checkout, Cargo target directory and a fresh results path. The script uses the standard pinned release command, verifies the four packages and links the public consumers to the direct archive.
+
+## Public qualification
+
+The C11 consumer and Level 12 smoke passed. The Level 6 exact-stream gate failed on XML. The locked timing campaigns have not started. [Raw checks and all stream comparisons](public-checks/)
 
 ## Regression checks
 
