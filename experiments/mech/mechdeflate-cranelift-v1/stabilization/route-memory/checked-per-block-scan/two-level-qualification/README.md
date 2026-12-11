@@ -1,6 +1,6 @@
 # Two-level production qualification
 
-Compiler `8423c35f` proves a minimum advance for each nonterminal Level 12 block. All 93 frozen input and prefix lengths now fit the checked work arithmetic. The earlier standalone Level 12 contract overflowed on nine Silesia cases. Both frozen programs passed source and decoded replay. [Block bounds, object bytes and 186 checks](verified-block-visits-v9/)
+Compiler `8423c35f` proves a minimum advance for each nonterminal Level 12 block. All 93 frozen input and prefix lengths now fit the checked work arithmetic. The earlier standalone Level 12 contract overflowed on nine Silesia cases. Both frozen programs passed source and decoded replay. [Block bounds, object bytes and 186 checks](verified-block-visits-v9/) · [Standard build and 181 retained checks](standard-bounded-block-release/)
 
 The three reduced packages passed the relocated C11 checks. All 12 sealed v8 digests matched. [Reduced scan](standard-reduced-scan-c11/) · [Reduced writers](standard-reduced-writers-c11/) · [Sealed v8 compatibility](standard-linked-and-sealed-v8/)
 
