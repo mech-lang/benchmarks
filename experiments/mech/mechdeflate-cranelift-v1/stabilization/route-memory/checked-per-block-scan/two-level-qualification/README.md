@@ -1,6 +1,6 @@
 # Two-level production qualification
 
-Compiler `0fc7e42d` emits checked v9 objects for both frozen encoders. Source and decoded bytecode produce identical objects and complete selected resource certificates. The standard CLI package run is in progress. [Frozen objects and 185 checks](selected-frozen-encoders-v9/) · [Source and bytecode agreement](selected-frozen-forms-v9/)
+Compiler `0fc7e42d` emits checked v9 objects for both frozen encoders. Source and decoded bytecode produce identical objects and complete selected resource certificates. Both frozen standalone libraries passed the standard CLI package checks. [Standalone archives](standard-frozen-libraries/) · [Local regression checks](standard-frozen-regressions/) [Frozen objects and 185 checks](selected-frozen-encoders-v9/) · [Source and bytecode agreement](selected-frozen-forms-v9/)
 
 The three reduced packages passed the relocated C11 checks. All 12 sealed v8 digests matched. [Reduced scan](standard-reduced-scan-c11/) · [Reduced writers](standard-reduced-writers-c11/) · [Sealed v8 compatibility](standard-linked-and-sealed-v8/)
 
