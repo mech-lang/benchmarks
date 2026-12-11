@@ -21,6 +21,26 @@ catalog, _ = artifacts.load_artifacts(messages)
 native = repo / "hosts/gpu/src/native_artifact"
 checked = native / "program/compact/checked_entry"
 contract = native / "program/compact_invocation"
+# The integrated production ledger depends on the real owner, row and phase
+# modules. Exercise its actual test crate using the standard build catalog.
+if (checked / "production_phase_packet.rs").is_file():
+    runner = HERE.parent / "regression-harness/run-regressions.py"
+    subprocess.run([sys.executable, "-B", runner, repo, out / "unit",
+                    "--artifacts", messages, "--suite", "unit"], check=True)
+    command = [str(out / "unit/checked-entry-unit-tests"),
+               "compact::checked_entry::resources::", "compact::checked_entry::selected_loop::",
+               "--test-threads=1"]
+    (out / "selected.command").write_text(shlex.join(command) + "\n")
+    with (out / "selected.log").open("w") as log:
+        subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, check=True)
+    results = (out / "selected.log").read_text()
+    for name in ("phase_budget_is_applied_once_per_certified_ancestor_activation",
+                 "rejects_incomplete_loop_and_operation_certificates"):
+        if name + " ... ok" not in results:
+            raise SystemExit(f"Missing selected-work regression {name}")
+    print(results)
+    sys.exit(0)
+
 partial = (checked / "resources.rs").read_text()
 partial = re.sub(r'#\[cfg\(test\)\]\n#\[path = "selected_tests\.rs"\]\nmod \w+;\n', "", partial)
 for name in ["production_resources.rs", "resource_tests.rs"]:

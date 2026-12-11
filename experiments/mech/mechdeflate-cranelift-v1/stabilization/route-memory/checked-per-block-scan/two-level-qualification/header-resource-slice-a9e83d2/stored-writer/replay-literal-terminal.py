@@ -4,6 +4,8 @@ import argparse
 import json
 from pathlib import Path
 import runpy
+import shlex
+import shutil
 import subprocess
 import sys
 
@@ -69,19 +71,99 @@ def positive(record, blocks, quad, token, outer, word, append, flush, edge, over
         raise ValueError(f'Changed initialized-prefix certificate: {prefix}')
 
 
+def production_probe(checkout, output, catalog_path, files):
+    """Use the actual compiler and its local inventories after production integration."""
+    harness = runpy.run_path(str(HERE.parent / "regression-harness/run-regressions.py"))
+    catalog, native = harness["load_artifacts"](catalog_path)
+    for name in ("mech_gpu", "mech_runtime"):
+        files[name] = harness["select"](catalog, name)
+    if harness["select"](catalog, "mech_engine") != files["mech_engine"]:
+        raise ValueError("Literal probe engine differs from the release catalog")
+    probe = HERE.parents[1] / "selected-frozen-forms-v9/frontier.rs"
+    config = Path("src/cli/commands/build_compact/config.rs")
+    (output / "cli/command").mkdir(parents=True)
+    shutil.copyfile(checkout / config, output / "cli/command/config.rs")
+    shutil.copyfile(probe, output / "frontier.rs")
+    binary = output / "literal-terminal-probe"
+    command = [*harness["RUSTC"], "-C", "opt-level=1"]
+    for parent in sorted({path.parent for path in files.values()}):
+        command.extend(("-L", f"dependency={parent}"))
+    for location in sorted(native):
+        command.extend(("-L", location))
+    for name, library in sorted(files.items()):
+        command.extend(("--extern", f"{name}={library}"))
+    command.extend((str(output / "frontier.rs"), "-o", str(binary)))
+    (output / "build.command").write_text(shlex.join(command) + "\n")
+    subprocess.run(command, check=True)
+    return binary, {str(config): COMMON["digest"](checkout / config)}
+
+
+def inventory_proofs(checkout, probe, source):
+    library = checkout / "libraries/mechdeflate"
+    frozen = source.name == "frozen-level6.mec"
+    config = library / "level6.mcfg" if frozen else HERE.parents[2] / "entry-composition/compiler.mcfg"
+    limits = library / ("level6-native-compile-limits.json" if frozen else "native-compile-limits.json")
+    case = probe.parent / "forms" / source.stem
+    case.mkdir(parents=True)
+    canonical = case / ("mechdeflate_level6.mec" if frozen else source.name.replace("-", "_"))
+    shutil.copyfile(source, canonical)
+    evidence = {}
+    for form, label in (("source", "source"), ("bytecode", "decoded")):
+        stage = case / form
+        stage.mkdir()
+        command = [str(item) for item in (probe, config, canonical, limits, stage, form)]
+        (stage / "command").write_text(shlex.join(command) + "\n")
+        with (stage / "stderr").open("w") as error:
+            result = subprocess.run(command, stderr=error)
+        (stage / "exit").write_text(f"{result.returncode}\n")
+        negative = source.parent.name == "mutations"
+        if result.returncode != int(negative) or (stage / "diagnostic.o").exists() == negative:
+            raise ValueError(f"{source.name} {form}: unexpected checked emission result")
+        report = json.loads((stage / "report.json").read_bytes())
+        inventory = report["checked_admission_inventory"]
+        tables = inventory["nested_byte_tables"]
+
+        def proofs(name):
+            records = tables.get(name, [])
+            mapped = {str(entry["iteration"]): entry["proof"] for entry in records}
+            if len(mapped) != len(records):
+                raise ValueError(f"Duplicate {name} certificate")
+            return mapped
+
+        evidence[label] = {
+            "blocks": inventory["total_blocks"],
+            "stored_writers": list(proofs("stored_block_writers")),
+            "literal_quads": proofs("literal_quad_writers"),
+            "terminals": proofs("literal_token_terminals"),
+            "prefixes": proofs("literal_output_prefixes"),
+        }
+    if evidence["source"] != evidence["decoded"]:
+        raise ValueError(f"{source.name}: local certificates differ across source and bytecode")
+    return evidence
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('checkout', type=Path, help='Compiler checkout containing the literal terminal proof')
     parser.add_argument('release_deps', type=Path, help='Target release/deps from the standard M1 CLI build')
     parser.add_argument('output', type=Path, help='New output directory')
     parser.add_argument('--engine', help='Exact mech_engine rlib basename if release/deps holds multiple builds')
+    parser.add_argument('--artifacts', type=Path, help='Standard release Cargo artifact catalog')
     opts = parser.parse_args()
     checkout, deps, output = (path.resolve() for path in (opts.checkout, opts.release_deps, opts.output))
     files = COMMON['release_libraries'](deps, opts.engine)
     output.mkdir()
-    probe, imported = COMMON['build_probe'](
-        checkout, output, deps, files, name='literal-terminal-probe', template=terminal_probe(),
-    )
+    catalog = opts.artifacts or output.parent / "standard-artifacts.jsonl"
+    integrated = (checkout / PRECODE["NESTED_TABLE"].parent / "production_phase_packet.rs").is_file()
+    if integrated and catalog.is_file():
+        probe, imported = production_probe(checkout, output, catalog, files)
+        def proofs(binary, source):
+            return inventory_proofs(checkout, binary, source)
+    else:
+        probe, imported = COMMON['build_probe'](
+            checkout, output, deps, files, name='literal-terminal-probe', template=terminal_probe(),
+        )
+        proofs = COMMON['proofs']
     digest = COMMON['digest']
     for source in ('header_precode.rs', 'header_pricing.rs', 'header_writer.rs', 'header_length_writer.rs'):
         relative = PRECODE['NESTED_TABLE'] / source
@@ -97,7 +179,6 @@ def main():
     for source in (reduced, frozen):
         if digest(source) != sources[source.name]:
             raise ValueError(f'{source}: frozen source identity changed')
-    proofs = COMMON['proofs']
     evidence = {source.name: proofs(probe, source) for source in (reduced, frozen)}
     positive(evidence[reduced.name]['source'], 749, 9, 8, 0, 675, 694, 723, [22, 21], 22, None, None, None)
     positive(evidence[frozen.name]['source'], 21059, 60, 59, 17, 4891, 4910, 4939, [1150, 1149], 597, 3808, 53, 4152)
