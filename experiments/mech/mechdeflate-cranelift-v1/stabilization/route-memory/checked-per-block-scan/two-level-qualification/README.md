@@ -1,5 +1,7 @@
 # Two-level production qualification
 
+The [two-level Apple arm64 package](standard-bounded-block-release/mechdeflate.tar.gz) contains one static library with Levels 6 and 12. Its relocated archive SHA-256 is `4983f48fc434e622ce49696fecb381b09564ec7fdf662ba3c9d5b9d81555aab4`. [Build and integrity checks](standard-bounded-block-release/)
+
 Compiler `8423c35f` proves a minimum advance for each nonterminal Level 12 block. All 93 frozen input and prefix lengths now fit the checked work arithmetic. The earlier standalone Level 12 contract overflowed on nine Silesia cases. Both frozen programs passed source and decoded replay. [Block bounds, object bytes and 186 checks](verified-block-visits-v9/) · [Standard build and 181 retained checks](standard-bounded-block-release/)
 
 The three reduced packages passed the relocated C11 checks. All 12 sealed v8 digests matched. [Reduced scan](standard-reduced-scan-c11/) · [Reduced writers](standard-reduced-writers-c11/) · [Sealed v8 compatibility](standard-linked-and-sealed-v8/)
