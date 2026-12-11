@@ -1,0 +1,59 @@
+warning: methods `query` and `scan` are never used
+  --> serial.rs:46:12
+   |
+10 | impl History {
+   | ------------ methods in this implementation
+...
+46 |     pub fn query(&self, input: &[u8], pos: usize, floor: usize, attempts: usize) -> (usize, usize) {
+   |            ^^^^^
+...
+82 |     pub fn scan(
+   |            ^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: struct `Query` is never constructed
+  --> windows/read.rs:12:19
+   |
+12 | pub(crate) struct Query {
+   |                   ^^^^^
+
+warning: struct `State` is never constructed
+  --> windows/read.rs:19:19
+   |
+19 | pub(crate) struct State {
+   |                   ^^^^^
+
+warning: methods `query` and `commit` are never used
+   --> windows/read.rs:49:19
+    |
+ 47 | impl Page<'_> {
+    | ------------- methods in this implementation
+ 48 |     #[inline]
+ 49 |     pub(crate) fn query(
+    |                   ^^^^^
+...
+148 |     pub(crate) fn commit(
+    |                   ^^^^^^
+
+warning: methods `test_floor`, `minimum_lazy`, `has_lazy`, `has_packet`, and `packet_end` are never used
+  --> windows/inspect.rs:4:19
+   |
+ 3 | impl Page<'_> {
+   | ------------- methods in this implementation
+ 4 |     pub(crate) fn test_floor(&self) -> usize {
+   |                   ^^^^^^^^^^
+...
+ 7 |     pub(crate) fn minimum_lazy(&self, position: usize) -> usize {
+   |                   ^^^^^^^^^^^^
+...
+10 |     pub(crate) fn has_lazy(&self, position: usize) -> bool {
+   |                   ^^^^^^^^
+...
+13 |     pub(crate) fn has_packet(&self, position: usize) -> bool {
+   |                   ^^^^^^^^^^
+...
+16 |     pub(crate) fn packet_end(&self, position: usize) -> usize {
+   |                   ^^^^^^^^^^
+
+warning: 5 warnings emitted
