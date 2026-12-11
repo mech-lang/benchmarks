@@ -1,0 +1,9 @@
+# Full prepared Level 6 phase from the frozen native plan
+
+This diagnostic emits the original prepared scan phase as a single callable compact body. It executes the original seek, lazy lookahead, token append and frequency updates. It uses the existing checked geometry operations and bounded heap for private token and frequency rows. The emitted body is 60,996 bytes with a 1,008-byte frame. Source and independently decoded bytecode emitted identical code and metadata. [Build bindings](bindings.json) · [Compiler overlay](replay/diagnostic-compiler.patch.gz)
+
+On all twelve Silesia files the phase matched the earlier producer's 17,117,104 complete tokens over 12,906 prepared pages. The replay independently reconstructed each returned frequency row and observation count from the input and tokens. It also checked that the current history and frontier returned intact and that each private heap released its backing reservation. The diagnostic accepts complete page interiors with at least 623 bytes of margin. [Replay checks](replay/check.rs) · [Every Silesia file](silesia.tsv)
+
+The phase took 2.185572 s across the page calls. The earlier fused producer, which also creates lookup records and runs to its original page boundary, took 1.324831 s. These are isolated preparation timings. The public archive still uses the checked history workers. [Earlier producer](../source-derived-match-replay/earlier-producer.clif) · [Current archive](../checked-history-workers)
+
+The replay uses the pinned compiler checkout and the same runtime build as the published matched library comparison. Use the recorded compiler and link commands with checkout paths adjusted as needed. The earlier producer object is in the sibling query evidence. The test takes explicit paths to the unpacked Silesia files and walks each complete page once. [Recorded compiler command](replay/frontier.command) · [Recorded link command](replay/replay.command) · [Object hashes](files.sha256)
