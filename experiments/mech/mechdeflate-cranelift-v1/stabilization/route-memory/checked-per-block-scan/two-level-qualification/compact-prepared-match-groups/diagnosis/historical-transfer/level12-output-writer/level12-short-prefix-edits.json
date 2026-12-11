@@ -1,0 +1,32 @@
+[
+  [
+    "hosts/gpu/src/native_artifact/program/compact/le_scalar_stores.rs",
+    "    Ends,\n",
+    "    Ends,\n    SmallFirst,\n"
+  ],
+  [
+    "hosts/gpu/src/native_artifact/program/compact/le_scalar_stores.rs",
+    "    let (wide, shorter) = blocks[0];",
+    "    if matches!(packing, Packing::SmallFirst) {\n        store_small_first(b, address, word, count, blocks);\n        return;\n    }\n    let (wide, shorter) = blocks[0];"
+  ],
+  [
+    "hosts/gpu/src/native_artifact/program/compact/le_scalar_stores.rs",
+    "        match packing {\n",
+    "        match packing {\n            Packing::SmallFirst => unreachable!(\"small-first append already emitted\"),\n"
+  ],
+  [
+    "hosts/gpu/src/native_artifact/program/compact/le_scalar_stores.rs",
+    "#[cfg(test)]\n",
+    "fn store_small_first(\n    b: &mut FunctionBuilder<'_>,\n    address: Value,\n    word: Value,\n    count: Value,\n    blocks: [(Block, Block); 8],\n) {\n    let [(multiple, single), (wide, pair), (byte, third), (all, ends), _, _, _, (_, finish)] = blocks;\n    let little = MemFlags::new().with_endianness(Endianness::Little);\n\n    let multiple_bytes = b.ins().icmp_imm(IntCC::UnsignedGreaterThan, count, 1);\n    b.ins().brif(multiple_bytes, multiple, &[], single, &[]);\n    b.switch_to_block(single);\n    b.ins().brif(count, byte, &[], finish, &[]);\n    b.switch_to_block(byte);\n    let low = b.ins().ireduce(types::I8, word);\n    b.ins().store(little, low, address, 0);\n    b.ins().jump(finish, &[]);\n\n    b.switch_to_block(multiple);\n    let wide_bytes = b.ins().icmp_imm(IntCC::UnsignedGreaterThan, count, 3);\n    b.ins().brif(wide_bytes, wide, &[], pair, &[]);\n    b.switch_to_block(pair);\n    let low = b.ins().ireduce(types::I16, word);\n    b.ins().store(little, low, address, 0);\n    let third_byte = b.ins().icmp_imm(IntCC::UnsignedGreaterThan, count, 2);\n    b.ins().brif(third_byte, third, &[], finish, &[]);\n    b.switch_to_block(third);\n    let high = b.ins().ushr_imm(word, 16);\n    let high = b.ins().ireduce(types::I8, high);\n    b.ins().store(little, high, address, 2);\n    b.ins().jump(finish, &[]);\n\n    b.switch_to_block(wide);\n    let full = b.ins().icmp_imm(IntCC::UnsignedGreaterThan, count, 7);\n    b.ins().brif(full, all, &[], ends, &[]);\n    b.switch_to_block(all);\n    b.ins().store(little, word, address, 0);\n    b.ins().jump(finish, &[]);\n    b.switch_to_block(ends);\n    let offset = b.ins().iadd_imm(count, -4);\n    let tail = b.ins().iadd(address, offset);\n    let shift = b.ins().ishl_imm(offset, 3);\n    let high = b.ins().ushr(word, shift);\n    let low = b.ins().ireduce(types::I32, word);\n    let high = b.ins().ireduce(types::I32, high);\n    // Both ends are inside the checked four-to-seven-byte range.\n    b.ins().store(little, low, address, 0);\n    b.ins().store(little, high, tail, 0);\n    b.ins().jump(finish, &[]);\n    b.switch_to_block(finish);\n}\n\n#[cfg(test)]\n"
+  ],
+  [
+    "hosts/gpu/src/native_artifact/program/compact/le_scalar_stores.rs",
+    "for packing in [Packing::Widths, Packing::Ends] {",
+    "for packing in [Packing::Widths, Packing::Ends, Packing::SmallFirst] {"
+  ],
+  [
+    "hosts/gpu/src/native_artifact/program/compact/emit.rs",
+    "                    arrays.pack_le_stores = Some(if strategy == \"ends\" {\n                        Packing::Ends\n                    } else {\n                        Packing::Widths\n                    });",
+    "                    arrays.pack_le_stores = Some(match strategy.to_str() {\n                        Some(\"ends\") => Packing::Ends,\n                        Some(\"small-first\") => Packing::SmallFirst,\n                        _ => Packing::Widths,\n                    });"
+  ]
+]

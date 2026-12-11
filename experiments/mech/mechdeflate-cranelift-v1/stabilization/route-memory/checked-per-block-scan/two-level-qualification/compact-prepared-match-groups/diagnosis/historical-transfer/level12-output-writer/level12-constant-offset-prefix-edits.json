@@ -1,0 +1,17 @@
+[
+  [
+    "hosts/gpu/src/native_artifact/program/compact/le_scalar_stores.rs",
+    "    let [(multiple, single), (wide, pair), (byte, third), (all, ends), _, _, _, (_, finish)] = blocks;",
+    "    let [(multiple, single), (wide, pair), (byte, third), (all, four),\n        (six, five), (seven, fifth), _, (_, finish)] = blocks;"
+  ],
+  [
+    "hosts/gpu/src/native_artifact/program/compact/le_scalar_stores.rs",
+    "full, all, &[], ends, &[]",
+    "full, all, &[], four, &[]"
+  ],
+  [
+    "hosts/gpu/src/native_artifact/program/compact/le_scalar_stores.rs",
+    "    b.switch_to_block(ends);\n    let offset = b.ins().iadd_imm(count, -4);\n    let tail = b.ins().iadd(address, offset);\n    let shift = b.ins().ishl_imm(offset, 3);\n    let high = b.ins().ushr(word, shift);\n    let low = b.ins().ireduce(types::I32, word);\n    let high = b.ins().ireduce(types::I32, high);\n    // Both ends are inside the checked four-to-seven-byte range.\n    b.ins().store(little, low, address, 0);\n    b.ins().store(little, high, tail, 0);\n    b.ins().jump(finish, &[]);",
+    "    b.switch_to_block(four);\n    let low = b.ins().ireduce(types::I32, word);\n    b.ins().store(little, low, address, 0);\n    let upper_pair = b.ins().icmp_imm(IntCC::UnsignedGreaterThan, count, 5);\n    b.ins().brif(upper_pair, six, &[], five, &[]);\n    b.switch_to_block(six);\n    let high = b.ins().ushr_imm(word, 32);\n    let high = b.ins().ireduce(types::I16, high);\n    b.ins().store(little, high, address, 4);\n    let last = b.ins().icmp_imm(IntCC::UnsignedGreaterThan, count, 6);\n    b.ins().brif(last, seven, &[], finish, &[]);\n    b.switch_to_block(seven);\n    let byte = b.ins().ushr_imm(word, 48);\n    let byte = b.ins().ireduce(types::I8, byte);\n    b.ins().store(little, byte, address, 6);\n    b.ins().jump(finish, &[]);\n    b.switch_to_block(five);\n    let last = b.ins().icmp_imm(IntCC::UnsignedGreaterThan, count, 4);\n    b.ins().brif(last, fifth, &[], finish, &[]);\n    b.switch_to_block(fifth);\n    let byte = b.ins().ushr_imm(word, 32);\n    let byte = b.ins().ireduce(types::I8, byte);\n    b.ins().store(little, byte, address, 4);\n    b.ins().jump(finish, &[]);"
+  ]
+]
