@@ -1,0 +1,5 @@
+# Check returned grid offsets and exact analysis cache equivalence
+
+The [release compiler](https://github.com/mech-lang/mech/commit/b1563043b44e4c3abf39a18eea9503b4d1aebbbd) covered 485 of 691 loops including 1 inactive, and 69,749 of 71,769 reachable actions. The standard compact-library request refused the remaining obligations. See [summary](summary.json) and [local mutation results](controls/results.json).
+
+Run `python3 -B check-grid.py CHECKOUT COMPILER NEW_DIRECTORY`. All twelve sample windows must be present initially. Accepting a cut at the exclusive grid endpoint loses precisely the four later proofs. This resolves the inconclusive control at the preceding checkpoint. A different grid multiplier breaks all four bisection samples. The [cached compiler](https://github.com/mech-lang/mech/commit/461338f91d2a617a41b60d197c25091cffdadf74) emitted an identical complete admission inventory on the same module path. The second build and raw report are under [definition-cache](definition-cache/).
