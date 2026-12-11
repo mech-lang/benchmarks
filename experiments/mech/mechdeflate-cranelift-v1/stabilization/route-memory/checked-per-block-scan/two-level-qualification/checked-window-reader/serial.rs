@@ -22,8 +22,17 @@ impl History {
         }
     }
     pub fn fill(&mut self, input: &[u8], begin: usize) {
-        self.rebase(begin);
-        for at in begin..begin + CHUNK {
+        let start = if begin == 0 {
+            // The source reserves position zero in the two initial buckets.
+            // No byte at offset zero is inserted through the regular hash.
+            self.heads[0] = WINDOW as u16;
+            self.heads[65536] = WINDOW as u16;
+            1
+        } else {
+            self.rebase(begin);
+            begin
+        };
+        for at in start..begin + CHUNK {
             let word = u32::from_le_bytes(input[at..at + 4].try_into().unwrap());
             let ordinal = (WINDOW | (at & (WINDOW - 1))) as u16;
             for (offset, key, bits) in [(0, word, 16), (65536, word & 0xffffff, 15)] {

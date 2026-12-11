@@ -17,6 +17,8 @@ The [driver](consume.rs) checks all 12 pinned files. It intentionally takes the 
 | Match tokens checked | 16,134,611 |
 | Input bytes covered by packets in this replay | 190,662,710 |
 
+The scalar replay seeds both initial heads with 32,768 in bucket zero, leaves the first long link at zero and begins ordinary insertion at position one. The [earlier replay](https://github.com/mech-lang/benchmarks/commit/bc32ccec0dd0a8cd8162a9c64b5d9e126fbd8845) initialized the first position with the ordinary hash. Both gave identical query and packet results after the two warmup banks. The [seeded rows](seeded.log) also check the untouched part of each live destination against the actual initial state.
+
 Each accepted packet produced identical positions, tokens, observations and all 320 counters. The driver also tests equality with the split boundary, insufficient history, different floors, an invalid block start, insufficient capacity, the token limit and observation overflow before admitting a packet. It compares additional query floors at regular intervals. These are semantic checks. The number of packets a real invocation can take depends on the live cursor, split points, backing and worker availability.
 
 [Per-file results](both-queries.log) follow the order of the totals in [totals.json](totals.json). The [initial comparison](decisions.log) included overlapping suffixes in its fourth column. The final driver counts each span once, independently fills skipped pages and checks both query kinds and additional floors. All other counts agree.
