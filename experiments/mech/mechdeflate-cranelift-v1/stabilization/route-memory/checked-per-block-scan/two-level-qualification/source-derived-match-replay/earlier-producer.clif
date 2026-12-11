@@ -1,0 +1,1036 @@
+function u0:0(i64, i64, i64, i64, i64) apple_aarch64 {
+block0(v0: i64, v1: i64, v2: i64, v3: i64, v4: i64):
+    v5 = iconst.i64 0
+    v6 = iconst.i64 32768
+    v7 = iconst.i64 131072
+    v8 = iadd.i64 v1, v7
+    v9 = load.i64 notrap little v4+104
+    v10 = load.i64 notrap little v4+0
+    v11 = load.i64 notrap little v4+8
+    v12 = load.i64 notrap little v4+16
+    v13 = load.i64 notrap little v4+24
+    v14 = load.i64 notrap little v4+32
+    v15 = load.i64 notrap little v4+40
+    v16 = load.i64 notrap little v4+48
+    jump block1(v10, v5, v5)
+
+block1(v17: i64, v18: i64, v19: i64):
+    v20 = icmp.i64 ult v17, v11
+    v21 = icmp.i64 ult v18, v15
+    v22 = band v20, v21
+    brif v22, block2, block10(v17, v18, v19, v5, v5)
+
+block2:
+    v23 = iconst.i64 -16384
+    v24 = iadd.i64 v12, v23
+    v25 = isub.i64 v17, v24
+    v26 = iconst.i64 16384
+    v27 = icmp.i64 ult v25, v26
+    v28 = iconst.i64 32768
+    v29 = icmp.i64 uge v17, v28
+    v30 = band v27, v29
+    brif v30, block11, block12
+
+block11:
+    v31 = iconst.i64 3
+    v32 = ishl.i64 v25, v31
+    v33 = iadd.i64 v9, v32
+    v34 = iconst.i64 4
+    v35 = iadd.i64 v33, v34
+    v36 = iconst.i64 65535
+    v37 = band.i64 v17, v36
+    v38 = iconst.i64 1
+    v39 = ishl.i64 v37, v38
+    v40 = iadd.i64 v1, v39
+    v41 = uload16.i64 notrap little v40
+    v42 = iconst.i64 4
+    v43 = icmp.i64 ult v14, v42
+    brif v43, block14, block15(v6)
+
+block14:
+    v44 = iconst.i64 32767
+    v45 = band.i64 v17, v44
+    v46 = iconst.i64 1
+    v47 = ishl.i64 v45, v46
+    v48 = iadd.i64 v8, v47
+    v49 = uload16.i64 notrap little v48
+    jump block15(v49)
+
+block15(v50: i64):
+    v51 = iconst.i64 3
+    v52 = icmp.i64 ult v14, v51
+    v53 = iconst.i64 8193
+    v54 = icmp.i64 ult v50, v53
+    v55 = band v52, v54
+    v56 = iconst.i64 4
+    v57 = icmp.i64 uge v14, v56
+    v58 = iconst.i64 32768
+    v59 = icmp.i64 ult v50, v58
+    v60 = iconst.i64 32768
+    v61 = icmp.i64 ult v17, v60
+    v62 = bor v57, v59
+    v63 = bor v62, v61
+    v64 = iconst.i64 65
+    v65 = icmp.i64 ult v14, v64
+    v66 = iconst.i64 32768
+    v67 = icmp.i64 ult v41, v66
+    v68 = band v65, v67
+    v69 = band v68, v63
+    v70 = bor v55, v69
+    brif v70, block16, block26(v14, v5)
+
+block16:
+    v71 = iadd.i64 v0, v17
+    v72 = uload32.i64 notrap little v71
+    v73 = iconst.i64 3
+    v74 = iconst.i64 35
+    brif v55, block17, block18(v14, v5)
+
+block17:
+    v75 = isub.i64 v17, v50
+    v76 = iadd.i64 v0, v75
+    v77 = uload32.i64 notrap little v76
+    v78 = bxor.i64 v72, v77
+    v79 = iconst.i64 0x00ff_ffff
+    v80 = band.i64 v78, v79
+    v81 = iconst.i64 0
+    v82 = icmp.i64 eq v80, v81
+    v83 = select.i64 v82, v73, v14
+    v84 = select.i64 v82, v50, v5
+    jump block18(v83, v84)
+
+block18(v85: i64, v86: i64):
+    brif v69, block19(v41, v74, v85, v86), block26(v85, v86)
+
+block19(v87: i64, v88: i64, v89: i64, v90: i64):
+    v91 = icmp.i64 uge v89, v73
+    v92 = isub.i64 v89, v73
+    v93 = select.i64 v91, v92, v5
+    v94 = iadd.i64 v17, v93
+    v95 = iconst.i64 0
+    v96 = icmp.i64 ne v93, v95
+    v97 = icmp.i64 ult v94, v12
+    v98 = band v96, v97
+    brif v98, block20, block21
+
+block20:
+    v99 = iconst.i64 65535
+    v100 = band.i64 v94, v99
+    v101 = iconst.i64 1
+    v102 = ishl.i64 v100, v101
+    v103 = iadd.i64 v1, v102
+    v104 = uload16.i64 notrap little v103
+    v105 = iconst.i64 32768
+    v106 = icmp.i64 uge v104, v105
+    brif v106, block26(v89, v90), block21
+
+block21:
+    v107 = iadd.i64 v0, v94
+    v108 = uload32.i64 notrap little v107
+    jump block22(v87, v88, v108, v5, v5)
+
+block22(v109: i64, v110: i64, v111: i64, v112: i64, v113: i64):
+    v114 = isub.i64 v17, v109
+    v115 = iconst.i64 65535
+    v116 = band.i64 v114, v115
+    v117 = iconst.i64 1
+    v118 = ishl.i64 v116, v117
+    v119 = iadd.i64 v1, v118
+    v120 = uload16.i64 notrap little v119
+    v121 = iadd.i64 v109, v120
+    v122 = iadd.i64 v0, v114
+    jump block27
+
+block27:
+    v123 = iadd.i64 v114, v93
+    v124 = iadd.i64 v0, v123
+    v125 = uload32.i64 notrap little v124
+    v126 = icmp.i64 eq v125, v111
+    brif v126, block29, block25(v121, v110)
+
+block29:
+    v127 = iconst.i64 0
+    v128 = icmp.i64 eq v93, v127
+    v129 = iconst.i64 4
+    brif v128, block23(v122, v129), block28
+
+block28:
+    v130 = uload32.i64 notrap little v122
+    v131 = icmp.i64 eq v72, v130
+    v132 = iconst.i64 4
+    brif v131, block23(v122, v132), block25(v121, v110)
+
+block23(v134: i64, v135: i64):
+    jump block30(v135)
+
+block30(v136: i64):
+    v137 = iconst.i64 250
+    v138 = icmp.i64 ule v136, v137
+    brif v138, block31, block32
+
+block31:
+    v139 = iadd.i64 v71, v136
+    v140 = load.i64 notrap little v139
+    v141 = iadd.i64 v134, v136
+    v142 = load.i64 notrap little v141
+    v143 = bxor.i64 v140, v142
+    v144 = iconst.i64 0
+    v145 = icmp.i64 eq v143, v144
+    brif v145, block33, block34
+
+block33:
+    v146 = iconst.i64 8
+    v147 = iadd.i64 v136, v146
+    jump block30(v147)
+
+block34:
+    v148 = ctz.i64 v143
+    v149 = iconst.i64 3
+    v150 = ushr.i64 v148, v149
+    v151 = iadd.i64 v136, v150
+    jump block24(v151)
+
+block32:
+    v152 = iconst.i64 250
+    v153 = iadd.i64 v71, v152
+    v154 = load.i64 notrap little v153
+    v155 = iadd.i64 v134, v152
+    v156 = load.i64 notrap little v155
+    v157 = bxor.i64 v154, v156
+    v158 = ctz.i64 v157
+    v159 = iconst.i64 3
+    v160 = ushr.i64 v158, v159
+    v161 = iadd.i64 v152, v160
+    jump block24(v161)
+
+block24(v133: i64):
+    v162 = icmp.i64 ugt v133, v89
+    v163 = select.i64 v162, v133, v89
+    v164 = select.i64 v162, v109, v90
+    v165 = iconst.i64 65
+    v166 = icmp.i64 ult v163, v165
+    v167 = iconst.i64 32768
+    v168 = icmp.i64 ult v121, v167
+    v169 = iconst.i64 1
+    v170 = icmp.i64 ugt v110, v169
+    v171 = band v168, v170
+    v172 = band v171, v166
+    v173 = iconst.i64 -1
+    v174 = iadd.i64 v110, v173
+    brif v172, block19(v121, v174, v163, v164), block26(v163, v164)
+
+block25(v175: i64, v176: i64):
+    v177 = iconst.i64 1
+    v178 = icmp.i64 ugt v176, v177
+    v179 = iconst.i64 32768
+    v180 = icmp.i64 ult v175, v179
+    v181 = band v178, v180
+    v182 = iconst.i64 -1
+    v183 = iadd.i64 v176, v182
+    brif v181, block22(v175, v183, v111, v112, v113), block26(v89, v90)
+
+block26(v184: i64, v185: i64):
+    v186 = iconst.i64 2147483648
+    v187 = iconst.i64 0
+    v188 = icmp.i64 eq v185, v187
+    v189 = select.i64 v188, v14, v5
+    v190 = iconst.i64 24
+    v191 = ishl.i64 v189, v190
+    v192 = iconst.i64 9
+    v193 = ishl.i64 v185, v192
+    v194 = bor.i64 v193, v184
+    v195 = bor.i64 v194, v191
+    v196 = bor.i64 v195, v186
+    istore32.i64 notrap little v196, v35
+    jump block13(v184, v185)
+
+block12:
+    v197 = iconst.i64 65535
+    v198 = band.i64 v17, v197
+    v199 = iconst.i64 1
+    v200 = ishl.i64 v198, v199
+    v201 = iadd.i64 v1, v200
+    v202 = uload16.i64 notrap little v201
+    v203 = iconst.i64 4
+    v204 = icmp.i64 ult v14, v203
+    brif v204, block35, block36(v6)
+
+block35:
+    v205 = iconst.i64 32767
+    v206 = band.i64 v17, v205
+    v207 = iconst.i64 1
+    v208 = ishl.i64 v206, v207
+    v209 = iadd.i64 v8, v208
+    v210 = uload16.i64 notrap little v209
+    jump block36(v210)
+
+block36(v211: i64):
+    v212 = iconst.i64 3
+    v213 = icmp.i64 ult v14, v212
+    v214 = iconst.i64 8193
+    v215 = icmp.i64 ult v211, v214
+    v216 = band v213, v215
+    v217 = iconst.i64 4
+    v218 = icmp.i64 uge v14, v217
+    v219 = iconst.i64 32768
+    v220 = icmp.i64 ult v211, v219
+    v221 = iconst.i64 32768
+    v222 = icmp.i64 ult v17, v221
+    v223 = bor v218, v220
+    v224 = bor v223, v222
+    v225 = iconst.i64 65
+    v226 = icmp.i64 ult v14, v225
+    v227 = iconst.i64 32768
+    v228 = icmp.i64 ult v202, v227
+    v229 = band v226, v228
+    v230 = band v229, v224
+    v231 = bor v216, v230
+    brif v231, block37, block47(v14, v5)
+
+block37:
+    v232 = iadd.i64 v0, v17
+    v233 = uload32.i64 notrap little v232
+    v234 = iconst.i64 3
+    v235 = iconst.i64 35
+    brif v216, block38, block39(v14, v5)
+
+block38:
+    v236 = isub.i64 v17, v211
+    v237 = iadd.i64 v0, v236
+    v238 = uload32.i64 notrap little v237
+    v239 = bxor.i64 v233, v238
+    v240 = iconst.i64 0x00ff_ffff
+    v241 = band.i64 v239, v240
+    v242 = iconst.i64 0
+    v243 = icmp.i64 eq v241, v242
+    v244 = select.i64 v243, v234, v14
+    v245 = select.i64 v243, v211, v5
+    jump block39(v244, v245)
+
+block39(v246: i64, v247: i64):
+    brif v230, block40(v202, v235, v246, v247), block47(v246, v247)
+
+block40(v248: i64, v249: i64, v250: i64, v251: i64):
+    v252 = icmp.i64 uge v250, v234
+    v253 = isub.i64 v250, v234
+    v254 = select.i64 v252, v253, v5
+    v255 = iadd.i64 v17, v254
+    v256 = iconst.i64 0
+    v257 = icmp.i64 ne v254, v256
+    v258 = icmp.i64 ult v255, v12
+    v259 = band v257, v258
+    brif v259, block41, block42
+
+block41:
+    v260 = iconst.i64 65535
+    v261 = band.i64 v255, v260
+    v262 = iconst.i64 1
+    v263 = ishl.i64 v261, v262
+    v264 = iadd.i64 v1, v263
+    v265 = uload16.i64 notrap little v264
+    v266 = iconst.i64 32768
+    v267 = icmp.i64 uge v265, v266
+    brif v267, block47(v250, v251), block42
+
+block42:
+    v268 = iadd.i64 v0, v255
+    v269 = uload32.i64 notrap little v268
+    jump block43(v248, v249, v269, v5, v5)
+
+block43(v270: i64, v271: i64, v272: i64, v273: i64, v274: i64):
+    v275 = isub.i64 v17, v270
+    v276 = iconst.i64 65535
+    v277 = band.i64 v275, v276
+    v278 = iconst.i64 1
+    v279 = ishl.i64 v277, v278
+    v280 = iadd.i64 v1, v279
+    v281 = uload16.i64 notrap little v280
+    v282 = iadd.i64 v270, v281
+    v283 = iadd.i64 v0, v275
+    jump block48
+
+block48:
+    v284 = iadd.i64 v275, v254
+    v285 = iadd.i64 v0, v284
+    v286 = uload32.i64 notrap little v285
+    v287 = icmp.i64 eq v286, v272
+    brif v287, block50, block46(v282, v271)
+
+block50:
+    v288 = iconst.i64 0
+    v289 = icmp.i64 eq v254, v288
+    v290 = iconst.i64 4
+    brif v289, block44(v283, v290), block49
+
+block49:
+    v291 = uload32.i64 notrap little v283
+    v292 = icmp.i64 eq v233, v291
+    v293 = iconst.i64 4
+    brif v292, block44(v283, v293), block46(v282, v271)
+
+block44(v295: i64, v296: i64):
+    jump block51(v296)
+
+block51(v297: i64):
+    v298 = iconst.i64 250
+    v299 = icmp.i64 ule v297, v298
+    brif v299, block52, block53
+
+block52:
+    v300 = iadd.i64 v232, v297
+    v301 = load.i64 notrap little v300
+    v302 = iadd.i64 v295, v297
+    v303 = load.i64 notrap little v302
+    v304 = bxor.i64 v301, v303
+    v305 = iconst.i64 0
+    v306 = icmp.i64 eq v304, v305
+    brif v306, block54, block55
+
+block54:
+    v307 = iconst.i64 8
+    v308 = iadd.i64 v297, v307
+    jump block51(v308)
+
+block55:
+    v309 = ctz.i64 v304
+    v310 = iconst.i64 3
+    v311 = ushr.i64 v309, v310
+    v312 = iadd.i64 v297, v311
+    jump block45(v312)
+
+block53:
+    v313 = iconst.i64 250
+    v314 = iadd.i64 v232, v313
+    v315 = load.i64 notrap little v314
+    v316 = iadd.i64 v295, v313
+    v317 = load.i64 notrap little v316
+    v318 = bxor.i64 v315, v317
+    v319 = ctz.i64 v318
+    v320 = iconst.i64 3
+    v321 = ushr.i64 v319, v320
+    v322 = iadd.i64 v313, v321
+    jump block45(v322)
+
+block45(v294: i64):
+    v323 = icmp.i64 ugt v294, v250
+    v324 = select.i64 v323, v294, v250
+    v325 = select.i64 v323, v270, v251
+    v326 = iconst.i64 65
+    v327 = icmp.i64 ult v324, v326
+    v328 = iconst.i64 32768
+    v329 = icmp.i64 ult v282, v328
+    v330 = iconst.i64 1
+    v331 = icmp.i64 ugt v271, v330
+    v332 = band v329, v331
+    v333 = band v332, v327
+    v334 = iconst.i64 -1
+    v335 = iadd.i64 v271, v334
+    brif v333, block40(v282, v335, v324, v325), block47(v324, v325)
+
+block46(v336: i64, v337: i64):
+    v338 = iconst.i64 1
+    v339 = icmp.i64 ugt v337, v338
+    v340 = iconst.i64 32768
+    v341 = icmp.i64 ult v336, v340
+    v342 = band v339, v341
+    v343 = iconst.i64 -1
+    v344 = iadd.i64 v337, v343
+    brif v342, block43(v336, v344, v272, v273, v274), block47(v250, v251)
+
+block47(v345: i64, v346: i64):
+    jump block13(v345, v346)
+
+block13(v347: i64, v348: i64):
+    v349 = iconst.i64 0
+    v350 = icmp.i64 eq v348, v349
+    v351 = iconst.i64 3
+    v352 = icmp.i64 eq v347, v351
+    v353 = iconst.i64 8192
+    v354 = icmp.i64 ugt v348, v353
+    v355 = band v352, v354
+    v356 = bor v350, v355
+    brif v356, block3, block4(v17, v347, v348, v19)
+
+block3:
+    v357 = iadd.i64 v0, v17
+    v358 = uload8.i64 notrap little v357
+    v359 = iconst.i64 2
+    v360 = ishl.i64 v358, v359
+    v361 = iadd.i64 v2, v360
+    v362 = load.i32 notrap little v361
+    v363 = iconst.i32 1
+    v364 = iadd.i32 v362, v363
+    store.i32 notrap little v364, v361
+    v365 = iconst.i64 1
+    v366 = iadd.i64 v17, v365
+    v367 = iconst.i64 1
+    v368 = iadd.i64 v19, v367
+    jump block1(v366, v18, v368)
+
+block4(v369: i64, v370: i64, v371: i64, v372: i64):
+    v373 = iconst.i64 65
+    v374 = icmp.i64 ult v370, v373
+    brif v374, block5, block8
+
+block5:
+    v375 = iconst.i64 3
+    v376 = icmp.i64 uge v370, v375
+    v377 = isub.i64 v370, v375
+    v378 = select.i64 v376, v377, v5
+    v379 = iadd.i64 v369, v378
+    v380 = icmp.i64 ult v379, v12
+    v381 = iconst.i64 4
+    v382 = icmp.i64 uge v370, v381
+    v383 = band v380, v382
+    brif v383, block6, block7(v5)
+
+block6:
+    v384 = iconst.i64 65535
+    v385 = band.i64 v379, v384
+    v386 = iconst.i64 1
+    v387 = ishl.i64 v385, v386
+    v388 = iadd.i64 v1, v387
+    v389 = uload16.i64 notrap little v388
+    jump block7(v389)
+
+block7(v390: i64):
+    v391 = iconst.i64 32768
+    v392 = icmp.i64 ult v390, v391
+    brif v392, block56, block8
+
+block56:
+    v393 = clz.i64 v371
+    v394 = clz.i64 v390
+    v395 = iconst.i64 3
+    v396 = iadd.i64 v393, v395
+    v397 = icmp.i64 uge v396, v394
+    v398 = isub.i64 v396, v394
+    v399 = select.i64 v397, v398, v5
+    v400 = iconst.i64 3
+    v401 = iadd.i64 v399, v400
+    v402 = iconst.i64 2
+    v403 = ushr.i64 v401, v402
+    v404 = iconst.i64 -1
+    v405 = iadd.i64 v370, v404
+    v406 = iadd.i64 v405, v403
+    v407 = iconst.i64 64
+    v408 = umin.i64 v406, v407
+    v409 = iconst.i64 0
+    v410 = icmp.i64 ne v390, v409
+    v411 = select.i64 v410, v408, v405
+    v412 = iconst.i64 1
+    v413 = iadd.i64 v369, v412
+    v414 = iconst.i64 -16384
+    v415 = iadd.i64 v12, v414
+    v416 = isub.i64 v413, v415
+    v417 = iconst.i64 16384
+    v418 = icmp.i64 ult v416, v417
+    v419 = iconst.i64 32768
+    v420 = icmp.i64 uge v413, v419
+    v421 = band v418, v420
+    brif v421, block57, block58
+
+block57:
+    v422 = iconst.i64 3
+    v423 = ishl.i64 v416, v422
+    v424 = iadd.i64 v9, v423
+    v425 = iconst.i64 65535
+    v426 = band.i64 v413, v425
+    v427 = iconst.i64 1
+    v428 = ishl.i64 v426, v427
+    v429 = iadd.i64 v1, v428
+    v430 = uload16.i64 notrap little v429
+    v431 = iconst.i64 4
+    v432 = icmp.i64 ult v411, v431
+    brif v432, block60, block61(v6)
+
+block60:
+    v433 = iconst.i64 32767
+    v434 = band.i64 v413, v433
+    v435 = iconst.i64 1
+    v436 = ishl.i64 v434, v435
+    v437 = iadd.i64 v8, v436
+    v438 = uload16.i64 notrap little v437
+    jump block61(v438)
+
+block61(v439: i64):
+    v440 = iconst.i64 3
+    v441 = icmp.i64 ult v411, v440
+    v442 = iconst.i64 32768
+    v443 = icmp.i64 ult v439, v442
+    v444 = band v441, v443
+    v445 = iconst.i64 4
+    v446 = icmp.i64 uge v411, v445
+    v447 = iconst.i64 32768
+    v448 = icmp.i64 ult v439, v447
+    v449 = iconst.i64 32768
+    v450 = icmp.i64 ult v413, v449
+    v451 = bor v446, v448
+    v452 = bor v451, v450
+    v453 = iconst.i64 65
+    v454 = icmp.i64 ult v411, v453
+    v455 = iconst.i64 32768
+    v456 = icmp.i64 ult v430, v455
+    v457 = band v454, v456
+    v458 = band v457, v452
+    v459 = bor v444, v458
+    brif v459, block62, block72(v411, v5)
+
+block62:
+    v460 = iadd.i64 v0, v413
+    v461 = uload32.i64 notrap little v460
+    v462 = iconst.i64 3
+    v463 = iconst.i64 17
+    brif v444, block63, block64(v411, v5)
+
+block63:
+    v464 = isub.i64 v413, v439
+    v465 = iadd.i64 v0, v464
+    v466 = uload32.i64 notrap little v465
+    v467 = bxor.i64 v461, v466
+    v468 = iconst.i64 0x00ff_ffff
+    v469 = band.i64 v467, v468
+    v470 = iconst.i64 0
+    v471 = icmp.i64 eq v469, v470
+    v472 = select.i64 v471, v462, v411
+    v473 = select.i64 v471, v439, v5
+    jump block64(v472, v473)
+
+block64(v474: i64, v475: i64):
+    brif v458, block65(v430, v463, v474, v475), block72(v474, v475)
+
+block65(v476: i64, v477: i64, v478: i64, v479: i64):
+    v480 = icmp.i64 uge v478, v462
+    v481 = isub.i64 v478, v462
+    v482 = select.i64 v480, v481, v5
+    v483 = iadd.i64 v413, v482
+    v484 = iconst.i64 0
+    v485 = icmp.i64 ne v482, v484
+    v486 = icmp.i64 ult v483, v12
+    v487 = band v485, v486
+    brif v487, block66, block67
+
+block66:
+    v488 = iconst.i64 65535
+    v489 = band.i64 v483, v488
+    v490 = iconst.i64 1
+    v491 = ishl.i64 v489, v490
+    v492 = iadd.i64 v1, v491
+    v493 = uload16.i64 notrap little v492
+    v494 = iconst.i64 32768
+    v495 = icmp.i64 uge v493, v494
+    brif v495, block72(v478, v479), block67
+
+block67:
+    v496 = iadd.i64 v0, v483
+    v497 = uload32.i64 notrap little v496
+    jump block68(v476, v477, v497, v5, v5)
+
+block68(v498: i64, v499: i64, v500: i64, v501: i64, v502: i64):
+    v503 = isub.i64 v413, v498
+    v504 = iconst.i64 65535
+    v505 = band.i64 v503, v504
+    v506 = iconst.i64 1
+    v507 = ishl.i64 v505, v506
+    v508 = iadd.i64 v1, v507
+    v509 = uload16.i64 notrap little v508
+    v510 = iadd.i64 v498, v509
+    v511 = iadd.i64 v0, v503
+    jump block73
+
+block73:
+    v512 = iadd.i64 v503, v482
+    v513 = iadd.i64 v0, v512
+    v514 = uload32.i64 notrap little v513
+    v515 = icmp.i64 eq v514, v500
+    brif v515, block75, block71(v510, v499)
+
+block75:
+    v516 = iconst.i64 0
+    v517 = icmp.i64 eq v482, v516
+    v518 = iconst.i64 4
+    brif v517, block69(v511, v518), block74
+
+block74:
+    v519 = uload32.i64 notrap little v511
+    v520 = icmp.i64 eq v461, v519
+    v521 = iconst.i64 4
+    brif v520, block69(v511, v521), block71(v510, v499)
+
+block69(v523: i64, v524: i64):
+    jump block76(v524)
+
+block76(v525: i64):
+    v526 = iconst.i64 250
+    v527 = icmp.i64 ule v525, v526
+    brif v527, block77, block78
+
+block77:
+    v528 = iadd.i64 v460, v525
+    v529 = load.i64 notrap little v528
+    v530 = iadd.i64 v523, v525
+    v531 = load.i64 notrap little v530
+    v532 = bxor.i64 v529, v531
+    v533 = iconst.i64 0
+    v534 = icmp.i64 eq v532, v533
+    brif v534, block79, block80
+
+block79:
+    v535 = iconst.i64 8
+    v536 = iadd.i64 v525, v535
+    jump block76(v536)
+
+block80:
+    v537 = ctz.i64 v532
+    v538 = iconst.i64 3
+    v539 = ushr.i64 v537, v538
+    v540 = iadd.i64 v525, v539
+    jump block70(v540)
+
+block78:
+    v541 = iconst.i64 250
+    v542 = iadd.i64 v460, v541
+    v543 = load.i64 notrap little v542
+    v544 = iadd.i64 v523, v541
+    v545 = load.i64 notrap little v544
+    v546 = bxor.i64 v543, v545
+    v547 = ctz.i64 v546
+    v548 = iconst.i64 3
+    v549 = ushr.i64 v547, v548
+    v550 = iadd.i64 v541, v549
+    jump block70(v550)
+
+block70(v522: i64):
+    v551 = icmp.i64 ugt v522, v478
+    v552 = select.i64 v551, v522, v478
+    v553 = select.i64 v551, v498, v479
+    v554 = iconst.i64 65
+    v555 = icmp.i64 ult v552, v554
+    v556 = iconst.i64 32768
+    v557 = icmp.i64 ult v510, v556
+    v558 = iconst.i64 1
+    v559 = icmp.i64 ugt v499, v558
+    v560 = band v557, v559
+    v561 = band v560, v555
+    v562 = iconst.i64 -1
+    v563 = iadd.i64 v499, v562
+    brif v561, block65(v510, v563, v552, v553), block72(v552, v553)
+
+block71(v564: i64, v565: i64):
+    v566 = iconst.i64 1
+    v567 = icmp.i64 ugt v565, v566
+    v568 = iconst.i64 32768
+    v569 = icmp.i64 ult v564, v568
+    v570 = band v567, v569
+    v571 = iconst.i64 -1
+    v572 = iadd.i64 v565, v571
+    brif v570, block68(v564, v572, v500, v501, v502), block72(v478, v479)
+
+block72(v573: i64, v574: i64):
+    v575 = iconst.i64 2147483648
+    v576 = iconst.i64 0
+    v577 = icmp.i64 eq v574, v576
+    v578 = select.i64 v577, v411, v5
+    v579 = iconst.i64 24
+    v580 = ishl.i64 v578, v579
+    v581 = iconst.i64 9
+    v582 = ishl.i64 v574, v581
+    v583 = bor.i64 v582, v573
+    v584 = bor.i64 v583, v580
+    v585 = bor.i64 v584, v575
+    istore32.i64 notrap little v585, v424
+    jump block59(v573, v574)
+
+block58:
+    v586 = iconst.i64 65535
+    v587 = band.i64 v413, v586
+    v588 = iconst.i64 1
+    v589 = ishl.i64 v587, v588
+    v590 = iadd.i64 v1, v589
+    v591 = uload16.i64 notrap little v590
+    v592 = iconst.i64 4
+    v593 = icmp.i64 ult v411, v592
+    brif v593, block81, block82(v6)
+
+block81:
+    v594 = iconst.i64 32767
+    v595 = band.i64 v413, v594
+    v596 = iconst.i64 1
+    v597 = ishl.i64 v595, v596
+    v598 = iadd.i64 v8, v597
+    v599 = uload16.i64 notrap little v598
+    jump block82(v599)
+
+block82(v600: i64):
+    v601 = iconst.i64 3
+    v602 = icmp.i64 ult v411, v601
+    v603 = iconst.i64 32768
+    v604 = icmp.i64 ult v600, v603
+    v605 = band v602, v604
+    v606 = iconst.i64 4
+    v607 = icmp.i64 uge v411, v606
+    v608 = iconst.i64 32768
+    v609 = icmp.i64 ult v600, v608
+    v610 = iconst.i64 32768
+    v611 = icmp.i64 ult v413, v610
+    v612 = bor v607, v609
+    v613 = bor v612, v611
+    v614 = iconst.i64 65
+    v615 = icmp.i64 ult v411, v614
+    v616 = iconst.i64 32768
+    v617 = icmp.i64 ult v591, v616
+    v618 = band v615, v617
+    v619 = band v618, v613
+    v620 = bor v605, v619
+    brif v620, block83, block93(v411, v5)
+
+block83:
+    v621 = iadd.i64 v0, v413
+    v622 = uload32.i64 notrap little v621
+    v623 = iconst.i64 3
+    v624 = iconst.i64 17
+    brif v605, block84, block85(v411, v5)
+
+block84:
+    v625 = isub.i64 v413, v600
+    v626 = iadd.i64 v0, v625
+    v627 = uload32.i64 notrap little v626
+    v628 = bxor.i64 v622, v627
+    v629 = iconst.i64 0x00ff_ffff
+    v630 = band.i64 v628, v629
+    v631 = iconst.i64 0
+    v632 = icmp.i64 eq v630, v631
+    v633 = select.i64 v632, v623, v411
+    v634 = select.i64 v632, v600, v5
+    jump block85(v633, v634)
+
+block85(v635: i64, v636: i64):
+    brif v619, block86(v591, v624, v635, v636), block93(v635, v636)
+
+block86(v637: i64, v638: i64, v639: i64, v640: i64):
+    v641 = icmp.i64 uge v639, v623
+    v642 = isub.i64 v639, v623
+    v643 = select.i64 v641, v642, v5
+    v644 = iadd.i64 v413, v643
+    v645 = iconst.i64 0
+    v646 = icmp.i64 ne v643, v645
+    v647 = icmp.i64 ult v644, v12
+    v648 = band v646, v647
+    brif v648, block87, block88
+
+block87:
+    v649 = iconst.i64 65535
+    v650 = band.i64 v644, v649
+    v651 = iconst.i64 1
+    v652 = ishl.i64 v650, v651
+    v653 = iadd.i64 v1, v652
+    v654 = uload16.i64 notrap little v653
+    v655 = iconst.i64 32768
+    v656 = icmp.i64 uge v654, v655
+    brif v656, block93(v639, v640), block88
+
+block88:
+    v657 = iadd.i64 v0, v644
+    v658 = uload32.i64 notrap little v657
+    jump block89(v637, v638, v658, v5, v5)
+
+block89(v659: i64, v660: i64, v661: i64, v662: i64, v663: i64):
+    v664 = isub.i64 v413, v659
+    v665 = iconst.i64 65535
+    v666 = band.i64 v664, v665
+    v667 = iconst.i64 1
+    v668 = ishl.i64 v666, v667
+    v669 = iadd.i64 v1, v668
+    v670 = uload16.i64 notrap little v669
+    v671 = iadd.i64 v659, v670
+    v672 = iadd.i64 v0, v664
+    jump block94
+
+block94:
+    v673 = iadd.i64 v664, v643
+    v674 = iadd.i64 v0, v673
+    v675 = uload32.i64 notrap little v674
+    v676 = icmp.i64 eq v675, v661
+    brif v676, block96, block92(v671, v660)
+
+block96:
+    v677 = iconst.i64 0
+    v678 = icmp.i64 eq v643, v677
+    v679 = iconst.i64 4
+    brif v678, block90(v672, v679), block95
+
+block95:
+    v680 = uload32.i64 notrap little v672
+    v681 = icmp.i64 eq v622, v680
+    v682 = iconst.i64 4
+    brif v681, block90(v672, v682), block92(v671, v660)
+
+block90(v684: i64, v685: i64):
+    jump block97(v685)
+
+block97(v686: i64):
+    v687 = iconst.i64 250
+    v688 = icmp.i64 ule v686, v687
+    brif v688, block98, block99
+
+block98:
+    v689 = iadd.i64 v621, v686
+    v690 = load.i64 notrap little v689
+    v691 = iadd.i64 v684, v686
+    v692 = load.i64 notrap little v691
+    v693 = bxor.i64 v690, v692
+    v694 = iconst.i64 0
+    v695 = icmp.i64 eq v693, v694
+    brif v695, block100, block101
+
+block100:
+    v696 = iconst.i64 8
+    v697 = iadd.i64 v686, v696
+    jump block97(v697)
+
+block101:
+    v698 = ctz.i64 v693
+    v699 = iconst.i64 3
+    v700 = ushr.i64 v698, v699
+    v701 = iadd.i64 v686, v700
+    jump block91(v701)
+
+block99:
+    v702 = iconst.i64 250
+    v703 = iadd.i64 v621, v702
+    v704 = load.i64 notrap little v703
+    v705 = iadd.i64 v684, v702
+    v706 = load.i64 notrap little v705
+    v707 = bxor.i64 v704, v706
+    v708 = ctz.i64 v707
+    v709 = iconst.i64 3
+    v710 = ushr.i64 v708, v709
+    v711 = iadd.i64 v702, v710
+    jump block91(v711)
+
+block91(v683: i64):
+    v712 = icmp.i64 ugt v683, v639
+    v713 = select.i64 v712, v683, v639
+    v714 = select.i64 v712, v659, v640
+    v715 = iconst.i64 65
+    v716 = icmp.i64 ult v713, v715
+    v717 = iconst.i64 32768
+    v718 = icmp.i64 ult v671, v717
+    v719 = iconst.i64 1
+    v720 = icmp.i64 ugt v660, v719
+    v721 = band v718, v720
+    v722 = band v721, v716
+    v723 = iconst.i64 -1
+    v724 = iadd.i64 v660, v723
+    brif v722, block86(v671, v724, v713, v714), block93(v713, v714)
+
+block92(v725: i64, v726: i64):
+    v727 = iconst.i64 1
+    v728 = icmp.i64 ugt v726, v727
+    v729 = iconst.i64 32768
+    v730 = icmp.i64 ult v725, v729
+    v731 = band v728, v730
+    v732 = iconst.i64 -1
+    v733 = iadd.i64 v726, v732
+    brif v731, block89(v725, v733, v661, v662, v663), block93(v639, v640)
+
+block93(v734: i64, v735: i64):
+    jump block59(v734, v735)
+
+block59(v736: i64, v737: i64):
+    v738 = isub.i64 v736, v370
+    v739 = iconst.i64 2
+    v740 = ishl.i64 v738, v739
+    v741 = clz.i64 v737
+    v742 = iadd.i64 v740, v741
+    v743 = iconst.i64 2
+    v744 = iadd.i64 v393, v743
+    v745 = icmp.i64 ugt v742, v744
+    v746 = iconst.i64 0
+    v747 = icmp.i64 ne v737, v746
+    v748 = icmp.i64 uge v736, v370
+    v749 = band v747, v748
+    v750 = band v749, v745
+    brif v750, block9, block8
+
+block9:
+    v751 = iadd.i64 v0, v369
+    v752 = uload8.i64 notrap little v751
+    v753 = iconst.i64 2
+    v754 = ishl.i64 v752, v753
+    v755 = iadd.i64 v2, v754
+    v756 = load.i32 notrap little v755
+    v757 = iconst.i32 1
+    v758 = iadd.i32 v756, v757
+    store.i32 notrap little v758, v755
+    v759 = iconst.i64 1
+    v760 = iadd.i64 v369, v759
+    v761 = iconst.i64 1
+    v762 = iadd.i64 v372, v761
+    v763 = icmp.i64 ult v760, v11
+    brif v763, block4(v760, v736, v737, v762), block10(v760, v18, v762, v736, v737)
+
+block8:
+    v764 = isub.i64 v369, v13
+    v765 = iconst.i64 25
+    v766 = ishl.i64 v764, v765
+    v767 = iconst.i64 9
+    v768 = ishl.i64 v371, v767
+    v769 = bor.i64 v768, v370
+    v770 = bor.i64 v766, v769
+    v771 = iconst.i64 3
+    v772 = ishl.i64 v18, v771
+    v773 = iadd.i64 v3, v772
+    store.i64 notrap little v770, v773
+    v774 = iadd.i64 v16, v370
+    v775 = uload8.i64 notrap little v774
+    v776 = iconst.i64 257
+    v777 = iadd.i64 v775, v776
+    v778 = iconst.i64 -1
+    v779 = iadd.i64 v371, v778
+    v780 = clz.i64 v779
+    v781 = isub.i64 v5, v780
+    v782 = iconst.i64 63
+    v783 = iadd.i64 v781, v782
+    v784 = iconst.i64 -1
+    v785 = iadd.i64 v783, v784
+    v786 = ushr.i64 v779, v785
+    v787 = iconst.i64 1
+    v788 = band.i64 v786, v787
+    v789 = iconst.i64 1
+    v790 = ishl.i64 v783, v789
+    v791 = bor.i64 v788, v790
+    v792 = iconst.i64 4
+    v793 = icmp.i64 ule v371, v792
+    v794 = select.i64 v793, v779, v791
+    v795 = iconst.i64 288
+    v796 = iadd.i64 v794, v795
+    v797 = iconst.i64 2
+    v798 = ishl.i64 v777, v797
+    v799 = iadd.i64 v2, v798
+    v800 = load.i32 notrap little v799
+    v801 = iconst.i32 1
+    v802 = iadd.i32 v800, v801
+    store.i32 notrap little v802, v799
+    v803 = iconst.i64 2
+    v804 = ishl.i64 v796, v803
+    v805 = iadd.i64 v2, v804
+    v806 = load.i32 notrap little v805
+    v807 = iconst.i32 1
+    v808 = iadd.i32 v806, v807
+    store.i32 notrap little v808, v805
+    v809 = iadd.i64 v369, v370
+    v810 = iconst.i64 1
+    v811 = iadd.i64 v18, v810
+    v812 = iconst.i64 1
+    v813 = iadd.i64 v372, v812
+    jump block1(v809, v811, v813)
+
+block10(v814: i64, v815: i64, v816: i64, v817: i64, v818: i64):
+    store.i64 notrap little v814, v4+56
+    store.i64 notrap little v815, v4+64
+    store.i64 notrap little v816, v4+72
+    store.i64 notrap little v817, v4+80
+    store.i64 notrap little v818, v4+88
+    return
+}
