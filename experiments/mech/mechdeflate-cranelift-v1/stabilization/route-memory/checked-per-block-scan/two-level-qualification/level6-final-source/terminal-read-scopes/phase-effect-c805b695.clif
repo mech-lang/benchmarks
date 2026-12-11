@@ -1,0 +1,965 @@
+function u0:0(i64, i64, i64) -> i64, i64 apple_aarch64 {
+    ss0 = explicit_slot 48, align = 8
+    ss1 = explicit_slot 48, align = 8
+    sig0 = (i64, i64, i64, i64, i64) -> i64, i64 apple_aarch64
+    sig1 = (i64, i64, i64, i64, i64, i64, i64) -> i64, i64 apple_aarch64
+    sig2 = (i64, i64, i64, i64, i64, i64, i64) -> i64 apple_aarch64
+    sig3 = (i64, i64) -> i64 apple_aarch64
+    sig4 = (i64, i64, i64) -> i64 apple_aarch64
+    fn0 = u0:0 sig0
+    fn1 = u0:1 sig1
+    fn2 = u0:2 sig2
+    fn3 = u0:3 sig3
+    fn4 = u0:4 sig4
+
+block0(v0: i64, v1: i64, v2: i64):
+    v5 = load.i64 v1+80
+    v6 = load.i64 v1+88
+    v25 = load.i64 v1
+    v26 = load.i64 v1+8
+    v27 = load.i64 v1+16
+    v28 = load.i64 v1+24
+    v29 = load.i64 v1+32
+    v30 = load.i64 v1+40
+    v31 = load.i64 v1+48
+    v32 = load.i64 v1+56
+    v33 = load.i64 v1+64
+    v34 = load.i64 v1+72
+    v11 = iconst.i64 4
+    jump block6(v25)
+
+block6(v1158: i64):
+    jump block16
+
+block7:
+    jump block6(v2142)
+
+block16:
+    jump block20
+
+block20:
+    jump block21
+
+block21:
+    jump block22
+
+block22:
+    v2141 = iconst.i64 4
+    v2142 = iadd.i64 v1158, v2141  ; v2141 = 4
+    v87 = icmp ult v2142, v26
+    brif v87, block26, block129(v1158)
+
+block26:
+    v2187 = iconst.i64 1
+    v2188 = icmp.i64 eq v33, v2187  ; v2187 = 1
+    v2189 = icmp.i64 eq v34, v2187  ; v2187 = 1
+    v2190 = bor v2188, v2189
+    v2191 = iconst.i64 8
+    v110 = icmp.i64 uge v32, v2191  ; v2191 = 8
+    v113 = band v2190, v110
+    v111 = isub.i64 v32, v2191  ; v2191 = 8
+    v112 = icmp.i64 ule v1158, v111
+    v114 = band v113, v112
+    brif v114, block215, block216
+
+block215:
+    v2245 = iadd.i64 v31, v1158
+    v119 = load.i64 notrap little v2245
+    jump block71(v119)
+
+block216:
+    v565 = iadd.i64 v1158, v2187  ; v2187 = 1
+    v123 = icmp uge v565, v1158
+    brif v123, block27, block214
+
+block214 cold:
+    v125 = iconst.i64 0xdaee
+    store v125, v2  ; v125 = 0xdaee
+    jump block1(v2187)  ; v2187 = 1
+
+block27:
+    v130 = icmp.i64 ult v1158, v32
+    brif v130, block219, block220
+
+block220 cold:
+    jump block218
+
+block219:
+    v118 = iadd.i64 v31, v1158
+    v137 = uload8.i64 v118
+    jump block29
+
+block218 cold:
+    v138 = iconst.i64 0xdaef
+    store v138, v2  ; v138 = 0xdaef
+    v2192 = iconst.i64 0x0001_9301
+    jump block1(v2192)  ; v2192 = 0x0001_9301
+
+block29:
+    jump block30
+
+block30:
+    v2193 = iconst.i64 2
+    v603 = iadd.i64 v1158, v2193  ; v2193 = 2
+    v2194 = iadd.i64 v1158, v2187  ; v2187 = 1
+    v2195 = icmp uge v603, v2194
+    brif v2195, block31, block224
+
+block224 cold:
+    v155 = iconst.i64 0xdaf2
+    store v155, v2  ; v155 = 0xdaf2
+    jump block1(v2187)  ; v2187 = 1
+
+block31:
+    v2196 = iadd.i64 v1158, v2187  ; v2187 = 1
+    v2197 = icmp ult v2196, v32
+    brif v2197, block227, block228
+
+block228 cold:
+    jump block226
+
+block227:
+    v1604 = iadd.i64 v31, v2187  ; v2187 = 1
+    v166 = iadd v1604, v1158
+    v167 = uload8.i64 v166
+    jump block33
+
+block226 cold:
+    v168 = iconst.i64 0xdaf3
+    store v168, v2  ; v168 = 0xdaf3
+    v2198 = iconst.i64 0x0001_9301
+    jump block1(v2198)  ; v2198 = 0x0001_9301
+
+block33:
+    jump block34
+
+block34:
+    jump block35
+
+block35:
+    v2199 = iadd.i64 v1158, v2193  ; v2193 = 2
+    v2200 = icmp uge v2199, v1158
+    brif v2200, block36, block232
+
+block232 cold:
+    v189 = iconst.i64 0xdaf7
+    store v189, v2  ; v189 = 0xdaf7
+    jump block1(v2187)  ; v2187 = 1
+
+block36:
+    v2201 = iconst.i64 3
+    v641 = iadd.i64 v1158, v2201  ; v2201 = 3
+    v2202 = iadd.i64 v1158, v2193  ; v2193 = 2
+    v2203 = icmp uge v641, v2202
+    brif v2203, block37, block234
+
+block234 cold:
+    v196 = iconst.i64 0xdaf8
+    store v196, v2  ; v196 = 0xdaf8
+    jump block1(v2187)  ; v2187 = 1
+
+block37:
+    v2204 = iadd.i64 v1158, v2193  ; v2193 = 2
+    v2205 = icmp ult v2204, v32
+    brif v2205, block237, block238
+
+block238 cold:
+    jump block236
+
+block237:
+    v1605 = iadd.i64 v31, v2193  ; v2193 = 2
+    v207 = iadd v1605, v1158
+    v208 = uload8.i64 v207
+    jump block39
+
+block236 cold:
+    v209 = iconst.i64 0xdaf9
+    store v209, v2  ; v209 = 0xdaf9
+    v2206 = iconst.i64 0x0001_9301
+    jump block1(v2206)  ; v2206 = 0x0001_9301
+
+block39:
+    v2207 = iadd.i64 v1158, v2201  ; v2201 = 3
+    v2208 = icmp uge v2207, v1158
+    brif v2208, block40, block240
+
+block240 cold:
+    v219 = iconst.i64 0xdafb
+    store v219, v2  ; v219 = 0xdafb
+    jump block1(v2187)  ; v2187 = 1
+
+block40:
+    v2209 = iadd.i64 v1158, v2201  ; v2201 = 3
+    v2210 = icmp.i64 uge v2142, v2209
+    brif v2210, block41, block242
+
+block242 cold:
+    v226 = iconst.i64 0xdafc
+    store v226, v2  ; v226 = 0xdafc
+    jump block1(v2187)  ; v2187 = 1
+
+block41:
+    v2211 = iadd.i64 v1158, v2201  ; v2201 = 3
+    v2212 = icmp ult v2211, v32
+    brif v2212, block245, block246
+
+block246 cold:
+    jump block244
+
+block245:
+    v1606 = iadd.i64 v31, v2201  ; v2201 = 3
+    v237 = iadd v1606, v1158
+    v238 = uload8.i64 v237
+    jump block43
+
+block244 cold:
+    v239 = iconst.i64 0xdafd
+    store v239, v2  ; v239 = 0xdafd
+    v2213 = iconst.i64 0x0001_9301
+    jump block1(v2213)  ; v2213 = 0x0001_9301
+
+block43:
+    jump block44
+
+block44:
+    jump block45
+
+block45:
+    v258 = icmp.i64 uge v2142, v1158
+    brif v258, block46, block250
+
+block250 cold:
+    v260 = iconst.i64 0xdb01
+    store v260, v2  ; v260 = 0xdb01
+    jump block1(v2187)  ; v2187 = 1
+
+block46:
+    v12 = iconst.i64 5
+    v2016 = iadd.i64 v1158, v12  ; v12 = 5
+    v265 = icmp uge v2016, v2142
+    brif v265, block47, block252
+
+block252 cold:
+    v267 = iconst.i64 0xdb02
+    store v267, v2  ; v267 = 0xdb02
+    jump block1(v2187)  ; v2187 = 1
+
+block47:
+    v272 = icmp.i64 ult v2142, v32
+    brif v272, block255, block256
+
+block256 cold:
+    jump block254
+
+block255:
+    v2215 = iconst.i64 4
+    v2216 = iadd.i64 v31, v2215  ; v2215 = 4
+    v278 = iadd v2216, v1158
+    v279 = uload8.i64 v278
+    jump block49
+
+block254 cold:
+    v280 = iconst.i64 0xdb03
+    store v280, v2  ; v280 = 0xdb03
+    v2214 = iconst.i64 0x0001_9301
+    jump block1(v2214)  ; v2214 = 0x0001_9301
+
+block49:
+    v2217 = iadd.i64 v1158, v12  ; v12 = 5
+    v2218 = icmp uge v2217, v1158
+    brif v2218, block50, block258
+
+block258 cold:
+    v290 = iconst.i64 0xdb05
+    store v290, v2  ; v290 = 0xdb05
+    jump block1(v2187)  ; v2187 = 1
+
+block50:
+    v13 = iconst.i64 6
+    v2031 = iadd.i64 v1158, v13  ; v13 = 6
+    v2219 = iadd.i64 v1158, v12  ; v12 = 5
+    v2220 = icmp uge v2031, v2219
+    brif v2220, block51, block260
+
+block260 cold:
+    v297 = iconst.i64 0xdb06
+    store v297, v2  ; v297 = 0xdb06
+    jump block1(v2187)  ; v2187 = 1
+
+block51:
+    v2221 = iadd.i64 v1158, v12  ; v12 = 5
+    v2222 = icmp ult v2221, v32
+    brif v2222, block263, block264
+
+block264 cold:
+    jump block262
+
+block263:
+    v2224 = iconst.i64 5
+    v2225 = iadd.i64 v31, v2224  ; v2224 = 5
+    v308 = iadd v2225, v1158
+    v309 = uload8.i64 v308
+    jump block53
+
+block262 cold:
+    v310 = iconst.i64 0xdb07
+    store v310, v2  ; v310 = 0xdb07
+    v2223 = iconst.i64 0x0001_9301
+    jump block1(v2223)  ; v2223 = 0x0001_9301
+
+block53:
+    jump block54
+
+block54:
+    jump block55
+
+block55:
+    v2226 = iadd.i64 v1158, v13  ; v13 = 6
+    v2227 = icmp uge v2226, v1158
+    brif v2227, block56, block268
+
+block268 cold:
+    v331 = iconst.i64 0xdb0b
+    store v331, v2  ; v331 = 0xdb0b
+    jump block1(v2187)  ; v2187 = 1
+
+block56:
+    v14 = iconst.i64 7
+    v2051 = iadd.i64 v1158, v14  ; v14 = 7
+    v2228 = iadd.i64 v1158, v13  ; v13 = 6
+    v2229 = icmp uge v2051, v2228
+    brif v2229, block57, block270
+
+block270 cold:
+    v338 = iconst.i64 0xdb0c
+    store v338, v2  ; v338 = 0xdb0c
+    jump block1(v2187)  ; v2187 = 1
+
+block57:
+    v2230 = iadd.i64 v1158, v13  ; v13 = 6
+    v2231 = icmp ult v2230, v32
+    brif v2231, block273, block274
+
+block274 cold:
+    jump block272
+
+block273:
+    v2233 = iconst.i64 6
+    v2234 = iadd.i64 v31, v2233  ; v2233 = 6
+    v349 = iadd v2234, v1158
+    v350 = uload8.i64 v349
+    jump block59
+
+block272 cold:
+    v351 = iconst.i64 0xdb0d
+    store v351, v2  ; v351 = 0xdb0d
+    v2232 = iconst.i64 0x0001_9301
+    jump block1(v2232)  ; v2232 = 0x0001_9301
+
+block59:
+    v2235 = iadd.i64 v1158, v14  ; v14 = 7
+    v2236 = icmp uge v2235, v1158
+    brif v2236, block60, block276
+
+block276 cold:
+    v361 = iconst.i64 0xdb0f
+    store v361, v2  ; v361 = 0xdb0f
+    jump block1(v2187)  ; v2187 = 1
+
+block60:
+    v2066 = iadd.i64 v1158, v2191  ; v2191 = 8
+    v2237 = iadd.i64 v1158, v14  ; v14 = 7
+    v2238 = icmp uge v2066, v2237
+    brif v2238, block61, block278
+
+block278 cold:
+    v368 = iconst.i64 0xdb10
+    store v368, v2  ; v368 = 0xdb10
+    jump block1(v2187)  ; v2187 = 1
+
+block61:
+    v2239 = iadd.i64 v1158, v14  ; v14 = 7
+    v2240 = icmp ult v2239, v32
+    brif v2240, block281, block282
+
+block282 cold:
+    jump block280
+
+block281:
+    v2242 = iconst.i64 7
+    v2243 = iadd.i64 v31, v2242  ; v2242 = 7
+    v379 = iadd v2243, v1158
+    v380 = uload8.i64 v379
+    jump block63
+
+block280 cold:
+    v381 = iconst.i64 0xdb11
+    store v381, v2  ; v381 = 0xdb11
+    v2241 = iconst.i64 0x0001_9301
+    jump block1(v2241)  ; v2241 = 0x0001_9301
+
+block63:
+    jump block64
+
+block64:
+    jump block65
+
+block65:
+    jump block66
+
+block66:
+    jump block67
+
+block67:
+    jump block68
+
+block68:
+    jump block69
+
+block69:
+    jump block70
+
+block70:
+    v176 = ishl.i64 v167, v2191  ; v2191 = 8
+    v181 = bor.i64 v137, v176
+    v247 = ishl.i64 v238, v2191  ; v2191 = 8
+    v252 = bor.i64 v208, v247
+    v2244 = iconst.i64 16
+    v400 = ishl v252, v2244  ; v2244 = 16
+    v405 = bor v181, v400
+    v318 = ishl.i64 v309, v2191  ; v2191 = 8
+    v323 = bor.i64 v279, v318
+    v389 = ishl.i64 v380, v2191  ; v2191 = 8
+    v394 = bor.i64 v350, v389
+    v411 = ishl v394, v2244  ; v2244 = 16
+    v416 = bor v323, v411
+    v18 = iconst.i64 32
+    v422 = ishl v416, v18  ; v18 = 32
+    v427 = bor v405, v422
+    jump block71(v427)
+
+block71(v430: i64):
+    jump block72
+
+block72:
+    jump block73
+
+block73:
+    jump block74
+
+block74:
+    jump block75
+
+block75:
+    jump block76
+
+block76:
+    jump block77
+
+block77:
+    jump block78
+
+block78:
+    jump block79
+
+block79:
+    jump block80
+
+block80:
+    jump block81
+
+block81:
+    jump block82
+
+block82:
+    jump block83
+
+block83:
+    jump block84
+
+block84:
+    jump block85
+
+block85:
+    jump block86
+
+block86:
+    jump block87
+
+block87:
+    jump block88
+
+block88:
+    jump block89
+
+block89:
+    jump block90
+
+block90:
+    jump block91
+
+block91:
+    jump block92
+
+block92:
+    jump block93
+
+block93:
+    jump block94
+
+block94:
+    v2246 = iconst.i64 0x0002_0282
+    v2247 = iadd.i64 v27, v2246  ; v2246 = 0x0002_0282
+    v2248 = iconst.i64 0x1e35_a7bd
+    v432 = imul.i64 v430, v2248  ; v2248 = 0x1e35_a7bd
+    v2249 = iconst.i64 16
+    v438 = ushr v432, v2249  ; v2249 = 16
+    v2250 = iconst.i64 0xffff
+    v443 = band v438, v2250  ; v2250 = 0xffff
+    v1612 = ishl v443, v2187  ; v2187 = 1
+    v559 = iadd v2247, v1612
+    v560 = uload16.i64 v559
+    jump block95
+
+block95:
+    jump block96
+
+block96:
+    jump block98
+
+block98:
+    jump block322
+
+block322:
+    v1802 = ireduce.i16 v1158
+    v2251 = iconst.i16 1
+    v1805 = iadd v1802, v2251  ; v2251 = 1
+    store v1805, v559
+    jump block99
+
+block99:
+    v459 = ushr.i64 v430, v2191  ; v2191 = 8
+    v464 = imul v459, v2248  ; v2248 = 0x1e35_a7bd
+    v470 = ushr v464, v2249  ; v2249 = 16
+    v475 = band v470, v2250  ; v2250 = 0xffff
+    v1614 = ishl v475, v2187  ; v2187 = 1
+    v597 = iadd.i64 v2247, v1614
+    v598 = uload16.i64 v597
+    jump block100
+
+block100:
+    jump block101
+
+block101:
+    jump block103
+
+block103:
+    jump block330
+
+block330:
+    v1831 = iconst.i16 2
+    v1832 = iadd.i16 v1802, v1831  ; v1831 = 2
+    store v1832, v597
+    jump block104
+
+block104:
+    v491 = ushr.i64 v430, v2249  ; v2249 = 16
+    v496 = imul v491, v2248  ; v2248 = 0x1e35_a7bd
+    v502 = ushr v496, v2249  ; v2249 = 16
+    v507 = band v502, v2250  ; v2250 = 0xffff
+    v1616 = ishl v507, v2187  ; v2187 = 1
+    v635 = iadd.i64 v2247, v1616
+    v636 = uload16.i64 v635
+    jump block105
+
+block105:
+    jump block106
+
+block106:
+    jump block108
+
+block108:
+    jump block338
+
+block338:
+    v1856 = iconst.i16 3
+    v1857 = iadd.i16 v1802, v1856  ; v1856 = 3
+    store v1857, v635
+    jump block109
+
+block109:
+    v17 = iconst.i64 24
+    v523 = ushr.i64 v430, v17  ; v17 = 24
+    v528 = imul v523, v2248  ; v2248 = 0x1e35_a7bd
+    v534 = ushr v528, v2249  ; v2249 = 16
+    v539 = band v534, v2250  ; v2250 = 0xffff
+    v1618 = ishl v539, v2187  ; v2187 = 1
+    v673 = iadd.i64 v2247, v1618
+    v674 = uload16.i64 v673
+    jump block110
+
+block110:
+    jump block111
+
+block111:
+    jump block113
+
+block113:
+    jump block346
+
+block346:
+    v1881 = iconst.i16 4
+    v1882 = iadd.i16 v1802, v1881  ; v1881 = 4
+    store v1882, v673
+    jump block114
+
+block114:
+    jump block115
+
+block115:
+    jump block116
+
+block116:
+    jump block351
+
+block351:
+    v723 = ireduce.i16 v560
+    v2252 = iconst.i64 2
+    v2253 = iadd.i64 v27, v2252  ; v2252 = 2
+    v706 = band.i64 v1158, v2250  ; v2250 = 0xffff
+    v1621 = ishl v706, v2187  ; v2187 = 1
+    v721 = iadd v2253, v1621
+    store v723, v721
+    jump block355
+
+block355:
+    v740 = ireduce.i16 v598
+    store v740, v721+2
+    jump block119
+
+block119:
+    jump block120
+
+block120:
+    jump block359
+
+block359:
+    v757 = ireduce.i16 v636
+    v2254 = iconst.i64 6
+    v1622 = iadd.i64 v27, v2254  ; v2254 = 6
+    v755 = iadd v1622, v1621
+    store v757, v755
+    jump block363
+
+block363:
+    v774 = ireduce.i16 v674
+    store v774, v755+2
+    jump block124
+
+block124:
+    jump block7
+
+block129(v1330: i64):
+    jump block143
+
+block130:
+    v2185 = iconst.i64 1
+    v2186 = iadd.i64 v1330, v2185  ; v2185 = 1
+    jump block129(v2186)
+
+block143:
+    jump block144
+
+block144:
+    v840 = icmp.i64 ult v1330, v26
+    brif v840, block148, block3
+
+block148:
+    v8 = iconst.i64 1
+    v104 = icmp.i64 eq v33, v8  ; v8 = 1
+    v105 = icmp.i64 eq v34, v8  ; v8 = 1
+    v106 = bor v104, v105
+    v2143 = iconst.i64 4
+    v2144 = icmp.i64 uge v32, v2143  ; v2143 = 4
+    v866 = band v106, v2144
+    v2145 = isub.i64 v32, v2143  ; v2143 = 4
+    v865 = icmp.i64 ule v1330, v2145
+    v867 = band v866, v865
+    brif v867, block390, block391
+
+block390:
+    v2176 = iadd.i64 v31, v1330
+    v872 = uload32 notrap little v2176
+    jump block169(v872)
+
+block391:
+    jump block149
+
+block149:
+    v883 = icmp.i64 ult v1330, v32
+    brif v883, block394, block395
+
+block395 cold:
+    jump block393
+
+block394:
+    v871 = iadd.i64 v31, v1330
+    v890 = uload8.i64 v871
+    jump block151
+
+block393 cold:
+    v891 = iconst.i64 0xdb6a
+    store v891, v2  ; v891 = 0xdb6a
+    v374 = iconst.i64 0x0001_9301
+    jump block1(v374)  ; v374 = 0x0001_9301
+
+block151:
+    jump block152
+
+block152:
+    v9 = iconst.i64 2
+    v2132 = iadd.i64 v1330, v9  ; v9 = 2
+    v2146 = iconst.i64 1
+    v2147 = iadd.i64 v1330, v2146  ; v2146 = 1
+    v906 = icmp uge v2132, v2147
+    brif v906, block153, block399
+
+block399 cold:
+    v908 = iconst.i64 0xdb6d
+    store v908, v2  ; v908 = 0xdb6d
+    v2148 = iconst.i64 1
+    jump block1(v2148)  ; v2148 = 1
+
+block153:
+    v913 = icmp.i64 ult v2147, v32
+    brif v913, block402, block403
+
+block403 cold:
+    jump block401
+
+block402:
+    v2150 = iconst.i64 1
+    v2151 = iadd.i64 v31, v2150  ; v2150 = 1
+    v919 = iadd v2151, v1330
+    v920 = uload8.i64 v919
+    jump block155
+
+block401 cold:
+    v921 = iconst.i64 0xdb6e
+    store v921, v2  ; v921 = 0xdb6e
+    v2149 = iconst.i64 0x0001_9301
+    jump block1(v2149)  ; v2149 = 0x0001_9301
+
+block155:
+    jump block156
+
+block156:
+    jump block157
+
+block157:
+    v2152 = iadd.i64 v1330, v9  ; v9 = 2
+    v2153 = icmp uge v2152, v1330
+    brif v2153, block158, block407
+
+block407 cold:
+    v942 = iconst.i64 0xdb72
+    store v942, v2  ; v942 = 0xdb72
+    v2154 = iconst.i64 1
+    jump block1(v2154)  ; v2154 = 1
+
+block158:
+    v10 = iconst.i64 3
+    v2135 = iadd.i64 v1330, v10  ; v10 = 3
+    v2155 = iadd.i64 v1330, v9  ; v9 = 2
+    v2156 = icmp uge v2135, v2155
+    brif v2156, block159, block409
+
+block409 cold:
+    v949 = iconst.i64 0xdb73
+    store v949, v2  ; v949 = 0xdb73
+    v2157 = iconst.i64 1
+    jump block1(v2157)  ; v2157 = 1
+
+block159:
+    v2158 = iadd.i64 v1330, v9  ; v9 = 2
+    v2159 = icmp ult v2158, v32
+    brif v2159, block412, block413
+
+block413 cold:
+    jump block411
+
+block412:
+    v2161 = iconst.i64 2
+    v2162 = iadd.i64 v31, v2161  ; v2161 = 2
+    v960 = iadd v2162, v1330
+    v961 = uload8.i64 v960
+    jump block161
+
+block411 cold:
+    v962 = iconst.i64 0xdb74
+    store v962, v2  ; v962 = 0xdb74
+    v2160 = iconst.i64 0x0001_9301
+    jump block1(v2160)  ; v2160 = 0x0001_9301
+
+block161:
+    v2163 = iadd.i64 v1330, v10  ; v10 = 3
+    v2164 = icmp uge v2163, v1330
+    brif v2164, block162, block415
+
+block415 cold:
+    v972 = iconst.i64 0xdb76
+    store v972, v2  ; v972 = 0xdb76
+    v2165 = iconst.i64 1
+    jump block1(v2165)  ; v2165 = 1
+
+block162:
+    v2166 = iconst.i64 4
+    v2167 = iadd.i64 v1330, v2166  ; v2166 = 4
+    v2168 = iadd.i64 v1330, v10  ; v10 = 3
+    v2169 = icmp uge v2167, v2168
+    brif v2169, block163, block417
+
+block417 cold:
+    v979 = iconst.i64 0xdb77
+    store v979, v2  ; v979 = 0xdb77
+    v2170 = iconst.i64 1
+    jump block1(v2170)  ; v2170 = 1
+
+block163:
+    v2171 = iadd.i64 v1330, v10  ; v10 = 3
+    v2172 = icmp ult v2171, v32
+    brif v2172, block420, block421
+
+block421 cold:
+    jump block419
+
+block420:
+    v2174 = iconst.i64 3
+    v2175 = iadd.i64 v31, v2174  ; v2174 = 3
+    v990 = iadd v2175, v1330
+    v991 = uload8.i64 v990
+    jump block165
+
+block419 cold:
+    v992 = iconst.i64 0xdb78
+    store v992, v2  ; v992 = 0xdb78
+    v2173 = iconst.i64 0x0001_9301
+    jump block1(v2173)  ; v2173 = 0x0001_9301
+
+block165:
+    jump block166
+
+block166:
+    jump block167
+
+block167:
+    jump block168
+
+block168:
+    v15 = iconst.i64 8
+    v929 = ishl.i64 v920, v15  ; v15 = 8
+    v934 = bor.i64 v890, v929
+    v1000 = ishl.i64 v991, v15  ; v15 = 8
+    v1005 = bor.i64 v961, v1000
+    v16 = iconst.i64 16
+    v1011 = ishl v1005, v16  ; v16 = 16
+    v1016 = bor v934, v1011
+    jump block169(v1016)
+
+block169(v1019: i64):
+    jump block171
+
+block171:
+    jump block172
+
+block172:
+    jump block173
+
+block173:
+    jump block174
+
+block174:
+    jump block175
+
+block175:
+    jump block176
+
+block176:
+    v1709 = iconst.i64 0x0002_0282
+    v1611 = iadd.i64 v27, v1709  ; v1709 = 0x0002_0282
+    v21 = iconst.i64 0x1e35_a7bd
+    v1029 = imul.i64 v1019, v21  ; v21 = 0x1e35_a7bd
+    v2177 = iconst.i64 16
+    v1035 = ushr v1029, v2177  ; v2177 = 16
+    v22 = iconst.i64 0xffff
+    v1040 = band v1035, v22  ; v22 = 0xffff
+    v2178 = iconst.i64 1
+    v2179 = ishl v1040, v2178  ; v2178 = 1
+    v1060 = iadd v1611, v2179
+    v1061 = uload16.i64 v1060
+    jump block177
+
+block177:
+    jump block178
+
+block178:
+    jump block180
+
+block180:
+    jump block442
+
+block442:
+    v2110 = ireduce.i16 v1330
+    v1804 = iconst.i16 1
+    v2111 = iadd v2110, v1804  ; v1804 = 1
+    store v2111, v1060
+    jump block181
+
+block181:
+    jump block182
+
+block182:
+    jump block183
+
+block183:
+    jump block447
+
+block447:
+    v1110 = ireduce.i16 v1061
+    v2180 = iconst.i64 2
+    v1620 = iadd.i64 v27, v2180  ; v2180 = 2
+    v2181 = iconst.i64 0xffff
+    v2182 = band.i64 v1330, v2181  ; v2181 = 0xffff
+    v2183 = iconst.i64 1
+    v2184 = ishl v2182, v2183  ; v2183 = 1
+    v1108 = iadd v1620, v2184
+    store v1110, v1108
+    jump block184
+
+block184:
+    jump block186
+
+block186:
+    jump block130
+
+block3:
+    store.i64 v27, v2+8
+    store.i64 v28, v2+16
+    store.i64 v29, v2+24
+    store.i64 v30, v2+32
+    store.i64 v27, v2+40
+    store.i64 v28, v2+48
+    store.i64 v6, v2+56
+    store.i64 v29, v2+64
+    store.i64 v30, v2+72
+    store.i64 v5, v2+80
+    jump block2
+
+block2:
+    v3 = iconst.i64 0
+    return v3, v3  ; v3 = 0, v3 = 0
+
+block1(v4: i64) cold:
+    v1147 = load.i64 v2
+    return v4, v1147
+}
