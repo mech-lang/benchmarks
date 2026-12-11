@@ -50,7 +50,11 @@ build level6 "$out/mechdeflate_level6.mec" libraries/mechdeflate/level6.mcfg \
   libraries/mechdeflate/level6-native-compile-limits.json
 build level12 libraries/mechdeflate/mechdeflate.mec libraries/mechdeflate/compiler.mcfg \
   libraries/mechdeflate/native-compile-limits.json
-run combined bash libraries/mechdeflate/build-two-level.sh "$compiler" "$out/combined"
+if [[ "$mode" == final-level6 ]]; then
+    run combined bash libraries/mechdeflate/build-two-level.sh "$compiler" "$out/combined" "$out/mechdeflate_level6.mec"
+else
+    run combined bash libraries/mechdeflate/build-two-level.sh "$compiler" "$out/combined"
+fi
 
 if [[ "$mode" != capture ]]; then
     python3 - "$recipe/huffman_tree_frontier.mec" "$out/huffman_tree_frontier.mec" <<'PY_FRONTIER'

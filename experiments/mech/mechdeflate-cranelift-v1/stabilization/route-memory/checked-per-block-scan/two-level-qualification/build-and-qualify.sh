@@ -47,7 +47,10 @@ for name in level6 level12 combined; do
     test "$(cat "$run/production-builds/$name.exit")" = 0
     test -d "$run/production-builds/$name/lib"
 done
-run_status direct-package bash "$library/build-two-level.sh" "$compiler" "$run/two-level-package"
+# The document path participates in lexical identities and constant order.
+# The builder compares these bytes to a fresh assembly on each invocation.
+run_status direct-package bash "$library/build-two-level.sh" "$compiler" "$run/two-level-package" \
+    "$run/production-builds/mechdeflate_level6.mec"
 mkdir "$run/relocated"
 mv "$run/two-level-package" "$run/relocated/mechdeflate"
 package="$run/relocated/mechdeflate"
