@@ -1,0 +1,5 @@
+# Record complete source admission for the current Level 6 encoder
+
+The [release compiler](https://github.com/mech-lang/mech/commit/37901b7c80e85c5ac6a460fc378efa978a7d6817) covered 691 of 691 loops including 5 inactive, and 71,769 of 71,769 reachable actions. The CLI recorded exit status 1. See [summary](summary.json) and [local mutation results](controls/results.json).
+
+The standard build closed all 691 loop obligations, including five inactive loops and one collapsed terminal scope. It accounts for 71,769 reachable actions. The selected ledger then refused a phase access above the marker range. The 17 source checks passed, covering the original plus 16 targeted mutations. Run `python3 -B check-blocks.py CHECKOUT COMPILER NEW_DIRECTORY` with this compiler. The original bypass mutation failed earlier in type checking because its row shape differed. The retained original-bypass files record that attempt. The replacement appends one byte to produce the required row shape and fails the independent public return check.
