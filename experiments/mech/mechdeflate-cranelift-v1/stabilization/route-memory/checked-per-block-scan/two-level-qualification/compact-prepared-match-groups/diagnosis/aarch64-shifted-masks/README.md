@@ -15,6 +15,6 @@ The existing runner alternated link and implementation order. It used two timed 
 | 12 | Fixtures | 76/81 | 76/81 | 350.078 / 486.657 | 346.425 / 486.588 |
 | 12 | x-ray | 1/1 | 0/1 | 344.856 / 345.306 | 345.347 / 345.051 |
 
-Level 6 recovered the 1 MiB natural prefix and the held-out 32 KiB window fixture by paired median. Level 12 x-ray lost all four timed candidate pairs and finished 0.296 ms behind libdeflate by median. The package rollout enables placement in the Level 6 preset. [All paired observations](level12.json.gz)
+Level 6 recovered the 1 MiB natural prefix and the held-out 32 KiB window fixture by paired median. Level 12 x-ray lost all four timed candidate pairs and finished 0.296 ms behind libdeflate by median. The package rollout enables placement in the Level 6 preset. [All paired observations](level12.json.gz) · [Standard archive and direct comparison](package)
 
 Apply the diagnostic patch to the recorded compiler revision, bind the configurations to the shipped and supplemental profiles, and use the usual checked emitter. The standalone Level 6 module stem is `mechdeflate_l6`. The saved replay scripts capture the register-block checks and the unique native layout recovery. [Configuration](configs) · [Replay](replay)
