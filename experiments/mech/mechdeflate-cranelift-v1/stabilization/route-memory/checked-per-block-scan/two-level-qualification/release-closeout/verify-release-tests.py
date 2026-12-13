@@ -8,7 +8,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from support import HERE, read, require, same, write
+from support import HERE, PHASES, read, require, same, sha, write
 
 ZERO = '0'*64
 
@@ -55,6 +55,29 @@ def main(root):
                 if (root/name).exists():
                     os.link(root/name,base/name)
 
+        # Change the actual relocated bytes even with a consistent metadata
+        # chain. All modifications use new inodes in the temporary copy.
+        fake = Path(tmp)/'relocated'
+        info = read(root/'identity.json')
+        shutil.copytree(info['paths']['relocated'],fake)
+        archive = fake/'lib/libmechdeflate.a'
+        archive.unlink()
+        archive.write_bytes(b'!<arch>\n')
+        info['paths'].update(run=str(base),relocated=str(fake))
+        write(base/'identity.json',info)
+        prior = {}
+        for phase in PHASES[:-1]:
+            name = phase+'.receipt.json'
+            data = read(base/name)
+            data.update(identity=sha(base/'identity.json'),prior=prior.copy())
+            write(base/name,data)
+            prior[phase]=sha(base/name)
+        write(base/'verdict.json',dict(overall='accepted'))
+        check(base,'changed actual archive with consistent receipt chain','relocation differs')
+        for name in ['identity.json',*(phase+'.receipt.json' for phase in prior)]:
+            (base/name).unlink()
+            os.link(root/name,base/name)
+
         case('changed archived package',{'mechdeflate.tar.gz':b'invalid'},'functional file inventory')
         for key in ('candidate_archive','driver_sha256'):
             edited = {}
@@ -79,6 +102,10 @@ def main(root):
             spec = read(root/'public-drivers'/name)
             spec['archive']['sha256'] = ZERO
             case('archive '+name,{'public-drivers/'+name:json.dumps(spec).encode()},'functional file inventory')
+        binding = read(root/'public-drivers/level12-binding.json')
+        binding['level'] = 6
+        case('wrong worker level',{'public-drivers/level12-binding.json':json.dumps(binding).encode()},
+             'functional file inventory')
         for key in ('fixture_cases','fixture_oracle_sha256','silesia_inputs','schedule','smoke'):
             name = 'level12-full/inputs.json'
             obj = read(root/name)

@@ -83,7 +83,9 @@ def raw_index(p, phase):
         return {k:{str(f.relative_to(p.run/k)):sha(f) for f in sorted((p.run/k).rglob('*'))
                    if 'link-target' not in f.parts and f.is_file()} for k in folders}
     if phase=='build':
-        return {'unit':files(p.run/'unit'),'historical':files(p.run/'F')}
+        cache = p.run/'cargo-cache.json'
+        return {'unit':files(p.run/'unit'),'historical':files(p.run/'F'),
+                'cache':sha(cache) if cache.exists() else None}
     return {'cc.jsonl':sha(p.run/'cc.jsonl'),'binding':files(p.run/'public-drivers'),
             'tarball':sha(p.run/'mechdeflate.tar.gz'),
             'drivers':{k:sha(p.run/k) for k in ('production-consumer','bounded','stack-boundary','boundaries',

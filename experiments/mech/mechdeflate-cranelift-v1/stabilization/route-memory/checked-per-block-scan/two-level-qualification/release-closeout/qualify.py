@@ -9,7 +9,7 @@ import tarfile
 import traceback
 import tempfile
 from support import (AUX, BUILD, DRIVERS, HERE, MEASURE, NAMES, PHASES, SLICE, TOKEN, UNIT, V8,
-                     checked, loads, read, require, revision, same, sha, write)
+                     checked, git, loads, read, require, revision, same, sha, write)
 from checks import (CONSUMERS, LIB, cli, compiler_checks, functionality, links, package, unit)
 from references import level6, unpack
 from workflow import Recorder, identity, now, observation, paths, receipt, seal, validate
@@ -35,7 +35,18 @@ def cargo_cache(p, prior, current):
     require(prior.is_absolute() and prior.is_dir(), 'absolute prior run required')
     old = read(prior/'identity.json')
     same(str(prior.resolve()),old['paths']['run'],'prior run')
-    for key in ('compiler','host','references','schedule','phases'):
+    changes = []
+    if old['compiler'] != current['compiler']:
+        # This one reviewed transition changes only the scan integration
+        # test and a cfg(test) assertion. Cargo must rebuild mech and relink.
+        require((prior/'build.receipt.json').is_file(),'completed build required for test repair')
+        same([old['compiler'][0],current['compiler'][0]],[
+            '93a001f47da3f32cf5aa052266df2e1485e02650',
+            'd603376835c99a419e9306e5e07ccec35bd29c9e'],'test repair commits')
+        changes = git(p.mech,'diff','--name-only',old['compiler'][0],'HEAD').splitlines()
+        same(changes,['hosts/gpu/tests/support/checked_block_scan.rs',
+                      'src/cli/commands/build_compact/config.rs'],'test-only changes')
+    for key in ('host','references','schedule','phases'):
         same(old[key],current[key],'cache '+key)
     for name in set(NAMES)-{'run','package','relocated'}:
         same(old['paths'][name],current['paths'][name],name)
@@ -65,7 +76,7 @@ def cargo_cache(p, prior, current):
         require(command['exit'] is None and not (target/'release/mech').exists(),
                 'expected interrupted build before CLI link')
     write(p.run/'cargo-cache.json',dict(origin=str(prior),identity=sha(prior/'identity.json'),
-          tooling=old['tooling'],catalog=sha(catalog),exit=command['exit'],libraries=libraries))
+          compiler=old['compiler'],changes=changes,tooling=old['tooling'],catalog=sha(catalog),exit=command['exit'],libraries=libraries))
     return libraries
 
 
@@ -81,8 +92,16 @@ def build(p, invoke, existing, cache):
     libraries = cargo_cache(p,cache,read(p.run/'identity.json')) if cache else {}
     invoke('cli', BUILD, stdout='standard-artifacts.jsonl',stderr='standard-build.stderr')
     actual = cli(p)
-    for name,digest in libraries.items():
-        same(actual['libraries'][name],digest,'cached '+name)
+    if cache:
+        rows = [loads(line) for line in (p.run/'standard-artifacts.jsonl').read_bytes().splitlines()]
+        artifacts = [r for r in rows if r['reason']=='compiler-artifact']
+        if read(p.run/'cargo-cache.json')['changes']:
+            exe, = [r for r in artifacts if r.get('executable')==str(p.mech/'target-closeout/release/mech')]
+            same(exe['fresh'], False, 'CLI relink after test repair')
+        for row in artifacts:
+            for name in row['filenames']:
+                if row['fresh'] and name in libraries:
+                    same(actual['libraries'][name],libraries[name],'cached '+name)
     return dict(cli=actual,grouped=grouped)
 
 
@@ -185,6 +204,8 @@ def main():
     os.environ['CARGO_TARGET_DIR'] = str(p.mech/'target-closeout')
     require(not any(k.startswith('MECH_PROBE_') for k in os.environ),'unexpected instrumentation')
     if phase=='verify':
+        if (p.run/'verdict.json').exists():
+            write(p.run/'verdict.json',dict(overall='rejected',reason='verification pending'))
         same(read(p.run/'identity.json')['paths'],{k:str(v) for k,v in vars(p).items()},'replay paths')
         os.execv(sys.executable,PYTHON+[str(HERE/'verify-release.py'),str(p.run)])
     if phase=='build':

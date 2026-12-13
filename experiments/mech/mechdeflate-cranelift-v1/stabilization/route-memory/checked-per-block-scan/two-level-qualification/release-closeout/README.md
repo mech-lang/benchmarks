@@ -36,8 +36,10 @@ one only after validation. Preserve a failed run and use fresh outputs for
 a corrected run. After an interruption before linking, or a harness
 repair after a successful build, an explicit --cargo-cache-from /absolute/prior-run
 on build allows Cargo to reuse dependencies. This requires the same compiler
-commit, tree, host, recipe, inputs and schedule. The new run records and
-rechecks the existing library hashes, invokes the full standard Cargo command
+commit, tree, host, recipe, inputs and schedule. The one supported change
+between builds is the exact 93a001f to d603376 test repair. Only an
+integration test and the config test module changed. The CLI must link
+anew. The new run records and rechecks reused library hashes, invokes the full standard Cargo command
 again and reruns every subsequent phase in fresh directories. No partial
 session can resume. Verification can be repeated. It invalidates the prior
 verdict before reading inputs. Exit 1 indicates invalid evidence, 2 indicates
