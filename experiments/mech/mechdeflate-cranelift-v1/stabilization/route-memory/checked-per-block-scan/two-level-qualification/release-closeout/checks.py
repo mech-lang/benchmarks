@@ -190,7 +190,9 @@ def entry(path):
 
 
 def link_record(archive, binary, link_map, source, command):
-    text = link_map.read_text()
+    # Apple's linker can emit arbitrary bytes in unrelated symbol names.
+    # Preserve them while matching the required ASCII symbols and hash the raw map.
+    text = link_map.read_text(encoding='utf-8', errors='surrogateescape')
     require(text.startswith(f'# Path: {binary}\n# Arch: arm64\n'),str(binary))
     objs = dict(re.findall(r'^\[\s*(\d+)\] (.+)$', text, re.M))
     for symbol in ('mechdeflate_invoke_v1','mech_compact_mechdeflate_v2','mech_compact_mechdeflate_l6_v2'):
