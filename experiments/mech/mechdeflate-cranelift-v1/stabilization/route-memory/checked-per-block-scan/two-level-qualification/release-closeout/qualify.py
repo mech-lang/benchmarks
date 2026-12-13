@@ -9,7 +9,7 @@ import tarfile
 import traceback
 import tempfile
 from support import (AUX, BUILD, DRIVERS, HERE, MEASURE, NAMES, PHASES, SLICE, TOKEN, UNIT, V8,
-                     checked, read, require, revision, same, sha, write)
+                     checked, loads, read, require, revision, same, sha, write)
 from checks import (CONSUMERS, LIB, cli, compiler_checks, functionality, links, package, unit)
 from references import level6, unpack
 from workflow import Recorder, identity, now, observation, paths, receipt, seal, validate
@@ -30,7 +30,46 @@ def run_unit(p,folder):
     same(rc,0,'crate target')
 
 
-def build(p, invoke, existing):
+def cargo_cache(p, prior, current):
+    """Reuse Cargo dependency objects only. Never import a completed phase."""
+    require(prior.is_absolute() and prior.is_dir(), 'absolute prior run required')
+    old = read(prior/'identity.json')
+    same(str(prior.resolve()),old['paths']['run'],'prior run')
+    for key in ('compiler','host','references','schedule','phases'):
+        same(old[key],current[key],'cache '+key)
+    for name in set(NAMES)-{'run','package','relocated'}:
+        same(old['paths'][name],current['paths'][name],name)
+    command, = read(prior/'build.commands.json')
+    same(command['argv'],BUILD,'cached recipe')
+    same(command['cwd'],str(p.mech),'cached checkout')
+    same(command['env'],{},'cached environment')
+    target = p.mech/'target-closeout'
+    require(target.is_dir() and not target.is_symlink(),'missing dependency cache')
+    catalog = prior/'standard-artifacts.jsonl'
+    libraries = {}
+    for line in catalog.read_bytes().splitlines():
+        row = loads(line)
+        if row['reason']=='compiler-artifact':
+            for name in row['filenames']:
+                if name.endswith('.rlib'):
+                    path = Path(name)
+                    require(path.resolve().is_relative_to(target),'foreign library')
+                    libraries[name] = sha(path)
+    require(libraries,'empty cache')
+    if (prior/'build.receipt.json').exists():
+        previous = read(prior/'build.receipt.json')['result']['cli']
+        same(previous['libraries'],libraries,'previous libraries')
+        same(previous['catalog'],sha(catalog),'previous catalog')
+        checked(target/'release/mech',previous['sha256'])
+    else:
+        require(command['exit'] is None and not (target/'release/mech').exists(),
+                'expected interrupted build before CLI link')
+    write(p.run/'cargo-cache.json',dict(origin=str(prior),identity=sha(prior/'identity.json'),
+          tooling=old['tooling'],catalog=sha(catalog),exit=command['exit'],libraries=libraries))
+    return libraries
+
+
+def build(p, invoke, existing, cache):
     if existing:
         require(existing.is_absolute(),'absolute path to preliminary unit receipt required')
         shutil.copytree(existing,p.run/'unit')
@@ -39,8 +78,12 @@ def build(p, invoke, existing):
     grouped = unit(p.run/'unit',{'compiler':revision(p.mech)})
     unpack(p.historical,p.run/'F')
     write(p.run/'identity.json',identity(p))
+    libraries = cargo_cache(p,cache,read(p.run/'identity.json')) if cache else {}
     invoke('cli', BUILD, stdout='standard-artifacts.jsonl',stderr='standard-build.stderr')
-    return dict(cli=cli(p),grouped=grouped)
+    actual = cli(p)
+    for name,digest in libraries.items():
+        same(actual['libraries'][name],digest,'cached '+name)
+    return dict(cli=actual,grouped=grouped)
 
 
 def compiler(p, invoke):
@@ -134,7 +177,9 @@ def main():
     for name in NAMES:
         parser.add_argument('--'+name,type=Path,required=True)
     parser.add_argument('--unit-receipt',type=Path,help='Preliminary real Cargo unit run for this exact compiler')
+    parser.add_argument('--cargo-cache-from',type=Path,help='Explicit prior build for Cargo dependency reuse only')
     args = parser.parse_args()
+    require(not args.cargo_cache_from or args.phase=='build','cache only valid on a fresh build')
     p = paths(args)
     phase = args.phase
     os.environ['CARGO_TARGET_DIR'] = str(p.mech/'target-closeout')
@@ -143,7 +188,10 @@ def main():
         same(read(p.run/'identity.json')['paths'],{k:str(v) for k,v in vars(p).items()},'replay paths')
         os.execv(sys.executable,PYTHON+[str(HERE/'verify-release.py'),str(p.run)])
     if phase=='build':
-        for folder in (p.package,p.relocated,p.run,p.mech/'target-closeout'):
+        fresh = [p.package,p.relocated,p.run]
+        if not args.cargo_cache_from:
+            fresh.append(p.mech/'target-closeout')
+        for folder in fresh:
             require(not folder.exists() and not folder.is_symlink(),f'refusing existing output {folder}')
         p.run.mkdir(parents=True)
     else:
@@ -152,7 +200,7 @@ def main():
     invoke = Recorder(p,phase)
     try:
         if phase=='build':
-            result = build(p,invoke,args.unit_receipt)
+            result = build(p,invoke,args.unit_receipt,args.cargo_cache_from)
         elif phase=='compiler-checks':
             result = compiler(p,invoke)
         elif phase=='functional':
