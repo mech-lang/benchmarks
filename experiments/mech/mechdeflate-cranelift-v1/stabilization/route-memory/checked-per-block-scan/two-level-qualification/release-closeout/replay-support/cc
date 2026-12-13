@@ -1,0 +1,25 @@
+#!/usr/bin/env python3
+"""Record the actual cc argv, child status and byte identities around every link."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+def digest(path):
+    with open(path,'rb') as f:
+        return hashlib.file_digest(f,'sha256').hexdigest()
+
+archive = os.environ['CLOSEOUT_ARCHIVE']
+before = digest(archive)
+out = Path(sys.argv[sys.argv.index('-o') + 1])
+if out.exists() or out.is_symlink() or before != os.environ['CLOSEOUT_SHA']:
+    raise SystemExit('unexpected link inputs or populated output')
+argv = ['/usr/bin/cc',*sys.argv[1:]]
+rc = subprocess.run(argv).returncode
+after = digest(archive)
+with open(os.environ['CLOSEOUT_CC_LOG'],'a') as log:
+    print(json.dumps(dict(argv=argv,exit=rc,before=before,after=after,
+                          output=digest(out) if rc==0 else None)),file=log)
+sys.exit(rc or int(before != after))
