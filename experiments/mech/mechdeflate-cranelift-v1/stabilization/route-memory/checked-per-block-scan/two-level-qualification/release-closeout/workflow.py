@@ -106,7 +106,7 @@ def commands(p, phase):
     journal = p.run/(phase+'.commands.json')
     items = read(journal)
     expected = {'build':['cli'], 'compiler-checks':['regressions','selected','literal','predicates',
-        'tracked','boundary','v8','v8-negative'], 'functional':['assemble','package','relocate','consumer-link',
+        'tracked','boundary','boundary-fixtures','v8','v8-negative'], 'functional':['assemble','package','relocate','consumer-link',
         'bounded-link','stack-boundary-link','boundaries-link','interpose','consumer','concurrent','stack',
         'cases','public-link','worker-0','worker-1'], 'smoke':['level6-smoke','level12-smoke'],
         'performance':['level6-full','level12-full']}

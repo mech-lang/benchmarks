@@ -31,15 +31,15 @@ bash "$HERE/qualify.sh" verify "${inputs[@]}"
 
 The preliminary Cargo test can be run once before the tooling freeze. In that
 case supply its original unit receipt directory with --unit-receipt on build.
-Otherwise build runs it first. A completed phase can be followed by the next
+Include both the four grouped tests and the focused boundary test log from
+run_unit. Otherwise build runs both Cargo commands first. A completed phase can be followed by the next
 one only after validation. Preserve a failed run and use fresh outputs for
 a corrected run. After an interruption before linking, or a harness
 repair after a successful build, an explicit --cargo-cache-from /absolute/prior-run
 on build allows Cargo to reuse dependencies. This requires the same compiler
-commit, tree, host, recipe, inputs and schedule. The one supported change
-between builds is the exact 93a001f to d603376 test repair. Only an
-integration test and the config test module changed. The CLI must link
-anew. The new run records and rechecks reused library hashes, invokes the full standard Cargo command
+commit, tree, host, recipe, inputs and schedule. Two immediate-child changes can reuse dependencies in a new run.
+They are the exact 93a001f to d603376 test repair, which requires a new
+link, and an audit inventory update that changes only the allowlist. The new run records and rechecks reused library hashes, invokes the full standard Cargo command
 again and reruns every subsequent phase in fresh directories. No partial
 session can resume. Verification can be repeated. It invalidates the prior
 verdict before reading inputs. Exit 1 indicates invalid evidence, 2 indicates
@@ -98,3 +98,13 @@ collections when only the timing requirement is affected. Reject acceptance
 if any duration is zero, even with positive block means. A diagnostic score
 can still be computed from the original block means. The verifier never
 substitutes a time, adds repetitions or discards an observation.
+
+
+## Boundary coverage
+
+The compiler audit checks the tracked source at the recorded tree and runs
+the maintained rejection fixtures. The additional Cargo filter covers the
+private-page and transform tests, prepared match groups, prefix masks, sliding
+products, and production read and writer recipes. The receipt subtracts
+the 31 read and writer tests shared with checked-entry. The C11 tests cover
+the public worker paths and forced launch failure separately.

@@ -8,7 +8,7 @@ import sys
 import tarfile
 import traceback
 import tempfile
-from support import (AUX, BUILD, DRIVERS, HERE, MEASURE, NAMES, PHASES, SLICE, TOKEN, UNIT, V8,
+from support import (AUDIT_UNIT, AUX, BUILD, DRIVERS, HERE, MEASURE, NAMES, PHASES, SLICE, TOKEN, UNIT, V8,
                      checked, git, loads, read, require, revision, same, sha, write)
 from checks import (CONSUMERS, LIB, cli, compiler_checks, functionality, links, package, unit)
 from references import level6, unpack
@@ -23,11 +23,12 @@ def run_unit(p,folder):
                CARGO_PROFILE_TEST_CODEGEN_UNITS='64',CARGO_BUILD_JOBS='1',CARGO_NET_OFFLINE='true',
                CARGO_TARGET_DIR=str(folder.parent/'unit-target'))
     (folder/'compiler.txt').write_text('\n'.join(revision(p.mech))+'\n')
-    (folder/'command.txt').write_text(''.join(f'{k}={v}\n' for k,v in sorted(env.items()))+UNIT+'\n')
-    with (folder/'output.log').open('xb') as log:
-        rc = subprocess.run(UNIT.split(),env=os.environ|env,cwd=p.mech,stdout=log,stderr=subprocess.STDOUT).returncode
-    (folder/'status').write_text(str(rc)+'\n')
-    same(rc,0,'crate target')
+    for prefix,command in [('',UNIT),('boundary-',AUDIT_UNIT)]:
+        (folder/(prefix+'command.txt')).write_text(''.join(f'{k}={v}\n' for k,v in sorted(env.items()))+command+'\n')
+        with (folder/(prefix+'output.log')).open('xb') as log:
+            rc = subprocess.run(command.split(),env=os.environ|env,cwd=p.mech,stdout=log,stderr=subprocess.STDOUT).returncode
+        (folder/(prefix+'status')).write_text(str(rc)+'\n')
+        same(rc,0,prefix+'crate target')
 
 
 def cargo_cache(p, prior, current):
@@ -37,15 +38,17 @@ def cargo_cache(p, prior, current):
     same(str(prior.resolve()),old['paths']['run'],'prior run')
     changes = []
     if old['compiler'] != current['compiler']:
-        # This one reviewed transition changes only the scan integration
-        # test and a cfg(test) assertion. Cargo must rebuild mech and relink.
-        require((prior/'build.receipt.json').is_file(),'completed build required for test repair')
-        same([old['compiler'][0],current['compiler'][0]],[
-            '93a001f47da3f32cf5aa052266df2e1485e02650',
-            'd603376835c99a419e9306e5e07ccec35bd29c9e'],'test repair commits')
+        # Accept a metadata-only audit update in a new run or the two
+        # documented test repairs. Verify full diffs before invoking Cargo.
+        require((prior/'build.receipt.json').is_file(),'completed build required across revisions')
+        same(git(p.mech,'rev-parse','HEAD^'),old['compiler'][0],'cache parent')
         changes = git(p.mech,'diff','--name-only',old['compiler'][0],'HEAD').splitlines()
-        same(changes,['hosts/gpu/tests/support/checked_block_scan.rs',
-                      'src/cli/commands/build_compact/config.rs'],'test-only changes')
+        if changes!=['scripts/unsafe-boundaries.allowlist']:
+            same([old['compiler'][0],current['compiler'][0]],[
+                '93a001f47da3f32cf5aa052266df2e1485e02650',
+                'd603376835c99a419e9306e5e07ccec35bd29c9e'],'test repair commits')
+            same(changes,['hosts/gpu/tests/support/checked_block_scan.rs',
+                          'src/cli/commands/build_compact/config.rs'],'test-only changes')
     for key in ('host','references','schedule','phases'):
         same(old[key],current[key],'cache '+key)
     for name in set(NAMES)-{'run','package','relocated'}:
@@ -95,7 +98,7 @@ def build(p, invoke, existing, cache):
     if cache:
         rows = [loads(line) for line in (p.run/'standard-artifacts.jsonl').read_bytes().splitlines()]
         artifacts = [r for r in rows if r['reason']=='compiler-artifact']
-        if read(p.run/'cargo-cache.json')['changes']:
+        if 'src/cli/commands/build_compact/config.rs' in read(p.run/'cargo-cache.json')['changes']:
             exe, = [r for r in artifacts if r.get('executable')==str(p.mech/'target-closeout/release/mech')]
             same(exe['fresh'], False, 'CLI relink after test repair')
         for row in artifacts:
@@ -117,6 +120,7 @@ def compiler(p, invoke):
     with tempfile.TemporaryDirectory() as folder:
         invoke('tracked',['git','checkout-index','--all','--prefix='+folder+'/'])
         invoke('boundary',['bash','scripts/check-unsafe-boundaries.sh'],env={'UNSAFE_BOUNDARY_ROOT':folder})
+    invoke('boundary-fixtures',['bash','scripts/test-unsafe-boundaries.sh'])
     invoke('v8',PYTHON+[V8/'record-v8.py',p.run/'regressions/v8-forms'],stdout='fresh-v8-digests.json')
     invoke('v8-negative',PYTHON+[V8/'test-verifier.py'])
     return compiler_checks(p,read(p.run/'identity.json'))

@@ -3,7 +3,7 @@ import gzip
 import re
 import subprocess
 import tarfile
-from support import (AUX, BUILD, DRIVERS, HERE, MECH_PIN, BENCH_PIN, Q, REVIEW, UNIT, V8, Path,
+from support import (AUDIT_UNIT, AUX, BUILD, DRIVERS, HERE, MECH_PIN, BENCH_PIN, Q, REVIEW, UNIT, V8, Path,
                      blob, checked, files, git, loads, read, require, retained, revision, same, sha)
 from references import level6, check_stream
 
@@ -38,6 +38,8 @@ def unit(folder, identity):
     same((folder/'compiler.txt').read_text().split(),identity['compiler'],'unit source')
     same((folder/'status').read_text().strip(),'0','cargo test')
     same((folder/'command.txt').read_text().splitlines()[-1],UNIT,'unit command')
+    same((folder/'boundary-status').read_text().strip(),'0','audit tests')
+    same((folder/'boundary-command.txt').read_text().splitlines()[-1],AUDIT_UNIT,'audit test command')
     names = tests(folder/'output.log',4)
     for needle in ('current_entry_preserves_overlapping','byte_keys_preserve_full_vector_keys',
                    'batches_preserve_tails','declines_unsupported_group_widths'):
@@ -79,6 +81,7 @@ def compiler_checks(p, identity):
     require(set(selected)<=set(reports['checked-entry']), 'selected filter not included')
     require(any('limits_used_for_emission' in x for x in reports['packaging']), 'snapshot')
     same((run/'boundary.stdout').read_text().strip(),'unsafe boundary audit passed','boundary')
+    same((run/'boundary-fixtures.stdout').read_text().strip(),'unsafe boundary audit fixtures passed','audit fixtures')
     seal = read(checked(V8/'sealed-v8-object-files.json',
                          '543a6829ee4f7cfb1109fc94fac40858812cef75d9a9b96516556d6434e815f7'))
     same(len(seal),12,'v8 files')
@@ -88,6 +91,14 @@ def compiler_checks(p, identity):
     neg = (run/'v8-negative.stdout').read_text()
     require(all(f+' ' in neg for f in ('incorrect read:', 'additional read:', 'equal wrong digests:')), 'v8 probes')
     reports['grouped'] = unit(run/'unit',identity)
+    audit = tests(run/'unit/boundary-output.log',46)
+    prior_names = set(reports['checked-entry'])
+    shared = set(audit) & prior_names
+    same(len(shared),31,'audit overlap')
+    reports['boundary'] = sorted(set(audit)-prior_names)
+    for family in ('private_pages','fixed_transform','sliding_history','prefix_masks','sliding_products',
+                   'production_writer','production_reads'):
+        require(any('::'+family+'::' in name for name in audit),'missing audit coverage '+family)
     reports['predicates'] = tests(run/'predicates.stdout',4)
     generated = run/'predicates'
     names = {'price','first','stable','slide','block','cache','nodes','positions','terminal'}
@@ -116,7 +127,7 @@ def compiler_checks(p, identity):
             same((root/'diagnostic.o').is_file(),name in good,name)
     count = len(set().union(*reports.values()))
     same(count,sum(map(len,reports.values())),'unique Rust tests')
-    return dict(unique=count,tests=reports,selected_subset=selected,v8=seal,
+    return dict(unique=count,tests=reports,selected_subset=selected,audit_checked_subset=sorted(shared),v8=seal,
                 writer_positive=sorted(good), writer_negative=sorted(bad))
 
 
