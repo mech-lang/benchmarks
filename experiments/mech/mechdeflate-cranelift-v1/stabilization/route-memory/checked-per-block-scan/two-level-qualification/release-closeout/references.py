@@ -105,7 +105,7 @@ def level12(stage, prior, corpus, dest):
     code = module(collector)
     previous, actor = control(prior, dest)
     from campaign_stats import balanced_cycles, paired_log
-    from compare_rebuilt import campaign_host
+    import compare_rebuilt
     from replay import fixture_campaign_controller
     from verify import crossover_plan, verify_leg_order
     files = read(checked(SILESIA / 'corpus.json', CORPUS))['files']
@@ -124,7 +124,12 @@ def level12(stage, prior, corpus, dest):
     def historical(given, raw):
         same(given, dest, 'historical stage')
         same(raw, corpus, 'corpus path')
-        host = campaign_host()
+        # The retained collector resolves its recipe relative to experiments/mech.
+        # Its implementation is copied verbatim, so supply the original root.
+        recipe = BASE.parent / 'mechdeflate-81-v1/recipe.json'
+        retained(recipe)
+        compare_rebuilt.PARENT = BASE.parent
+        host = compare_rebuilt.campaign_host()
         same(host['qualification_host'], 'M1', 'host')
         same(host['model'], previous['host']['model'], 'M1 model')
         return (previous, host, actor, files, oracle, silesia, helpers, balanced_cycles,

@@ -129,8 +129,10 @@ def observation(v, actor, case, oracle, sample, public, invalid):
         problem['count'] += 1
     else:
         positive(v['seconds'])
-    same(v['warmup'],sample == 0,'warmup flag')
-    same(v['profile'],False,'profile')
+    # The Objective-C public worker serializes these two flags as integers.
+    warmup = sample == 0
+    same(v['warmup'],int(warmup) if actor == public else warmup,'warmup flag')
+    same(v['profile'],0 if actor == public else False,'profile')
     for k in ('independent_inflation','input_alias_unchanged','borrowed_output_alias_unchanged'):
         same(v[k],True,k)
     for k in ('input_bytes','prefix_bytes'):
