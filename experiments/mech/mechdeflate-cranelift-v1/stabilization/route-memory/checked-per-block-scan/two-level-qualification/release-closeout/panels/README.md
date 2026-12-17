@@ -138,3 +138,16 @@ python3 -B -O -m panels.novel verify "$BEFORE" "$AFTER" "$NEW" "$PLAN_SHA" "$DRA
 ```
 
 The development panel checks both levels on 54 generated inputs and uses equal lifetimes. It requires exact streams across compiler variants. Preserve both order splits and the entire draw, including any losses. Reserve separate unseen data for release evaluation.
+
+## Check a runtime change with the same compiled modules
+
+Use the panel paths above, an unused OUT and a separate directory for each mode. Run these builds one at a time. The shared Cargo target is only for dependencies. Both local crates must compile again in each directory. A cached copy of another treatment is invalid even if it reports the same answers.
+
+```sh
+for mode in baseline live serial no-sliding; do
+  python3 -B -m panels.probes "$mode" "$MECH" "$HOST" "$PUBLISHED" "$PEERS" "$OUT/$mode"
+done
+python3 -B -O -m panels.test_probes
+```
+
+Baseline uses the same host template as the other three modes. The live treatment stops owner cleanup at the last occupied inline slot only when there is no overflow. Its patch applies to the temporary copy. The serial and no-sliding treatments exercise the existing refusal paths before the worker and backing claims. Only the diagnostic copies contain those switches. Use the matched measurement driver and retain every case. Disallow any unexpected standard error and retain each build log and receipt. The trace variant is for operation counts only.

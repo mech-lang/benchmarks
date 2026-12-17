@@ -1,0 +1,51 @@
+--- a/hosts/gpu/src/native_artifact/compact_runtime/owner_registry.rs
++++ b/hosts/gpu/src/native_artifact/compact_runtime/owner_registry.rs
+@@ -87,10 +87,47 @@
+     }
+
+     pub(super) fn slots(&self) -> usize {
+-        INLINE + self.overflow.len()
++        // Inline insertion and removal maintain an occupancy bit for
++        // every slot. Skip only the known-empty suffix. If an overflow
++        // slot could exist, retain the full walk, including sparse holes.
++        if self.overflow.is_empty() {
++            (u32::BITS - self.live.leading_zeros()) as usize
++        } else {
++            INLINE + self.overflow.len()
++        }
+     }
+
+     pub(super) fn owners(&self) -> impl Iterator<Item = *mut Owner> + '_ {
+         self.inline.iter().chain(&self.overflow).copied()
+     }
+ }
++
++#[cfg(test)]
++mod occupancy {
++    use super::*;
++
++    #[test]
++    fn cleanup_extent_tracks_holes_overflow_and_reuse() {
++        let mut registry = OwnerRegistry::default();
++        let ptr = ptr::NonNull::<Owner>::dangling().as_ptr();
++        assert_eq!(registry.slots(), 0);
++        registry.insert_inline(INLINE, ptr);
++        registry.insert_inline(1, ptr);
++        assert_eq!(registry.slots(), INLINE);
++        registry.remove(INLINE);
++        assert_eq!(registry.slots(), 1);
++        for index in 2..=INLINE + 1 {
++            assert_eq!(registry.insert(ptr), index);
++        }
++        registry.remove(INLINE);
++        assert_eq!(registry.slots(), INLINE + 1);
++        assert_eq!(registry.get(INLINE + 1), Some(ptr));
++        registry.remove(INLINE + 1);
++        assert_eq!(registry.insert(ptr), INLINE);
++        assert_eq!(registry.insert(ptr), INLINE + 1);
++        for index in 1..=INLINE + 1 {
++            registry.remove(index);
++        }
++        assert!(registry.owners().all(|p| p.is_null()));
++    }
++}
