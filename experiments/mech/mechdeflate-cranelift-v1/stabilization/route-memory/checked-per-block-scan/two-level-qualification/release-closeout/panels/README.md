@@ -1,0 +1,83 @@
+# Development comparisons on the Apple M1
+
+These programs write independent evidence. Only the release controller can
+enter observations into the qualification score. Use absolute paths and a new
+output directory per attempt. Keep partial runs on failure. Run one timing
+process at a time on a quiet machine with no compilation in progress.
+
+## Check the clock
+
+From the release-closeout directory, set HISTORY to the directory prepared
+by references.unpack and references.control, WORKERS to a batch_v2.build
+output, PACKAGE to the package used for that build and PANEL to an unused
+directory. Keep the original 81-case fixture stage and F campaign on disk.
+
+```bash
+for step in plan collect verify; do
+    python3 -B -m panels.diagnose "$step" "$FIX12" "$F" "$CORPUS" \
+        "$HISTORY" "$PACKAGE" "$WORKERS" "$PANEL"
+done
+```
+
+This repeats three clock cases and five release fixture misses in their
+original traversal and slot orders. The program reads the historic crossover
+plan. Recorded groups include 48 intervals of 512 calls each on the three
+short cases. Each case also has a startup, warmup, preflight, postflight
+and ownership check. The full-file comparison is separate. Use the full
+release command for all 93 inputs and all acceptance decisions.
+
+## Isolate context construction
+
+Set BASE and CANDIDATE to the two source roots, PUBLISHED to the extracted
+reviewed package, PEERS to the directory with the original libdeflate.h and
+encoder.o, libdeflate-alloc.o and libdeflate-arm.o, and HOST to a new folder.
+ORACLE is the 186-row digest CSV specified in measure.py. STAGE is the Level 6
+stage from replay.py. Both host variants share the same runtime dependencies.
+Only the generated binding changes. The before binding never uses the new
+method. Both use the original checked encoder objects. These are diagnostic
+relinks. Neither is a substitute for a production build.
+
+```bash
+set -euo pipefail
+python3 -B -m panels.relink "$BASE" "$CANDIDATE" "$PUBLISHED" "$PEERS" "$HOST"
+for arm in before after; do
+    python3 -B -m panels.race "$HOST/$arm" "$PUBLISHED" "$HOST/race-$arm"
+done
+mkdir "$RUN"
+for slot in 1-before 2-after 3-after 4-before; do
+    for level in 12 6; do
+        python3 -B -m panels.measure "$HOST/${slot#*-}/matched" "$STAGE" "$ORACLE" \
+            "$RUN/$slot-$level" fixtures "$level"
+    done
+done
+python3 -B -m panels.report "$RUN" "$ORACLE" "$RUN.csv"
+```
+
+Other panel names are stress, sizes, extra and corpus. With the matched timer
+the two sides use the same allocator family. Every arm pays output allocation,
+prefix copy and release. Reused contexts are created outside measured steady
+batches and fresh contexts are created and destroyed per call. Version 2
+reports start through the first answer, including setup. An earlier first-call
+timer could give zero ticks for the first compression in a reused context.
+Both protocols reject nonpositive spans. Never subtract initialization time.
+Preflight and postflight check both compressed streams, raw inflation, the
+unconsumed tail, prefix and input. The process high-water mark covers all four
+arms and validation. It cannot attribute memory use to one implementation.
+
+Each trial reports a ratio of separate medians and both order splits. For
+12 rotating rounds the third and tenth sorted paired ratios provide a
+diagnostic sign interval for the median paired ratio. Nominal coverage is
+96.14% under independent continuous draws. Scheduling and shared process
+state can violate independence. Four rounds leave this interval unresolved.
+These are exploratory summaries without multiplicity adjustment.
+
+## Profile separately
+
+Build profile.c in place of matched.c with the same includes, objects and
+libraries. The default uses a 250 microsecond wall timer. Define PROFILE_CPU
+for a 1 ms process timer. Both include address resolution outside the sampler.
+Never time these executables as release workers.
+
+```bash
+python3 -B -m panels.sample "$SAMPLER" "$STAGE" "$ORACLE" "$PROFILE"
+```
