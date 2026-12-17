@@ -14,7 +14,8 @@ def verify(root):
     os.environ.pop('PYTHONOPTIMIZE',None)
     dest = root/'verdict.json'
     states = dict.fromkeys(['integrity','compiler','functional','performance'],'unverified')
-    report = dict(states=states,overall='rejected')
+    from batch_v2.build import VERSION
+    report = dict(states=states,overall='rejected',level12_fixture_protocol=VERSION)
     # Invalidate old success before parsing any untrusted receipts.
     write(dest,report)
     try:

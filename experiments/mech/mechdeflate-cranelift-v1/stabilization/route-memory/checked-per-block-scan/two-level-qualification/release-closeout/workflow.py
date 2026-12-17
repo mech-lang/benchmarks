@@ -9,6 +9,7 @@ from support import (BUILD, HERE, NAMES, PHASES, Path, files, git, module, outpu
                      same, sha, tree_hash, write)
 from checks import (clean_identity, cli, compiler_checks, functionality, links, package, unit)
 from references import frozen
+from batch_v2.build import binding
 
 
 def now():
@@ -86,7 +87,7 @@ def raw_index(p, phase):
         cache = p.run/'cargo-cache.json'
         return {'unit':files(p.run/'unit'),'historical':files(p.run/'F'),
                 'cache':sha(cache) if cache.exists() else None}
-    return {'cc.jsonl':sha(p.run/'cc.jsonl'),'binding':files(p.run/'public-drivers'),
+    return {'batch-v2':files(p.run/'batch-v2'),'equivalence':files(p.run/'batch-equivalence'),'cc.jsonl':sha(p.run/'cc.jsonl'),'binding':files(p.run/'public-drivers'),
             'tarball':sha(p.run/'mechdeflate.tar.gz'),
             'drivers':{k:sha(p.run/k) for k in ('production-consumer','bounded','stack-boundary','boundaries',
                                                'observe.dylib','production-consumer.map','bounded.map',
@@ -99,7 +100,7 @@ def receipt(p, phase):
 
 
 def observation(p):
-    return {'archive':sha(p.relocated/'lib/libmechdeflate.a'),'links':links(p),'references':frozen(p)}
+    return {'batch':binding(p.run/'batch-v2',p.relocated),'archive':sha(p.relocated/'lib/libmechdeflate.a'),'links':links(p),'references':frozen(p)}
 
 
 def commands(p, phase):
@@ -108,7 +109,7 @@ def commands(p, phase):
     expected = {'build':['cli'], 'compiler-checks':['regressions','selected','literal','predicates',
         'tracked','boundary','boundary-fixtures','v8','v8-negative'], 'functional':['assemble','package','relocate','consumer-link',
         'bounded-link','stack-boundary-link','boundaries-link','interpose','consumer','concurrent','stack',
-        'cases','public-link','worker-0','worker-1'], 'smoke':['level6-smoke','level12-smoke'],
+        'cases','public-link','worker-0','worker-1','batch-link','batch-equivalence'], 'smoke':['level6-smoke','level12-smoke'],
         'performance':['level6-full','level12-full']}
     same([r['name'] for r in items],expected[phase],phase+' commands')
     for cmd in items:
@@ -159,6 +160,8 @@ def validate(p, phases, states):
         same(rec['package'],actual,'package')
         same(links(p),rec['drivers'],'links')
         same(rec['tests'],functionality(p,actual),'consumer results')
+        same(binding(p.run/'batch-v2',p.relocated),rec['batch'],'batch actors')
+        same(read(p.run/'batch-equivalence/binding.json'),rec['batch'],'worker equivalence binding')
         states['functional']='passed'
     if 'smoke' in phases:
         from campaigns import level6_result, level12_result

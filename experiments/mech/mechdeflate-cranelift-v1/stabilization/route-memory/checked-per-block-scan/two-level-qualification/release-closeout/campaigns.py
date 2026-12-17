@@ -266,7 +266,9 @@ def silesia_leg(folder, direction, pair, workers, cases, oracle, code, log_ratio
 
 
 def level12_result(p, smoke=False):
-    from campaign_stats import paired_log
+    from batch_v2.build import binding as batch_binding, VERSION
+    from batch_v2.verify import verify_leg
+    from campaign_stats import paired_log, balanced_cycles
     folder = p.run/('level12-smoke' if smoke else 'level12-full')
     binding = bindings(p)['12']
     path = p.run/'public-drivers/level12-binding.json'
@@ -275,7 +277,8 @@ def level12_result(p, smoke=False):
     archive = folder/'archive-fixture'
     same((archive/'mech-worker').resolve(strict=True),Path(binding['fixture_worker']['path']),'fixture worker')
     same((archive/'metadata.json').resolve(strict=True),path,'fixture metadata')
-    fixture_workers = {'F':Path(control['81']['path']).parent,'archive':archive}
+    dest = p.run/'batch-v2'
+    build = batch_binding(dest,p.relocated)
     peer = prior['libdeflate']['silesia']
     workers = dict(F=control['silesia'],archive=binding['silesia_worker'],
                    libdeflate={k:peer[k] for k in ('path','sha256')})
@@ -290,8 +293,6 @@ def level12_result(p, smoke=False):
          controller_base_sha256=blob(source.encode()),fixture_stage=str(p.fixtures),fixture_cases=refs,
          fixture_oracle_sha256=stream_pin,fixture_peers=pins,silesia_actors=workers,silesia_inputs=inputs,
          silesia_oracle_sha256=ORACLE,corpus=str(p.corpus),schedule=plan,host=host,smoke=smoke),'Level 12 inputs')
-    fixtures = read(p.fixtures/'fixtures.json')
-    reference = inventory(read(p.fixtures/'pinned-peers/libdeflate-output-oracle.json'),'case',81)
     same(sorted(d.name for d in folder.glob('session-*')),sorted(plan),'L12 sessions')
     legs = []
     zero_ticks = {}
@@ -308,12 +309,9 @@ def level12_result(p, smoke=False):
             same(start,dict(step,actor_roles=pair,start_utc=start['start_utc']),'L12 mapping')
             require(last <= start['start_utc'] < done['end_utc'],'leg chronology')
             last = done['end_utc']
-            invalid = {}
-            suites = dict(fixtures=fixture_leg(p,run,direction,pair,fixture_workers,fixtures,
-                          reference,source,pins,code,paired_log,smoke,invalid),
+            suites = dict(fixtures=verify_leg(run,p.fixtures,direction,smoke,pair,dest,build,
+                          code,balanced_cycles,paired_log),
                           silesia=silesia_leg(run,direction,pair,workers,inputs,oracle,code,paired_log,smoke))
-            if invalid:
-                zero_ticks[str(run.relative_to(folder))] = invalid
             computed = dict(start,end_utc=last,session=session,cases=suites)
             same(done,computed,'L12 leg')
             legs.append(computed)
@@ -329,5 +327,5 @@ def level12_result(p, smoke=False):
                     if case['change_percent']['archive/libdeflate'] >= 0:
                         failed.append(dict(suite=suite,session=session,order=direction,case=name,result=case))
     same(report['performance_passed'],not smoke and not failed,'pooled-slot verdict')
-    return dict(passed=report['performance_passed'],failed=failed,counts=counts,zero_ticks=zero_ticks,
+    return dict(fixture_protocol=VERSION,workers=build,passed=report['performance_passed'],failed=failed,counts=counts,zero_ticks=zero_ticks,
                 individual_nonwins=sum(r['actor']=='archive' for r in report['individual_leg_losses_and_ties']))

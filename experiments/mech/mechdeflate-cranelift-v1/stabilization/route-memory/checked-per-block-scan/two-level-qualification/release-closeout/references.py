@@ -156,5 +156,16 @@ if __name__ == '__main__':
     def option(key):
         return Path(rest[rest.index('--' + key) + 1])
     code, *_ = level12(option('fixture-stage'), args.prior, option('corpus'), option('prior-campaign'))
+    # Reuse the frozen crossover, Silesia path and scorer. Only the fixture
+    # worker protocol changes. A missing v2 manifest is a hard failure.
+    from batch_v2.build import binding
+    from batch_v2.collect import collect_leg
+    run = option('binding').parent.parent
+    dest = run/'batch-v2'
+    package = Path(read(run/'identity.json')['paths']['relocated'])
+    build = binding(dest,package)
+    def batch_leg(out, stage, direction, smoke, workers, raw_controller, pair, fixture_pins, balanced, log_ratio):
+        return collect_leg(out,stage,direction,smoke,pair,dest,build,code,balanced,log_ratio)
+    code['fixture_leg'] = batch_leg
     sys.argv = [code['__file__'], *rest]
     code['main']()

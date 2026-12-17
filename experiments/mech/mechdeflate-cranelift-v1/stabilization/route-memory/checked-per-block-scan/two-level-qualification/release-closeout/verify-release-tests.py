@@ -136,6 +136,9 @@ def main(root):
                                                    'infinity':float('inf')}[label]
             case(label,{name:gzip.compress(('\n'.join(map(json.dumps,rows))+'\n').encode())})
         leg = 'level12-full/session-1/forward-A/'
+        for name in ('archive','F','roc','libdeflate','binding.json'):
+            case('changed batch '+name,{'batch-v2/'+name:b'invalid'},'functional file inventory')
+        case('missing batch observations',{leg+'fixtures/empty/raw.tsv.gz':None})
         case('missing L12 leg',{leg+'completed.json':None})
         case('missing L12 warmup',{leg+'fixtures/empty/warmups.json':None})
         for level in ('6','12'):

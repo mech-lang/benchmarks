@@ -1,5 +1,9 @@
 # MechDeflate release replay
 
+This checkout uses `mechdeflate.level12.fixture-batch.v2`. The December 13
+individual-call attempt remains rejected. Use the [unchanged individual-call
+verifier](https://github.com/mech-lang/benchmarks/tree/754acdbb01b3f04ce0e1ccac1f2c76ff0f78d603) to read that protocol.
+
 Use Apple M1, macOS, the pinned Rust nightly and Python 3.14. The command runs
 one phase per call. Use clean compiler and evidence checkouts at the frozen
 commits in the run receipt. Keep all three output directories outside the
@@ -11,6 +15,9 @@ start a fresh run.
 
 ```bash
 set -euo pipefail
+# MECH_F_BUILD points to the original F build directory, including the
+# pinned libmech_gpu_runtime.rlib and word-mismatch-order/bound/.
+export MECH_F_BUILD
 # Set M, B, CORPUS and WORK to absolute paths. WORK is an empty scratch directory.
 X="$B/experiments/mech/mechdeflate-cranelift-v1"
 ROUTE="$X/stabilization/route-memory"
@@ -92,13 +99,55 @@ selects a 300000-byte maximum block. Both levels exercise all listed lengths
 with flat, skewed and changing inputs, spare capacity, preserved caller bytes
 and raw zlib inflation.
 
-Individual zero-duration readings are retained. The smoke report distinguishes
-such readings from worker protocol or stream failures. Complete both scheduled
-collections when only the timing requirement is affected. Reject acceptance
-if any duration is zero, even with positive block means. A diagnostic score
-can still be computed from the original block means. The verifier never
-substitutes a time, adds repetitions or discards an observation.
+## Level 12 fixture batches
 
+The handoff identified 312,164 zero individual durations across 72 groups.
+F accounted for 164,433 and Roc for 147,731. The M1 clock has a 125/3 ns
+tick. Adding individually timed calls cannot guarantee positive readings.
+The new observation is the entire interval for one worker in one permutation.
+Retain and score this experiment separately. No conversion of old records
+into new samples is defined.
+
+* Require the original historical F object, metadata and runtime. Their pins
+  are in `replay-support/historical/rebuild_receipt.json`. A rebuild with a
+  different runtime digest is insufficient. C and Roc objects and mimalloc
+  are unpacked from the hash-checked minimal deployment in this checkout.
+  Use a full benchmark checkout, including the archived compiler directory.
+  The public code comes from the relocated two-level package. Worker rebuilds
+  record commands, link maps, object digests and final executable digests.
+* Start four workers per fixture. In the original alternating warmup order,
+  run complete batches for at least 200 ms per actor and one preflight batch.
+  Time 512 calls below 8 bytes, 64 through 1,024 bytes and one otherwise.
+  All actors get the same number of measured calls. Use two full 24-order
+  permutation cycles starting at the original case offset. Retain the final
+  postflight batch, ownership acknowledgments and successful exits.
+* Prepare loan descriptors, aliases, result slots and the reused public
+  context before timing. F constructs and drops its heap in each call. Roc
+  consumes its arguments while their borrowed aliases remain live. As in
+  the original release, C creates and frees a compressor inside every call.
+  The matched lifetime experiment is separate. All actors retain distinct
+  outputs until after the end tick. Check each output, prefix, input,
+  capacity and digest, require exact raw inflation and release each owner.
+  Batching changes the live output set for small inputs.
+* Keep the integer clock observations, counts, roles and output digests in
+  `fixtures/<name>/raw.tsv.gz`, including each warmup batch. The verifier
+  independently reconstructs the orders, counts and timebase. Reject zero
+  or malformed ticks, missing calls, extra records, changed actors and bad
+  outputs. Only for the scorer, divide hardware time by verified calls.
+  Diagnostic medians describe those block averages. Retain the original
+  crossover and full-file protocol, including the original Silesia workers.
+  A complete fixture leg contains 491,328 calls. The three-session schedule
+  contains 5,895,936 measured fixture calls.
+* Functional validation includes the old and new workers on all 81 inputs.
+  These driver checks and the separate pilot do not contribute scores.
+  Before a collection, exercise the protocol on non-fixture inputs and run
+  the parser mutation tests under Python optimization as well.
+
+```bash
+cd "$HERE"
+python3 -B -m batch_v2.pilot "$WORK/results/batch-v2" "$WORK/relocated" "$WORK/pilot"
+python3 -B -O -m batch_v2.test_protocol "$WORK/pilot/2/case" 0
+```
 
 ## Boundary coverage
 

@@ -165,7 +165,13 @@ def functional(p, invoke):
                                    fixture['capacity'],'--verify'],
                env=dict(DYLD_INSERT_LIBRARIES=str(run/'observe.dylib'),MECH_TEST_STRIPE_FAILURE=str(failure)))
     same(links(p),drivers,'links after worker tests')
-    return dict(package=pkg,drivers=drivers,tests=functionality(p,pkg))
+    from batch_v2.build import binding
+    invoke('batch-link',PYTHON+['-m','batch_v2.build',run/'batch-v2',p.relocated,
+           os.environ['MECH_F_BUILD']],cwd=HERE)
+    batch = binding(run/'batch-v2',p.relocated)
+    invoke('batch-equivalence',PYTHON+['-m','panels.equivalence',p.fixtures,p.relocated,
+           run/'batch-v2',run/'public-drivers',p.historical,run/'F',run/'batch-equivalence'],cwd=HERE)
+    return dict(package=pkg,drivers=drivers,batch=batch,tests=functionality(p,pkg))
 
 
 def collect(p, invoke, smoke):
@@ -189,8 +195,7 @@ def collect(p, invoke, smoke):
         level6_result(p,True)
         smoke_result = level12_result(p,True)
         write(p.run/'smoke-integrity.json',smoke_result)
-        if smoke_result['zero_ticks']:
-            print('Zero individual timings recorded. Acceptance blocked. Preserve both full schedules.',flush=True)
+        require(not smoke_result['zero_ticks'],'invalid smoke measurement')
     return checkpoints
 
 
