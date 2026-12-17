@@ -81,3 +81,27 @@ Never time these executables as release workers.
 ```bash
 python3 -B -m panels.sample "$SAMPLER" "$STAGE" "$ORACLE" "$PROFILE"
 ```
+
+## Untimed worker and allocation controls
+
+Use the same HOST, PUBLISHED, BASE, STAGE and PEERS as above. Select fresh
+directories for TRACE, COUNTS, FAULTS and CONSUMERS. Build the trace in
+isolation with the same generated objects as the historical release.
+The trace collects work before output transfer. Requested and zeroed
+payload bytes count logical requests. Some pages are mapped and can remain
+untouched. The process peak RSS includes the harness and the input.
+
+```bash
+python3 -B -m panels.probes trace "$BASE" "$HOST" "$PUBLISHED" "$PEERS" "$TRACE"
+python3 -B -m panels.footprint "$TRACE" "$STAGE" "$ORACLE" "$COUNTS"
+python3 -B -m panels.thread_check "$TRACE" "$STAGE" "$COUNTS" "$FAULTS"
+python3 -B -m panels.exercise "$CANDIDATE" "$PACKAGE" "$CORPUS" "$CONSUMERS"
+```
+
+The fault control interposes only on disposable processes. For each of
+120 inputs, retain the regular invocation and an invocation that refuses
+worker creation. Both must emit the same stream. A zero worker count on
+the regular invocation means the case did not exercise thread creation.
+The indexed worker counter includes the caller. A separate creation count
+also observes background sliding history workers. The consumer check
+verifies package files and runs all four C suites without release receipts.
