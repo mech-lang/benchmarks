@@ -105,3 +105,23 @@ the regular invocation means the case did not exercise thread creation.
 The indexed worker counter includes the caller. A separate creation count
 also observes background sliding history workers. The consumer check
 verifies package files and runs all four C suites without release receipts.
+
+## Verify all fixture clocks
+
+Use the same six paths as the small diagnostic, with a new CLOCK directory.
+Freeze the plan before the first measurement. No partial session resumes.
+This exercises the actual release fixture collector and independent reader.
+It does not include Silesia, the other level, or a release verdict.
+
+```bash
+for step in plan collect verify; do
+    python3 -B -m panels.clock "$step" "$FIX12" "$F" "$CORPUS" \
+        "$HISTORY" "$PACKAGE" "$WORKERS" "$CLOCK"
+done
+```
+
+The complete run contains 3,888 actor groups, 186,624 positive elapsed
+intervals and 5,895,936 measured calls. The lengths and actor slots follow
+the original schedule. The groups table reports the shortest interval in
+each group. The crossed table retains the scorer's signed percentage for
+each of 486 fixture comparisons and its separate number of leg misses.
