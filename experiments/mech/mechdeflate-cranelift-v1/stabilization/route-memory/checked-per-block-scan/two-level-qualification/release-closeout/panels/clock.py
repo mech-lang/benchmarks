@@ -21,6 +21,32 @@ def csv_output(path, rows, create):
         same(list(csv.DictReader(sink)), [{k:str(v) for k,v in r.items()} for r in rows], path.name)
 
 
+def tally(root, name, session, order, leg):
+    # verify_leg already required exactly one acknowledgement per actor,
+    # in order, after that actor's postflight batch.
+    clocks = []
+    bins = defaultdict(list)
+    spec = read(root/name/'spec.json')
+    with gzip.open(root/name/'raw.tsv.gz','rt') as stream:
+        for line in stream:
+            parts = line.split()
+            if len(parts)==2:
+                same(parts[1], 'released', 'two-field record')
+                continue
+            if parts[2]=='B' and 2<=int(parts[3])<50:
+                slot,role,_,_,ticks,count = parts[:6]
+                same(role, spec['workers'][slot]['role'], 'slot')
+                same(int(count), spec['count'], 'calls')
+                bins[role,slot].append(int(ticks))
+    same(len(bins), 4, 'actors')
+    for (role,slot),ticks in bins.items():
+        same(len(ticks), 48, 'batches')
+        require(min(ticks)>0, 'clock')
+        clocks.append(dict(session=session, order=order, leg=leg, case=name, actor=role,
+                           slot=slot, blocks=len(ticks), calls=len(ticks)*spec['count'], minimum=min(ticks)))
+    return clocks
+
+
 def rehearse(mode, stage, previous, corpus, history, package, workers, out):
     require(mode in ('plan', 'collect', 'verify'), 'operation')
     code, old, *_ = references.level12(stage, previous, corpus, history)
@@ -59,22 +85,7 @@ def rehearse(mode, stage, previous, corpus, history, package, workers, out):
         # The replay above checks every record. Independently tally actual
         # spans by role, including all the former sub-clock cases.
         for name in scores:
-            bins = defaultdict(list)
-            spec = read(root/name/'spec.json')
-            with gzip.open(root/name/'raw.tsv.gz','rt') as stream:
-                for line in stream:
-                    parts = line.split()
-                    if parts[2]=='B' and 2<=int(parts[3])<50:
-                        slot,role,_,_,ticks,count = parts[:6]
-                        same(role, spec['workers'][slot]['role'], 'slot')
-                        same(int(count), spec['count'], 'calls')
-                        bins[role,slot].append(int(ticks))
-            same(len(bins), 4, 'actors')
-            for (role,slot),ticks in bins.items():
-                same(len(ticks), 48, 'batches')
-                require(min(ticks)>0, 'clock')
-                clocks.append(dict(session=session, order=order, leg=leg, case=name, actor=role,
-                                   slot=slot, blocks=len(ticks), calls=len(ticks)*spec['count'], minimum=min(ticks)))
+            clocks.extend(tally(root, name, session, order, leg))
         same(build.binding(workers, package), binding, 'worker binding')
         print(session,order,leg,len(scores),flush=True)
     key = 'archive/libdeflate'
