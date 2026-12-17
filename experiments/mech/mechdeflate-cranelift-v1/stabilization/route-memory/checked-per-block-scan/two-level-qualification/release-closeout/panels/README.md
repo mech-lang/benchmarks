@@ -125,3 +125,16 @@ intervals and 5,895,936 measured calls. The lengths and actor slots follow
 the original schedule. The groups table reports the shortest interval in
 each group. The crossed table retains the scorer's signed percentage for
 each of 486 fixture comparisons and its separate number of leg misses.
+
+### Separate cross-input check
+
+Use the same matched driver compiled with each object pair. Freeze the two executable hashes and the measurement code before drawing the workload. Capture the printed protocol and draw digests outside the run directory. Keep the executables at those paths for strict replay.
+
+```sh
+python3 -B -m panels.novel freeze "$BEFORE" "$AFTER" "$NEW"
+python3 -B -m panels.novel draw "$BEFORE" "$AFTER" "$NEW"
+python3 -B -m panels.novel run "$BEFORE" "$AFTER" "$NEW" "$PLAN_SHA" "$DRAW_SHA"
+python3 -B -O -m panels.novel verify "$BEFORE" "$AFTER" "$NEW" "$PLAN_SHA" "$DRAW_SHA"
+```
+
+The development panel checks both levels on 54 generated inputs and uses equal lifetimes. It requires exact streams across compiler variants. Preserve both order splits and the entire draw, including any losses. Reserve separate unseen data for release evaluation.
