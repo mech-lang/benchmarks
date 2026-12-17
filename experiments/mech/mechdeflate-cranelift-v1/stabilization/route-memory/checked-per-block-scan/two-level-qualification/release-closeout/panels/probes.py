@@ -38,6 +38,18 @@ def preflight(exe):
     require(r.stdout and not r.stderr, 'unexpected diagnostics from matched driver')
 
 
+def seal_runtime(target, out):
+    # A subsequent build can replace Cargo's static archive even when the
+    # already linked executable is immutable. Link the private copy only.
+    built = target/'release/libmech_compact_library_host.a'
+    digest = sha(built)
+    saved = out/'runtime-only.a'
+    with saved.open('xb') as dest, built.open('rb') as src:
+        shutil.copyfileobj(src, dest)
+    checked(built, digest)
+    return checked(saved, digest)
+
+
 def build(mode,repo,host,package,peers,out):
     require(mode in ('trace','serial','baseline','live','no-sliding'),'variant')
     out.mkdir()
@@ -92,7 +104,7 @@ def build(mode,repo,host,package,peers,out):
     rebuilt(out)
     inputs=[checked(package/'build/program.o','51fca9d1ffb565aefecbe02b22acaab4d2bba57b6d0c3f82b2ea76ade5ae4fef'),
             checked(package/'levels/6/program.o','e5ee472ea52ae2f96da4988c68889558c6212600ba28681f85c07094222a1958'),
-            host/'allocator.o',host/'target/release/libmech_compact_library_host.a',
+            host/'allocator.o',seal_runtime(host/'target',out),
             peers/'encoder.o',peers/'libdeflate-arm.o',peers/'libdeflate-alloc.o']
     source = Path(__file__).parent/('trace.c' if mode=='trace' else 'matched.c')
     run('link',['cc','-O2','-Werror','-Wall','-Wextra','-std=c11','-I'+str(package/'include'),

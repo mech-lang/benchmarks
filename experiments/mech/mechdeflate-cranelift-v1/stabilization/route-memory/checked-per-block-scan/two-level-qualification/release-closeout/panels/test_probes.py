@@ -23,6 +23,19 @@ class ProbeIdentity(unittest.TestCase):
         (self.root/"build.log").write_text("\n".join(map(json.dumps, self.rows)))
         probes.rebuilt(self.root)
 
+    def test_next_build_cannot_replace_retained_runtime(self):
+        target = self.root/'target'
+        output = self.root/'control'
+        (target/'release').mkdir(parents=True)
+        output.mkdir()
+        shared = target/'release/libmech_compact_library_host.a'
+        shared.write_bytes(b'first')
+        sealed = probes.seal_runtime(target, output)
+        shared.write_bytes(b'second')
+        self.assertEqual(sealed.read_bytes(), b'first')
+        with self.assertRaises(FileExistsError):
+            probes.seal_runtime(target, output)
+
     def test_exact_local_pair(self):
         self.verify()
 
