@@ -1,0 +1,44 @@
+--- a/hosts/gpu/src/native_artifact/compact_runtime/sliding_history.rs
++++ b/hosts/gpu/src/native_artifact/compact_runtime/sliding_history.rs
+@@ -151,11 +151,13 @@
+ 
+ impl<'s, 'a> Consumer<'s, 'a> {
+     fn page(&self, page: usize) -> Option<MutexGuard<'s, Slot<'a>>> {
++        // A probe in the initial window or trailing partial page cannot
++        // use prepared history. Keep the deferred launch for a useful page.
++        if page < WINDOW / CHUNK || page >= self.shared.end {
++            return None;
++        }
+         if let Some(start) = self.start.take() {
+             start();
+-        }
+-        if page < 2 || page >= self.shared.end {
+-            return None;
+         }
+         let shared = self.shared;
+         let previous = shared.frontier.load(Ordering::Relaxed);
+--- a/hosts/gpu/src/native_artifact/compact_runtime/sliding_history_tests.rs
++++ b/hosts/gpu/src/native_artifact/compact_runtime/sliding_history_tests.rs
+@@ -53,6 +53,10 @@
+         assert_eq!(budget.used_bytes(), 0);
+         assert!(window.with_page(&data[1..], 2, |_| ()).is_none());
+         assert_eq!(budget.used_bytes(), 0);
++        for page in [0, WINDOW / CHUNK - 1, end, usize::MAX] {
++            assert!(window.page(page).is_none());
++            assert_eq!(budget.used_bytes(), 0);
++        }
+     })
+     .unwrap();
+     let held = budget.reserve_capacity(1).unwrap();
+@@ -64,7 +68,10 @@
+     drop(held);
+     for _ in 0..2 {
+         with_windows(&data, &budget, noop_history_fill, None, |window| {
+-            let _first = window.page(2);
++            assert!(window.page(WINDOW / CHUNK - 1).is_none());
++            assert!(window.page(end).is_none());
++            assert_eq!(budget.used_bytes(), 0);
++            let _first = window.page(WINDOW / CHUNK);
+             assert_eq!(budget.used_bytes(), charge);
+         })
+         .unwrap();

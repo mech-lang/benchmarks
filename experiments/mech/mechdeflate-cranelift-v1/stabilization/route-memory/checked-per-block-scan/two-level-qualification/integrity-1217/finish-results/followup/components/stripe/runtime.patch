@@ -1,0 +1,46 @@
+--- a/hosts/gpu/src/native_artifact/compact_runtime/sliding_history.rs
++++ b/hosts/gpu/src/native_artifact/compact_runtime/sliding_history.rs
+@@ -638,6 +638,13 @@
+     unsafe { with_scope(heap, input, output, entry, fill, bytes, len, Some(queries)) }
+ }
+ 
++// A legal history request can arrive earlier than it is worth starting
++// producers. Keep short scans on the ordinary path until one complete
++// stripe fits beyond the serial window, including the fill lookahead.
++fn can_pipeline_history(len: usize) -> bool {
++    len >= WINDOW + STRIPE_PAGES * CHUNK + INPUT_RESERVE
++}
++
+ unsafe fn with_scope(
+     heap: *mut c_void,
+     input: *const u64,
+@@ -649,7 +656,7 @@
+     queries: Option<groups::Queries>,
+ ) -> NativeStatus {
+     let serial = || unsafe { entry(heap, input, output) };
+-    if len < PARALLEL_HISTORY_MIN || len > isize::MAX as usize || bytes.is_null() {
++    if !can_pipeline_history(len) || len > isize::MAX as usize || bytes.is_null() {
+         return serial();
+     }
+     // SAFETY: heap is the current checked adapter's exclusive context.
+--- a/hosts/gpu/src/native_artifact/compact_runtime/sliding_history_tests.rs
++++ b/hosts/gpu/src/native_artifact/compact_runtime/sliding_history_tests.rs
+@@ -143,3 +143,18 @@
+         }
+     }
+ }
++
++#[test]
++fn a_single_stripe_after_the_serial_window_enables_the_pipeline() {
++    for pages in 0..=2 * STRIPE_PAGES {
++        let through = WINDOW + pages * CHUNK;
++        let end = through + INPUT_RESERVE;
++        assert_eq!(can_pipeline_history(through), pages > STRIPE_PAGES);
++        assert_eq!(can_pipeline_history(end - 1), pages > STRIPE_PAGES);
++        assert_eq!(can_pipeline_history(end), pages >= STRIPE_PAGES);
++        assert_eq!(can_pipeline_history(end + 1), pages >= STRIPE_PAGES);
++    }
++    assert!(!can_pipeline_history(0));
++    assert!(!can_pipeline_history(PARALLEL_HISTORY_MIN));
++    assert!(can_pipeline_history(usize::MAX));
++}

@@ -1,0 +1,6 @@
+set -euo pipefail
+bash followup/diagnosis/build >followup/diagnosis/build.out 2>followup/diagnosis/build.err
+python3 -B followup/diagnosis/reads.py
+awk -F, 'NR>1 && $5!="" {t++ ;if ($5>=$6)high++;else if ($5<2)low++;else eligible++}END{print t,high+0,low+0,eligible+0}' followup/diagnosis/first-access.csv
+grep 'heldout-mixed-131073' followup/diagnosis/first-access.csv
+date

@@ -1,0 +1,10 @@
+--- 
++++ 
+@@ -152,6 +152,7 @@
+ impl<'s, 'a> Consumer<'s, 'a> {
+     fn page(&self, page: usize) -> Option<MutexGuard<'s, Slot<'a>>> {
+         if let Some(start) = self.start.take() {
++            eprintln!("first {} {}", page, self.shared.end);
+             start();
+         }
+         if page < 2 || page >= self.shared.end {

@@ -1,0 +1,25 @@
+#!/bin/bash
+set -euo pipefail
+cd "$NEXT"
+umask 077
+unset RUSTFLAGS RUSTC_WRAPPER PYTHONOPTIMIZE
+export CARGO_NET_OFFLINE=true CARGO_BUILD_JOBS=1 RUSTUP_TOOLCHAIN=nightly-2026-03-03 MECH_INLINE_OWNER_RECORDS=12 CARGO_TARGET_DIR="$NEXT/trials/stripe-target"
+export PYTHONPATH="$NB/integrity-1217/matched:$NB/integrity-1217/records"
+test "$(git -C "$MB" rev-parse HEAD)" = "$MECH_COMMIT"
+git -C "$MB" diff --exit-code
+for arm in trace;do
+ d="$NEXT/trials/after-$arm"
+ test ! -e "$d/host.a"
+ date -u
+ echo "$arm"
+ (
+  cd "$d/host"
+  cargo +nightly-2026-03-03 build --release --offline --locked --message-format=json >"$d/build.jsonl" 2>"$d/build.log" || { tail -10 "$d/build.log"|cut -c1-160;exit 1; }
+  grep 'Compiling mech-gpu' "$d/build.log"
+  cp -c "$CARGO_TARGET_DIR/release/libmech_compact_library_host.a" "$d/host.a"
+  shasum -a 256 "$d/host.a" Cargo.toml Cargo.lock src/lib.rs "$d/runtime.patch" "$d/build.jsonl" >"$d/receipt"
+ )
+ python3 -B followup/diagnosis/trace-link.py "after-$arm-link" "$d/host.a" "$(awk 'NR==1 {print $1}' "$d/receipt")"
+ df -h .|tail -1
+done
+date -u
