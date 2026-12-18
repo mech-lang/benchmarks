@@ -4,7 +4,7 @@ import re
 import subprocess
 import tarfile
 from support import (AUDIT_UNIT, AUX, BUILD, DRIVERS, HERE, MECH_PIN, BENCH_PIN, Q, REVIEW, UNIT, V8, Path,
-                     blob, checked, files, git, loads, read, require, retained, revision, same, sha)
+                     blob, checked, files, git, loads, read, require, retained, revision, same, sha, tree_hash)
 from references import level6, check_stream
 
 LIB = 'lib/libmechdeflate.a'
@@ -99,9 +99,10 @@ def compiler_checks(p, identity):
     for family in ('private_pages','fixed_transform','sliding_history','prefix_masks','sliding_products',
                    'production_writer','production_reads'):
         require(any('::'+family+'::' in name for name in audit),'missing audit coverage '+family)
-    reports['predicates'] = tests(run/'predicates.stdout',4)
+    reports['predicates'] = tests(run/'predicates.stdout',5)
+    require('production_fixed_price_visit' in reports['predicates'], 'missing pricing test')
     generated = run/'predicates'
-    names = {'price','first','stable','slide','block','cache','nodes','positions','terminal'}
+    names = {'price','first','visit','stable','slide','block','cache','nodes','positions','terminal'}
     same({x.stem for x in generated.glob('*.mec')},names,'diagnostic sources')
     for name in names:
         record = read(generated/(name+'.command.json'))
@@ -159,7 +160,16 @@ def package(p, build):
         same(blob(data),index[obj],'archive member '+member)
         same([actual[k] for k in ('contract_version','work_policy','transport_version')],[9,9,2],'contract')
         same(actual['symbol'],old['levels'][level]['module']['symbol'],'symbol')
-        same(row['inputs'],old['levels'][level]['inputs'],'reviewed production inputs')
+        reviewed = old['levels'][level]['inputs']
+        if level == '6':
+            same(row['inputs'],reviewed,'reviewed Level 6 inputs')
+        else:
+            # Pin the complete reviewed inputs from 7ad9e1eaaf, independently
+            # of the package being checked. Never learn the pin from that package.
+            same(row['inputs']['limits_sha256'],reviewed['limits_sha256'],'Level 12 limits')
+            same(tree_hash(row['inputs']),
+                 '7099d2bb25fe36f58dbd4e3e34b4c065787f495d96356e90a8ed65d8ac889846',
+                 'reviewed Level 12 source, config, limits and profiles')
         for key, file in [('config_sha256',prefix+'compiler.mcfg'),('limits_sha256',prefix+'native-compile-limits.json'),
                           ('source_sha256','levels/6/source.mec' if prefix else 'source/mechdeflate.mec')]:
             same(row['inputs'][key],index[file],file)

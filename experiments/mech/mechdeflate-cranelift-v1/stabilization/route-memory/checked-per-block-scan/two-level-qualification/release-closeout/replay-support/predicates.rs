@@ -92,6 +92,25 @@ fn production_window_and_storage() {
 }
 
 #[test]
+fn production_fixed_price_visit() {
+    let mut cases = vec![];
+    for length in [9999, 10000, 10001] {
+        for seed in [false, true] {
+            for done in [false, true] {
+                for (lower, actual) in [(0, 0), (0, 1), (32, 31), (32, 32), (32, 33)] {
+                    let eligible = length <= 10000 && seed && !done;
+                    cases.push((vec![("length", Data::U64(length)), ("seed", Data::Bool(seed)),
+                                     ("final-literals", Data::Bool(done)), ("lower", Data::U64(lower)),
+                                     ("actual", Data::U64(actual))],
+                                Data::Bool(eligible && (lower == 0 || actual >= lower))));
+                }
+            }
+        }
+    }
+    check_source(include_str!("visit.mec"), cases);
+}
+
+#[test]
 fn production_first_pass_and_empty_terminal() {
     let mut cases = vec![];
     for length in [9999,10000,10001] {

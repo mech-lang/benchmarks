@@ -29,8 +29,13 @@ def predicates(mech, artifacts, out):
         emit(name, f'probe({args}) => (out<{result}>) :=\n{body}  out := {value}.\n\nprobe({args})')
 
     solve = 'optimal-solve-and-select'
-    wrap('first', 'seed<bool>, final-literals<bool>, length<u64>', 'bool',
-         part(solve, 'price-first', 'model'), 'price-first')
+    # Preserve the original eligibility probe. Test the actual pricing
+    # decision separately with the bound and the computed price as inputs.
+    args = 'seed<bool>, final-literals<bool>, length<u64>'
+    eligible = part(solve, 'consider-fixed', 'model')
+    wrap('first', args, 'bool', eligible, 'consider-fixed')
+    visit = eligible + part(solve, 'defer', 'keep-codes') + part(solve, 'price-first', 'improving')
+    wrap('visit', args + ', lower<u64>, actual<u64>', 'bool', visit, 'price-first')
     wrap('stable', 'can-repeat<bool>, length<u64>, model<[u32]>, next-costs<[u32]>', 'bool',
          part(solve, 'stable', 'more'), 'stable')
     wrap('price', 'freqs<[u32]>, length<u64>, target<u64>', 'bool', '',
