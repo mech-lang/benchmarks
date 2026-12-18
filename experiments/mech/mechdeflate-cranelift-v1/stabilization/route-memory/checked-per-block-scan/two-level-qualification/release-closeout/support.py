@@ -30,7 +30,7 @@ NAMES = ('mech', 'bench', 'package', 'relocated', 'level6', 'fixtures', 'histori
 UNIT = 'cargo +nightly-2026-03-03 test --locked --offline -p mech-gpu --lib --no-default-features --features canonical-native-program grouped_histogram'
 AUDIT_UNIT = (UNIT.removesuffix('grouped_histogram') + '-- --test-threads=1 fixed_transform private_page '
               'sliding_history sliding_match_groups prefix_mask sliding_product production_reads '
-              'production_writer indexed_history')
+              'production_writer indexed_history owner_registry')
 BUILD = ['cargo', '+nightly-2026-03-03', 'rustc', '--release', '--locked', '--offline', '-p',
          'mech', '--no-default-features', '--features', 'full_compiler,cranelift_build',
          '--bin', 'mech', '--message-format=json']

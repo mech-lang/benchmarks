@@ -96,6 +96,8 @@ def compiler_checks(p, identity):
     shared = set(audit) & prior_names
     same(len(shared),31,'audit overlap')
     reports['boundary'] = sorted(set(audit)-prior_names)
+    require(any(name.endswith('::owner_registry::tests::cleanup_span_tracks_sparse_holes_and_recycled_overflow')
+                for name in audit),'missing inline owner cleanup coverage')
     for family in ('private_pages','fixed_transform','sliding_history','prefix_masks','sliding_products',
                    'production_writer','production_reads'):
         require(any('::'+family+'::' in name for name in audit),'missing audit coverage '+family)
