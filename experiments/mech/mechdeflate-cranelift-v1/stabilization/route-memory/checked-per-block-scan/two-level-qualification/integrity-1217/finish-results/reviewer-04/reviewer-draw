@@ -1,0 +1,27 @@
+#!/bin/bash
+# Only the independent reviewer runs this. Supply an independently received pin.
+set -euo pipefail
+umask 077
+if [[ $# != 4 ]]; then
+    echo 'usage: bash reviewer-draw BENCHMARKS_CHECKOUT FREEZE_SHA256 NEW_FILES NEW_MANIFEST' >&2
+    exit 2
+fi
+dir=$(cd "$(dirname "$0")" && pwd -P)
+bench=$(cd "$1" && pwd -P)
+test "$(git -C "$bench" rev-parse HEAD)" = "$(cat "$dir/bench.commit")"
+test -z "$(git -C "$bench" status --porcelain)"
+relative=experiments/mech/mechdeflate-cranelift-v1/stabilization/route-memory/checked-per-block-scan/two-level-qualification
+base="$bench/$relative/integrity-1217"
+test "$(shasum -a 256 "$dir/freeze.json" |cut -c1-64)" = "$2"
+python3 -I -B - "$dir/freeze.json" "$bench" "$base/finish/PLAN.md" <<'PY'
+import hashlib,json,sys,subprocess
+from pathlib import Path
+freeze,bench,plan=map(Path,sys.argv[1:])
+data=json.loads(freeze.read_bytes())
+if sys.version_info[:2]!=(3,14) or data["bench"]!=subprocess.check_output(["git","-C",bench,"rev-parse","HEAD"],text=True).strip():
+    raise SystemExit("Use Python 3.14 and the exact frozen benchmarks revision")
+if data["command_plan"]!=hashlib.sha256(plan.read_bytes()).hexdigest():
+    raise SystemExit("Plan mismatch")
+PY
+unset PYTHONPATH PYTHONOPTIMIZE
+exec python3 -B "$base/matched/holdout.py" "$dir/freeze.json" "$2" "$3" "$4"
