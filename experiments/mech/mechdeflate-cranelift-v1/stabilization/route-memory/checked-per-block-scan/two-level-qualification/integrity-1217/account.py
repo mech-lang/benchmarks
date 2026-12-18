@@ -192,6 +192,7 @@ if __name__=='__main__':
     if 'twelve' in sys.argv:
         measured(data/'full-twelve/report.csv','full-twelve')
     if 'direct' in sys.argv:
+        clocks('cohort-direct',data,dest,False)
         measured(data/'direct-runs/report.csv','direct')
         ablation(data/'direct-runs/report.csv',dest,'direct')
     if 'startup' in sys.argv:

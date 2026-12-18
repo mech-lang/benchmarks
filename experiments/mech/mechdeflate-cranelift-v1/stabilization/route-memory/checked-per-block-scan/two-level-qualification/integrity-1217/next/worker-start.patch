@@ -1,0 +1,92 @@
+--- a/hosts/gpu/src/native_artifact/compact_runtime/sliding_history.rs
++++ b/hosts/gpu/src/native_artifact/compact_runtime/sliding_history.rs
+@@ -21,7 +21,11 @@
+ const CHUNK: usize = 16384;
+ const ROW: usize = 98304;
+ const INPUT_RESERVE: usize = 4;
+-const LARGE_ROUTE_BOUNDARY: usize = 1 << 20;
++// Workers start after one history window. Start the parallel path
++// only when every worker can fill a complete stripe from valid input.
++pub(in crate::native_artifact) const PARALLEL_HISTORY_MIN: usize =
++    WINDOW + WORKERS * STRIPE_PAGES * CHUNK + INPUT_RESERVE;
++const _: () = assert!(WINDOW == 2 * CHUNK);
+ const STRIPE_PAGES: usize = 8;
+ const LEAD_PAGES: usize = 48;
+ const HEAD_META: usize = (ROW + 2 * CHUNK) / 4;
+@@ -219,7 +223,7 @@
+     queries: Option<groups::Queries>,
+     consume: impl FnOnce(&mut Consumer<'_, '_>) -> R,
+ ) -> Option<R> {
+-    if data.len() <= LARGE_ROUTE_BOUNDARY {
++    if data.len() < PARALLEL_HISTORY_MIN {
+         return None;
+     }
+     let end = (data.len() - INPUT_RESERVE) / CHUNK;
+@@ -455,7 +459,7 @@
+         let rows = unsafe { slice::from_raw_parts_mut(words.as_mut_ptr().cast::<u16>(), 2 * ROW) };
+         rows.split_at_mut(ROW)
+     };
+-    let first_page = 2 + worker * STRIPE_PAGES;
++    let first_page = WINDOW / CHUNK + worker * STRIPE_PAGES;
+     for start in (first_page..shared.end).step_by(WORKERS * STRIPE_PAGES) {
+         let end = (start + STRIPE_PAGES).min(shared.end);
+         if shared.closed.load(Ordering::Acquire) {
+@@ -591,7 +595,7 @@
+     queries: Option<groups::Queries>,
+ ) -> NativeStatus {
+     let serial = || unsafe { entry(heap, input, output) };
+-    if len <= LARGE_ROUTE_BOUNDARY || len > isize::MAX as usize || bytes.is_null() {
++    if len < PARALLEL_HISTORY_MIN || len > isize::MAX as usize || bytes.is_null() {
+         return serial();
+     }
+     // SAFETY: heap is the current checked adapter's exclusive context.
+@@ -754,3 +758,17 @@
+     unsafe { ptr::copy_nonoverlapping(result.as_ptr(), reply, result.len()) };
+     1
+ }
++
++#[cfg(test)]
++mod eligibility {
++    use super::*;
++
++    #[test]
++    fn first_full_wave_includes_the_trailing_read_reserve() {
++        let stripe_end = WINDOW / CHUNK + WORKERS * STRIPE_PAGES;
++        let full_tiles = |bytes: usize| (bytes - INPUT_RESERVE) / CHUNK;
++        assert!(full_tiles(PARALLEL_HISTORY_MIN - 1) < stripe_end);
++        assert_eq!(full_tiles(PARALLEL_HISTORY_MIN), stripe_end);
++        assert_eq!(full_tiles(PARALLEL_HISTORY_MIN + 1), stripe_end);
++    }
++}
+--- a/hosts/gpu/src/native_artifact/compact_runtime/mod.rs
++++ b/hosts/gpu/src/native_artifact/compact_runtime/mod.rs
+@@ -93,7 +93,7 @@
+ mod sliding_history;
+ #[cfg(feature = "canonical-native-program")]
+ pub(in crate::native_artifact) use sliding_history::{
+-    HISTORY_TILE, HOST_SCOPE_STACK, HOST_WORK_PER_PAGE,
++    HISTORY_TILE, HOST_SCOPE_STACK, HOST_WORK_PER_PAGE, PARALLEL_HISTORY_MIN,
+     PREPARED_APPLY_WORK, PREPARED_CALL_STACK, PREPARED_PAGE_WORK,
+ };
+ mod small_scratch;
+--- a/hosts/gpu/src/native_artifact/program/compact/prepared_matches.rs
++++ b/hosts/gpu/src/native_artifact/program/compact/prepared_matches.rs
+@@ -16,7 +16,8 @@
+ use cranelift_module::{FuncId, Linkage, Module};
+
+ const TILE: i64 = 16384;
+-const LIVE_ROUTE: i64 = 1 << 20;
++const HISTORY_MIN: i64 =
++    crate::native_artifact::compact_runtime::PARALLEL_HISTORY_MIN as i64;
+ const PACKET_WORDS: usize = 16;
+ const REPLY_WORDS: usize = 3;
+
+@@ -94,7 +95,7 @@
+         let take = b.create_block();
+         let resume = b.create_block();
+         let pin = b.append_block_param(resume, types::I64);
+-        let enough = b.ins().icmp_imm(IntCC::UnsignedGreaterThan, len, LIVE_ROUTE);
++        let enough = b.ins().icmp_imm(IntCC::UnsignedGreaterThanOrEqual, len, HISTORY_MIN);
+         b.ins().brif(enough, take, &[], resume, &[zero.into()]);
+         b.switch_to_block(take);
+         let data = words.read(b, input);
