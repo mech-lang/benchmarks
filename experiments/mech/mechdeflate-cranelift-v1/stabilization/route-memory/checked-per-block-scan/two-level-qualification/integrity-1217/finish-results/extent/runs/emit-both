@@ -1,0 +1,33 @@
+#!/bin/bash
+set -euo pipefail
+ulimit -c 0
+cd "$NEXT"
+date
+while [[ ! -f next-scan/build1/step-0.exit ]];do sleep 2;done
+test "$(cat next-scan/build1/step-0.exit)" = 0
+test ! -e next-scan/extent1
+cmp next-scan/base2/source.o "$WORK/relocated/levels/6/program.o"
+date
+df -h .
+python3 -B next-scan/driver.py extent1 >next-scan/extent1.out 2>&1
+date
+d="$NEXT/next-scan/extent1"
+shasum -a 256 "$d/emit" "$NEXT/next-scan/build1/"*.rlib >"$d/digests"
+run_mode() {
+  mode="$1"
+  printf '%q ' "$d/emit" "$WORK/relocated/levels/6" "$d/$mode.o" "$mode" >"$d/$mode.command"
+  rc=0
+  (cd "$MB"; "$d/emit" "$WORK/relocated/levels/6" "$d/$mode.o" "$mode") >"$d/$mode.log" 2>&1 || rc=$?
+  echo "$rc" >"$d/$mode.status"
+  if [[ "$rc" = 0 ]];then shasum -a 256 "$d/$mode.o";else tail -6 "$d/$mode.log"|cut -c1-175;fi
+  return "$rc"
+}
+run_mode source &
+pid=$!
+rc=0
+run_mode decoded || rc=$?
+wait "$pid" || rc=$?
+date
+df -h .
+test "$rc" = 0
+cmp "$d/source.o" "$d/decoded.o"

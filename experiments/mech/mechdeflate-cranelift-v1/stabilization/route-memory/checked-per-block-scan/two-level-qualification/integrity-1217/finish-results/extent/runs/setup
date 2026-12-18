@@ -1,0 +1,20 @@
+#!/bin/bash
+set -euo pipefail
+cd "$NEXT"
+d=next-scan
+cmp "$d/base2/source.o" "$WORK/relocated/levels/6/program.o"
+cmp "$d/extent1/source.o" "$d/extent1/decoded.o"
+cmp "$d/extent1/source.o" "$d/base2/source.o" && exit 3
+sha=$(shasum -a 256 "$d/extent1/source.o"|cut -d' ' -f1)
+echo "$sha" >"$d/source.pin"
+sed -e "s@six=out/'dev2-adaptive/combined/levels/6/program.o'@six=out.parent/'next-scan/extent1/source.o'@" -e "s@3c4e3a182680599a150c6db7d10c95d489354331973afee0976cef8c92bd38b0@$sha@" followup/component-link.py >"$d/link.py"
+export PYTHONPATH="$NB/integrity-1217/matched:$NB/integrity-1217/records"
+python3 -B "$d/link.py" extent-link "$NEXT/trials/after-base/host.a" "$(awk 'NR==1 {print $1}' trials/after-base/receipt)"
+pin=$(shasum -a 256 trials/extent-link/identity.json|cut -d' ' -f1)
+echo "$pin" >"$d/worker.pin"
+python3 -B "$d/study.py" plan "$pin" >"$d/plan.stdout"
+cat "$d/plan.stdout"
+python3 -B "$d/study.py" before "$pin" >"$d/before.stdout"
+cat "$d/before.stdout"
+date
+df -h .

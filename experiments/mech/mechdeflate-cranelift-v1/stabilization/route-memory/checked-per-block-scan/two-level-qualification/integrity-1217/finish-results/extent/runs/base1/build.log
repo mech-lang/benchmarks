@@ -1,0 +1,26 @@
+error[E0277]: the trait bound `Arc<str>: From<&std::string::String>` is not satisfied
+  --> /Users/coreymontella/.codex/visualizations/2026/12/16/01a2803b-7795-7051-b8bf-aca855fbe6f7/finish-1217/next-scan/emit.rs:22:94
+   |
+22 |     let parsed=parse_canonical_document(TextSnapshot::new(DocumentId(0x50524f47),Revision(1),&text).unwrap(),ParseConfig::default());
+   |                                         -----------------                                    ^^^^^ the trait `From<&std::string::String>` is not implemented for `Arc<str>`
+   |                                         |
+   |                                         required by a bound introduced by this call
+   |
+   = help: consider casting the `&std::string::String` value to `&str`
+   = note: required for `&std::string::String` to implement `Into<Arc<str>>`
+note: required by a bound in `TextSnapshot::new`
+  --> src/syntax/src/document/source.rs:67:22
+   |
+64 |     pub fn new(
+   |            --- required by a bound in this associated function
+...
+67 |         source: impl Into<Arc<str>>,
+   |                      ^^^^^^^^^^^^^^ required by this bound in `TextSnapshot::new`
+help: consider dereferencing here
+   |
+22 |     let parsed=parse_canonical_document(TextSnapshot::new(DocumentId(0x50524f47),Revision(1),&*text).unwrap(),ParseConfig::default());
+   |                                                                                               +
+
+error: aborting due to 1 previous error
+
+For more information about this error, try `rustc --explain E0277`.
