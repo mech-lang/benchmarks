@@ -98,6 +98,15 @@ def compiler_checks(p, identity):
     reports['boundary'] = sorted(set(audit)-prior_names)
     require(any(name.endswith('::owner_registry::tests::cleanup_span_tracks_sparse_holes_and_recycled_overflow')
                 for name in audit),'missing inline owner cleanup coverage')
+    for suffix in (
+        'first_producer_requires_a_window_and_trailing_read_reserve',
+        'each_producer_partition_covers_every_full_page_once',
+        'alternate_route_never_reserves_scratch_and_retry_releases_every_claim',
+        'failed_launch_closes_all_partial_groups_before_retry',
+        'head_updates_publish_only_valid_patches_in_both_banks',
+    ):
+        require(any(name.endswith('::sliding_history::tests::'+suffix) for name in audit),
+                'missing sliding history check '+suffix)
     for family in ('private_pages','fixed_transform','sliding_history','prefix_masks','sliding_products',
                    'production_writer','production_reads'):
         require(any('::'+family+'::' in name for name in audit),'missing audit coverage '+family)
