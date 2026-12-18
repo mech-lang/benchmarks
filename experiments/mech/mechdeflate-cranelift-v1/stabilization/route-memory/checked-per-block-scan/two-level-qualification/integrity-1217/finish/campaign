@@ -1,0 +1,118 @@
+#!/bin/bash
+# One explicit phase per command. The outside runner preserves stdout, stderr,
+# exit status, pressure, timebase and free disk, including failed attempts.
+set -euo pipefail
+umask 077
+ulimit -c 0
+unset PYTHONOPTIMIZE PYTHONPATH CARGO_TARGET_DIR RUSTFLAGS RUSTC_WRAPPER
+export PYTHONDONTWRITEBYTECODE=1 CARGO_NET_OFFLINE=true CARGO_BUILD_JOBS=1 RUSTUP_TOOLCHAIN=nightly-2026-03-03
+tools=$(cd "$(dirname "$0")" && pwd -P)
+Q=$(cd "$tools/../.." && pwd -P)
+HERE="$Q/release-closeout"
+X=$(cd "$Q/../../.." && pwd -P)
+B=$(git -C "$tools" rev-parse --show-toplevel)
+HIST="$X/stabilization/route-memory/3a66a014c853e082ad907ed4db1673c9dadf0c69/F-m1-direct-20261127T162006Z"
+: "${M:?}" "${MECH_COMMIT:?}" "${BENCH_COMMIT:?}" "${WORK:?}" "${BRIEF:?}" "${CORPUS:?}" "${MECH_F_BUILD:?}"
+test "$(git -C "$M" rev-parse HEAD)" = "$MECH_COMMIT"
+test "$(git -C "$B" rev-parse HEAD)" = "$BENCH_COMMIT"
+test "$(/usr/sbin/sysctl -n machdep.cpu.brand_string)" = "Apple M1"
+python3 -B -c 'import sys; sys.exit(sys.version_info[:2] != (3,14))'
+case "$WORK" in /*) ;; *) exit 1;; esac
+cd "$M"
+cli="$M/target-closeout/release/mech"
+archive="$WORK/relocated/lib/libmechdeflate.a"
+inputs=(--mech "$M" --bench "$B" --package "$WORK/package" --relocated "$WORK/relocated"
+        --level6 "$WORK/level6" --fixtures "$WORK/fixtures" --historical "$HIST"
+        --corpus "$CORPUS" --run "$WORK/results")
+phase(){ bash "$HERE/qualify.sh" "$1" "${inputs[@]}"; }
+assert_archive(){
+    shasum -a 256 -c "$WORK/archive.sha256"
+    pin=$(cut -d' ' -f1 "$WORK/archive.sha256")
+    test "$pin" = "$(shasum -a 256 "$archive"|cut -d' ' -f1)"
+}
+monitor(){
+    date -u;df -h "$M" "$WORK"
+    /usr/sbin/sysctl vm.swapusage
+    /usr/bin/memory_pressure -Q
+}
+monitor
+case "$1" in
+  prepare)
+    test -z "$(git -C "$M" status --porcelain)"
+    test -z "$(git -C "$B" status --porcelain)"
+    test ! -e "$M/target-closeout"
+    test -z "$(ls -A "$WORK")"
+    for repo in "$M" "$B";do git -C "$repo" rev-parse HEAD 'HEAD^{tree}';done
+    sw_vers;uname -m;rustc +nightly-2026-03-03 -vV;cargo +nightly-2026-03-03 --version;cc --version
+    python3 -B "$BRIEF/preflight.py" "$B" "$MECH_F_BUILD" "$CORPUS"
+    python3 -B "$X/level6-m1/final-parallel/replay.py" "$CORPUS" "$WORK/level6"
+    python3 -B "$B/experiments/mech/mechdeflate-81-v1/replay_timings.py" --prepare-only --output "$WORK/fixtures"
+    python3 -B "$BRIEF/inputs.py" --stage "$WORK/level6"
+    ;;
+  build) phase build ;;
+  compiler-checks)
+    phase compiler-checks
+    python3 -B "$HERE/clean_probes.py" "$M" "$WORK/results" "$WORK/probe-confirmation"
+    (cd "$M/libraries/mechdeflate"; python3 -B tests/check_stored_bound.py; python3 -B tests/check_fixed_bound.py)
+    ;;
+  functional)
+    phase functional
+    shasum -a 256 "$archive" > "$WORK/archive.sha256"
+    python3 -B "$HERE/test_inputs.py" "$M" "$WORK/relocated" "$cli"
+    assert_archive
+    ;;
+  pilot)
+    assert_archive
+    (cd "$HERE"
+     python3 -B -m batch_v2.pilot "$WORK/results/batch-v2" "$WORK/relocated" "$WORK/pilot"
+     python3 -B -O -m batch_v2.test_protocol "$WORK/pilot/2/case" 0)
+    assert_archive
+    ;;
+  smoke|performance)
+    assert_archive;phase "$1";assert_archive
+    ;;
+  tamper)
+    assert_archive;python3 -B "$HERE/verify-release-tests.py" "$WORK/results";assert_archive
+    ;;
+  verify)
+    assert_archive
+    rc=0
+    phase verify || rc=$?
+    echo "Final verifier exit $rc"
+    cat "$WORK/results/verdict.json"
+    assert_archive
+    exit "$rc"
+    ;;
+  freeze)
+    assert_archive
+    dir="$Q/integrity-1217/matched"
+    python3 -B "$dir/build.py" "$WORK/relocated" "$pin" "$PEERS" "$WORK/B"
+    id=$(shasum -a 256 "$WORK/B/identity.json"|cut -d' ' -f1)
+    python3 -B "$dir/seal.py" "$M" "$B" "$archive" "$tools/PLAN.md" "$cli" "$WORK/freeze.json" \
+      --a "$A_WORKER" --b "$WORK/B" --r "$R_WORKER" --id-a "$ID_A" --id-b "$id" --id-r "$ID_R"
+    ;;
+  known-*)
+    assert_archive
+    flags=("$WORK/freeze.json" "$FREEZE_SHA" "$BRIEF" "$WORK/level6" "$WORK/known")
+    action=${1#known-}
+    if [ "$action" != plan ];then flags+=(--pin "$KNOWN_SHA");fi
+    if [ "$action" = replay ];then flags+=(--out "$WORK/known-report")
+    elif [ "$action" != plan ];then flags+=(--a "$A_WORKER" --b "$WORK/B");fi
+    python3 -B "$Q/integrity-1217/matched/known.py" "$action" "${flags[@]}"
+    if [ "$action" = replay ];then
+      python3 -B "$tools/account.py" "$BRIEF" "$WORK/known-report" "$WORK/known-account"
+    fi
+    assert_archive
+    ;;
+  public-*)
+    assert_archive
+    action=${1#public-}
+    flags=("$action" "$Q" "$REFERENCE_STAGE" "$WORK/public" --package "$WORK/relocated" --archive "$pin")
+    if [ "$action" != plan ];then flags+=(--pin "$PUBLIC_SHA");fi
+    if [ "$action" = verify ];then flags+=(--evidence "$PUBLIC_EVIDENCE_SHA");fi
+    python3 -B "$Q/integrity-1217/public/original.py" "${flags[@]}"
+    assert_archive
+    ;;
+  *) exit 1;;
+esac
+monitor
