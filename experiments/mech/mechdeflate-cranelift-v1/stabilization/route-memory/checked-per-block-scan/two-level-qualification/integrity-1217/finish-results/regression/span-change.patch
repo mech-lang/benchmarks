@@ -1,0 +1,30 @@
+diff --git a/hosts/gpu/src/native_artifact/program/codegen/numeric_read_packs.rs b/hosts/gpu/src/native_artifact/program/codegen/numeric_read_packs.rs
+index e3d21c19fb..57b7691563 100644
+--- a/hosts/gpu/src/native_artifact/program/codegen/numeric_read_packs.rs
++++ b/hosts/gpu/src/native_artifact/program/codegen/numeric_read_packs.rs
+@@ -374,14 +374,17 @@ pub(super) fn emit(
+     if !pack.source_window {
+         let base = words.read(b, pack.base.get() as usize);
+         let length = words.read(b, view + 1);
+-        let end = b.ins().iconst(types::I64, pack.end as i64);
+-        let enough = b.ins().icmp(IntCC::UnsignedGreaterThanOrEqual, length, end);
+-        let available = b.ins().isub(length, end);
+-        let fits = b
+-            .ins()
+-            .icmp(IntCC::UnsignedLessThanOrEqual, base, available);
+-        valid = b.ins().band(valid, enough);
+-        valid = b.ins().band(valid, fits);
++        // There are length - end + 1 possible bases. A non-vector or
++        // short view has none. Keep this limit independent of the loop
++        // cursor so only the final unsigned comparison varies per read.
++        // Packs have at least two bytes, so end >= 1 even for offset zero.
++        let prior = b.ins().iconst(types::I64, (pack.end - 1) as i64);
++        let enough = b.ins().icmp(IntCC::UnsignedGreaterThan, length, prior);
++        let available = b.ins().isub(length, prior);
++        let readable = b.ins().band(vector, enough);
++        let zero = b.ins().iconst(types::I64, 0);
++        let limit = b.ins().select(readable, available, zero);
++        valid = b.ins().icmp(IntCC::UnsignedLessThan, base, limit);
+         if pack.offset == 0 {
+             let nonzero = b.ins().icmp_imm(IntCC::NotEqual, base, 0);
+             valid = b.ins().band(valid, nonzero);

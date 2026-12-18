@@ -1,0 +1,14 @@
+diff --git a/hosts/gpu/src/native_artifact/program/codegen/numeric_read_packs.rs b/hosts/gpu/src/native_artifact/program/codegen/numeric_read_packs.rs
+index e3d21c19fb..22911e4ade 100644
+--- a/hosts/gpu/src/native_artifact/program/codegen/numeric_read_packs.rs
++++ b/hosts/gpu/src/native_artifact/program/codegen/numeric_read_packs.rs
+@@ -393,6 +393,9 @@ pub(super) fn emit(
+     } else {
+         let fast = b.create_block();
+         let original = b.create_block();
++        // A contiguous, in-bounds pack needs just one load. Keep the scalar
++        // fallback and its individual error paths out of that fallthrough.
++        b.set_cold_block(original);
+         b.ins().brif(valid, fast, &[], original, &[]);
+         b.switch_to_block(fast);
+         Some(original)
