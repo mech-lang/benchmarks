@@ -1,4 +1,15 @@
-# Equal setup v3 fails on the M1
+# Native work and context reuse on M1
+
+| Level | Panel | Reused before → after | Fresh before → after |
+|---|---|---:|---:|
+| 6 | Fixtures | 69 → 69 of 81 | 79 → 80 of 81 |
+| 6 | Silesia | 12 → 10 of 12 | 12 → 10 of 12 |
+| 12 | Fixtures | 76 → 76 of 81 | 81 → 81 of 81 |
+| 12 | Silesia | 12 → 11 of 12 | 12 → 12 of 12 |
+
+[Candidate 3 failed the joint test](results/before-after-3/README.md). All pinned output checks passed. The default build was rejected before timing.
+
+## Original equal-setup baseline
 
 | Level | Panel | Both reused | Both fresh |
 |---|---|---:|---:|
