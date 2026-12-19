@@ -1,0 +1,24 @@
+# Equal setup v3 · FAIL
+
+|Level|Panel|Both reused|Both fresh|
+|---|---|---:|---:|
+|6|fixtures|70/81|80/81|
+|6|silesia|11/12|11/12|
+|6|alternating|0/1|1/1|
+|12|fixtures|76/81|81/81|
+|12|silesia|12/12|12/12|
+|12|alternating|1/1|1/1|
+
+Apple M1 · macOS-27.2.1-arm64-arm-64bit-Mach-O · rustc 1.96.0-nightly (ec818fda3 2026-03-02) · Apple clang version 17.0.0 (clang-1700.3.19.1)
+
+[All cases, elapsed and process CPU ns per call, threads](ledger.csv) · [Raw batches](raw.txt) · [Scoring and alternating diagnostic](../../PLAN.md)
+
+Alternating over the mean of fixed eight-byte and empty timings with reuse
+
+* Level 6 mech 0.952×
+
+* Level 6 c 0.972×
+
+* Level 12 mech 1.109×
+
+* Level 12 c 1.086×
