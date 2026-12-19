@@ -9,5 +9,9 @@ For a later serial comparison, set the history worker count to zero and omit str
 The commands take the library source directory, original qualification 04 ledger and directory of Silesia files.
 ```sh
 python3 -B routes.py "$LIBRARY" "$LEDGER" "$CORPUS" routes.csv
-python3 -B profile_routes.py "$SAMPLER" "$LEDGER" "$CORPUS" m1-samples
+python3 -B profile_routes.py "$SAMPLER" "$LEDGER" "$CORPUS" m1-samples-b
 ```
+
+## Sampling stop condition
+
+The first run stopped at the count check on mr. The signal handler collected 12,005 samples, and the caller checks its target only between whole calls. The first raw file and incomplete output remain in m1-samples. In the second run, require at least 12,000 observations, the sampler capacity as an upper bound, and an exact match between each recorded count and the number of raw addresses. Retain all observations in a new folder. The sampling binary and inputs are unchanged.

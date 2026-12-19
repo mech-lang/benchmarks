@@ -32,7 +32,8 @@ def run(binary, ledger, corpus, output):
                 with raw.open("xb") as stream:
                     subprocess.run([binary, str(role), "12000"], input=packet, stdout=stream, check=True)
                 lines = raw.read_text().splitlines()
-                require(len(lines) == 12003 and lines[2].split()[1] == "12000", "sample count")
+                observed = int(lines[2].split()[1])
+                require(len(lines) == 3 + observed and 12000 <= observed <= 40000, "sample count")
                 require(lines[0] == lines[1] and len(lines[0].split()[2]) == 64, "unstable output")
                 for symbol, n in collections.Counter(map(lookup, lines[3:])).most_common():
                     w.writerow([r["case"], actor, n, symbol])
