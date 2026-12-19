@@ -69,7 +69,9 @@ def score(path, rows, label):
     results = []
     with (path/"raw.txt").open() as f:
         for r in rows:
-            for result in q.replay_case(f, r):
+            # The v3 plan carries the original decimal fields from its CSV.
+            record = {**r, **{key: str(r[key]) for key in ('input_bytes', 'prefix_bytes', 'capacity')}}
+            for result in q.replay_case(f, record):
                 if label == "serial":
                     q.require(result["mech_threads"] == 1, "unexpected worker")
                 result.update(route=r["route"], historical_reuse_ratio=r["previous"])

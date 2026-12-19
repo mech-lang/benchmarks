@@ -1,0 +1,9 @@
+# Default and tuned retest at ea394ed77b
+
+Use [v3](../../PLAN.md) unchanged for both runs on the same M1. Run [tuned](../../native10.json) first and [schema-only](../../nativedefault10.json) second without other builds or profiling. Use the release entries from the [checked builds](README.md) and independently linked hosts for both. Each phase runs the complete published inventory with both setup lifetimes, including all losses, alternating lengths, checks against reference output, process CPU and thread counts. Each file has four paired rounds per policy, each fixture has twelve. Store raw transcripts and score both policies in new folders m1-native10 and m1-nativedefault10. Reprocess the raw records and verify the ledgers.
+
+Compare the tuned run with the previous tuned run and the new schema-only run. Include every paired input and full-file time change. CPU is summed over all threads, including the caller. The tuned worker plan permits three background workers at Level 6. Level 12, schema-only and the C peer are single-threaded. Record measured thread counts. This run uses no instrumentation or experimental predictor.
+
+The frozen identities include both the static archive and the measured executable. See the [tuned link](10-worker.json), [default link](default10-worker.json), [tuned manifest](10-manifest.json) and [default manifest](default10-manifest.json). The compiler hash is over the uncompressed binary. Its compressed storage form is immaterial to the timed executable. These remain local, independent-link experiments.
+
+Run [compressed_cli.py](../compressed_cli.py) with the v3 freeze and collect arguments and a gzip-compressed CLI. This adapter opens a fresh decompression stream for each compiler hash read by the existing preflight. It uses the unmodified v3 freeze, collect and report functions. Use qualify.py directly for independent replay.
