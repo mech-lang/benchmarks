@@ -9,3 +9,14 @@ Keep counters out of timed binaries. Apply [the same diagnostic edits](instrumen
 * A missing or late slot has no current prediction to compare. Count those pin attempts separately. A prepared page never requested by a valid pin is outside the acceptance and rejection counts. These measurements concern the floor gate. A passing pin does not imply the whole page was consumed.
 
 Run the unchanged [full v3 protocol](../PLAN.md) with the uninstrumented candidate in a new folder, after freezing all hashes. Retain every fixture, alternating diagnostic and full file, including slower times and losses. For each of the twelve Silesia files show the median before, after, signed change and paired libdeflate median for each level and each setup policy. Include process CPU, thread counts and the raw observations. Keep the earlier unequal-setup archives unchanged. This test is specific to the M1.
+
+## Counter host correction
+
+The first independent diagnostic link omitted the package builder's
+`MECH_INLINE_OWNER_RECORDS=12` when building the runtime. The resulting host
+(default one record) correctly refused the existing checked module during
+context creation. No input was compressed. The [initial receipt](before.sha256)
+and [first](failed-invoke/raw.txt) and [diagnostic](second/raw.txt) attempts
+are retained. Use the package builder's record count for both counter hosts.
+The driver now identifies which API returned a nonzero status. No ABI,
+work, memory or stack checks changed.
