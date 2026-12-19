@@ -1,0 +1,31 @@
+# Equal setup v3 fails on the M1
+
+| Level | Panel | Both reused | Both fresh |
+|---|---|---:|---:|
+| 6 | Fixtures | 69/81 | 79/81 |
+| 6 | Silesia | 12/12 | 12/12 |
+| 12 | Fixtures | 76/81 | 81/81 |
+| 12 | Silesia | 12/12 | 12/12 |
+
+Mech lost 19 of 372 comparisons. Two Level 6 cases lost even with fresh setup, reymont-prefix-1024 and prefix-natural-1024. A loss under either policy fails the run. The historical asymmetric timers charge only libdeflate for creating and freeing its compressor. V3 uses the matched worker's ownership rules for both compressors, rotates four roles and verifies output before and after timing.
+
+[Per-case elapsed time, CPU, threads and verdicts](results/m1-baseline/ledger.csv) · [Previous matched B and v3 side by side](results/m1-baseline/comparison.csv) · [Raw observations](results/m1-baseline/raw.txt) · [Protocol](PLAN.md)
+
+The comparison joins the main fixtures and Silesia panels of [qualification 04](../integrity-1217/finish-results/qualification-04/ledger.csv) by level, panel, case and policy. Both runs use the same tuned archive. The sample schedules differ. Treat differences as descriptive. No default build, compiler change, M3 run or blind review is included.
+
+## Alternating lengths
+
+With reuse, alternating 8 and 0 bytes on each call took Mech 1,302 ns at Level 6, 3.59 times its fixed-length mean. At Level 12 it took 5,285 ns, 1.06 times the mean. The first empty Level 6 reading was also unusually slow for both implementations. The diagnostic changes both input length and cache eligibility, so it does not isolate the cost of evaluating a work formula.
+
+## Timed batches
+
+| Role | Elapsed seconds | Process CPU seconds | Threads per call | Worker starts |
+|---|---:|---:|---:|---:|
+| Mech reused | 125.0900 | 138.9953 | 1–4 | 228 |
+| Mech fresh | 125.5043 | 139.2234 | 1–4 | 228 |
+| libdeflate reused | 154.2418 | 153.8293 | 1 | 0 |
+| libdeflate fresh | 154.4514 | 153.9737 | 1 | 0 |
+
+Each row sums 129,576 timed calls, including the diagnostic. Thread counts include the caller and observed starts averaged within a batch. Process CPU includes workers. See the [recorded environment and hashes](baseline.json) and [generated report](results/m1-baseline/README.md). Commit 5533d2a37 froze the protocol and build before collection on Apple M1 with macOS 27.2.1, Apple clang 17.0.0 and rustc 1.96.0-nightly.
+
+The benchmark adds 333 lines of collection and scoring code and 53 lines of tests. Compiler, runtime and Mech source changes are zero. Run `python3 -B -m unittest test_qualify` in this directory to exercise both policies, missing observations, corruption, alternating input lengths, loss replay and overwrite protection.
