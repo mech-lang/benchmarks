@@ -20,3 +20,16 @@ and [first](failed-invoke/raw.txt) and [diagnostic](second/raw.txt) attempts
 are retained. Use the package builder's record count for both counter hosts.
 The driver now identifies which API returned a nonzero status. No ABI,
 work, memory or stack checks changed.
+
+## Recheck under matched load
+
+The first successful baseline count overlapped with compilation. Retain it as
+`before`. Run `after-6b` followed by `repeat-before` with no overlapping
+builds. Use the latter two for the matched comparison. Include the first
+baseline as a check on scheduling variation. Each counter process must bind
+the checked objects without changing the ABI check. The new Level 6 module
+must reference `mech_compact_with_prepared_matches_v3`.
+
+For a disk-constrained build, the timed consumer may use an independent
+runtime link. Record its receipt as a diagnostic link and preserve the
+compiler-produced objects. The counter runtime must never be timed.
