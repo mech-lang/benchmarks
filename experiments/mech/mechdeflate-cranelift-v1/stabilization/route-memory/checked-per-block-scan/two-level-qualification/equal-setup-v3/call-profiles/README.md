@@ -1,4 +1,15 @@
-# Repeated-call profiles on Apple M1
+# Native work and context reuse on M1
+
+| Level | Panel | Reused before → after | Fresh before → after |
+|---|---|---:|---:|
+| 6 | Fixtures | 69 → 69 of 81 | 79 → 80 of 81 |
+| 6 | Silesia | 12 → 10 of 12 | 12 → 10 of 12 |
+| 12 | Fixtures | 76 → 76 of 81 | 81 → 81 of 81 |
+| 12 | Silesia | 12 → 11 of 12 | 12 → 12 of 12 |
+
+[Candidate 3 failed the joint test](../results/before-after-3/README.md). All pinned output checks passed. The default build was rejected before timing.
+
+## Repeated-call profiles on Apple M1
 
 The Level 6 eight-byte call took 222 ns with a reused context. About 30 ns was in heap setup, invocation and cleanup, 16 ns in budget functions, 40 ns in allocation and transfer, and 38 ns in copying or clearing memory. Only about 21 ns was in generated code. The 128-byte and 1,024-byte inputs spent most of their time in generated code.
 
