@@ -1,0 +1,7 @@
+# Recheck the 8 KiB losses without changing the qualification
+
+The [complete 30 run](../comparison-30/changes.md) lost the natural 8 KiB input with both setup policies. Both Mech times fell, while the unchanged C times fell further. The Level 12 1 KiB gain by independent medians lost eight of twelve paired rounds. Check how stable these and all other fixture outcomes are. This diagnostic cannot replace the published results, add Silesia wins or change the timing rule.
+
+Commit this plan and [collector](repeat.py) after the complete 30 run. The [previous tuned](../../native28.json), [current tuned](../../native30.json), [previous default](../../nativedefault28.json) and [current default](../../nativedefault30.json) pins already identify the full workers. Verify all four before and after timing. Run them once in that order, each in a fresh process, on every fixture and the two alternating controls in the published order. Then reverse both orders. No other builds, tests or measurement during collection.
+
+Keep all raw observations, output and identity checks, original batch counts, rotating roles, elapsed and CPU time, worker counts, the published verdict and paired differences. Replay twice and compare all tables byte for byte. There are 2,624 results including controls. Report regressions, the 1, 4 and 8 KiB text results and the median time and ratio on the nine short calls with reuse. Compare with the earlier [short-only order check](../proof-30/PLAN.md). A repeat win cannot erase a full-run loss.
