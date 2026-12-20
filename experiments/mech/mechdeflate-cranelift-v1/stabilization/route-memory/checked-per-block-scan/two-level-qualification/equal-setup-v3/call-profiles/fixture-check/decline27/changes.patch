@@ -1,0 +1,49 @@
+diff --git a/hosts/gpu/src/native_artifact/program/compact/emit.rs b/hosts/gpu/src/native_artifact/program/compact/emit.rs
+index 243cf49110..ad3b7b4a45 100644
+--- a/hosts/gpu/src/native_artifact/program/compact/emit.rs
++++ b/hosts/gpu/src/native_artifact/program/compact/emit.rs
+@@ -3044,20 +3044,6 @@ fn define_entry<M: ResourceModule>(
+                 return Err(super::checked_entry::invalid("selected continuation context is ambiguous"));
+             }
+         }
+-        if outline_allowed
+-            && compiler_inputs
+-                .var_os("MECH_COMPACT_ROOT_SELECTS")
+-                .is_some()
+-        {
+-            let selected = crate::native_artifact::codegen::common::scalar_selects::optimize(
+-                &mut context.func,
+-            );
+-            if selected != 0 {
+-                context.flowgraph();
+-                context.verify(module.isa()).map_err(backend)?;
+-            }
+-            eprintln!("compact root scalar choices folded: {selected}");
+-        }
+         if outline_allowed
+             && compiler_inputs
+                 .var_os("MECH_COMPACT_FOLD_CHECKED_ADDS")
+@@ -3140,6 +3126,23 @@ fn define_entry<M: ResourceModule>(
+                 );
+             }
+         }
++        // Establish bounds against the original control-flow edges. Turning a
++        // pure diamond into a select earlier can hide the initialized-length
++        // witness needed to recheck a read after range simplification.
++        if outline_allowed
++            && compiler_inputs
++                .var_os("MECH_COMPACT_ROOT_SELECTS")
++                .is_some()
++        {
++            let selected = crate::native_artifact::codegen::common::scalar_selects::optimize(
++                &mut context.func,
++            );
++            if selected != 0 {
++                context.flowgraph();
++                context.verify(module.isa()).map_err(backend)?;
++            }
++            eprintln!("compact root scalar choices folded: {selected}");
++        }
+         if outline_allowed
+             && let Some(mode) = compiler_inputs.var_os("MECH_COMPACT_LITERAL_EDGE_ARGUMENTS")
+         {
