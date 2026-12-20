@@ -1,0 +1,348 @@
+diff --git a/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/admitted_lengths/mod.rs b/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/admitted_lengths/mod.rs
+index 97dcaeb3a6..eda07df55b 100644
+--- a/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/admitted_lengths/mod.rs
++++ b/hosts/gpu/src/native_artifact/program/codegen/cfg_cleanup/admitted_lengths/mod.rs
+@@ -156,6 +156,20 @@ pub(in crate::native_artifact) fn required_index_floors(
+     f: &Function,
+     lengths: &std::collections::BTreeSet<Value>,
+     bitwise: bool,
++) -> BTreeMap<Value, u64> {
++    // This legacy route has no general numeric alternative. Preserve its
++    // conservative limit on the cost of declining to the source program.
++    let limits = lengths.iter().map(|&value| (value, 64)).collect();
++    index_floors_within(f, &limits, bitwise)
++}
++
++// Limits decide whether an added entry check can be profitable. They are
++// never evidence for removing a check. The caller must test each returned
++// floor against the very same immutable length before entering this body.
++pub(in crate::native_artifact) fn index_floors_within(
++    f: &Function,
++    limits: &BTreeMap<Value, u64>,
++    bitwise: bool,
+ ) -> BTreeMap<Value, u64> {
+     if !within_budget(f) {
+         return BTreeMap::new();
+@@ -185,7 +199,10 @@ pub(in crate::native_artifact) fn required_index_floors(
+         };
+         for (index, length, condition) in [(a, b, cond), (b, a, cond.swap_args())] {
+             let length = f.dfg.resolve_aliases(length);
+-            if !lengths.contains(&length) || f.dfg.value_type(index) != types::I64 {
++            let Some(&limit) = limits.get(&length) else {
++                continue;
++            };
++            if f.dfg.value_type(index) != types::I64 || f.dfg.value_type(length) != types::I64 {
+                 continue;
+             }
+             let Some(maximum) = index_maximum(f, &mut facts, index) else {
+@@ -198,9 +215,9 @@ pub(in crate::native_artifact) fn required_index_floors(
+                 IntCC::UnsignedLessThanOrEqual | IntCC::UnsignedGreaterThan => Some(maximum),
+                 _ => None,
+             };
+-            // Limit new entry requirements to small fixed tables. A missing
+-            // guard must not accidentally demand a large input or workspace.
+-            if let Some(minimum @ 1..=64) = minimum {
++            if let Some(minimum) = minimum
++                && minimum != 0 && minimum <= limit
++            {
+                 floors
+                     .entry(length)
+                     .and_modify(|floor| *floor = (*floor).max(minimum))
+diff --git a/hosts/gpu/src/native_artifact/program/compact/phase_function.rs b/hosts/gpu/src/native_artifact/program/compact/phase_function.rs
+index b302b01bf1..aac442d765 100644
+--- a/hosts/gpu/src/native_artifact/program/compact/phase_function.rs
++++ b/hosts/gpu/src/native_artifact/program/compact/phase_function.rs
+@@ -52,6 +52,7 @@ pub(super) struct Compiled {
+     pub packed_input: Option<Vec<usize>>,
+     pub entry_spans: Vec<cfg_cleanup::admitted_spans::Admission>,
+     pub entry_halfwords: Vec<usize>,
++    pub guarded_lengths: Vec<(usize, u64)>,
+     pub histogram: Option<Histogram>,
+     pub seeded: Option<cfg_cleanup::grouped_histogram::seeded::Seeded>,
+ }
+@@ -118,6 +119,7 @@ struct Details {
+     entry_bounds: Vec<(usize, u64, bool)>,
+     entry_spans: Vec<cfg_cleanup::admitted_spans::Admission>,
+     entry_halfwords: Vec<usize>,
++    guarded_lengths: Vec<(usize, u64)>,
+     histogram: Option<Histogram>,
+     seeded: Option<cfg_cleanup::grouped_histogram::seeded::Seeded>,
+     finish_report: FinishReport,
+@@ -463,6 +465,7 @@ impl Details {
+             packed_input: self.packed_input,
+             entry_spans: self.entry_spans,
+             entry_halfwords: self.entry_halfwords,
++            guarded_lengths: self.guarded_lengths,
+             histogram: self.histogram,
+             seeded: self.seeded,
+         })
+@@ -1004,6 +1007,7 @@ fn prepare_impl<M: ResourceModule>(
+             admitted_index_guards: 0,
+             entry_spans: Vec::new(),
+             entry_halfwords: Vec::new(),
++            guarded_lengths: Vec::new(),
+             seeded: None,
+         };
+         return Ok(General::Deferred(DeferredGeneral {
+@@ -1048,6 +1052,8 @@ fn prepare_impl<M: ResourceModule>(
+     let mut paired_halfword_stores = None;
+     let mut zero_store_floors = None;
+     let mut admitted_index_guards = 0;
++    let mut guarded_lengths = Vec::new();
++    let private_views = private.is_some_and(|contract| contract.permits(proof));
+     let mut entry_spans = Vec::new();
+     if !observe
+         && cleanup.enabled
+@@ -1095,8 +1101,8 @@ fn prepare_impl<M: ResourceModule>(
+         && !observe
+         && cleanup.enabled
+         && let Some(vectors) = vectors
+-        && (!vectors.admitted_lengths.is_empty() || vectors.extend_bounds)
+-        && private.is_some_and(|contract| contract.permits(proof))
++        && ((private_views && (!vectors.admitted_lengths.is_empty() || vectors.extend_bounds))
++            || (reuse_lengths && !vectors.index_limits.is_empty()))
+         && let Some(loads) = phase_storage::input_word_loads(&context.func, input_words)
+     {
+         let packet = numeric_minimal::input_words(proof, region.tail.carrier().get())?;
+@@ -1106,7 +1112,7 @@ fn prepare_impl<M: ResourceModule>(
+             let (&value, _) = values.next()?;
+             values.next().is_none().then_some(value)
+         };
+-        if pack_halfwords {
++        if pack_halfwords && private_views {
+             let mut floors = BTreeMap::new();
+             for &(array, minimum) in &vectors.admitted_lengths {
+                 let view = &proof.arrays[array];
+@@ -1141,7 +1147,7 @@ fn prepare_impl<M: ResourceModule>(
+                 }
+             }
+         }
+-        if pack_halfwords && pack_zero_stores {
++        if pack_halfwords && pack_zero_stores && private_views {
+             let admitted = if vectors.extend_bounds {
+                 &report.phase_entry_bounds
+             } else {
+@@ -1165,12 +1171,35 @@ fn prepare_impl<M: ResourceModule>(
+             } else {
+                 &vectors.admitted_lengths
+             };
+-            let floors: BTreeMap<_, _> = admitted_lengths
++            let mut floors: BTreeMap<_, _> = admitted_lengths
+                 .iter()
++                .filter(|_| private_views)
+                 .filter_map(|&(array, minimum)| {
+                     input_word(proof.view(array) + 1).map(|length| (length, minimum))
+                 })
+                 .collect();
++            // Only exact, uniquely loaded words in this call's immutable
++            // input packet are eligible. The declared sizes merely cap the
++            // proposed checks. Derive each floor from the actual SSA indices.
++            if !vectors.index_limits.is_empty() && no_growth.is_none() {
++                let lengths: BTreeMap<_, _> = vectors.index_limits.iter()
++                    .filter_map(|(&array, &limit)| {
++                        Some((input_word(proof.view(array) + 1)?, (array, limit)))
++                    })
++                    .collect();
++                let limits = lengths.iter().map(|(&word, &(_, limit))| (word, limit)).collect();
++                let required = cfg_cleanup::admitted_lengths::index_floors_within(
++                    &context.func, &limits, bitwise_indices,
++                );
++                for (word, minimum) in required {
++                    let (array, _) = lengths[&word];
++                    guarded_lengths.push((array, minimum));
++                    floors.insert(word, minimum);
++                }
++                if !guarded_lengths.is_empty() {
++                    eprintln!("compact-stage: {symbol} guarded lengths {guarded_lengths:?}");
++                }
++            }
+             if !floors.is_empty() {
+                 // Keep the later dense scorer composition's default-read structure.
+                 let (folded, ranged) = if no_growth.is_none()
+@@ -3058,6 +3087,7 @@ fn prepare_impl<M: ResourceModule>(
+             admitted_index_guards,
+             entry_spans,
+             entry_halfwords,
++            guarded_lengths,
+             seeded,
+         },
+         future_write_hints,
+@@ -3091,6 +3121,7 @@ struct SummaryInput {
+     admitted_index_guards: usize,
+     entry_spans: Vec<cfg_cleanup::admitted_spans::Admission>,
+     entry_halfwords: Vec<usize>,
++    guarded_lengths: Vec<(usize, u64)>,
+     seeded: Option<cfg_cleanup::grouped_histogram::seeded::Seeded>,
+ }
+ 
+@@ -3124,6 +3155,7 @@ fn finish_details(
+         admitted_index_guards,
+         entry_spans,
+         entry_halfwords,
++        guarded_lengths,
+         seeded,
+     } = input;
+     let PhaseCleanup {
+@@ -3242,6 +3274,7 @@ fn finish_details(
+         entry_bounds,
+         entry_spans,
+         entry_halfwords,
++        guarded_lengths,
+         histogram: histogram_shape,
+         seeded,
+         finish_report,
+@@ -3950,6 +3983,7 @@ mod lifecycle_tests {
+             entry_bounds: bounds,
+             entry_spans: Vec::new(),
+             entry_halfwords: Vec::new(),
++            guarded_lengths: Vec::new(),
+             histogram: None,
+             seeded: None,
+             finish_report: Box::new(move |_, bounds| {
+diff --git a/hosts/gpu/src/native_artifact/program/compact/phases.rs b/hosts/gpu/src/native_artifact/program/compact/phases.rs
+index f9f7e18378..e892f1e7e4 100644
+--- a/hosts/gpu/src/native_artifact/program/compact/phases.rs
++++ b/hosts/gpu/src/native_artifact/program/compact/phases.rs
+@@ -49,6 +49,9 @@ pub(in crate::native_artifact) struct VectorContract {
+     guards: Vec<(usize, bool)>,
+     // The caller tests these exact fixed-view lengths before either body.
+     admitted_lengths: Vec<(usize, u64)>,
++    // Hints for a locally dispatched vector alternative. Only a successful
++    // comparison with a current packet length can establish a new floor.
++    index_limits: BTreeMap<usize, u64>,
+     // This caller adopts and guards additional fixed lengths from the fast body.
+     extend_bounds: bool,
+     // Only a refused private body can add relational guards to its caller.
+@@ -74,6 +77,7 @@ impl VectorContract {
+             .collect::<Vec<_>>();
+         (!guards.is_empty()).then(|| Self {
+             guards,
++            index_limits: BTreeMap::new(),
+             extend_bounds: false,
+             extend_spans: false,
+             admitted_lengths: existing
+@@ -82,6 +86,37 @@ impl VectorContract {
+                 .collect(),
+         })
+     }
++    fn fixed_views(
++        &mut self,
++        prepared: &PreparedNativeProgram,
++        proof: &crate::native_artifact::program::prepare::readonly_numeric::Proof,
++    ) {
++        use mech_core::{DimensionExpr, SchemaBody};
++        use mech_engine::native_artifact::NativeIterationAction;
++        for &(array, grows) in &self.guards {
++            let view = &proof.arrays[array];
++            if grows || !view.writable {
++                continue;
++            }
++            let Some(block) = prepared.plan().blocks().get(view.witness) else {
++                continue;
++            };
++            let NativeIterationAction::LibraryCall { template, .. } = block.action() else {
++                continue;
++            };
++            let Some(SchemaBody::Matrix { dimensions, .. }) =
++                template.inputs().first().map(|input| input.body())
++            else {
++                continue;
++            };
++            if let [DimensionExpr::Constant(rows), DimensionExpr::Constant(cols)] = dimensions.as_ref()
++                && let Some(limit) = rows.checked_mul(*cols)
++            {
++                self.index_limits.insert(array, limit);
++            }
++        }
++    }
++
+     pub(in crate::native_artifact) fn arrays(&self) -> impl Iterator<Item = usize> + '_ {
+         self.guards.iter().map(|&(array, _)| array)
+     }
+@@ -89,6 +124,7 @@ impl VectorContract {
+ struct VectorAlternative {
+     function: FuncId,
+     contract: VectorContract,
++    guarded_lengths: Vec<(usize, u64)>,
+ }
+ 
+ // Only the compact caller can construct this contract. Its current owner
+@@ -376,11 +412,20 @@ impl Phase {
+         &self,
+         b: &mut FunctionBuilder<'_>,
+         words: &Words,
+-        vector: &VectorContract,
++        vector: &VectorAlternative,
+         declined: Block,
+         vector_guards: &mut Option<&mut Vec<vector_guard_facts::Guard>>,
+     ) {
+-        for &(array, grows) in &vector.guards {
++        // Keep length tests separate from unit-dimension proofs. A short
++        // view must still execute the general body from the original start.
++        for &(array, minimum) in &vector.guarded_lengths {
++            let length = words.read(b, self.arrays[array].0 + 1);
++            let enough = b.ins().icmp_imm(IntCC::UnsignedGreaterThanOrEqual, length, minimum as i64);
++            let next = b.create_block();
++            b.ins().brif(enough, next, &[], declined, &[]);
++            b.switch_to_block(next);
++        }
++        for &(array, grows) in &vector.contract.guards {
+             let base = self.arrays[array].0;
+             let rows = words.read(b, base + 3);
+             let columns = words.read(b, base + 4);
+@@ -540,7 +585,7 @@ impl Phase {
+             // A geometry refusal enters the same checked continuation as an
+             // owner refusal. The view words are available before inspecting
+             // owners or preparing the phase packets.
+-            self.guard_vector_geometry(b, words, &vector.contract, fallback, &mut vector_guards);
++            self.guard_vector_geometry(b, words, vector, fallback, &mut vector_guards);
+         }
+         for &(base, writable) in &self.arrays {
+             if !writable {
+@@ -841,7 +886,7 @@ impl Phase {
+             b.append_block_param(returned, types::I64);
+             // The local general body uses the populated call packet.
+             if !self.refuse_general_vector {
+-                self.guard_vector_geometry(b, words, &vector.contract, general, &mut vector_guards);
++                self.guard_vector_geometry(b, words, vector, general, &mut vector_guards);
+             }
+             if let Some(observe) = observe {
+                 let header = b.ins().iconst(types::I64, self.header as i64);
+@@ -1668,7 +1713,18 @@ pub(super) fn define<M: ResourceModule>(
+                 let declaration = ready.function();
+                 let bounds = ready.entry_bounds().to_vec();
+                 let contract = if vector_fast {
+-                    VectorContract::additional(proof, &bounds)
++                    VectorContract::additional(proof, &bounds).map(|mut contract| {
++                        // Alternate worker entry points can bypass the local
++                        // dispatch. Shared bodies may serve other callers.
++                        if !observe && !omit_general && !share_phase_bodies
++                            && !history_packets.contains_key(&region.tail.header())
++                            && compiler_inputs.var("MECH_REUSE_ADMITTED_INDEX_RANGES")
++                                .is_ok_and(|mode| mode == "fixed-views")
++                        {
++                            contract.fixed_views(prepared, proof);
++                        }
++                        contract
++                    })
+                 } else {
+                     None
+                 };
+@@ -1817,6 +1873,9 @@ pub(super) fn define<M: ResourceModule>(
+             let used = general.as_ref().is_none_or(|body| fast.code != body.code);
+             let mut info = fast.summary;
+             info["guard_arrays"] = serde_json::json!(contract.guards);
++            if !fast.guarded_lengths.is_empty() {
++                info["guarded_lengths"] = serde_json::json!(fast.guarded_lengths);
++            }
+             info["selected_by_guard"] = serde_json::json!(used);
+             summary["vector_variant"] = info;
+             if used {
+@@ -1854,6 +1913,7 @@ pub(super) fn define<M: ResourceModule>(
+                 packed_input = fast.packed_input;
+                 vector = Some(VectorAlternative {
+                     function: fast.function,
++                    guarded_lengths: fast.guarded_lengths,
+                     contract,
+                 });
+             }
