@@ -1,5 +1,7 @@
 # Level 6 mid-size losses concentrate on one source route
 
+The [serial and threaded retest](comparison-11b/changes.md) covers the full 120-case panel. It includes the [joint ledger](comparison-11b/all.csv) and [all measured CPU and elapsed totals](comparison-11b/README.md).
+
 Of the 42 losses with both contexts reused in the original qualification 04 size sweep, 35 occurred on the broad-alphabet path. These are the original B timings. The new evidence is a source-level branch check on **all 120 hash-verified inputs** and paired sampling on two of them.
 
 | Path through the source | Cases | Original wins | Original losses |
