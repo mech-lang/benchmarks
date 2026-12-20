@@ -1,0 +1,9 @@
+# Dot products with a third input
+
+Apply [the source patch](check16/changes.patch) to e089ed2305. Keep the [fixture procedure](PLAN.md), with a new compiler, a new checked object for each level and a fresh link of the unchanged runtime. Both levels have the existing widening option, as in check15. This trial extends the proof to a byte weight plus a source-selected high part of a separate word. No change to either Mech compressor. The [receipt](check16/manifest.json) identifies the compiler, host, runtime and program objects. The [symbol list](check16/reductions.txt) identifies the generated reductions.
+
+Check each of the three current views before entering. The maximum possible weight must fit one U32 lane and every possible accumulated product plus the caller's initial value must fit U64. The compiler also verifies the third pointer at the call, the extra load and its exact address for each of the vector body and the scalar tail, and charges the resulting body. Use the ordinary source loop on a missed guard.
+
+The [earlier profile](../medium-samples/README.md) motivates looking first at the 128-byte and periodic 1,024-byte inputs. Also check the previous two 32,767-byte losses, the text cases and every Level 12 change. Compare against check15 and both reference builds using every row, including CPU, thread counts, slowdowns and pass changes. Run once and replay the transcript. This development check does not measure Silesia.
+
+[Pre-measurement tests](check16/checks) include the public compressor API, denial, capacity and concurrency checks and a separate diagnostic weighted sum. The numeric example was linked with the runtime-only diagnostic host. Its single numeric recurrence does not qualify for the independent public compact-library span admission. In the diagnostic, shifts 13 and 9 admitted the reductions. Shift 1 retained the general path. All three variants were checked for 37 input lengths.
