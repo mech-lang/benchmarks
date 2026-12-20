@@ -1,0 +1,335 @@
+diff --git a/hosts/gpu/src/native_artifact/compact_runtime/mod.rs b/hosts/gpu/src/native_artifact/compact_runtime/mod.rs
+index c6fc09f6e1..23f4831a69 100644
+--- a/hosts/gpu/src/native_artifact/compact_runtime/mod.rs
++++ b/hosts/gpu/src/native_artifact/compact_runtime/mod.rs
+@@ -11,7 +11,7 @@ mod terminal_appends;
+ mod zero_pages;
+ pub use terminal_appends::mech_compact_finish_byte_appends;
+ #[cfg(feature = "canonical-native-program-runtime")]
+-pub(in crate::native_artifact) use terminal_appends::copy_bytes;
++pub(in crate::native_artifact) use terminal_appends::{copy_bytes, write_packed};
+ pub const ALLOCATION: u64 = 0x19402;
+ pub const INVALID: u64 = 0x19403;
+ pub type View = [u64; 6];
+diff --git a/hosts/gpu/src/native_artifact/compact_runtime/terminal_appends.rs b/hosts/gpu/src/native_artifact/compact_runtime/terminal_appends.rs
+index 16f9e25149..cfdd045d5f 100644
+--- a/hosts/gpu/src/native_artifact/compact_runtime/terminal_appends.rs
++++ b/hosts/gpu/src/native_artifact/compact_runtime/terminal_appends.rs
+@@ -73,6 +73,35 @@ pub unsafe extern "C" fn mech_compact_finish_byte_appends(
+             ptr::copy_nonoverlapping(source[0] as *const u8, dest, length);
+         }
+         let tail = dest.add(length);
++        write_packed(tail, packed, packed_len);
++        let dest = tail.add(packed_len);
++        copy_short_bytes(span, dest, span_len);
++    }
++    heap.counters.initialized_bytes_copied += length as u64;
++    let total = (length + packed_len + span_len) as u64;
++    let result = [dest as u64, total, capacity as u64, 1, total, owner as u64];
++    // SAFETY: initialization is complete and the only result owner is live.
++    unsafe {
++        (*owner).references = 1;
++        output.write(result);
++    }
++    0
++}
++
++/// Write the low bytes of a word directly, without materializing a scratch row.
++///
++/// # Safety
++/// The caller owns a writable range of exactly `packed_len` bytes at `tail`
++/// and has established that the length is between one and eight.
++#[inline(always)]
++pub(in crate::native_artifact) unsafe fn write_packed(
++    tail: *mut u8,
++    packed: u64,
++    packed_len: usize,
++) {
++    debug_assert!((1..=8).contains(&packed_len));
++    // SAFETY: the selected stores stay within the promised destination.
++    unsafe {
+         // The first and last words cover the exact extent. Overlapping
+         // writes store the same bytes where they meet.
+         if packed_len >= 4 {
+@@ -90,18 +119,7 @@ pub unsafe extern "C" fn mech_compact_finish_byte_appends(
+         } else {
+             tail.write(packed as u8);
+         }
+-        let dest = tail.add(packed_len);
+-        copy_short_bytes(span, dest, span_len);
+     }
+-    heap.counters.initialized_bytes_copied += length as u64;
+-    let total = (length + packed_len + span_len) as u64;
+-    let result = [dest as u64, total, capacity as u64, 1, total, owner as u64];
+-    // SAFETY: initialization is complete and the only result owner is live.
+-    unsafe {
+-        (*owner).references = 1;
+-        output.write(result);
+-    }
+-    0
+ }
+ 
+ /// Copy exact, disjoint initialized ranges using overlapping end words
+diff --git a/hosts/gpu/src/native_artifact/program/compact_invocation/terminal.rs b/hosts/gpu/src/native_artifact/program/compact_invocation/terminal.rs
+index d767d6f1ff..b78e389c39 100644
+--- a/hosts/gpu/src/native_artifact/program/compact_invocation/terminal.rs
++++ b/hosts/gpu/src/native_artifact/program/compact_invocation/terminal.rs
+@@ -132,18 +132,32 @@ impl LinkedCompactProgram {
+ }
+ 
+ impl CompactTerminal {
++    /// Bind the package's caller row order once. The admission records
++    /// the prefix in program order, which may differ between entries.
++    pub fn with_port_order(mut self, ports: [usize; 2]) -> Option<Self> {
++        if !matches!(ports, [0, 1] | [1, 0]) {
++            return None;
++        }
++        self.admission.prefix = ports[self.admission.prefix];
++        Some(self)
++    }
++
+     /// Execute only a fully prepaid terminal trace. The projection receives
+     /// initialized lengths and available capacity. It cannot touch payloads.
+     /// A declined projection is included in the ordinary adapter work bound.
+-    #[inline]
++    #[inline(always)]
+     pub fn try_append(&self, rows: [(&[u8], usize); 2]) -> Option<CompactTerminalOutput> {
+         let Admission {
+             prefix,
+             projection,
+             work,
+         } = self.admission;
+-        let (initial, capacity) = rows[prefix];
+-        let (span, extent) = rows[1 - prefix];
++        let [first, second] = rows;
++        let ((initial, capacity), (span, extent)) = if prefix == 0 {
++            (first, second)
++        } else {
++            (second, first)
++        };
+         if capacity > TERMINAL_CAPACITY || span.len() > TERMINAL_CAPACITY || span.len() > extent {
+             return None;
+         }
+@@ -177,12 +191,10 @@ impl CompactTerminal {
+         // cannot borrow the same backing because its live lease would have
+         // refused acquisition. Every destination range fits by the room test.
+         let bytes = unsafe { &mut *self.storage.bytes.get() };
+-        use crate::native_artifact::compact_runtime::copy_bytes;
++        use crate::native_artifact::compact_runtime::{copy_bytes, write_packed};
+         copy_bytes(&mut bytes[..start], initial);
+-        copy_bytes(
+-            &mut bytes[start..split],
+-            &append.word.to_le_bytes()[..width],
+-        );
++        // SAFETY: width is in 1..=8 and split <= capacity <= bytes.len().
++        unsafe { write_packed(bytes.as_mut_ptr().add(start), append.word, width) };
+         copy_bytes(&mut bytes[split..len], span);
+         Some(output)
+     }
+@@ -253,6 +265,30 @@ mod tests {
+         assert!(self::program(u64::MAX).terminal.is_none());
+     }
+ 
++    #[test]
++    fn prepared_order_maps_the_prefix_once_and_refuses_invalid_permutations() {
++        let program = program(7);
++        let context = CompactByteContext::new(8192);
++        let bind = |order| {
++            program
++                .prepare_terminal(&context, u64::MAX, u64::MAX)?
++                .with_port_order(order)
++        };
++        let data = (&[6, 5][..], 2);
++        let prefix = (&[9][..], 5);
++        for (order, rows) in [([0, 1], [data, prefix]), ([1, 0], [prefix, data])] {
++            let terminal = bind(order).unwrap();
++            let output = terminal.try_append(rows).unwrap();
++            assert_eq!(output.as_slice(), &[9, 2, 1, 6, 5]);
++            assert_eq!(output.capacity(), 5);
++            assert!(terminal.try_append(rows).is_none());
++        }
++        for order in [[0, 0], [1, 1], [0, 2], [usize::MAX, 0]] {
++            assert!(bind(order).is_none());
++        }
++        assert_eq!(context.budget().used_bytes(), 0);
++    }
++
+     #[test]
+     fn leased_backing_is_charged_until_last_result_and_never_reused_while_readable() {
+         let context = CompactByteContext::new(8192);
+diff --git a/hosts/gpu/src/native_artifact/work/mod.rs b/hosts/gpu/src/native_artifact/work/mod.rs
+index c12124fc12..a90fc2f0d2 100644
+--- a/hosts/gpu/src/native_artifact/work/mod.rs
++++ b/hosts/gpu/src/native_artifact/work/mod.rs
+@@ -6,6 +6,44 @@ use std::sync::atomic::{AtomicU64, Ordering};
+ 
+ static NEXT_WORK_LEDGER: AtomicU64 = AtomicU64::new(1);
+ 
++/// Initial state of a scalar account. Closed computations finish with
++/// this debit. Only an extensible meter needs a library or memory handle.
++struct RootDebit {
++    identity: u64,
++    used: u64,
++    limit: u64,
++}
++
++impl RootDebit {
++    /// Create a fresh root ledger with its initial setup debit. No caller
++    /// code runs between the active-scope check and the first debit.
++    #[inline(always)]
++    fn new(limit: u64, setup: u64) -> Result<Self, NativeExecutionError> {
++        if NativeLibraryWorkBudget::has_active_scope() {
++            return Err(NativeExecutionError::Descriptor {
++                reason: "independent native work ledger cannot replace an active invocation",
++            });
++        }
++        let identity = NEXT_WORK_LEDGER
++            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
++            .map_err(|_| NativeExecutionError::Descriptor {
++                reason: "native work ledger identity exhausted",
++            })?;
++        if setup > limit {
++            return Err(NativeExecutionError::WorkLimit {
++                phase: NativeExecutionPhase::Setup,
++                required: setup,
++                limit,
++            });
++        }
++        Ok(Self {
++            identity,
++            used: setup,
++            limit,
++        })
++    }
++}
++
+ #[derive(Debug)]
+ pub struct NativeWorkMeter {
+     identity: u64,
+@@ -58,30 +96,16 @@ impl NativeWorkMeter {
+         Self::prepaid(limit, 0)
+     }
+ 
+-    /// Create a fresh root ledger with its initial setup debit. No caller
+-    /// code runs between the active-scope check and the first debit.
+-    #[inline(always)]
++    #[inline]
+     fn prepaid(limit: u64, setup: u64) -> Result<Self, NativeExecutionError> {
+-        if NativeLibraryWorkBudget::has_active_scope() {
+-            return Err(NativeExecutionError::Descriptor {
+-                reason: "independent native work ledger cannot replace an active invocation",
+-            });
+-        }
+-        let identity = NEXT_WORK_LEDGER
+-            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
+-            .map_err(|_| NativeExecutionError::Descriptor {
+-                reason: "native work ledger identity exhausted",
+-            })?;
+-        if setup > limit {
+-            return Err(NativeExecutionError::WorkLimit {
+-                phase: NativeExecutionPhase::Setup,
+-                required: setup,
+-                limit,
+-            });
+-        }
++        let RootDebit {
++            identity,
++            used,
++            limit,
++        } = RootDebit::new(limit, setup)?;
+         Ok(Self {
+             identity,
+-            used: setup,
++            used,
+             limit,
+             library: None,
+             memory: None,
+@@ -93,7 +117,7 @@ impl NativeWorkMeter {
+     /// ledger. It has no carried budget or memory account to release.
+     #[inline(always)]
+     pub(in crate::native_artifact) fn prepay_leaf(limit: u64, work: u64) -> Option<()> {
+-        Self::prepaid(limit, work).ok().map(drop)
++        RootDebit::new(limit, work).ok().map(|_| ())
+     }
+     pub(in crate::native_artifact) const fn identity(&self) -> u64 {
+         self.identity
+diff --git a/src/cli/commands/build_compact/library_runtime.rs b/src/cli/commands/build_compact/library_runtime.rs
+index 0a327cbb09..a034669b48 100644
+--- a/src/cli/commands/build_compact/library_runtime.rs
++++ b/src/cli/commands/build_compact/library_runtime.rs
+@@ -132,8 +132,11 @@ impl Range {
+         }
+         Self::raw(ptr.cast(), size_of::<T>())
+     }
+-    fn overlaps(self, other: Self) -> bool {
+-        self.0 < self.1 && other.0 < other.1 && self.0 < other.1 && other.0 < self.1
++    /// Context and result objects have nonzero size. Empty loans may
++    /// point anywhere, including inside either object.
++    fn overlaps_object(self, object: Self) -> bool {
++        debug_assert!(object.0 < object.1);
++        (self.0 < self.1) & (self.0 < object.1) & (object.0 < self.1)
+     }
+ }
+ impl Loan {
+@@ -231,7 +234,9 @@ unsafe fn create_context(
+         return status(2);
+     };
+     let memory = CompactByteContext::new(memory);
+-    let terminal = verified.prepare_terminal(&memory, work, stack);
++    let terminal = verified
++        .prepare_terminal(&memory, work, stack)
++        .and_then(|projection| projection.with_port_order(ports));
+     let context = Box::new(Context {
+         program: verified.fresh_instance(),
+         ports,
+@@ -329,18 +334,23 @@ pub unsafe extern "C" fn PACKAGE_NAME_invoke_v1(
+     prefix: Loan,
+     result: *mut ResultStorage,
+ ) -> Status {
+-    let (Some(context_range), Some(result_range), Some(input_range), Some(prefix_range)) = (
+-        Range::object(context),
+-        Range::object(result),
+-        input.range(),
+-        prefix.range(),
+-    ) else {
++    let Some(context_range) = Range::object(context) else {
+         return status(1);
+     };
+-    if context_range.overlaps(result_range)
+-        || [input_range, prefix_range]
+-            .iter()
+-            .any(|r| r.overlaps(context_range) || r.overlaps(result_range))
++    let Some(result_range) = Range::object(result) else {
++        return status(1);
++    };
++    let Some(input_range) = input.range() else {
++        return status(1);
++    };
++    let Some(prefix_range) = prefix.range() else {
++        return status(1);
++    };
++    if context_range.overlaps_object(result_range)
++        | input_range.overlaps_object(context_range)
++        | input_range.overlaps_object(result_range)
++        | prefix_range.overlaps_object(context_range)
++        | prefix_range.overlaps_object(result_range)
+     {
+         return status(1);
+     }
+@@ -352,7 +362,6 @@ pub unsafe extern "C" fn PACKAGE_NAME_invoke_v1(
+         return status(1);
+     }
+     if let Some(terminal) = &context.terminal {
+-        let [a, b] = context.ports;
+         // SAFETY: the caller validated the ranges and lends them until
+         // invocation ends, including an earlier output used as a prefix.
+         let rows = unsafe {
+@@ -361,7 +370,7 @@ pub unsafe extern "C" fn PACKAGE_NAME_invoke_v1(
+                 (prefix.bytes(), prefix.capacity),
+             ]
+         };
+-        if let Some(output) = terminal.try_append([rows[a], rows[b]]) {
++        if let Some(output) = terminal.try_append(rows) {
+             // SAFETY: the new lease owns independent backing and the input
+             // borrows ended before releasing any previous result.
+             unsafe { (*slot).output = Some(LibraryOutput::Terminal(output)) };

@@ -1,0 +1,55 @@
+--- a/hosts/gpu/src/native_artifact/program/compact/checked_entry/production_reads.rs
++++ b/hosts/gpu/src/native_artifact/program/compact/checked_entry/production_reads.rs
+@@ -483,7 +483,7 @@
+             Some(physical),
+         ] = self.operands.map(|index| context.observed_value(index))
+         else {
+-            if context.want_disasm {
++            {
+                 eprintln!("compact-stage: indexed read {} lost one of its scoped operands: {:?}",
+                     self.access.source.site, self.operands.map(|index| context.observed_value(index)));
+             }
+@@ -493,7 +493,7 @@
+         let (address, guard, _) = match verify(f, control, self.access, words, Some((context, &self.index))) {
+             Ok(proof) => proof,
+             Err(reason) => {
+-                if context.want_disasm {
++                {
+                     eprintln!("compact-stage: selected indexed read {}: {reason}, {words:?}", self.access.source.site);
+                     if reason == "selected byte address uses an unknown word" {
+                         eprintln!("compact-stage: source selector {:?} with words {:?}", self.index.expression,
+@@ -509,14 +509,14 @@
+             && context.observed_value(observed).and_then(|value| comparison_word(f, value))
+                 != comparison_word(f, selected.condition)
+         {
+-            if context.want_disasm {
++            {
+                 eprintln!("compact-stage: indexed read {} changed the bound witness from {:?} to {}",
+                     self.access.source.site, context.observed_value(observed), selected.condition);
+             }
+             return None;
+         }
+         if context.observed_value(self.address_use) != f.dfg.try_resolve_aliases(address) {
+-            if context.want_disasm {
++            {
+                 eprintln!("compact-stage: selected indexed read {} rematerialized {address} from {:?}", self.access.source.site, context.observed_value(self.address_use));
+             }
+             return None;
+@@ -610,7 +610,7 @@
+     let expected = linear_address(Operand::add(data, bytes));
+     let actual = actual_address(&mut operands).ok_or("selected byte address uses an unknown word")?;
+     if actual != expected {
+-        if selected.is_some_and(|(context, _)| context.want_disasm) {
++        if selected.is_some() {
+             eprintln!("compact-stage: selected address {actual:?}, certified {expected:?}");
+             let mut words = vec![address];
+             let mut seen = std::collections::BTreeSet::new();
+@@ -676,7 +676,7 @@
+         let Some(parent) = control.dom.idom(block) else { break };
+         block = parent;
+     }
+-    if selected.is_some_and(|(context, _)| context.want_disasm) {
++    if selected.is_some() {
+         eprintln!("compact-stage: read {} requires ordinal {zero_based:?} below {length:?}", access.source.site);
+         for edge in cfg.pred_iter(load_block) {
+             if let Some((condition, destinations)) = branch(f, edge.inst) {

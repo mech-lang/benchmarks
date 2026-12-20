@@ -1,0 +1,46 @@
+rustc +nightly-2026-03-03 --crate-name mech_compact_library_host --edition=2024 --crate-type=staticlib -Copt-level=3 -Cembed-bitcode=no -Ldependency=/private/tmp/mech-corrections-1219/host19/deps -Ldependency=/Users/coreymontella/.codex/worktrees/deflate-qualify-extent-1218/mech/target-closeout/release/deps --extern mech_core=/private/tmp/mech-corrections-1219/host19/deps/libmech_core-1e71fed08f60c74c.rlib --extern mech_gpu=/private/tmp/mech-corrections-1219/runtime-check23b/libmech_gpu.rlib lib.rs -o /private/tmp/mech-corrections-1219/runtime-check23b/libhost.a
+warning: field `0` is never read
+  --> lib.rs:76:10
+   |
+76 |     Live(LibraryOutput) = FULL,
+   |     ---- ^^^^^^^^^^^^^
+   |     |
+   |     field in this variant
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+help: consider changing the field to be of unit type to suppress this warning while preserving the field numbering, or remove the field
+   |
+76 -     Live(LibraryOutput) = FULL,
+76 +     Live(()) = FULL,
+   |
+
+warning: field `0` is never read
+  --> lib.rs:85:11
+   |
+85 |     Owned(CompactOutput),
+   |     ----- ^^^^^^^^^^^^^
+   |     |
+   |     field in this variant
+   |
+help: consider changing the field to be of unit type to suppress this warning while preserving the field numbering, or remove the field
+   |
+85 -     Owned(CompactOutput),
+85 +     Owned(()),
+   |
+
+warning: field `0` is never read
+  --> lib.rs:86:14
+   |
+86 |     Terminal(CompactTerminalOutput),
+   |     -------- ^^^^^^^^^^^^^^^^^^^^^
+   |     |
+   |     field in this variant
+   |
+help: consider changing the field to be of unit type to suppress this warning while preserving the field numbering, or remove the field
+   |
+86 -     Terminal(CompactTerminalOutput),
+86 +     Terminal(()),
+   |
+
+warning: 3 warnings emitted
+

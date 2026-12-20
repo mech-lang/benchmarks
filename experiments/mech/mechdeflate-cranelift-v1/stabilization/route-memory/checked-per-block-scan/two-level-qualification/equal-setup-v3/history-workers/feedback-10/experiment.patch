@@ -1,0 +1,155 @@
+--- a/hosts/gpu/src/native_artifact/compact_runtime/sliding_history.rs
++++ b/hosts/gpu/src/native_artifact/compact_runtime/sliding_history.rs
+@@ -136,14 +136,42 @@
+             words,
+             _claim: claim,
+         })
++    }
++}
++
++// Keep both predictions made at issue time. Learn at most once from each
++// published page. No counts or predictions survive the synchronous call.
++#[derive(Clone, Copy)]
++struct Forecast {
++    sample: u16,
++    previous: u16,
++}
++
++impl Forecast {
++    fn choose(sample: u64, history: usize) -> Option<(Self, u64)> {
++        let previous = history as u16;
++        let use_previous = (history >> u16::BITS) != 0;
++        let issued = Self { sample: u16::try_from(sample).ok()?, previous };
++        let floor = if use_previous && previous != 0 { u64::from(previous) } else { sample };
++        Some((issued, floor))
++    }
++
++    fn observe(self, live: u16, score: &mut i64) -> usize {
++        if self.previous != 0 {
++            let change = i64::from(self.previous == live) - i64::from(self.sample == live);
++            *score = score.saturating_add(change);
++        }
++        usize::from(live) | (usize::from(*score > 0) << u16::BITS)
+     }
+ }
+
+ struct Slot<'a> {
++    forecast: Option<Forecast>,
+     page: Option<usize>,
+     words: &'a mut [u64],
+ }
+ struct Shared<'a> {
++    history: AtomicUsize,
+     layout: HistoryLayout,
+     slots: [Mutex<Slot<'a>>; LEAD_PAGES],
+     frontier: AtomicUsize,
+@@ -179,6 +207,7 @@
+     }
+ }
+ struct Consumer<'s, 'a> {
++    score: i64,
+     plan: Option<groups::Plan<'a>>,
+     // The source may choose a different scan inside the same entry.
+     // Only demand for a history page starts optional producers.
+@@ -221,6 +250,14 @@
+         if self.pinned.as_ref().and_then(|slot| slot.page) != Some(page) {
+             self.pinned.take();
+             self.pinned = self.page(page);
++            if let Some(forecast) = self.pinned.as_mut().and_then(|slot| slot.forecast.take())
++                && let Ok(live) = u16::try_from(floor)
++                && self.plan.is_some_and(|plan| (1..plan.widths.len()).contains(&usize::from(live)))
++            {
++                // A stale hint can cost a refusal only. Both live checks are
++                // independent of this value and the slot remains pinned.
++                self.shared.history.store(forecast.observe(live, &mut self.score), Ordering::Relaxed);
++            }
+         }
+         let slot = self.pinned.as_ref()?;
+         let records = slot.words.get(layout.words()..)?;
+@@ -284,10 +321,12 @@
+     // first read. Storage outlives every slot and all scoped workers.
+     let mut storage = None;
+     let shared = Shared {
++        history: AtomicUsize::new(0),
+         layout,
+         slots: std::array::from_fn(|_| {
+             Mutex::new(Slot {
+                 page: None,
++                forecast: None,
+                 words: &mut [],
+             })
+         }),
+@@ -344,6 +383,7 @@
+             Some(&mut start as &mut dyn FnMut())
+         };
+         let answer = consume(&mut Consumer {
++            score: 0,
+             plan: queries.map(|q| q.plan),
+             start: Cell::new(pending),
+             shared,
+@@ -616,6 +656,7 @@
+             let Ok(mut slot) = shared.slots[index % LEAD_PAGES].lock() else {
+                 return;
+             };
++            let slot = &mut *slot;
+             slot.page = None;
+             let page = &mut *slot.words;
+             let long = begin & (layout.bank - 1);
+@@ -628,9 +669,10 @@
+             };
+             snapshot[layout.row..layout.row + layout.tile].copy_from_slice(&links[long..long + layout.tile]);
+             snapshot[layout.row + layout.tile..layout.row + 2 * layout.tile].copy_from_slice(&links[short..short + layout.tile]);
+-            if let Some(queries) = queries {
+-                queries.prepare(layout, data, links, begin, through, tokens, &mut page[layout.words()..]);
+-            }
++            slot.forecast = queries.and_then(|queries| {
++                let history = shared.history.load(Ordering::Relaxed);
++                queries.prepare(layout, data, links, begin, through, history, tokens, &mut page[layout.words()..])
++            });
+             slot.page = Some(index);
+         }
+     }
+--- a/hosts/gpu/src/native_artifact/compact_runtime/sliding_match_groups.rs
++++ b/hosts/gpu/src/native_artifact/compact_runtime/sliding_match_groups.rs
+@@ -406,9 +406,10 @@
+         links: &[u16],
+         begin: usize,
+         through: usize,
++        history: usize,
+         tokens: &mut [u64],
+         page: &mut [u64],
+-    ) -> Option<()> {
++    ) -> Option<super::Forecast> {
+         *page.first_mut()? = 0;
+         let bytes = data.get(begin..through)?;
+         // Equality with the live floor is required at both pin and apply.
+@@ -420,8 +421,10 @@
+         }
+         // SAFETY: this invocation can read only the supplied page. Its
+         // private row is on its own stack, with no predecessor dependence.
+-        let floor = unsafe { (self.sample)(bytes.as_ptr(), bytes.len()) };
+-        if !(1..self.plan.widths.len() as u64).contains(&floor) {
++        let sample = unsafe { (self.sample)(bytes.as_ptr(), bytes.len()) };
++        let (forecast, floor) = super::Forecast::choose(sample, history)?;
++        let valid = 1..self.plan.widths.len() as u64;
++        if !valid.contains(&sample) || !valid.contains(&floor) {
+             return None;
+         }
+         let mut input = [0; 16];
+@@ -481,7 +484,7 @@
+             }
+         }
+         prepare(self.plan, page, bytes, &tokens[..size], floor)?;
+-        Some(())
++        Some(forecast)
+     }
+ }
+
+@@ -563,6 +566,7 @@
+                 &vec![0; layout.row],
+                 2 * PAGE,
+                 3 * PAGE,
++                0,
+                 &mut tokens,
+                 &mut page,
+             )

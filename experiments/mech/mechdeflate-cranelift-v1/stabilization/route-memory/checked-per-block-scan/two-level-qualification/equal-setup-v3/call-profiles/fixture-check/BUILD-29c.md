@@ -1,0 +1,9 @@
+# One private word store for every admitted width
+
+Use the [29b plan and tests](BUILD-29b.md), changing only the private backing layout and the implementation of its packed write. The [patch](check29c/changes.patch) applies to f8ee48d4e1. The ordinary heap adapter reverts to the original exact write because the private lease no longer calls its helper. Keep the same objects, compiler, consumer, C peer, header, work debit, ownership, memory charge by allocation size and existing bounds.
+
+The projection admits a width from one byte through the packed word size. Therefore the start is strictly below the admitted capacity. Reserving a full word minus one extra byte in the exclusive storage lets the last published byte be the start of a full little-endian word. The subsequent span covers every excess byte that would otherwise be visible. The private storage and all padding count toward the memory charge. No code writes past a caller buffer or reads past an initialized loan. Output capacity and length still use the original bounds. Check every one of the 14,904 combinations of start, width and following count at exact and maximum capacity and with capacity one byte short.
+
+The [linked entry](check29c/checks/enter29c.s) has one word store at 0x8628. Look for changes on empty calls and the four observations above 28 ns on the last short panel. Test the whole panel for newly slow combinations. Keep the original, paired and joint counts and every change in elapsed time and process CPU for both peers, both setups and all fixtures and controls. Keep the two short panel orders and all losses.
+
+Once the [pin](check29c/pin.json), patch and checks are committed and no other builds or tests remain active, run the full fixture screen followed by the same two short panel orders. Replay into a new directory with `python3 -B compare_leaf.py 29c check29b` after the initial run with `--write`. Keep the same limits on interpretation as the preceding trial.

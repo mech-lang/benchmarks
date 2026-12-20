@@ -1,0 +1,7 @@
+# Passing the six loan fields directly
+
+Run [check23c](check23c/changes.patch) once after [check23b](BUILD-23b.md). Keep the same [matched fixture protocol](PLAN.md), machine, checked objects, configuration, runtime archives, peer and caller. Only the host template and its header change. Use the patch on f8ee48d4e1 with the same independent link as check23. The [manifest](check23c/manifest.json) and [worker receipt](check23c/identity.json) pin the measured package. Keep the same joint and individual address proofs and the boundary, failure, concurrency, release and mixed ABI checks.
+
+The linked arm64 caller in check23b copies two complete loan records to the stack before the Rust entry. Pass the same six fields as scalars and keep full-width native error details in separate storage. Choose a repeated bit mask for the private empty-slot tag to reduce materialization instructions. The tag belongs to the wrapper, independent of any source value or program. Mark the drop-only owner fields as such. The same assumptions about matching headers and archives as in check23b apply.
+
+Record all run outcomes including fresh and reused regressions. Replay in a separate directory and compare exact ledgers. Run `python3 -B compare17.py results23c check19b check23 check23b check23c` and compare the nine short calls separately with the two full 17 runs and preceding builds. Include per-peer elapsed, process CPU and maximum threads. Keep both alternating controls separate. No Silesia verdict follows from this trial.

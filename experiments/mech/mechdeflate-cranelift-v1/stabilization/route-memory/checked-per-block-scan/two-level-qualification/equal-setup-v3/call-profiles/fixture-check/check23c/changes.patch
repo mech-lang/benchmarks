@@ -1,0 +1,1007 @@
+diff --git a/hosts/gpu/src/native_artifact/compact_runtime/mod.rs b/hosts/gpu/src/native_artifact/compact_runtime/mod.rs
+index c6fc09f6e1..23f4831a69 100644
+--- a/hosts/gpu/src/native_artifact/compact_runtime/mod.rs
++++ b/hosts/gpu/src/native_artifact/compact_runtime/mod.rs
+@@ -11,7 +11,7 @@ mod terminal_appends;
+ mod zero_pages;
+ pub use terminal_appends::mech_compact_finish_byte_appends;
+ #[cfg(feature = "canonical-native-program-runtime")]
+-pub(in crate::native_artifact) use terminal_appends::copy_bytes;
++pub(in crate::native_artifact) use terminal_appends::{copy_bytes, write_packed};
+ pub const ALLOCATION: u64 = 0x19402;
+ pub const INVALID: u64 = 0x19403;
+ pub type View = [u64; 6];
+diff --git a/hosts/gpu/src/native_artifact/compact_runtime/terminal_appends.rs b/hosts/gpu/src/native_artifact/compact_runtime/terminal_appends.rs
+index 16f9e25149..cfdd045d5f 100644
+--- a/hosts/gpu/src/native_artifact/compact_runtime/terminal_appends.rs
++++ b/hosts/gpu/src/native_artifact/compact_runtime/terminal_appends.rs
+@@ -73,6 +73,35 @@ pub unsafe extern "C" fn mech_compact_finish_byte_appends(
+             ptr::copy_nonoverlapping(source[0] as *const u8, dest, length);
+         }
+         let tail = dest.add(length);
++        write_packed(tail, packed, packed_len);
++        let dest = tail.add(packed_len);
++        copy_short_bytes(span, dest, span_len);
++    }
++    heap.counters.initialized_bytes_copied += length as u64;
++    let total = (length + packed_len + span_len) as u64;
++    let result = [dest as u64, total, capacity as u64, 1, total, owner as u64];
++    // SAFETY: initialization is complete and the only result owner is live.
++    unsafe {
++        (*owner).references = 1;
++        output.write(result);
++    }
++    0
++}
++
++/// Write the low bytes of a word directly, without materializing a scratch row.
++///
++/// # Safety
++/// The caller owns a writable range of exactly `packed_len` bytes at `tail`
++/// and has established that the length is between one and eight.
++#[inline(always)]
++pub(in crate::native_artifact) unsafe fn write_packed(
++    tail: *mut u8,
++    packed: u64,
++    packed_len: usize,
++) {
++    debug_assert!((1..=8).contains(&packed_len));
++    // SAFETY: the selected stores stay within the promised destination.
++    unsafe {
+         // The first and last words cover the exact extent. Overlapping
+         // writes store the same bytes where they meet.
+         if packed_len >= 4 {
+@@ -90,18 +119,7 @@ pub unsafe extern "C" fn mech_compact_finish_byte_appends(
+         } else {
+             tail.write(packed as u8);
+         }
+-        let dest = tail.add(packed_len);
+-        copy_short_bytes(span, dest, span_len);
+     }
+-    heap.counters.initialized_bytes_copied += length as u64;
+-    let total = (length + packed_len + span_len) as u64;
+-    let result = [dest as u64, total, capacity as u64, 1, total, owner as u64];
+-    // SAFETY: initialization is complete and the only result owner is live.
+-    unsafe {
+-        (*owner).references = 1;
+-        output.write(result);
+-    }
+-    0
+ }
+ 
+ /// Copy exact, disjoint initialized ranges using overlapping end words
+diff --git a/hosts/gpu/src/native_artifact/program/compact_invocation/terminal.rs b/hosts/gpu/src/native_artifact/program/compact_invocation/terminal.rs
+index d767d6f1ff..b78e389c39 100644
+--- a/hosts/gpu/src/native_artifact/program/compact_invocation/terminal.rs
++++ b/hosts/gpu/src/native_artifact/program/compact_invocation/terminal.rs
+@@ -132,18 +132,32 @@ impl LinkedCompactProgram {
+ }
+ 
+ impl CompactTerminal {
++    /// Bind the package's caller row order once. The admission records
++    /// the prefix in program order, which may differ between entries.
++    pub fn with_port_order(mut self, ports: [usize; 2]) -> Option<Self> {
++        if !matches!(ports, [0, 1] | [1, 0]) {
++            return None;
++        }
++        self.admission.prefix = ports[self.admission.prefix];
++        Some(self)
++    }
++
+     /// Execute only a fully prepaid terminal trace. The projection receives
+     /// initialized lengths and available capacity. It cannot touch payloads.
+     /// A declined projection is included in the ordinary adapter work bound.
+-    #[inline]
++    #[inline(always)]
+     pub fn try_append(&self, rows: [(&[u8], usize); 2]) -> Option<CompactTerminalOutput> {
+         let Admission {
+             prefix,
+             projection,
+             work,
+         } = self.admission;
+-        let (initial, capacity) = rows[prefix];
+-        let (span, extent) = rows[1 - prefix];
++        let [first, second] = rows;
++        let ((initial, capacity), (span, extent)) = if prefix == 0 {
++            (first, second)
++        } else {
++            (second, first)
++        };
+         if capacity > TERMINAL_CAPACITY || span.len() > TERMINAL_CAPACITY || span.len() > extent {
+             return None;
+         }
+@@ -177,12 +191,10 @@ impl CompactTerminal {
+         // cannot borrow the same backing because its live lease would have
+         // refused acquisition. Every destination range fits by the room test.
+         let bytes = unsafe { &mut *self.storage.bytes.get() };
+-        use crate::native_artifact::compact_runtime::copy_bytes;
++        use crate::native_artifact::compact_runtime::{copy_bytes, write_packed};
+         copy_bytes(&mut bytes[..start], initial);
+-        copy_bytes(
+-            &mut bytes[start..split],
+-            &append.word.to_le_bytes()[..width],
+-        );
++        // SAFETY: width is in 1..=8 and split <= capacity <= bytes.len().
++        unsafe { write_packed(bytes.as_mut_ptr().add(start), append.word, width) };
+         copy_bytes(&mut bytes[split..len], span);
+         Some(output)
+     }
+@@ -253,6 +265,30 @@ mod tests {
+         assert!(self::program(u64::MAX).terminal.is_none());
+     }
+ 
++    #[test]
++    fn prepared_order_maps_the_prefix_once_and_refuses_invalid_permutations() {
++        let program = program(7);
++        let context = CompactByteContext::new(8192);
++        let bind = |order| {
++            program
++                .prepare_terminal(&context, u64::MAX, u64::MAX)?
++                .with_port_order(order)
++        };
++        let data = (&[6, 5][..], 2);
++        let prefix = (&[9][..], 5);
++        for (order, rows) in [([0, 1], [data, prefix]), ([1, 0], [prefix, data])] {
++            let terminal = bind(order).unwrap();
++            let output = terminal.try_append(rows).unwrap();
++            assert_eq!(output.as_slice(), &[9, 2, 1, 6, 5]);
++            assert_eq!(output.capacity(), 5);
++            assert!(terminal.try_append(rows).is_none());
++        }
++        for order in [[0, 0], [1, 1], [0, 2], [usize::MAX, 0]] {
++            assert!(bind(order).is_none());
++        }
++        assert_eq!(context.budget().used_bytes(), 0);
++    }
++
+     #[test]
+     fn leased_backing_is_charged_until_last_result_and_never_reused_while_readable() {
+         let context = CompactByteContext::new(8192);
+diff --git a/hosts/gpu/src/native_artifact/work/mod.rs b/hosts/gpu/src/native_artifact/work/mod.rs
+index c12124fc12..a90fc2f0d2 100644
+--- a/hosts/gpu/src/native_artifact/work/mod.rs
++++ b/hosts/gpu/src/native_artifact/work/mod.rs
+@@ -6,6 +6,44 @@ use std::sync::atomic::{AtomicU64, Ordering};
+ 
+ static NEXT_WORK_LEDGER: AtomicU64 = AtomicU64::new(1);
+ 
++/// Initial state of a scalar account. Closed computations finish with
++/// this debit. Only an extensible meter needs a library or memory handle.
++struct RootDebit {
++    identity: u64,
++    used: u64,
++    limit: u64,
++}
++
++impl RootDebit {
++    /// Create a fresh root ledger with its initial setup debit. No caller
++    /// code runs between the active-scope check and the first debit.
++    #[inline(always)]
++    fn new(limit: u64, setup: u64) -> Result<Self, NativeExecutionError> {
++        if NativeLibraryWorkBudget::has_active_scope() {
++            return Err(NativeExecutionError::Descriptor {
++                reason: "independent native work ledger cannot replace an active invocation",
++            });
++        }
++        let identity = NEXT_WORK_LEDGER
++            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
++            .map_err(|_| NativeExecutionError::Descriptor {
++                reason: "native work ledger identity exhausted",
++            })?;
++        if setup > limit {
++            return Err(NativeExecutionError::WorkLimit {
++                phase: NativeExecutionPhase::Setup,
++                required: setup,
++                limit,
++            });
++        }
++        Ok(Self {
++            identity,
++            used: setup,
++            limit,
++        })
++    }
++}
++
+ #[derive(Debug)]
+ pub struct NativeWorkMeter {
+     identity: u64,
+@@ -58,30 +96,16 @@ impl NativeWorkMeter {
+         Self::prepaid(limit, 0)
+     }
+ 
+-    /// Create a fresh root ledger with its initial setup debit. No caller
+-    /// code runs between the active-scope check and the first debit.
+-    #[inline(always)]
++    #[inline]
+     fn prepaid(limit: u64, setup: u64) -> Result<Self, NativeExecutionError> {
+-        if NativeLibraryWorkBudget::has_active_scope() {
+-            return Err(NativeExecutionError::Descriptor {
+-                reason: "independent native work ledger cannot replace an active invocation",
+-            });
+-        }
+-        let identity = NEXT_WORK_LEDGER
+-            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
+-            .map_err(|_| NativeExecutionError::Descriptor {
+-                reason: "native work ledger identity exhausted",
+-            })?;
+-        if setup > limit {
+-            return Err(NativeExecutionError::WorkLimit {
+-                phase: NativeExecutionPhase::Setup,
+-                required: setup,
+-                limit,
+-            });
+-        }
++        let RootDebit {
++            identity,
++            used,
++            limit,
++        } = RootDebit::new(limit, setup)?;
+         Ok(Self {
+             identity,
+-            used: setup,
++            used,
+             limit,
+             library: None,
+             memory: None,
+@@ -93,7 +117,7 @@ impl NativeWorkMeter {
+     /// ledger. It has no carried budget or memory account to release.
+     #[inline(always)]
+     pub(in crate::native_artifact) fn prepay_leaf(limit: u64, work: u64) -> Option<()> {
+-        Self::prepaid(limit, work).ok().map(drop)
++        RootDebit::new(limit, work).ok().map(|_| ())
+     }
+     pub(in crate::native_artifact) const fn identity(&self) -> u64 {
+         self.identity
+diff --git a/src/cli/commands/build_compact/library.h b/src/cli/commands/build_compact/library.h
+index 263db94a7f..e15112bb53 100644
+--- a/src/cli/commands/build_compact/library.h
++++ b/src/cli/commands/build_compact/library.h
+@@ -49,12 +49,61 @@ PACKAGE_NAME_status_v1 PACKAGE_NAME_context_create_v1(uint64_t work_per_call,
+     uint64_t live_memory_bytes, uint64_t native_stack_bytes, PACKAGE_NAME_context_v1 **out);
+ /* PACKAGE_LEVEL_CONSTRUCTOR */
+ void PACKAGE_NAME_context_destroy_v1(PACKAGE_NAME_context_v1 *context);
++#if defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L && !defined(__GNUC_GNU_INLINE__)
++#include <string.h>
++/* Private transfer ABI for this archive and header. The Rust owner never
++ * crosses this boundary. Direct calls and address-taken calls interoperate. */
++typedef struct {
++    const uint8_t *data;
++    uint32_t len, capacity;
++} PACKAGE_NAME_receipt_v1;
++PACKAGE_NAME_receipt_v1 PACKAGE_NAME_enter_v1(const PACKAGE_NAME_context_v1 *context,
++    const uint8_t *data, size_t len, size_t capacity, const uint8_t *initial, size_t used,
++    size_t extent, PACKAGE_NAME_result_v1 *result, PACKAGE_NAME_status_v1 *detail);
++uint64_t PACKAGE_NAME_release_class_v1(PACKAGE_NAME_result_v1 *result);
++
++inline PACKAGE_NAME_status_v1 PACKAGE_NAME_result_init_v1(PACKAGE_NAME_result_v1 *result) {
++    const uintptr_t p = (uintptr_t)result;
++    PACKAGE_NAME_status_v1 status = {PACKAGE_MACRO_ARGUMENT, 0, 0};
++    if (p && p % PACKAGE_MACRO_RESULT_ALIGNMENT_V1 == 0 && p <= UINTPTR_MAX - sizeof *result) {
++        const uint64_t empty = UINT64_C(0x0ff00ff00ff00ff0);
++        memcpy(result->private_storage + sizeof(PACKAGE_NAME_loan_v1), &empty, sizeof empty);
++        status.class_code = PACKAGE_MACRO_OK;
++    }
++    return status;
++}
++inline PACKAGE_NAME_loan_v1 PACKAGE_NAME_result_view_v1(const PACKAGE_NAME_result_v1 *result) {
++    const uintptr_t p = (uintptr_t)result;
++    PACKAGE_NAME_loan_v1 view = {NULL, 0, 0};
++    if (p && p % PACKAGE_MACRO_RESULT_ALIGNMENT_V1 == 0 && p <= UINTPTR_MAX - sizeof *result) {
++        uint64_t tag;
++        memcpy(&tag, result->private_storage + sizeof view, sizeof tag);
++        if (tag == UINT64_C(0x0ff00ff00ff00ff1)) memcpy(&view, result, sizeof view);
++    }
++    return view;
++}
++inline PACKAGE_NAME_status_v1 PACKAGE_NAME_invoke_v1(const PACKAGE_NAME_context_v1 *context,
++    PACKAGE_NAME_loan_v1 input, PACKAGE_NAME_loan_v1 prefix, PACKAGE_NAME_result_v1 *result) {
++    PACKAGE_NAME_status_v1 detail;
++    PACKAGE_NAME_receipt_v1 row = PACKAGE_NAME_enter_v1(context, input.data, input.len,
++        input.capacity, prefix.data, prefix.len, prefix.capacity, result, &detail);
++    if (!row.data) return detail;
++    const PACKAGE_NAME_loan_v1 view = {row.data, row.len, row.capacity};
++    memcpy(result, &view, sizeof view);
++    return (PACKAGE_NAME_status_v1){PACKAGE_MACRO_OK, 0, 0};
++}
++inline PACKAGE_NAME_status_v1 PACKAGE_NAME_result_release_v1(PACKAGE_NAME_result_v1 *result) {
++    return (PACKAGE_NAME_status_v1){PACKAGE_NAME_release_class_v1(result), 0, 0};
++}
++#else
+ PACKAGE_NAME_status_v1 PACKAGE_NAME_result_init_v1(PACKAGE_NAME_result_v1 *result);
+ PACKAGE_NAME_loan_v1 PACKAGE_NAME_result_view_v1(const PACKAGE_NAME_result_v1 *result);
+ PACKAGE_NAME_status_v1 PACKAGE_NAME_result_release_v1(PACKAGE_NAME_result_v1 *result);
+ PACKAGE_NAME_status_v1 PACKAGE_NAME_invoke_v1(const PACKAGE_NAME_context_v1 *context,
+     PACKAGE_NAME_loan_v1 input, PACKAGE_NAME_loan_v1 prefix, PACKAGE_NAME_result_v1 *result);
+ 
++#endif
++
+ #undef PACKAGE_MACRO_ALIGN
+ #ifdef __cplusplus
+ }
+diff --git a/src/cli/commands/build_compact/library_runtime.rs b/src/cli/commands/build_compact/library_runtime.rs
+index 0a327cbb09..28a988d734 100644
+--- a/src/cli/commands/build_compact/library_runtime.rs
++++ b/src/cli/commands/build_compact/library_runtime.rs
+@@ -6,7 +6,6 @@ use mech_gpu::native_artifact::{
+ };
+ use std::{
+     alloc::{GlobalAlloc, Layout},
+-    ffi::c_void,
+     mem::{align_of, size_of},
+     ptr,
+     sync::OnceLock,
+@@ -60,19 +59,45 @@ pub struct Context {
+ #[repr(C, align(16))]
+ pub struct ResultStorage([u8; 128]);
+ 
++// Only the read-only loan and the tag are shared with the C11 header.
++// The compiler gives a primitive-representation enum a tag at offset zero.
++// A caller initializing an empty slot need only write that tag.
++const EMPTY: u64 = 0x0ff0_0ff0_0ff0_0ff0;
++const FULL: u64 = EMPTY + 1;
++#[repr(C)]
+ struct ResultSlot {
+-    cookie: u64,
+-    output: Option<LibraryOutput>,
++    view: std::mem::MaybeUninit<Loan>,
++    owner: Owner,
++}
++#[repr(u64)]
++enum Owner {
++    Empty = EMPTY,
++    Live { _output: LibraryOutput } = FULL,
++}
++impl ResultSlot {
++    // SAFETY: the caller promises aligned storage with an initialized tag.
++    unsafe fn tag(slot: *const Self) -> u64 {
++        unsafe { (&raw const (*slot).owner).cast::<u64>().read() }
++    }
+ }
+ enum LibraryOutput {
+-    Owned(CompactOutput),
+-    Terminal(CompactTerminalOutput),
++    Owned { _row: CompactOutput },
++    Terminal { _row: CompactTerminalOutput },
++}
++
++#[repr(C)]
++pub struct Receipt {
++    data: *const u8,
++    len: u32,
++    capacity: u32,
+ }
+-const COOKIE: u64 = 0x4d45_4348_4446_4c31;
++
+ const _: () = {
+     assert!(size_of::<ResultStorage>() == 128 && align_of::<ResultStorage>() == 16);
+     assert!(size_of::<ResultSlot>() <= size_of::<ResultStorage>());
+     assert!(align_of::<ResultSlot>() <= align_of::<ResultStorage>());
++    assert!(std::mem::offset_of!(ResultSlot, owner) == size_of::<Loan>());
++    assert!(size_of::<Loan>() == 3 * size_of::<usize>());
+ };
+ 
+ #[repr(C)]
+@@ -119,40 +144,55 @@ fn invocation_error(error: CompactInvocationError) -> Status {
+ }
+ 
+ #[derive(Clone, Copy)]
+-struct Range(usize, usize);
++struct Range {
++    base: usize,
++    size: usize,
++}
+ impl Range {
+-    fn raw(ptr: *const c_void, bytes: usize) -> Option<Self> {
+-        let first = ptr as usize;
+-        (bytes <= isize::MAX as usize && (!ptr.is_null() || bytes == 0))
+-            .then_some(Self(first, first.checked_add(bytes)?))
+-    }
+     fn object<T>(ptr: *const T) -> Option<Self> {
+-        if ptr.is_null() || !ptr.is_aligned() {
+-            return None;
+-        }
+-        Self::raw(ptr.cast(), size_of::<T>())
++        let base = ptr as usize;
++        let size = size_of::<T>();
++        // One unsigned interval covers 1..=MAX-size, including rejection
++        // of the null address and wrapping exclusive ends.
++        (ptr.is_aligned() & (base.wrapping_sub(1) < usize::MAX - size))
++            .then_some(Self { base, size })
+     }
+-    fn overlaps(self, other: Self) -> bool {
+-        self.0 < self.1 && other.0 < other.1 && self.0 < other.1 && other.0 < self.1
++
++    fn overlaps_object(self, object: Self) -> bool {
++        // For nonempty ranges, the object's last byte lies in
++        // [base, base + size + object.size - 1) exactly when they overlap.
++        // Test the distance modulo the address space. If last < base, the
++        // wrapped distance is at least MAX+1-base + object.size-1, too
++        // large to pass since base+size was checked. The sum of sizes
++        // fits because both are bounded by isize::MAX.
++        debug_assert!(object.size > 0);
++        let offset = object.size - 1;
++        let last = object.base + offset;
++        (self.size != 0) & (last.wrapping_sub(self.base) < self.size + offset)
+     }
+ }
+ impl Loan {
+     fn range(self) -> Option<Range> {
+-        if self.len > self.capacity {
+-            return None;
+-        }
+-        Range::raw(self.data.cast(), self.capacity)
++        let base = self.data as usize;
++        let size = self.capacity;
++        ((self.len <= size)
++            & (size <= isize::MAX as usize)
++            & (size <= usize::MAX - base)
++            & ((base != 0) | (size == 0)))
++            .then_some(Range { base, size })
+     }
+ 
+     /// # Safety
+     /// The caller owns the readable initialized range and declares valid capacity.
+     unsafe fn bytes<'a>(self) -> &'a [u8] {
+-        if self.data.is_null() {
+-            &[]
++        let data = if self.data.is_null() {
++            ptr::NonNull::<u8>::dangling().as_ptr().cast_const()
+         } else {
+-            // SAFETY: the initialized byte count and pointer were checked.
+-            unsafe { std::slice::from_raw_parts(self.data, self.len) }
+-        }
++            self.data
++        };
++        // SAFETY: a validated null loan has zero length and capacity.
++        // All other initialized bytes remain readable through the call.
++        unsafe { std::slice::from_raw_parts(data, self.len) }
+     }
+     /// # Safety
+     /// The checked allocation remains live through the caller's borrow.
+@@ -231,7 +271,9 @@ unsafe fn create_context(
+         return status(2);
+     };
+     let memory = CompactByteContext::new(memory);
+-    let terminal = verified.prepare_terminal(&memory, work, stack);
++    let terminal = verified
++        .prepare_terminal(&memory, work, stack)
++        .and_then(|projection| projection.with_port_order(ports));
+     let context = Box::new(Context {
+         program: verified.fresh_instance(),
+         ports,
+@@ -260,64 +302,111 @@ pub unsafe extern "C" fn PACKAGE_NAME_result_init_v1(raw: *mut ResultStorage) ->
+     if Range::object(raw).is_none() {
+         return status(1);
+     }
+-    // SAFETY: ResultSlot fits completely inside the supplied exclusive storage.
++    // SAFETY: the slot fits and the empty owner has no payload.
+     unsafe {
+         raw.cast::<ResultSlot>().write(ResultSlot {
+-            cookie: COOKIE,
+-            output: None,
++            view: std::mem::MaybeUninit::uninit(),
++            owner: Owner::Empty,
+         })
+     };
+     status(0)
+ }
+ 
++const NO_LOAN: Loan = Loan { data: ptr::null(), len: 0, capacity: 0 };
++
+ // SAFETY: storage is a live initialized result and is shared for this read.
+ #[unsafe(no_mangle)]
+ pub unsafe extern "C" fn PACKAGE_NAME_result_view_v1(raw: *const ResultStorage) -> Loan {
+-    let empty = Loan {
+-        data: ptr::null(),
+-        len: 0,
+-        capacity: 0,
+-    };
+-    if Range::object(raw).is_none() {
+-        return empty;
++    let slot = raw.cast::<ResultSlot>();
++    if Range::object(raw).is_none() || unsafe { ResultSlot::tag(slot) } != FULL {
++        return NO_LOAN;
+     }
+-    // SAFETY: the caller promises a live initialized result slot.
+-    let slot = unsafe { &*raw.cast::<ResultSlot>() };
+-    if slot.cookie != COOKIE {
+-        return empty;
++    // SAFETY: a completed successful call always publishes the matching view.
++    unsafe { (*slot).view.assume_init_read() }
++}
++
++// SAFETY: storage is live, initialized and exclusive for release.
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn PACKAGE_NAME_release_class_v1(raw: *mut ResultStorage) -> u64 {
++    let slot = raw.cast::<ResultSlot>();
++    if Range::object(raw).is_none() {
++        return 1;
+     }
+-    match &slot.output {
+-        Some(LibraryOutput::Terminal(row)) => Loan {
+-            data: row.as_slice().as_ptr(),
+-            len: row.as_slice().len(),
+-            capacity: row.capacity(),
+-        },
+-        Some(LibraryOutput::Owned(CompactOutput::Bytes(row))) => Loan {
+-            data: if row.capacity() == 0 {
+-                ptr::null()
+-            } else {
+-                row.as_slice().as_ptr()
+-            },
+-            len: row.len(),
+-            capacity: row.capacity(),
+-        },
+-        _ => empty,
++    // SAFETY: an initialized slot contains a tag. Only FULL has a live owner.
++    match unsafe { ResultSlot::tag(slot) } {
++        EMPTY => 0,
++        FULL => {
++            unsafe { (*slot).owner = Owner::Empty };
++            0
++        }
++        _ => 1,
+     }
+ }
+ 
+-// SAFETY: storage is a live initialized result and is exclusive for release.
+ #[unsafe(no_mangle)]
+ pub unsafe extern "C" fn PACKAGE_NAME_result_release_v1(raw: *mut ResultStorage) -> Status {
+-    if Range::object(raw).is_none() {
+-        return status(1);
++    status(unsafe { PACKAGE_NAME_release_class_v1(raw) })
++}
++
++// One sign bit suffices to prove that every base is in 1..=MAX/2+1
++// and every size in 0..=MAX/2. Thus every exclusive end is representable.
++// A zero capacity is allowed even at an address inside another object.
++// The full test also handles null empty loans and upper-half addresses.
++#[inline(always)]
++fn valid_arguments(
++    context: *const Context,
++    input: Loan,
++    prefix: Loan,
++    result: *mut ResultStorage,
++) -> bool {
++    let c = context as usize;
++    let r = result as usize;
++    let i = input.data as usize;
++    let p = prefix.data as usize;
++    let bounds = c.wrapping_sub(1) | r.wrapping_sub(1)
++        | i.wrapping_sub(1) | p.wrapping_sub(1) | input.capacity | prefix.capacity;
++    if bounds > isize::MAX as usize {
++        return general_arguments(context, input, prefix, result);
+     }
+-    // SAFETY: the caller promises a live, exclusive result slot.
+-    let slot = unsafe { &mut *raw.cast::<ResultSlot>() };
+-    if slot.cookie != COOKIE {
+-        return status(1);
++    let ctx = Range { base: c, size: size_of::<Context>() };
++    let slot = Range { base: r, size: size_of::<ResultStorage>() };
++    let a = Range { base: i, size: input.capacity };
++    let b = Range { base: p, size: prefix.capacity };
++    context.is_aligned() & result.is_aligned()
++        & (input.len <= input.capacity) & (prefix.len <= prefix.capacity)
++        & !ctx.overlaps_object(slot)
++        & !a.overlaps_object(ctx) & !a.overlaps_object(slot)
++        & !b.overlaps_object(ctx) & !b.overlaps_object(slot)
++}
++
++#[cold]
++fn general_arguments(
++    context: *const Context,
++    input: Loan,
++    prefix: Loan,
++    result: *mut ResultStorage,
++) -> bool {
++    let Some(context_range) = Range::object(context) else {
++        return false;
++    };
++    let Some(result_range) = Range::object(result) else {
++        return false;
++    };
++    let Some(input_range) = input.range() else {
++        return false;
++    };
++    let Some(prefix_range) = prefix.range() else {
++        return false;
++    };
++    if context_range.overlaps_object(result_range)
++        | input_range.overlaps_object(context_range)
++        | input_range.overlaps_object(result_range)
++        | prefix_range.overlaps_object(context_range)
++        | prefix_range.overlaps_object(result_range)
++    {
++        return false;
+     }
+-    slot.output = None;
+-    status(0)
++    true
+ }
+ 
+ // SAFETY: context and result are live. The caller keeps both byte loans
+@@ -329,48 +418,86 @@ pub unsafe extern "C" fn PACKAGE_NAME_invoke_v1(
+     prefix: Loan,
+     result: *mut ResultStorage,
+ ) -> Status {
+-    let (Some(context_range), Some(result_range), Some(input_range), Some(prefix_range)) = (
+-        Range::object(context),
+-        Range::object(result),
+-        input.range(),
+-        prefix.range(),
+-    ) else {
+-        return status(1);
++    let mut detail = std::mem::MaybeUninit::uninit();
++    // SAFETY: local status storage is exclusive and disjoint.
++    let receipt = unsafe {
++        PACKAGE_NAME_enter_v1(context, input.data, input.len, input.capacity, prefix.data,
++            prefix.len, prefix.capacity, result, detail.as_mut_ptr())
+     };
+-    if context_range.overlaps(result_range)
+-        || [input_range, prefix_range]
+-            .iter()
+-            .any(|r| r.overlaps(context_range) || r.overlaps(result_range))
+-    {
+-        return status(1);
++    if receipt.data.is_null() {
++        // SAFETY: every null return fills detail, including owned success.
++        return unsafe { detail.assume_init() };
++    }
++    let view = Loan {
++        data: receipt.data,
++        len: receipt.len as usize,
++        capacity: receipt.capacity as usize,
++    };
++    // SAFETY: enter validated the slot and installed the matching owner.
++    unsafe { (*result.cast::<ResultSlot>()).view.write(view) };
++    status(0)
++}
++
++// Internal C11 ABI. A small loan is returned in registers, independent of
++// the Rust owner. The calling wrapper publishes it before returning.
++// SAFETY: the public invocation contract holds, and detail points to a
++// private writable status. The caller must finish the transfer exactly once.
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn PACKAGE_NAME_enter_v1(
++    context: *const Context,
++    data: *const u8,
++    len: usize,
++    capacity: usize,
++    initial: *const u8,
++    used: usize,
++    extent: usize,
++    result: *mut ResultStorage,
++    detail: *mut Status,
++) -> Receipt {
++    let input = Loan { data, len, capacity };
++    let prefix = Loan { data: initial, len: used, capacity: extent };
++    let finish = |s| {
++        unsafe { detail.write(s) };
++        Receipt { data: ptr::null(), len: 0, capacity: 0 }
++    };
++    if !valid_arguments(context, input, prefix, result) {
++        return finish(status(1));
+     }
+-    // SAFETY: both objects are live and are disjoint from the byte loans.
+-    let context = unsafe { &*context };
+     let slot = result.cast::<ResultSlot>();
+-    // SAFETY: the caller promises that the result header was initialized.
+-    if unsafe { (*slot).cookie } != COOKIE {
+-        return status(1);
++    // SAFETY: read only the tag before inspecting the private owner.
++    let tag = unsafe { ResultSlot::tag(slot) };
++    if !matches!(tag, EMPTY | FULL) {
++        return finish(status(1));
+     }
++    let context = unsafe { &*context };
+     if let Some(terminal) = &context.terminal {
+-        let [a, b] = context.ports;
+-        // SAFETY: the caller validated the ranges and lends them until
+-        // invocation ends, including an earlier output used as a prefix.
++        // SAFETY: the caller validated both ranges. All borrows end before
++        // releasing an old output that might have supplied either loan.
+         let rows = unsafe {
+-            [
+-                (input.bytes(), input.capacity),
+-                (prefix.bytes(), prefix.capacity),
+-            ]
++            [(input.bytes(), input.capacity), (prefix.bytes(), prefix.capacity)]
+         };
+-        if let Some(output) = terminal.try_append([rows[a], rows[b]]) {
+-            // SAFETY: the new lease owns independent backing and the input
+-            // borrows ended before releasing any previous result.
+-            unsafe { (*slot).output = Some(LibraryOutput::Terminal(output)) };
+-            return status(0);
++        if let Some(output) = terminal.try_append(rows) {
++            let view = Loan {
++                data: output.as_slice().as_ptr(),
++                len: output.as_slice().len(),
++                capacity: output.capacity(),
++            };
++            // SAFETY: the lease keeps its backing alive after this move.
++            // The slot is exclusive until the wrapper publishes its view.
++            let owner = Owner::Live { _output: LibraryOutput::Terminal { _row: output } };
++            if tag == EMPTY {
++                unsafe { (&raw mut (*slot).owner).write(owner) };
++            } else {
++                unsafe { (*slot).owner = owner };
++            }
++            if let (Ok(len), Ok(capacity)) = (u32::try_from(view.len), u32::try_from(view.capacity)) {
++                return Receipt { data: view.data, len, capacity };
++            }
++            unsafe { (*slot).view.write(view) };
++            return finish(status(0));
+         }
+     }
+-    // SAFETY: ranges and the result cookie were checked above. A declined
+-    // terminal append leaves the old result and both loans untouched.
+-    unsafe { invoke_owned(context, input, prefix, slot) }
++    finish(unsafe { invoke_owned(context, input, prefix, slot) })
+ }
+ 
+ // Keep the full invocation's stack frame off the terminal path.
+@@ -406,6 +533,21 @@ unsafe fn invoke_owned(
+     }
+     // SAFETY: both loans have ended. The caller supplies exclusive access to
+     // the initialized slot, including when the old result provided the prefix.
+-    unsafe { (*slot).output = staged.map(LibraryOutput::Owned) };
++    let view = match &staged {
++        Some(CompactOutput::Bytes(row)) if row.capacity() != 0 => Loan {
++            data: row.as_slice().as_ptr(),
++            len: row.len(),
++            capacity: row.capacity(),
++        },
++        _ => NO_LOAN,
++    };
++    // The view borrows stable heap storage from the owner.
++    unsafe {
++        (*slot).owner = match staged {
++            Some(output) => Owner::Live { _output: LibraryOutput::Owned { _row: output } },
++            None => Owner::Empty,
++        };
++        (*slot).view.write(view);
++    }
+     status(0)
+ }
+diff --git a/src/engine/src/resident/budget.rs b/src/engine/src/resident/budget.rs
+index 9ff964cf98..35d1dd4057 100644
+--- a/src/engine/src/resident/budget.rs
++++ b/src/engine/src/resident/budget.rs
+@@ -385,8 +385,12 @@ impl NativeLibraryWorkBudget {
+ 
+     /// An independent native meter must not bypass an active invocation.
+     /// Callers must reuse that invocation's account or reject nested entry.
++    #[inline]
+     pub fn has_active_scope() -> bool {
+-        with_control_work(|active| active.borrow().is_some())
++        // With no active roots, avoid the platform's thread-local resolver.
++        // A nonzero observation is never evidence about the calling thread.
++        ACTIVE_CONTROL_ROOTS.load(std::sync::atomic::Ordering::Relaxed) != 0
++            && with_control_work(|active| active.borrow().is_some())
+     }
+ 
+     /// A reusable measured summary requires a real paid native scope, not
+@@ -629,25 +633,11 @@ impl NativeLibraryWorkBudget {
+     /// Nested native/resident leaf execution must inherit the same account.
+     /// Replacing a live caller's account, even with equal limits, is rejected.
+     pub fn with_scope<T>(&self, execute: impl FnOnce() -> T) -> Result<T, ResidentKernelError> {
+-        struct Guard(Option<SharedControlWorkAccount>);
+-        impl Drop for Guard {
+-            fn drop(&mut self) {
+-                with_control_work(|active| *active.borrow_mut() = self.0.take());
+-            }
+-        }
+-        let previous = with_control_work(|active| {
+-            let mut active = active.borrow_mut();
+-            if active
+-                .as_ref()
+-                .is_some_and(|current| !std::rc::Rc::ptr_eq(current, &self.account))
+-            {
+-                return Err(ResidentKernelError::InvalidInput);
+-            }
+-            Ok(active.replace(self.account.clone()))
+-        })?;
+-        let _guard = Guard(previous);
+-        let _scope = ControlWorkScopeGuard::enter();
+-        Ok(execute())
++        with_control_work(|active| {
++            let _root = ControlRoot::enter(active, Some(&self.account))?;
++            let _scope = ControlWorkScopeGuard::enter();
++            Ok(execute())
++        })
+     }
+ 
+     /// Eligibility for a suspended selected-call result. An enclosing call's
+@@ -678,20 +668,10 @@ impl NativeLibraryWorkBudget {
+         execute: impl FnOnce() -> T,
+     ) -> Result<T, ResidentKernelError> {
+         use std::cell::{Cell, RefCell};
+-        use std::rc::Rc;
+         // Retain each thread-local address across this synchronous call. This
+         // is the same account, fresh observer and relative cap as with_scope
+         // followed by a call cap; teardown need not look up those addresses
+         // again. Guards still restore all three in reverse order on unwind.
+-        struct AccountGuard<'a>(
+-            &'a RefCell<Option<SharedControlWorkAccount>>,
+-            Option<SharedControlWorkAccount>,
+-        );
+-        impl Drop for AccountGuard<'_> {
+-            fn drop(&mut self) {
+-                *self.0.borrow_mut() = self.1.take();
+-            }
+-        }
+         struct ScopeGuard<'a>(
+             &'a RefCell<Option<ControlWorkScope>>,
+             Option<ControlWorkScope>,
+@@ -708,18 +688,7 @@ impl NativeLibraryWorkBudget {
+             }
+         }
+         CONTROL_WORK_CONTEXT.with(|context| {
+-            let active = &context.active;
+-            let previous = {
+-                let mut current = active.borrow_mut();
+-                if current
+-                    .as_ref()
+-                    .is_some_and(|account| !Rc::ptr_eq(account, &self.account))
+-                {
+-                    return Err(ResidentKernelError::InvalidInput);
+-                }
+-                current.replace(self.account.clone())
+-            };
+-            let _account = AccountGuard(active, previous);
++            let _root = ControlRoot::enter(&context.active, Some(&self.account))?;
+             let scope = &context.scope;
+             let previous = scope.replace(Some(ControlWorkScope {
+                 total: self.account.clone(),
+@@ -740,6 +709,56 @@ impl NativeLibraryWorkBudget {
+     }
+ }
+ 
++// This is a negative filter only. Each thread contributes once from before
++// installing its first account until after removing it. An active caller's
++// own increment happens before its relaxed load. Atomic coherence and the
++// balanced guard make zero impossible then, even during other threads' exits.
++// No account data crosses threads.
++#[cfg(feature = "native-artifact")]
++static ACTIVE_CONTROL_ROOTS: std::sync::atomic::AtomicUsize =
++    std::sync::atomic::AtomicUsize::new(0);
++
++type ActiveControl = std::cell::RefCell<Option<SharedControlWorkAccount>>;
++
++/// Only the outermost guard changes the active account. A nested invocation
++/// inherits it or proves that it supplied exactly that same account.
++struct ControlRoot<'a>(Option<&'a ActiveControl>);
++
++impl<'a> ControlRoot<'a> {
++    fn enter(
++        active: &'a ActiveControl,
++        requested: Option<&SharedControlWorkAccount>,
++    ) -> Result<Self, ResidentKernelError> {
++        let mut slot = active.borrow_mut();
++        if let Some(current) = slot.as_ref() {
++            if requested.is_some_and(|next| !std::rc::Rc::ptr_eq(next, current)) {
++                return Err(ResidentKernelError::InvalidInput);
++            }
++            return Ok(Self(None));
++        }
++        let account = requested.cloned().unwrap_or_default();
++        #[cfg(feature = "native-artifact")]
++        {
++            use std::sync::atomic::Ordering::Relaxed;
++            ACTIVE_CONTROL_ROOTS
++                .fetch_update(Relaxed, Relaxed, |roots| roots.checked_add(1))
++                .expect("control work root count exhausted");
++        }
++        *slot = Some(account);
++        Ok(Self(Some(active)))
++    }
++}
++
++impl Drop for ControlRoot<'_> {
++    fn drop(&mut self) {
++        if let Some(active) = self.0 {
++            let _owner = active.take();
++            #[cfg(feature = "native-artifact")]
++            ACTIVE_CONTROL_ROOTS.fetch_sub(1, std::sync::atomic::Ordering::Relaxed);
++        }
++    }
++}
++
+ struct ControlWorkScope {
+     total: SharedControlWorkAccount,
+     observed: ControlWork,
+@@ -749,7 +768,7 @@ struct ControlWorkScope {
+ // caps. Independent cells preserve the original reentrant borrow boundaries;
+ // holding a field reference does not borrow the whole context across execution.
+ struct ControlWorkContext {
+-    active: std::cell::RefCell<Option<SharedControlWorkAccount>>,
++    active: ActiveControl,
+     scope: std::cell::RefCell<Option<ControlWorkScope>>,
+     limits: std::cell::Cell<Option<(u64, u64)>>,
+ }
+@@ -831,34 +850,26 @@ pub(crate) fn charge_planning_step() -> Result<(), super::general::ResidentExecu
+ }
+ 
+ pub(crate) fn with_control_work_budget<T>(execute: impl FnOnce() -> T) -> T {
+-    struct Guard {
+-        previous: Option<SharedControlWorkAccount>,
+-        limits: Option<(u64, u64)>,
+-    }
+-    impl Drop for Guard {
++    struct Limits(Option<(u64, u64)>);
++    impl Drop for Limits {
+         fn drop(&mut self) {
+-            with_control_work(|active| *active.borrow_mut() = self.previous.take());
+-            with_control_root_limits(|active| active.set(self.limits));
++            with_control_root_limits(|active| active.set(self.0));
+         }
+     }
+-    let previous = with_control_work(|active| {
+-        let mut active = active.borrow_mut();
+-        let total = active.clone().unwrap_or_default();
+-        active.replace(total)
+-    });
+-    // Native callers cannot lift a resident program's original whole-turn
+-    // caps. Nested work inherits the tighter limits without a fresh account.
+-    let limits = with_control_root_limits(|active| {
+-        let previous = active.get();
+-        let (compute, comparison) = previous.unwrap_or((u64::MAX, u64::MAX));
+-        active.set(Some((
+-            compute.min(mech_core::RESIDENT_MAX_COMPUTE_WORK),
+-            comparison.min(mech_core::RESIDENT_MAX_COMPARISON_WORK),
+-        )));
+-        previous
+-    });
+-    let _guard = Guard { previous, limits };
+-    execute()
++    with_control_work(|active| {
++        let _root = ControlRoot::enter(active, None).expect("inherited account");
++        // Keep the tighter enclosing limits across nested resident work.
++        let _limits = with_control_root_limits(|active| {
++            let previous = active.get();
++            let (compute, comparison) = previous.unwrap_or((u64::MAX, u64::MAX));
++            active.set(Some((
++                compute.min(mech_core::RESIDENT_MAX_COMPUTE_WORK),
++                comparison.min(mech_core::RESIDENT_MAX_COMPARISON_WORK),
++            )));
++            Limits(previous)
++        });
++        execute()
++    })
+ }
+ 
+ pub(super) struct ControlWorkScopeGuard(Option<ControlWorkScope>);
+@@ -1146,6 +1157,32 @@ mod native_library_work_tests {
+         demand
+     }
+ 
++    #[test]
++    fn active_root_is_thread_local_across_all_entry_paths() {
++        let memory = mech_core::ManagedMemoryBudget::new(8192);
++        let account = NativeLibraryWorkBudget::new(100, 100, &memory).unwrap();
++        let foreign = NativeLibraryWorkBudget::new(100, 100, &memory).unwrap();
++        let verify = || {
++            assert!(NativeLibraryWorkBudget::has_active_scope());
++            std::thread::spawn(|| {
++                assert!(!NativeLibraryWorkBudget::has_active_scope());
++                with_control_work_budget(|| assert!(NativeLibraryWorkBudget::has_active_scope()));
++                assert!(!NativeLibraryWorkBudget::has_active_scope());
++            })
++            .join()
++            .unwrap();
++            assert!(foreign.with_scope(|| ()).is_err());
++            with_control_work_budget(|| assert!(NativeLibraryWorkBudget::has_active_scope()));
++            assert!(NativeLibraryWorkBudget::has_active_scope());
++        };
++        account.with_scope(verify).unwrap();
++        assert!(!NativeLibraryWorkBudget::has_active_scope());
++        account.with_call_limits(5, 1, verify).unwrap();
++        assert!(!NativeLibraryWorkBudget::has_active_scope());
++        with_control_work_budget(verify);
++        assert!(!NativeLibraryWorkBudget::has_active_scope());
++    }
++
+     #[test]
+     #[cfg(panic = "unwind")]
+     fn nested_call_unwind_restores_context_without_refunding_spent_work() {

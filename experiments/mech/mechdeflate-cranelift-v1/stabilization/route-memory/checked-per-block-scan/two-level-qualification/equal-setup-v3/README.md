@@ -1,4 +1,40 @@
-# Native work and context reuse on M1
+# MechDeflate with equal setup on Apple M1
+
+| Level | Setup | Default fixtures | Tuned fixtures | Default files | Tuned files |
+|---|---|---:|---:|---:|---:|
+| 6 | Both reused | 49/81 | 69/81 | 0/12 | 12/12 |
+| 6 | Both fresh | 58/81 | 80/81 | 0/12 | 12/12 |
+| 12 | Both reused | 3/81 | 76/81 | 0/12 | 12/12 |
+| 12 | Both fresh | 7/81 | 81/81 | 0/12 | 12/12 |
+
+**Tuned Mech won all 48 full-file comparisons and lost 18 fixture comparisons.** The [findings](history-workers/comparison-12/findings.md) at e089ed2305 account for the two recovered nci wins and the two lost fixture wins. See [every file change](history-workers/comparison-12/README.md), [all 376 matched cases](history-workers/comparison-12/all.csv), [page rejections](history-workers/feedback-12/README.md), [compiler verification](history-workers/proof-12/README.md) and the [earlier size sweep](size-sweep/comparison-11b/changes.md). The joint timing gate remains open.
+
+## Previous default and tuned comparison on M1
+
+| Level | Setup | Default fixtures | Tuned fixtures | Default files | Tuned files |
+|---|---|---:|---:|---:|---:|
+| 6 | Both reused | 49/81 | 70/81 | 0/12 | 11/12 |
+| 6 | Both fresh | 58/81 | 81/81 | 0/12 | 11/12 |
+| 12 | Both reused | 3/81 | 76/81 | 0/12 | 12/12 |
+| 12 | Both fresh | 7/81 | 81/81 | 0/12 | 12/12 |
+
+**Neither build passed the joint gate.** The [default and tuned retest](history-workers/comparison-10/README.md) at ea394ed77b includes all 48 full-file deltas, both C runs, process CPU and threads. [All 376 matched cases](history-workers/comparison-10/all.csv) include the four changing-length controls. Independent replay matched each ledger and report byte for byte. See the [proof and alternate compressor checks](history-workers/proof-10/README.md), [rejection counts](history-workers/README.md) and [separate feedback experiment](history-workers/feedback-10/README.md).
+
+## First source-derived history and small calls on M1
+
+| Level | Setup | Fixtures, 3 → 6b | Full files, 3 → 6b |
+| --- | --- | ---: | ---: |
+| 6 | Both reused | 69 → 70 of 81 | 10 → 11 of 12 |
+| 6 | Both fresh | 80 → 80 of 81 | 10 → 11 of 12 |
+| 12 | Both reused | 76 → 76 of 81 | 11 → 12 of 12 |
+| 12 | Both fresh | 81 → 81 of 81 | 12 → 12 of 12 |
+
+**The joint gate failed.** See [every file and policy change](history-workers/comparison-6b/README.md),
+[all 376 matched pairs](history-workers/comparison-6b/all.csv), [raw run](results/m1-native6b/README.md),
+[page counts and limitations](history-workers/README.md) and the [independent link details](history-workers/build-6b/README.md).
+The 6b measurements used the tuned configuration. Each later candidate needs its own frozen identity.
+
+## Previous native work and context reuse on M1
 
 | Level | Panel | Reused before → after | Fresh before → after |
 |---|---|---:|---:|

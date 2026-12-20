@@ -1,0 +1,7 @@
+# Testing both loans as one enclosing interval
+
+Use the [check23d build and run procedure](BUILD-23d.md) with [this patch](check23e/changes.patch) on f8ee48d4e1. Check the same objects, runtime and header. Retain the separate [pin](check23e/pin.json), [archive hashes](check23e/manifest.json), [build receipt](check23e/identity.json) and [tests](check23e/checks/).
+
+If both high bits of every decremented base and capacity are clear, all bases are in 1 through Q + 1 and capacities at most Q, where Q is the unsigned maximum divided by four, rounded down. The maximum end is 2Q + 1, and the enclosing span has length at most 2Q. With object sizes at most Q the overlap sums cannot overflow. Disjointness of this span from the context and result proves disjointness of both loans. Any inconclusive test falls back to the complete pairwise validator. This includes gaps between the two loans and empty loans inside other objects. Preserve length, alignment and context versus result checks. Extend the [joint boundary test](joint.py) at the quarter-space transition with `python3 -B joined.py "$WRAPPER"`.
+
+Run all fixtures and both alternating controls once on the M1 under both lifetime policies. Keep the raw transcript, compare the ledger with a fresh replay and use `python3 -B compare17.py results23e check19b check23 check23b check23c check23d check23e`. Preserve every loss, time change, CPU and thread count. Evaluate the same nine short cases and the complete fixture pass count. Only a full compiler and v3 rerun can qualify a build.

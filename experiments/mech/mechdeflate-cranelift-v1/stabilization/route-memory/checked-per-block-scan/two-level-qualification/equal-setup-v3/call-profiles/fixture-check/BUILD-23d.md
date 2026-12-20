@@ -1,0 +1,5 @@
+# Keeping loan records off the shared entry path
+
+Use the [check23c setup and tests](BUILD-23c.md) and replace its patch with [check23d](check23d/changes.patch) on f8ee48d4e1. In the check23c linked arm64 entry the first three pairs of stores at offsets 0x28, 0x2c and 0x30 assemble both loan records. Loads and stores immediately copy these records again. Use scalar argument fields for both out-of-line helpers too. Now the entry copies them to registers before starting the address proof. The header is byte identical to check23c. The scope guard, identity counter, work, admission, lifetime and range checks are unchanged.
+
+Check [the build](check23d/identity.json), [archive](check23d/manifest.json) and [tests](check23d/checks/), then run once on M1 with no other builds. Preserve the raw transcript and replay into a new folder. Use `python3 -B compare17.py results23d check19b check23 check23b check23c check23d` to report every fixture and both alternating controls in both policies. Compare all nine short rows, monitor the fresh 1 KiB text regressions on check23c and report elapsed, CPU and maximum threads. Full qualification remains separate.
