@@ -1,0 +1,7 @@
+# Per-call prediction diagnostic
+
+Run the [same page census](../PLAN.md) on the checked Level 6 object compiled with [feedback disabled](control.mcfg) and then the checked object compiled with [feedback enabled](feedback.mcfg). This is a single change in the compiler settings. Verify identical program bytes at input, identical instruction bytes in both objects and a shared instrumented runtime hash. The policy is encoded in the generated data section. Use the same [counter insertion](../instrument_pages.py), [C caller](../count.c), [measurement driver](../count.py) and [comparison script](compare_pages.py) on both.
+
+Run three passes over all twelve full files per setting, in identical order. Independently check inflation, prefix, output identity and pin counter invariants. Keep all 72 observations and report rejected pages, pages rejected on every observed pin, rejected pins and missing pins for each file. Only fully prepared pages enter the rejection denominator. A page can see multiple live minimum lengths.
+
+The [control](source.sha256) uses the Mech sample. The [experiment](adaptive.sha256) always computes the same sample and records the preceding observed floor, if available. Score both when a prepared page is first pinned. Prefer the preceding observation when it has scored more points during this call. Resolve ties with the sample. Both live floor checks remain mandatory. Worker scheduling can change counts. Measure speed only in the separate uninstrumented [v3 comparison](../proof-12/PLAN.md).
