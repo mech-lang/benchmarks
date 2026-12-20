@@ -1,0 +1,230 @@
+diff --git a/hosts/gpu/src/native_artifact/program/codegen/numeric_compact.rs b/hosts/gpu/src/native_artifact/program/codegen/numeric_compact.rs
+index 683c0dd690..042abf3347 100644
+--- a/hosts/gpu/src/native_artifact/program/codegen/numeric_compact.rs
++++ b/hosts/gpu/src/native_artifact/program/codegen/numeric_compact.rs
+@@ -929,10 +929,10 @@ pub(in crate::native_artifact::program) fn emit(
+                 false,
+                 carry_item,
+                 countdown,
+-                |function, first, scalar| {
++                |function, first, tail_loop| {
+                     if let Some(sites) = production {
+                         selected = record_ordered_reduction(
+-                            function, sites, window.header, first, scalar, &mut report,
++                            function, sites, window.header, first, tail_loop, &mut report,
+                         );
+                     }
+                 },
+@@ -1050,7 +1050,7 @@ fn record_ordered_reduction(
+     sites: &LoopSites,
+     header: usize,
+     first: usize,
+-    scalar: Block,
++    tail_loop: Block,
+     report: &mut Report,
+ ) -> Result<(), NativeCompileError> {
+     let source = sites.production_scope_at(header)
+@@ -1062,8 +1062,8 @@ fn record_ordered_reduction(
+     let blocks = f.layout.blocks().filter(|&block| {
+         f.layout.last_inst(block).is_some_and(issued)
+     }).enumerate().map(|(ordinal, block)| (block, ordinal)).collect::<BTreeMap<_, _>>();
+-    let scalar_loop = blocks.contains_key(&scalar)
+-        && f.block_successors(scalar).any(|target| target == scalar);
++    let has_tail_loop = blocks.contains_key(&tail_loop)
++        && f.block_successors(tail_loop).any(|target| target == tail_loop);
+     let mut lane = 0;
+     for block in f.layout.blocks().filter(|block| blocks.contains_key(block)) {
+         if let Some(latch) = f.layout.last_inst(block) {
+@@ -1072,7 +1072,7 @@ fn record_ordered_reduction(
+                     && reduction_reaches(f, &blocks, *header, block)
+             }) {
+                 report.loop_anchors.push(LoopAnchor {
+-                    source, header, latch, segment: header != scalar && scalar_loop, fixed_visits: None,
++                    source, header, latch, segment: header != tail_loop && has_tail_loop, fixed_visits: None,
+                 });
+             }
+         }
+diff --git a/hosts/gpu/src/native_artifact/program/codegen/numeric_loop_windows.rs b/hosts/gpu/src/native_artifact/program/codegen/numeric_loop_windows.rs
+index fe44e55d6d..2a6a39656c 100644
+--- a/hosts/gpu/src/native_artifact/program/codegen/numeric_loop_windows.rs
++++ b/hosts/gpu/src/native_artifact/program/codegen/numeric_loop_windows.rs
+@@ -362,7 +362,7 @@ impl Version {
+             if let Some(reduction) = &self.reduction {
+                 b.switch_to_block(selected);
+                 let first = b.func.dfg.num_insts();
+-                let (completed, scalar) = reduction.emit(
++                let (completed, tail_loop) = reduction.emit(
+                     compiler_inputs,
+                     b,
+                     words,
+@@ -374,7 +374,7 @@ impl Version {
+                     carry_item,
+                     countdown,
+                 );
+-                record_reduction(b.func, first, scalar);
++                record_reduction(b.func, first, tail_loop);
+                 return carry_item.then_some(completed);
+             }
+             return None;
+diff --git a/hosts/gpu/src/native_artifact/program/codegen/ordered_reduction/emit.rs b/hosts/gpu/src/native_artifact/program/codegen/ordered_reduction/emit.rs
+index e9dce44e99..37a9dceaf7 100644
+--- a/hosts/gpu/src/native_artifact/program/codegen/ordered_reduction/emit.rs
++++ b/hosts/gpu/src/native_artifact/program/codegen/ordered_reduction/emit.rs
+@@ -151,12 +151,11 @@ impl Reduction {
+         let scalar_finish = b.create_block();
+         b.append_block_param(scalar_finish, types::I32);
+         b.append_block_param(scalar_finish, carried);
+-        let pair = biased.filter(|_| {
+-            cfg!(target_arch = "aarch64")
+-                && compiler_inputs
+-                    .var_os("MECH_ORDERED_PAIRED_CONTINUATION")
+-                    .is_some()
+-        });
++        let mode = compiler_inputs.var_os("MECH_ORDERED_PAIRED_CONTINUATION");
++        let pair = biased.filter(|_| cfg!(target_arch = "aarch64") && mode.is_some());
++        let single_remainder =
++            pair.is_some() && mode.as_deref() == Some(std::ffi::OsStr::new("sequential-tail"));
++        let mut tail_loop = scalar_body;
+         let scalar_entry = if pair.is_some() {
+             let entry = b.create_block();
+             for ty in [types::I64, types::I32, types::I64, types::I64, types::I64] {
+@@ -502,16 +501,13 @@ impl Reduction {
+                     b.ins().uextend(types::I64, selected)
+                 }
+             };
+-            if compiler_inputs
+-                .var_os("MECH_ORDERED_PAIRED_CONTINUATION")
+-                .as_deref()
+-                .is_some_and(|mode| mode == "sequential" || mode == "sequential-tail")
+-            {
+-                super::scalar_pair::emit_sequential(
++            if single_remainder || mode.as_deref() == Some(std::ffi::OsStr::new("sequential")) {
++                tail_loop = super::scalar_pair::emit_sequential(
+                     b,
+                     scalar_entry,
+                     scalar_body,
+                     scalar_finish,
++                    single_remainder,
+                     |b, index, previous, best, old_item| {
+                         let stride = i64::from(proof.arrays[back.array].width);
+                         let previous = b.ins().iadd_imm(previous, -stride);
+@@ -634,12 +630,7 @@ impl Reduction {
+             b.ins().ireduce(types::I32, params[0])
+         };
+         let choice = b.ins().select(less, selected, params[2]);
+-        if pair.is_some()
+-            && compiler_inputs
+-                .var_os("MECH_ORDERED_PAIRED_CONTINUATION")
+-                .as_deref()
+-                == Some(std::ffi::OsStr::new("sequential-tail"))
+-        {
++        if single_remainder {
+             // The paired entry rejects only its nonzero count below two;
+             // the paired loop exits with fewer than two visits and reaches
+             // this body only on its odd edge. Both routes therefore carry
+@@ -736,7 +727,7 @@ impl Reduction {
+         // constructs the returned value.
+         let completed = b.current_block().expect("reduction completion");
+         b.ins().jump(ordinary, &[]);
+-        (completed, scalar_body)
++        (completed, tail_loop)
+     }
+ }
+ 
+diff --git a/hosts/gpu/src/native_artifact/program/codegen/ordered_reduction/scalar_pair.rs b/hosts/gpu/src/native_artifact/program/codegen/ordered_reduction/scalar_pair.rs
+index 58a3bbd601..f35497f5ab 100644
+--- a/hosts/gpu/src/native_artifact/program/codegen/ordered_reduction/scalar_pair.rs
++++ b/hosts/gpu/src/native_artifact/program/codegen/ordered_reduction/scalar_pair.rs
+@@ -32,18 +32,22 @@ pub(super) fn emit(
+ 
+ /// Settle the first visit before constructing the second. Each callback
+ /// carries only the updated best, complete item and reverse cursor forward.
++/// Return the final loop header for production visit accounting. When
++/// the odd remainder runs once, the pair owns the last backedge.
+ pub(super) fn emit_sequential(
+     b: &mut FunctionBuilder<'_>,
+     entry: Block,
+     scalar: Block,
+     finish: Block,
++    single_remainder: bool,
+     mut visit: impl FnMut(&mut FunctionBuilder<'_>, Value, Value, Value, Value) -> (Value, Value, Value),
+-) {
+-    group(b, entry, scalar, finish, |b, args| {
++) -> Block {
++    let paired = group(b, entry, scalar, finish, |b, args| {
+         let (minimum, item, previous) = visit(b, args[0], args[3], args[1], args[2]);
+         let next = b.ins().iadd_imm(args[0], 1);
+         visit(b, next, previous, minimum, item)
+     });
++    if single_remainder { paired } else { scalar }
+ }
+ 
+ fn group(
+@@ -52,7 +56,7 @@ fn group(
+     scalar: Block,
+     finish: Block,
+     reduce: impl FnOnce(&mut FunctionBuilder<'_>, &[Value]) -> (Value, Value, Value),
+-) {
++) -> Block {
+     let group = b.create_block();
+     let tail = b.create_block();
+     for ty in [types::I64, types::I32, types::I64, types::I64, types::I64] {
+@@ -84,4 +88,5 @@ fn group(
+     let odd = b.ins().icmp_imm(IntCC::NotEqual, left, 0);
+     b.ins()
+         .brif(odd, scalar, &args, finish, &[minimum.into(), choice.into()]);
++    group
+ }
+diff --git a/hosts/gpu/src/native_artifact/program/codegen/ordered_reduction/scalar_pair_tests.rs b/hosts/gpu/src/native_artifact/program/codegen/ordered_reduction/scalar_pair_tests.rs
+index d6ca3a18b6..7b5a3a0a0d 100644
+--- a/hosts/gpu/src/native_artifact/program/codegen/ordered_reduction/scalar_pair_tests.rs
++++ b/hosts/gpu/src/native_artifact/program/codegen/ordered_reduction/scalar_pair_tests.rs
+@@ -76,12 +76,13 @@ fn paired_scalar_visits_preserve_unsigned_wrap_ties_full_items_and_odd_tails() {
+                         b.ins().uextend(types::I64, low)
+                     }
+                 };
+-                if sequential != 0 {
++                let tail_loop = if sequential != 0 {
+                     super::scalar_pair::emit_sequential(
+                         &mut b,
+                         pair,
+                         scalar,
+                         finish,
++                        sequential == 2,
+                         |b, index, previous, best, old| {
+                             let (value, previous) = cost(b, index, previous);
+                             let better = b.ins().icmp(IntCC::UnsignedLessThan, value, best);
+@@ -90,7 +91,7 @@ fn paired_scalar_visits_preserve_unsigned_wrap_ties_full_items_and_odd_tails() {
+                             let choice = b.ins().select(better, selected, old);
+                             (minimum, choice, previous)
+                         },
+-                    );
++                    )
+                 } else {
+                     super::scalar_pair::emit(
+                         &mut b,
+@@ -105,7 +106,8 @@ fn paired_scalar_visits_preserve_unsigned_wrap_ties_full_items_and_odd_tails() {
+                         },
+                         item,
+                     );
+-                }
++                    scalar
++                };
+                 b.switch_to_block(scalar);
+                 let args = b.block_params(scalar).to_vec();
+                 let (value, previous) = cost(&mut b, args[0], args[3]);
+@@ -141,6 +143,14 @@ fn paired_scalar_visits_preserve_unsigned_wrap_ties_full_items_and_odd_tails() {
+                 b.ins().return_(&[values[1]]);
+                 b.seal_all_blocks();
+                 b.finalize();
++                // The production anchor must have an actual backedge.
++                // An odd singleton is acyclic even with a paired predecessor.
++                assert_eq!(tail_loop == scalar, sequential != 2);
++                assert!(context.func.block_successors(tail_loop).any(|to| to == tail_loop));
++                assert_eq!(
++                    context.func.block_successors(scalar).any(|to| to == scalar),
++                    sequential != 2,
++                );
+                 let id = module
+                     .declare_function(
+                         &format!("paired_scalar_{stride}_{deferred}_{sequential}"),
