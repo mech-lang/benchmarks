@@ -2,6 +2,17 @@
 
 | Level | Setup | Default fixtures | Tuned fixtures | Default files | Tuned files |
 |---|---|---:|---:|---:|---:|
+| 6 | Both reused | 49/81 | 69/81 | 0/12 | 12/12 |
+| 6 | Both fresh | 58/81 | 80/81 | 0/12 | 12/12 |
+| 12 | Both reused | 3/81 | 76/81 | 0/12 | 12/12 |
+| 12 | Both fresh | 7/81 | 81/81 | 0/12 | 12/12 |
+
+**Tuned Mech won all 48 full-file comparisons and lost 18 fixture comparisons.** The [findings](history-workers/comparison-12/findings.md) at e089ed2305 account for the two recovered nci wins and the two lost fixture wins. See [every file change](history-workers/comparison-12/README.md), [all 376 matched cases](history-workers/comparison-12/all.csv), [page rejections](history-workers/feedback-12/README.md), [compiler verification](history-workers/proof-12/README.md) and the [earlier size sweep](size-sweep/comparison-11b/changes.md). The joint timing gate remains open.
+
+## Previous default and tuned comparison on M1
+
+| Level | Setup | Default fixtures | Tuned fixtures | Default files | Tuned files |
+|---|---|---:|---:|---:|---:|
 | 6 | Both reused | 49/81 | 70/81 | 0/12 | 11/12 |
 | 6 | Both fresh | 58/81 | 81/81 | 0/12 | 11/12 |
 | 12 | Both reused | 3/81 | 76/81 | 0/12 | 12/12 |
