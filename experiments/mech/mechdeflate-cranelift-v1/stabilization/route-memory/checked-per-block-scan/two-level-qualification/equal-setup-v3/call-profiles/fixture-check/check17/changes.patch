@@ -1,0 +1,277 @@
+diff --git a/hosts/gpu/src/native_artifact/program/compact/collection_capacity.rs b/hosts/gpu/src/native_artifact/program/compact/collection_capacity.rs
+new file mode 100644
+index 0000000000..0eca748be6
+--- /dev/null
++++ b/hosts/gpu/src/native_artifact/program/compact/collection_capacity.rs
+@@ -0,0 +1,106 @@
++//! Exact output size for an unfiltered scalar range comprehension.
++use crate::native_artifact::program::prepare::collection_progress::CollectionProgress;
++use mech_engine::{
++    ComprehensionKind,
++    native_artifact::{
++        NativeCollectionSource as Source, NativeControlLoop as Loop,
++        NativeIterationAction as Action, NativeIterationTerminator as Term,
++        NativeMatchAction as Scalar, NativeMatchTerminator as Branch, NativeProgramFacts,
++        NativeScalarOp as Op,
++    },
++};
++use std::collections::BTreeSet;
++
++/// The validated plan owns the builder and prepares the range in this
++/// activation. Check that every successful path ends at its sole scalar
++/// push, which goes directly to the latch. In particular a filter can
++/// jump to the latch without materializing an element. Keep that builder
++/// on incremental growth, as well as nested generators and fallible bodies.
++pub(super) fn dense_range(facts: &NativeProgramFacts<'_>, collection: u32) -> Option<u32> {
++    let plan = facts.plan();
++    let row = plan.collections().get(collection as usize)?;
++    let &[id] = row.generators() else { return None };
++    let Loop::Collection(generator) = plan.iterations().get(id as usize)? else {
++        return None;
++    };
++    if row.kind() != ComprehensionKind::Matrix
++        || generator.collection() != collection
++        || !matches!(generator.source(), Source::U64Range(_))
++    {
++        return None;
++    }
++    let cursor = CollectionProgress::derive(facts, id).ok()?;
++    let exit = plan.blocks().get(cursor.exit as usize)?;
++    if cursor.exit != row.finish()
++        && !(matches!(exit.action(), Action::Scalar(Scalar::None))
++            && exit.terminator() == Term::Scalar(Branch::Jump(row.finish())))
++    {
++        return None;
++    }
++    if facts.predecessors(cursor.latch).ok()? != [row.push()] {
++        return None;
++    }
++    let push = plan.blocks().get(row.push() as usize)?;
++    if push.terminator() != Term::Scalar(Branch::Jump(cursor.latch)) {
++        return None;
++    }
++    let mut done = BTreeSet::from([row.push()]);
++    let mut open = BTreeSet::new();
++    let mut stack = vec![(cursor.body, false)];
++    while let Some((site, returning)) = stack.pop() {
++        if returning {
++            open.remove(&site);
++            done.insert(site);
++            continue;
++        }
++        if done.contains(&site) {
++            continue;
++        }
++        let block = plan.blocks().get(site as usize)?;
++        if block.iteration() != Some(id) || !open.insert(site) {
++            return None;
++        }
++        match block.action() {
++            Action::CollectionElement { iteration } if *iteration == id => {}
++            Action::Scalar(Scalar::None) => {}
++            Action::Scalar(Scalar::Copy { source, .. })
++                if plan
++                    .values()
++                    .get(source.get() as usize)?
++                    .scalar_kind()
++                    .is_some() => {}
++            Action::Scalar(Scalar::Primitive {
++                op:
++                    Op::U64Eq
++                    | Op::U64Ne
++                    | Op::U64Lt
++                    | Op::U64Le
++                    | Op::U64Gt
++                    | Op::U64Ge
++                    | Op::BoolAnd
++                    | Op::BoolOr
++                    | Op::BoolXor
++                    | Op::BoolNot
++                    | Op::BoolEq
++                    | Op::BoolNe,
++                ..
++            }) => {}
++            _ => return None,
++        }
++        stack.push((site, true));
++        match block.terminator() {
++            // A validated exhaustive match retains its fail-closed reject
++            // edge. It cannot complete a visit or reach the latch.
++            Term::Scalar(Branch::Reject)
++                if matches!(block.action(), Action::Scalar(Scalar::None)) => {}
++            Term::Scalar(Branch::Jump(next)) => stack.push((next, false)),
++            Term::Scalar(
++                Branch::Branch { yes, no, .. } | Branch::LiteralBranch { yes, no, .. },
++            ) => {
++                stack.extend([(yes, false), (no, false)]);
++            }
++            _ => return None,
++        }
++    }
++    Some(id)
++}
+diff --git a/hosts/gpu/src/native_artifact/program/compact/collections.rs b/hosts/gpu/src/native_artifact/program/compact/collections.rs
+index f36ff89f73..e7d690ca0b 100644
+--- a/hosts/gpu/src/native_artifact/program/compact/collections.rs
++++ b/hosts/gpu/src/native_artifact/program/compact/collections.rs
+@@ -34,6 +34,8 @@ struct Cursor {
+     count: Variable,
+     index: Variable,
+ }
++#[path = "collection_capacity.rs"]
++mod capacity;
+ #[path = "collection_groups.rs"]
+ mod groups;
+
+@@ -55,6 +57,7 @@ pub(super) struct Collections {
+     builders: Vec<Vec<Variable>>,
+     cursors: Vec<Option<Cursor>>,
+     rows_set: Vec<Option<Variable>>,
++    range_counts: Vec<Option<Variable>>,
+ }
+ fn variable(b: &mut FunctionBuilder<'_>, zero: Value) -> Variable {
+     let v = b.declare_var(types::I64);
+@@ -105,7 +108,7 @@ impl Collections {
+                     .collect()
+             })
+             .collect();
+-        let cursors = plan
++        let cursors: Vec<_> = plan
+             .iterations()
+             .iter()
+             .enumerate()
+@@ -127,7 +130,18 @@ impl Collections {
+             .enumerate()
+             .map(|(id, _)| owns_collection(id).then(|| variable(b, zero)))
+             .collect();
++        // The count belongs to the current activation. A physical unit
++        // without the full cursor retains the ordinary growth policy.
++        let facts = plan.facts();
++        let range_counts = plan.collections().iter().enumerate().map(|(id, _)| {
++            if !owns_collection(id) {
++                return None;
++            }
++            let generator = capacity::dense_range(&facts, id as u32)?;
++            Some(cursors[generator as usize].as_ref()?.count)
++        }).collect();
+         Ok(Self {
++            range_counts,
+             builders,
+             cursors,
+             rows_set,
+@@ -407,10 +421,10 @@ impl Collections {
+                 }
+                 let view = self.view(b, *collection);
+                 let values = arrays::read(words, b, layout, *value);
++                let range_count = self.range_counts[*collection as usize].map(|v| b.use_var(v));
+                 if let Some(checked) = checked_push {
+                     let site = checked.append.site;
+-                    // Only the total one-to-one proof gives the materialized
+-                    // output count here. A filtered cursor can yield fewer items.
++                    // A total pointwise map also emits one element per visit.
+                     let exact_count = if let Some(region) = checked_read.as_ref().and_then(|access| {
+                         access.prepared.metadata().word_collections.iter().find(|region| {
+                             region.collection == *collection
+@@ -421,7 +435,7 @@ impl Collections {
+                     }) {
+                         Some(b.use_var(self.cursor(region.iteration)?.count))
+                     } else {
+-                        None
++                        range_count
+                     };
+                     let next = arrays.append_collection(
+                         b, &view, &values, element, error, Some(checked.append), exact_count,
+@@ -443,7 +457,7 @@ impl Collections {
+                         self.checked_group(b, words, layout, *collection, &next, access)?;
+                     }
+                 } else {
+-                    let next = arrays.append_collection(b, &view, &values, element, error, None, None)?;
++                    let next = arrays.append_collection(b, &view, &values, element, error, None, range_count)?;
+                     self.replace(b, arrays, *collection, &next, error);
+                 }
+             }
+diff --git a/hosts/gpu/tests/support/compact_bounded_memory.rs b/hosts/gpu/tests/support/compact_bounded_memory.rs
+index cf32c376b4..bf1175121d 100644
+--- a/hosts/gpu/tests/support/compact_bounded_memory.rs
++++ b/hosts/gpu/tests/support/compact_bounded_memory.rs
+@@ -224,3 +224,80 @@ fn main() {
+     println!("37 input lengths including short rows, vector tails and checked overflow passed");
+ }
+ "#;
++
++#[test]
++fn every_successful_range_visit_must_push_before_reserving_the_whole_row() {
++    let config = NativeCompilerConfiguration::capture([("MECH_COMPACT_BRANCH_ON_ZERO".into(), "".into())]);
++    let catalog = mech_stdlib::source_catalog();
++    let mut host = Host::new("compact-range-capacity", RANGE_DRIVER, LINK);
++    for (filter, filtered) in [("", false), (", i < 9u64", true)] {
++        let program = format!(
++            "[((i == 7u64)? | true => 83u8 | false => 29u8) | i <- 3u64..=end<u64>{filter}]\n"
++        );
++        host.write_driver_with_constants(RANGE_DRIVER, &format!("const FILTERED: bool = {filtered};"));
++        for (kind, artifact) in ["source", "bytecode"].into_iter().zip(artifacts(&program).0) {
++            let (object, meta) = emit_compact_closed_object_with_configuration_for_diagnostic(
++                &artifact, &catalog, &config, false, None,
++            ).unwrap();
++            assert_eq!(meta["input_words"], 1);
++            assert_eq!(meta["output_words"], 6);
++            assert_eq!(meta["concrete_heap_context"], true);
++            fs::write(host.project().join("program.o"), object).unwrap();
++            host.run(kind);
++        }
++    }
++}
++
++const RANGE_DRIVER: &str = r#"
++use mech_core::ManagedMemoryBudget;
++use mech_gpu::native_artifact::compact_runtime::{ALLOCATION, Heap, NativeStatus, OwnerStorage};
++use std::ffi::c_void;
++unsafe extern "C" {
++    fn mech_compact_closed_v2(heap: *mut c_void, input: *const u64, output: *mut u64)
++        -> NativeStatus;
++}
++fn main() {
++    let budget = ManagedMemoryBudget::new(64 * 1024);
++    for end in [3u64, 6, 7, 8, 9, 19, 43, 257] {
++        let mut records = OwnerStorage::default();
++        let mut heap = Heap::try_with_owner_storage_and_budget(&mut records, &budget).unwrap();
++        let base = budget.used_bytes();
++        let expected: Vec<u8> = (3..=end).filter(|&i| !FILTERED || i < 9)
++            .map(|i| if i == 7 { 83 } else { 29 }).collect();
++        let n = expected.len() as u64;
++        let mut out = [0; 6];
++        let run = |heap: &mut Heap<'_>, out: &mut [u64; 6]| {
++            // SAFETY: the linked entry accepts the live end word and
++            // publishes its owned byte row to a separate six-word slot.
++            unsafe {
++                mech_compact_closed_v2((heap as *mut Heap).cast(), &end, out.as_mut_ptr())
++            }
++        };
++        if !FILTERED {
++            let hold = budget.reserve_capacity(budget.limit_bytes() - base - n + 1).unwrap();
++            assert_eq!(run(&mut heap, &mut out).status, ALLOCATION);
++            heap.discard_private();
++            assert_eq!(budget.used_bytes(), base + hold.capacity_bytes());
++            drop(hold);
++        }
++        let available = if FILTERED { 64 } else { n };
++        let hold = budget.reserve_capacity(budget.limit_bytes() - base - available).unwrap();
++        let status = run(&mut heap, &mut out);
++        assert_eq!((status.status, status.origin), (0, 0), "end {end}");
++        // SAFETY: a successful call transfers the only live byte owner.
++        let row = unsafe { heap.take_u8_owned(out).unwrap() };
++        assert_eq!(row.as_slice(), expected);
++        if !FILTERED {
++            assert_eq!(row.capacity(), n as usize);
++            assert_eq!(heap.counters.payload_requests, 1);
++        } else {
++            assert!(row.capacity() <= 8);
++        }
++        drop(row);
++        drop(hold);
++        assert_eq!(budget.used_bytes(), base);
++    }
++    assert_eq!(budget.used_bytes(), 0);
++    println!("filtered={FILTERED}, eight range lengths, repeated budget checks passed");
++}
++"#;
