@@ -5,10 +5,23 @@ import os
 from pathlib import Path
 import subprocess
 
-from lean_run import ROOT, FULL, sha, atom
+if __package__:
+    from .lean_run import ROOT, FULL, sha, atom
+else:
+    from lean_run import ROOT, FULL, sha, atom
 
 ARCHIVE = ROOT / 'experiments/mech/native-aot'
 CURRENT = '20261223-07'
+SHORT = ('binarytrees', 'fannkuchredux', 'fasta', 'nbody')
+COMPACT = {
+    'binarytrees': 'mech-binarytrees-parallel/binarytrees-parallel.mec',
+    'fannkuchredux': None,
+    'fasta': 'mech-fasta-final-compact-v2/fasta.mec',
+    'mandelbrot': None,
+    'nbody': 'compact-baseline/nbody-matrix-short.mec',
+    'pidigits': 'mech-pi-final-compact-signed/pidigits.mec',
+    'regexredux': 'mech-regex-final-reuse-signed/regexredux.mec',
+}
 VERSIONS = {
     '20261222-02': ('b94b00a55b8b10968c038b6ebf652f9908bfd7cc', 8),
     '20261222-03': ('2b491b163d04b857d6ef79b2f5592b50b6260e5f', 14),
@@ -44,6 +57,18 @@ def sources(snapshot, benchmark):
     return ARCHIVE / ('20261222-03' if snapshot == '20261222-04' else snapshot) / 'source'
 
 
+def source_path(snapshot, benchmark, variant=None):
+    if variant:
+        if snapshot != '20261223-07':
+            raise ValueError('Compact set requires the 20261223-07 compiler')
+        if variant == 'short':
+            return ARCHIVE / snapshot / 'short/source' / (benchmark + '.mec')
+        if COMPACT[benchmark] is None:
+            return ARCHIVE / snapshot / 'compact/source' / (benchmark + '.mec')
+        return ROOT / 'programs/mech' / benchmark / COMPACT[benchmark]
+    return sources(snapshot, benchmark) / (benchmark + '.mec')
+
+
 CARGO = ['cargo', 'build', '--offline', '--release', '-p', 'mech', '-p', 'mech-gpu',
          '--features', 'cranelift_build,mech-gpu/native-build,system_gmp',
          '--bin', 'mech', '--bin', 'mech-native-source', '--bin', 'mech-native-f64',
@@ -72,7 +97,7 @@ def cargo_artifacts(argv, workspace, env):
     return artifacts
 
 
-def build(workspace, destination, gmp, snapshot=CURRENT):
+def build(workspace, destination, gmp, snapshot=CURRENT, *, variant=None):
     revision, schedule = VERSIONS[snapshot]
     env = dict(os.environ, CARGO_PROFILE_RELEASE_DEBUG='0', CARGO_INCREMENTAL='0',
                C_INCLUDE_PATH=str(gmp / 'include'), LIBRARY_PATH=str(gmp / 'lib'))
@@ -104,8 +129,10 @@ def build(workspace, destination, gmp, snapshot=CURRENT):
         runtime = cargo_artifacts(APPLICATION_CARGO, workspace, env)
         plan['application_runtime_command'] = APPLICATION_CARGO
         plan['application_runtime_files'] = {k: sha(runtime[k]) for k in ['mech_gpu', 'serde_json']}
-    for b in FULL:
-        src = sources(snapshot, b) / (b + '.mec')
+    if variant:
+        plan['variant'] = variant
+    for b in {None: FULL, 'compact': COMPACT, 'short': SHORT}[variant]:
+        src = source_path(snapshot, b, variant)
         out = destination / b
         app = out / 'app'
         settings = {}
@@ -155,5 +182,10 @@ if __name__ == '__main__':
     parser.add_argument('destination',type=Path)
     parser.add_argument('--gmp',type=Path,default=Path('/opt/homebrew/opt/gmp'))
     parser.add_argument('--snapshot', choices=VERSIONS, default=CURRENT)
+    group = parser.add_mutually_exclusive_group()
+    for variant in ('compact', 'short'):
+        group.add_argument('--' + variant, dest='variant', action='store_const', const=variant,
+                           help='Build the ' + variant + ' source set')
     args = parser.parse_args()
-    build(args.workspace.resolve(),args.destination.resolve(),args.gmp.absolute(), args.snapshot)
+    build(args.workspace.resolve(),args.destination.resolve(),args.gmp.absolute(), args.snapshot,
+          variant=args.variant)

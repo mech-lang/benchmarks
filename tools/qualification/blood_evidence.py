@@ -16,6 +16,7 @@ else:
 
 
 PACKET = Path('experiments/blood/0.0.19')
+SERIES = PACKET / 'native-v1/20261223-03/runs.json'
 INPUTS = {'knucleotide': 'large', 'revcomp': 'large', 'regexredux': 'regex'}
 REGEX_INPUT = (50833411, '97197f5957a12f8a859ba7edff6d97994daa18afacd77db21fa68c6f2e447e38')
 AUTHOR = {'nbody': 'nbody', 'spectralnorm': 'spectral-norm', 'mandelbrot': 'mandelbrot',
@@ -139,6 +140,8 @@ def validate_report(root, ranked):
     root = Path(root)
     packet = root / PACKET
     native = packet / 'native-v1'
+    if ranked:
+        native /= 'ranked'
     mode = 'full' if ranked else 'preflight'
     report = read(native / (mode + '.json'))
     require(report['schema'] == 'blood-native.v1'
@@ -189,5 +192,38 @@ def validate_report(root, ranked):
     if not ranked:
         return {name: dict(samples=[], seconds=None, timing_sd=None, preflight_seconds=v[0])
                 for name, v in values.items()}
+    # Use the full eight-round campaign for every speed-oriented program,
+    # independently of its position in the three-round cross-check.
+    matched = read(root / SERIES)
+    require(matched['completed'] and matched['language'] == 'blood'
+            and matched['revision'] == plan['revision'] and matched['trials_requested'] == 8
+            and matched['corpus_sha256'] == bounded['corpus_sha256']
+            and matched['input_pins'] == {k: r['stdout']['sha256'] for k, r in inputs.items()}
+            and 'Apple M3' in matched['hardware'] and len(matched['runs']) == 80
+            and all(e['power'].startswith("Now drawing from 'AC Power'") for e in matched['power_samples']),
+            'wrong eight-round campaign')
+    check_environment(dict(power=matched['power'], settings=matched['power_settings'], competing_jobs=[]), True)
+    previous = datetime.fromisoformat(matched['started_utc'])
+    for row in matched['runs']:
+        start, end = (datetime.fromisoformat(row[k]) for k in ('started_utc', 'finished_utc'))
+        require(previous <= start <= end <= datetime.fromisoformat(matched['finished_utc']), 'overlapping process')
+        previous = end
+    for b in FULL:
+        name = 'fast-' + b
+        source = profiles[name]
+        selected = [r for r in matched['runs'] if r['benchmark'] == b]
+        require([r['trial'] for r in selected] == list(range(1, 9)), name + ' matched campaign trials')
+        check = next(r for r in report['cases'] if r['profile'] == name)
+        for r in selected:
+            require(r['valid'] and r['language'] == 'blood' and r['environment'] == {}
+                    and r['exit_code'] == 0 and not r['timed_out'] and not r['stderr']['bytes']
+                    and math.isfinite(r['elapsed_seconds']) and r['elapsed_seconds'] > 0
+                    and r['source_sha256'] == source['source_sha256']
+                    and r['binary_sha256'] == source['binary_sha256']
+                    and r['command'] == ['$BUILD/' + name, *check['command'][1:]]
+                    and r['stdin'] == ('$INPUT/' + INPUTS[b] if b in INPUTS else '/dev/null')
+                    and all(r['stdout'][f] == check['stdout'][f] for f in ('bytes','sha256')),
+                    name + ' eight-round evidence mismatch')
+        values[name] = [r['elapsed_seconds'] for r in selected]
     return {name: dict(samples=v, seconds=statistics.median(v), timing_sd=statistics.stdev(v))
             for name, v in values.items()}

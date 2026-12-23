@@ -8,7 +8,7 @@ import subprocess
 import tempfile
 
 from lean_run import CORPUS, FULL, STDIN_BENCHES, atom, energy_output, one, sha
-from mech_aot_build import VERSIONS, sources
+from mech_aot_build import COMPACT, SHORT, VERSIONS, source_path
 
 SETTINGS = {
     'regexredux': {'MECH_SEQUENCE_ASYNC': '1', 'MECH_SEQUENCE_BUFFER_REUSE': '1'},
@@ -40,7 +40,9 @@ def measure(build, output, samples, input_dir):
     plan = json.loads((build / 'build.json').read_text())
     revision = plan['compiler_revision']
     snapshot = next((k for k, v in VERSIONS.items() if v[0] == revision), None)
-    if (snapshot is None or snapshot < '20261222-03' or set(plan['programs']) != set(FULL)
+    variant = plan.get('variant')
+    workloads = list({None: FULL, 'compact': COMPACT, 'short': SHORT}[variant])
+    if (snapshot is None or snapshot < '20261222-03' or set(plan['programs']) != set(workloads)
             or output.exists() or samples < 1):
         raise ValueError('Expected a complete matching build, new output path and positive sample count')
     manifest = CORPUS / 'manifest.json'
@@ -50,8 +52,11 @@ def measure(build, output, samples, input_dir):
                 hardware=inspect('sysctl', '-n', 'machdep.cpu.brand_string'),
                 system=inspect('sw_vers'), power=preflight(), settings=inspect('pmset', '-g', 'custom'),
                 corpus_sha256=sha(manifest), input_pins=PINS, runs=[], bounded=[])
+    if variant and (data['power'] != "Now drawing from 'AC Power'"
+                    or 'lowpowermode0' not in ''.join(data['settings'].partition('AC Power:')[2].split())):
+        raise RuntimeError('Compact qualification requires AC power with Low Power Mode off')
     for b, p in plan['programs'].items():
-        if sha(sources(snapshot, b) / (b + '.mec')) != p['source_sha256']:
+        if sha(source_path(snapshot, b, variant)) != p['source_sha256']:
             raise ValueError(f'Wrong source for {b}')
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
@@ -84,7 +89,7 @@ def measure(build, output, samples, input_dir):
 
         for c in cases:
             b, name = c['benchmark'], c['case']
-            if b not in FULL:
+            if b not in workloads:
                 continue
             r = execute(b, c.get('n'), CORPUS / c['stdin']['path'], f'case-{len(data["bounded"])}')
             raw = Path(r['stdout']['path']).read_bytes()
@@ -113,7 +118,7 @@ def measure(build, output, samples, input_dir):
             if sha(inputs[label]) != PINS[label]:
                 raise RuntimeError(f'Wrong {label} FASTA input')
         for trial in range(1, samples + 1):
-            for b in (list(FULL) if trial % 2 else list(reversed(FULL))):
+            for b in (workloads if trial % 2 else reversed(workloads)):
                 n, length, digest = FULL[b]
                 label = 'regex' if b == 'regexredux' else 'large' if b in STDIN_BENCHES else None
                 stdin = inputs[label] if label else '/dev/null'
@@ -133,7 +138,9 @@ def measure(build, output, samples, input_dir):
                 data['runs'].append(r)
                 atom(output, data)
                 print(trial, b, r['elapsed_seconds'], flush=True)
-        for b in FULL:
+        data.update(completed=True, trials_requested=samples)
+        atom(output, data)
+        for b in workloads:
             print(b, statistics.median(r['elapsed_seconds'] for r in data['runs'] if r['benchmark'] == b))
 
 

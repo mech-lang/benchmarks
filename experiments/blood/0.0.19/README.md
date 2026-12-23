@@ -2,11 +2,9 @@
 
 These native Apple Silicon programs cover all ten Computer Language Benchmarks Game workloads. Each workload has a compact Blood implementation and a separate speed-oriented implementation. Five also include an unmodified program from the language authors. The implementation names describe design goals. The fastest and smallest endpoints are selected by measured median time and normalized application lines respectively.
 
-## Validation and comparison
+## Measurements
 
-The [four-run performance comparison](diagnostics.md) shows the optimized programs in seconds, multiples of Mech AOT and multiples of Rust. It also includes the before-and-after measurements for FASTA and reverse complement.
-
-The [Blood explorer](https://mech-lang.org/benchmarks/#s=2~5=4&m=blood) lists source, application LOC and one [full-size validation process](native-v1/preflight.json) for each executable. These checks ran on battery power and are excluded from the rankings. The [comparison table](comparison.md) divides each observed duration by the retained fastest median for Mech AOT and Rust on the same workload. A ratio below 1 means a shorter duration. The reference medians include startup and were measured separately on AC power.
+The [explorer](https://mech-lang.org/benchmarks/#s=2~5=4&m=blood) ranks all 25 programs using 125 complete processes on AC power. The [speed-oriented series](native-v1/20261223-03/runs.json) has eight observations per program. The [full validation series](native-v1/ranked/full.json) supplies three observations per compact or original implementation. Its three additional checks per speed-oriented program confirm identical binaries and output and are kept separate from those eight observations. The earlier [battery checks](native-v1/preflight.json) supply no ranked samples.
 
 ## Programs
 
@@ -34,7 +32,7 @@ The regex programs use [Blood's own regex library](https://github.com/anomalyco/
 
 ## Reproduction
 
-Use the [macOS arm64 release](https://github.com/anomalyco/blood/releases/tag/v0.0.19), preserving its adjacent std-store directory. The [build record](native-v1/toolchain.json) pins the archive and executable hashes, source files, package manifests, library and link details. The runner needs an Apple M3, Apple command line tools, Homebrew GMP, and a local clone of anomalyco/blood containing tag v0.0.19. From the suite root, with the compiler on PATH and the upstream clone in a sibling directory named blood, use the following commands.
+Use the [macOS arm64 release](https://github.com/anomalyco/blood/releases/tag/v0.0.19), preserving its adjacent std-store directory. The [build record](native-v1/ranked/toolchain.json) pins the archive and executable hashes, source files, package manifests, library and link details. The runner needs an Apple M3, Apple command line tools, Homebrew GMP, and a local clone of anomalyco/blood containing tag v0.0.19. From the suite root, with the compiler on PATH and the upstream clone in a sibling directory named blood, use the following commands.
 
 ```sh
 python3 tools/qualification/blood_counts.py --check
@@ -42,4 +40,4 @@ python3 tools/qualification/blood_run.py --compiler "$(command -v blood)" \
   --upstream ../blood --output .local/blood-0.0.19
 ```
 
-The driver acquires the shared timing lock, compiles each program with release optimization level 3, checks [339 bounded outputs](native-v1/bounded.json), and verifies the [two generated FASTA inputs](native-v1/inputs.json) against known byte counts and hashes. Ranked runs require AC power and Low Power Mode off. Each fresh process includes startup, input, computation, output and shutdown. Compilation and validation occur outside this interval. Complete outputs must match the saved byte counts and SHA-256 digests, with the suite's finite 1e-8 absolute tolerance on the two N-body energies. The optional `--prepare-only` step stops before timing. Use `--resume` with the same directory to begin the measurement phase after preparation. A separate `--preflight` checks full outputs once and cannot supply ranked observations.
+The driver acquires the shared timing lock, compiles each program with release optimization level 3, checks [339 bounded outputs](native-v1/ranked/bounded.json), and verifies the [two generated FASTA inputs](native-v1/ranked/inputs.json) against known byte counts and hashes. Ranked runs require AC power and Low Power Mode off. Each fresh process includes startup, input, computation, output and shutdown. Compilation and validation occur outside this interval. Complete outputs must match the saved byte counts and SHA-256 digests, with the suite's finite 1e-8 absolute tolerance on the two N-body energies. The optional `--prepare-only` step stops before timing. Use `--resume` with the same directory to begin the measurement phase after preparation. A separate `--preflight` checks full outputs once and cannot supply ranked observations.

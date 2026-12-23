@@ -1,6 +1,6 @@
 # Mech native AOT on Apple M3
 
-Each median covers eight full-size runs on AC power. Program order and which executable ran first in each pair alternated between rounds. The shared timing lock allowed one process at a time. All 149 bounded cases passed. Every measured process returned the expected status, output length and SHA-256 digest. These provisional measurements are excluded from rankings.
+Each median covers eight full-size runs on AC power. Program order and which executable ran first in each pair alternated between rounds. The shared timing lock allowed one process at a time. All 149 bounded cases passed. Every measured process returned the expected status, output length and SHA-256 digest. Whole-process medians are eligible for the language comparison.
 
 The [whole-process runs](runs.json) start before process launch and end after exit. They include startup, input, computation, output and shutdown. Verification happens afterward. The [execution runs](execution-runs.json) use separate timing builds and an internal monotonic clock. Both windows include reading standard input and writing the answer.
 
@@ -48,3 +48,9 @@ python3 tools/qualification/mech_aot_execution_run.py "$BUILD" "$PROBES" "$VALID
 ```
 
 Each timing window uses fresh processes. Subtracting the two medians cannot isolate startup cost. The raw records preserve timestamps and the first or second position in each pair. The per-language commands reproduce the measurement boundaries independently.
+
+## Short programs
+
+The [compact cohort](compact/runs.json) covers seven workloads. Five programs retain the October source bytes. Fannkuch-redux uses a signed checksum and handles the empty permutation. Mandelbrot retains the iteration state between steps. The [second cohort](short/runs.json) tests four additional implementations under the same compiler, workload and eight-process protocol. Each candidate has its own build record, source digest and samples.
+
+Fastest selects the lowest whole-process median. Fewest LOC selects the smallest normalized application, breaking ties by median time. Earlier eligible programs remain in the pool. Differences between programs with distinct source hashes measure both source and compiler changes. The earlier 20-line N-body program remains the shortest selection because both later 20-line measurements took longer.
