@@ -1715,9 +1715,9 @@
     },
     "fast-fasta": {
       "path": "experiments/blood/0.0.19/source/fast/fasta.blood",
-      "sha256": "bfb4164a156b7aedf777c0cbf4b9c9b3b44c98c0748a55c290c93d6ef3317e0f",
-      "normalized_loc": 164,
-      "physical_loc": 97,
+      "sha256": "ba018878d3234e5f025ffdf2ec8266a18125dafbf8117bb594c364cedee4de2f",
+      "normalized_loc": 174,
+      "physical_loc": 109,
       "expansions": [
         {
           "line": 13,
@@ -2309,7 +2309,7 @@
           ]
         },
         {
-          "line": 66,
+          "line": 67,
           "units": 0,
           "extra_lines": -1,
           "original": "    needs { std.sys.Stdio } fails { std.sys.IoError } {",
@@ -2323,7 +2323,7 @@
           ]
         },
         {
-          "line": 77,
+          "line": 78,
           "units": 6,
           "extra_lines": 5,
           "original": "        let count = if rows < 1024 { rows } else { 1024 }",
@@ -2362,31 +2362,7 @@
           ]
         },
         {
-          "line": 80,
-          "units": 3,
-          "extra_lines": 2,
-          "original": "            for j in 0..60 { block[start + j] = next_base(mut seed, p, iub) }",
-          "reason": "header, statement, close",
-          "events": [
-            {
-              "kind": "header",
-              "column": 13,
-              "units": 1
-            },
-            {
-              "kind": "statement",
-              "column": 30,
-              "units": 1
-            },
-            {
-              "kind": "close",
-              "column": 77,
-              "units": 1
-            }
-          ]
-        },
-        {
-          "line": 88,
+          "line": 100,
           "units": 3,
           "extra_lines": 2,
           "original": "        for j in 0..tail { block[j] = next_base(mut seed, p, iub) }",
@@ -3169,9 +3145,9 @@
     },
     "fast-revcomp": {
       "path": "experiments/blood/0.0.19/source/fast/revcomp.blood",
-      "sha256": "81c7421400bdaac0f715700299ac17d62b86494e43b9b4dfb439d05f74e9375f",
-      "normalized_loc": 89,
-      "physical_loc": 77,
+      "sha256": "41d9c4911ca3a823b7307c60fc30550bcd658dcd867fcc78833c0220b75d8a11",
+      "normalized_loc": 108,
+      "physical_loc": 95,
       "expansions": [
         {
           "line": 26,
@@ -3222,10 +3198,29 @@
           ]
         },
         {
-          "line": 73,
+          "line": 67,
+          "units": 2,
+          "extra_lines": 1,
+          "original": "    while std.sys.Stdio.read_in_max(mut raw, 4194304)? != 0 {}",
+          "reason": "header, close",
+          "events": [
+            {
+              "kind": "header",
+              "column": 5,
+              "units": 1
+            },
+            {
+              "kind": "close",
+              "column": 62,
+              "units": 1
+            }
+          ]
+        },
+        {
+          "line": 94,
           "units": 3,
           "extra_lines": 2,
-          "original": "            if !emit(bases, table)? { return 1 }",
+          "original": "            if !emit(data[..used], table)? { return 1 }",
           "reason": "header, statement, close",
           "events": [
             {
@@ -3235,21 +3230,21 @@
             },
             {
               "kind": "statement",
-              "column": 39,
+              "column": 46,
               "units": 1
             },
             {
               "kind": "close",
-              "column": 48,
+              "column": 55,
               "units": 1
             }
           ]
         },
         {
-          "line": 78,
+          "line": 99,
           "units": 2,
           "extra_lines": 1,
-          "original": "        } else if begun && start < end && line[0] != ';' {",
+          "original": "        } else if begun && start < end && data[start] != ';' {",
           "reason": "close, header",
           "events": [
             {
@@ -3265,10 +3260,10 @@
           ]
         },
         {
-          "line": 83,
+          "line": 105,
           "units": 6,
           "extra_lines": 5,
-          "original": "    if emit(bases, table)? { 0 } else { 1 }",
+          "original": "    if emit(data[..used], table)? { 0 } else { 1 }",
           "reason": "header, statement, close, header, statement, close",
           "events": [
             {
@@ -3278,27 +3273,27 @@
             },
             {
               "kind": "statement",
-              "column": 30,
+              "column": 37,
               "units": 1
             },
             {
               "kind": "close",
-              "column": 32,
+              "column": 39,
               "units": 1
             },
             {
               "kind": "header",
-              "column": 34,
-              "units": 1
-            },
-            {
-              "kind": "statement",
               "column": 41,
               "units": 1
             },
             {
+              "kind": "statement",
+              "column": 48,
+              "units": 1
+            },
+            {
               "kind": "close",
-              "column": 43,
+              "column": 50,
               "units": 1
             }
           ]

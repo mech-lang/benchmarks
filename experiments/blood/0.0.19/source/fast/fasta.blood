@@ -57,6 +57,7 @@ priv fn choose(x: f64, p: [f64; 15], iub: bool) -> u8 {
 }
 
 @inline(always)
+@overflow(wrap)
 priv fn next_base(mut seed: u32, p: [f64; 15], iub: bool) -> u8 {
     seed = (seed * 3877 + 29573) % 139968
     choose(seed.to_f64() / 139968.0, p, iub)
@@ -77,7 +78,18 @@ priv fn random_record(n: u64, weights: [f64], mut seed: u32)
         let count = if rows < 1024 { rows } else { 1024 }
         for row in 0..count {
             let start = row * 61
-            for j in 0..60 { block[start + j] = next_base(mut seed, p, iub) }
+            let j = 0u64
+            while j < 60 {
+                let a = next_base(mut seed, p, iub)
+                let b = next_base(mut seed, p, iub)
+                let c = next_base(mut seed, p, iub)
+                let d = next_base(mut seed, p, iub)
+                block[start + j] = a
+                block[start + j + 1] = b
+                block[start + j + 2] = c
+                block[start + j + 3] = d
+                j += 4
+            }
             block[start + 60] = '\n'
         }
         std.sys.Stdio.write_out(block[..count * 61])?

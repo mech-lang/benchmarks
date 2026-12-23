@@ -10,9 +10,9 @@ These native Apple Silicon programs cover all ten Computer Language Benchmarks G
 | Mandelbrot | [Original](source/author/mandelbrot.blood) | [Source](source/compact/mandelbrot.blood) | [Source](source/fast/mandelbrot.blood) | Parallel rows, vectorized pixels and interior tests |
 | K-nucleotide | — | [Source](source/compact/knucleotide.blood) | [Source](source/fast/knucleotide.blood) | Pack two-bit bases, distribute reading frames and merge standard-library maps |
 | Spectral norm | [Original](source/author/spectralnorm.blood) | [Source](source/compact/spectralnorm.blood) | [Source](source/fast/spectralnorm.blood) | Process blocks of four rows with SIMD and a denominator recurrence |
-| Reverse complement | — | [Source](source/compact/revcomp.blood) | [Source](source/fast/revcomp.blood) | Vectorized case conversion, complement lookup and reversal |
+| Reverse complement | — | [Source](source/compact/revcomp.blood) | [Source](source/fast/revcomp.blood) | Pre-size from standard input when available, compact records in place and reverse with SIMD table lookups |
 | Fannkuch-redux | [Original](source/author/fannkuchredux.blood) | [Source](source/compact/fannkuchredux.blood) | [Source](source/fast/fannkuchredux.blood) | Distribute factorial blocks and flip pairs of permutations with byte shuffles |
-| FASTA | — | [Source](source/compact/fasta.blood) | [Source](source/fast/fasta.blood) | Buffer output and binary-search cumulative probabilities with one LCG step per random base |
+| FASTA | — | [Source](source/compact/fasta.blood) | [Source](source/fast/fasta.blood) | Unroll four draws, binary-search unscaled cumulative probabilities and buffer output |
 | Binary trees | [Original](source/author/binarytrees.blood) | [Source](source/compact/binarytrees.blood) | [Source](source/fast/binarytrees.blood) | Parallel batches with one standard arena allocation per node, including leaves |
 | Regex-redux | — | [Source](source/compact/regexredux.blood) | [Source](source/fast/regexredux.blood) | Parallel separate matchers alongside an ordered chain of five substitutions with reusable buffers |
 | Pi digits | — | [Source](source/compact/pidigits.blood) | [Source](source/fast/pidigits.blood) | GMP-backed integer operations in the sequential spigot, including both extractions |
