@@ -1,4 +1,5 @@
 """Recompute native endpoints and exercise rejection paths without timing any executable."""
+import copy
 import statistics
 import unittest
 from datetime import datetime
@@ -18,13 +19,36 @@ class NativePublication(unittest.TestCase):
             _, doc, groups = mech.check_cohort(ROOT, folder, names)
             self.assertEqual(sum(map(len,groups.values())),8*len(names))
             intervals.extend(doc['runs'])
-        results = blood.validate_report(ROOT,True)
-        self.assertEqual(sum(len(p['samples']) for p in results.values()),125)
-        intervals.extend(mech.load(ROOT/blood.SERIES)['runs'])
-        intervals.extend(mech.load(ROOT/blood.PACKET/'native-v1/ranked/full.json')['cases'])
+        results = blood.validate_report(ROOT,True,m3=True)
+        self.assertEqual(sum(len(p['samples']) for p in results.values()),165)
+        intervals.extend(mech.load(ROOT/blood.M3/'full.json')['cases'])
+        self.assertEqual(len(intervals), 333)
         intervals.sort(key=lambda r:r['started_utc'])
         for left,right in zip(intervals,intervals[1:]):
             self.assertLessEqual(datetime.fromisoformat(left['finished_utc']), datetime.fromisoformat(right['started_utc']))
+
+    def test_fasta_recipe(self):
+        for folder in (BASE, BASE/'compact', BASE/'short'):
+            recipe = mech.load(ROOT/folder/'build.json')['programs']['fasta']
+            mech.check_recipe('fasta', recipe)
+            for value in ({}, {'MECH_CONTROL_EXACT_FLOAT_COMPARE':'1'}):
+                with self.assertRaisesRegex(ValueError, 'MECH_CONTROL_EXACT_FLOAT_COMPARE'):
+                    mech.check_recipe('fasta', dict(recipe, environment=value))
+            for field in ('divisions','comparisons'):
+                counts = dict(recipe['floating_work'])
+                counts[field] = 0
+                with self.assertRaisesRegex(ValueError, 'floating'):
+                    mech.check_recipe('fasta', dict(recipe, floating_work=counts))
+
+    def test_target_cpu(self):
+        plan = mech.load(ROOT/blood.M3/'toolchain.json')
+        sizes = mech.load(ROOT/blood.M3/'source-counts.json')
+        for key, value in [('build_environment',{}), ('build_environment',{'BLOOD_CPU':'apple-m1'}),
+                           ('target_cpu_evidence',{}), ('target_cpu_evidence',{'target_cpu':'apple-m3','object_receipts':[]})]:
+            doc = copy.deepcopy(plan)
+            doc['profiles']['fast-fasta'][key] = value
+            with self.subTest(key=key, value=value), self.assertRaisesRegex(ValueError, 'fast-fasta missing (M3|object receipts)'):
+                blood.check_toolchain(ROOT,doc,sizes,m3=True)
 
     def test_tampered_records(self):
         original = mech.load
@@ -53,8 +77,9 @@ class NativePublication(unittest.TestCase):
                 self.assertEqual(g['fast'],min(candidates,key=lambda r:(r['seconds'],r['loc']))['key'])
                 self.assertEqual(g['small'],min(candidates,key=lambda r:(r['loc'],r['seconds']))['key'])
                 if g['language']=='mech':
-                    for kind,old in receipt['choices'][b['key']]['before'].items():
-                        self.assertLessEqual(pool[g[kind]]['seconds'],pool[old]['seconds'])
+                    old = receipt['choices'][b['key']]['before']
+                    for kind,metric in [('fast','seconds'), ('small','seconds'), ('small','loc')]:
+                        self.assertLessEqual(pool[g[kind]][metric],pool[old[kind]][metric])
 
 
 if __name__=='__main__':

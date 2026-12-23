@@ -12,11 +12,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/'tools'))
 import time_normalization
+from qualification.native_policy import check_recipe, required_environment
 from qualification.lean_run import CORPUS, FULL, STDIN_BENCHES, sha
 
-BASE = Path('experiments/mech/native-aot/20261223-07')
+BASE = Path('experiments/mech/native-aot/20261223-08')
 REVISION = 'ac1e2721b2432f16e164040dfe17def5d7c00d68'
-SOURCE_REVISION = '7d0b46fd0584260267d1ae820c5fdfd401125983'
+SOURCE_REVISION = '768852c40a5c5a3ec6a7bfa3d0cf0c0028d7818d'
 REPO = 'https://github.com/mech-lang/benchmarks'
 LOGICAL = Path('experiments/source-normalization/v2/qualification.json')
 TIMING = 'Fresh Mech AOT executable from process launch through exit, including startup, input, computation, output and shutdown. Offline compilation and verification excluded.'
@@ -41,24 +42,33 @@ def check_cohort(root, folder, names):
     build, runs = (load(root/folder/path) for path in ('build.json','runs.json'))
     require(build['compiler_revision'] == runs['revision'] == REVISION, 'wrong compiler')
     require(set(build['programs']) == set(names), 'wrong program set')
+    for name, program in build['programs'].items():
+        check_recipe(name, program)
+    require(build['trials'] == 8 and build['frozen_utc'] < runs['started_utc'] and
+            build['controller_sha256'] == sha(root/'tools/qualification/mech_aot_run.py'), 'measurement plan')
     require(runs['build_sha256'] == sha(root/folder/'build.json'), 'build hash')
     require(runs['completed'] and runs['language']=='mech' and runs['trials_requested']==8, 'incomplete run')
     require('Apple M3' in runs['hardware'] and runs['power']=="Now drawing from 'AC Power'"
             and 'lowpowermode0' in ''.join(runs['power_settings'].split('AC Power:')[-1].split()), 'host settings')
     require(runs['input_pins']==dict(large=FULL['fasta'][2],regex='97197f5957a12f8a859ba7edff6d97994daa18afacd77db21fa68c6f2e447e38'), 'FASTA inputs')
     require(runs['corpus_sha256']==sha(CORPUS/'manifest.json'), 'corpus')
-    cases={(c['benchmark'],c['case']) for c in load(CORPUS/'manifest.json')['cases'] if c['benchmark'] in names}
+    cases={(c['benchmark'],c['case']):c for c in load(CORPUS/'manifest.json')['cases'] if c['benchmark'] in names}
     for row in runs['bounded']:
         key=(row['benchmark'],row['case'])
         require(key in cases and row['passed'] and row['binary_sha256']==build['programs'][key[0]]['binary_sha256'],'bounded check')
-        cases.remove(key)
+        case = cases.pop(key)
+        if case['expected_exit'] == 'nonzero':
+            require(row['exit'] != 0, 'bounded invalid input')
+        else:
+            require(row['exit'] == 0 and row['stdout_sha256'] == case['expected']['sha256'], 'bounded output')
     require(not cases, 'missing bounded cases')
     groups={k:[] for k in names}
-    if folder == BASE:
-        require(runs['power_samples'] and all(s['power'].startswith(runs['power'])
-                for s in runs['power_samples']), 'AC power changed during campaign')
+    require(len(runs['power_samples']) == 2 * len(runs['runs']) and
+            all(s['power'] == runs['power'] for s in runs['power_samples']), 'AC power changed during campaign')
     end = datetime.fromisoformat(runs['started_utc'])
-    for r in runs['runs']:
+    for index,r in enumerate(runs['runs']):
+        before,after = runs['power_samples'][2*index:2*index+2]
+        require(before['at_utc'] <= r['started_utc'] <= r['finished_utc'] <= after['at_utc'], 'missing power boundary')
         b=r['benchmark']
         binary=build['programs'][b]
         n,length,digest=FULL[b]
@@ -117,7 +127,8 @@ def bound_reproduction(data,row,root=ROOT):
                 versions=[dict(component='Mech',value=REVISION,scope='Compiler revision',evidence=dict(evidence,field='/compiler_revision'))],
                 compiler_identity=dict(repository='https://github.com/mech-lang/mech',revision=REVISION,files=build['compiler_files']),
                 source_revision=SOURCE_REVISION,command=row['command'],build_commands=commands,cwd='$BENCHMARKS',
-                environment=row['runtime_environment'],parameters=dict(n=FULL[b][0],workload=f"N = {FULL[b][0]:,}"),
+                environment=row['runtime_environment'],parameters=dict(n=FULL[b][0],workload=(
+                    ('FASTA input generated with N' if b in STDIN_BENCHES else 'N')+f" = {FULL[b][0]:,}")),
                 input_records=dict(stdin=cases[0]['stdin'],pins=report['input_pins']),dependencies=dict(
                     versions=report['tool_versions'],runtime=build['application_runtime_files'],gmp='6.3.0',
                     build_environment=program['environment']),host=dict(hardware=report['hardware'],os=report['system'],power=report['power']),
@@ -173,6 +184,10 @@ def admit(root, data, bench, folder, variant, build, cases):
                timing_summary='Median of eight complete processes on Apple M3 with AC power and Low Power Mode off.',
                full_output_validation=dict(all_samples_passed=True, validated_processes=len(cases), evidence=evidence),
                x=loc/bench['baseline_loc'], y=elapsed/bench['baseline_seconds'])
+    if required_environment(b):
+        row['algorithm'] = dict(required_build_environment=required_environment(b),
+            reason='The FASTA build retains floating-point division and comparison for every random letter. '
+                   'The runner checks the compiler setting and disassembly before timing.')
     if previous:
         from source_lineage import SOURCE_REVISION as archive_revision
         row['source_alias_of'] = previous['key']
@@ -201,7 +216,7 @@ def append_catalog(before,root):
         folder = BASE if variant=='fast' else BASE/variant
         build, _, groups = check_cohort(root, folder, names)
         for b,cases in groups.items():
-            expected = source_path(BASE.name,b,None if variant=='fast' else variant).relative_to(ROOT)
+            expected = source_path('20261223-07',b,None if variant=='fast' else variant).relative_to(ROOT)
             require('$BENCHMARKS/'+str(expected) in build['programs'][b]['emit'], b+' workload source')
             key = admit(root, data, benches[b], folder, variant, build, cases)
             updated.append(key)
@@ -222,7 +237,7 @@ def append_catalog(before,root):
         ref[kind] = {axis:statistics.geometric_mean(pool[c['after'][kind]][axis] for c in choices.values())
                      for axis in ('x','y')}
     lang = next(l for l in data['languages'] if l['key']=='mech')
-    lang['coverage_note'] = 'December 2026 AOT measurements use eight processes per program. The shortest N-body selection retains its October measurement.'
+    lang['coverage_note'] = 'December 2026 AOT measurements use eight processes per program. Each ranking selects among all qualified measurements, including the earlier programs.'
     data['protocol']['mech_aot_20261223'] = TIMING
     rebase = time_normalization.apply(data)
     previous = time_normalization.historical_view(data,rebase)

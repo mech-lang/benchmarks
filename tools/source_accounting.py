@@ -234,7 +234,7 @@ def historical_catalog(root, current):
         from qualification.import_blood import apply as append_blood
         expected = append_blood(root, ranked=False, replay=expected)
         if languages['blood']['timed_benchmarks']:
-            expected = append_blood(root, ranked=True, replay=expected)
+            expected = append_blood(root, ranked=True, replay=expected, m3='blood_m3' in current['protocol'])
     if 'mech_aot_20261223' in current['protocol']:
         from qualification.import_mech_aot import append_catalog, BASE
         expected, changes = append_catalog(expected,root)

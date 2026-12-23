@@ -114,7 +114,7 @@ def build(data, *, catalog_raw=None):
     languages={l['key']:l for l in data['languages']};benchmarks={b['key']:b for b in data['benchmarks']}
     for key,p in catalog.items():
         lang=p['language'];e=p.get('measured_backend',{}).get('evidence',{}) or {}
-        if p['language']=='mech' and p.get('report','').startswith('experiments/mech/native-aot/20261223-07/'):
+        if p['language']=='mech' and p.get('report','').startswith('experiments/mech/native-aot/20261223-08/'):
             from qualification.import_mech_aot import bound_reproduction
             records[key]=bound_reproduction(data,p,ROOT)
             continue

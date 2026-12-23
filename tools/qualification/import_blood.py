@@ -12,7 +12,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
 import time_normalization
-from qualification.blood_evidence import SERIES, validate_report
+from qualification.blood_evidence import M3, SERIES, validate_report
 from qualification.blood_provenance import bound_authorship, bound_reproduction
 
 PACKET = Path('experiments/blood/0.0.19')
@@ -20,7 +20,9 @@ NATIVE = PACKET / 'native-v1'
 LANGUAGE = 'blood'
 REPO = 'https://github.com/mech-lang/benchmarks'
 SOURCE_REVISION = 'c8a5e10002d9c6c2de1a44a87d1463345da9b95a'
-LABELS = {'author': 'Authors’ version', 'fast': 'Speed-oriented', 'compact': 'Compact'}
+PREVIEW_REVISION = '79caded15d911052ca266c24794394c99ac97378'
+M3_REVISION = '768852c40a5c5a3ec6a7bfa3d0cf0c0028d7818d'
+LABELS = {'tuned': 'Alternative speed-oriented', 'author': 'Authors’ version', 'fast': 'Speed-oriented', 'compact': 'Compact'}
 META = dict(key=LANGUAGE, label='Blood', family='blood', platform='native', runtime='Blood 0.0.19 native executable',
             execution=['aot'], typing='static', style=['imperative', 'functional'], memory=['owned', 'rc'],
             note='Blood compiles native executables and checks ownership statically. Shared handles use reference counting.',
@@ -40,12 +42,13 @@ def proof(root, relative):
     return dict(path=str(relative), sha256=digest((root / relative).read_bytes()))
 
 
-def admit_program(root, data, bench, profile, unit, result, report, evidence, ranked):
+def admit_program(root, data, bench, profile, unit, result, report, evidence, ranked, m3=False):
+    revision = M3_REVISION if m3 else SOURCE_REVISION
     b, variant = profile['benchmark'], profile['variant']
     name, relative = variant + '-' + b, profile['source']
     raw = (root / relative).read_bytes()
     sha = digest(raw)
-    assert subprocess.check_output(['git', 'show', SOURCE_REVISION + ':' + relative], cwd=root) == raw
+    assert subprocess.check_output(['git', 'show', revision + ':' + relative], cwd=root) == raw
     assert sha == unit['sha256'] == profile['source_sha256']
     entry = dict(sha256=sha, name=Path(relative).name, path=relative, archive_path=relative, code=raw.decode())
     assert data['files'].setdefault(sha, entry) == entry
@@ -57,8 +60,8 @@ def admit_program(root, data, bench, profile, unit, result, report, evidence, ra
         role.update(support_line_ranges=unit['support_line_ranges'], bundle_normalized_loc=unit['full_normalized_loc'],
                     support_normalized_loc=unit['support_loc'], loc_note=unit['source_specific_review'])
     rows = [r for r in report['cases'] if r['profile'] == name]
-    native = NATIVE / 'ranked' if ranked else NATIVE
-    if ranked and variant == 'fast':
+    native = M3 if m3 else NATIVE / 'ranked' if ranked else NATIVE
+    if ranked and not m3 and variant == 'fast':
         rows = [r for r in read(root, SERIES)['runs'] if r['benchmark'] == b]
         evidence = proof(root, SERIES)
     identity = f'blood-{b}-{variant}'
@@ -71,8 +74,8 @@ def admit_program(root, data, bench, profile, unit, result, report, evidence, ra
                execution_mode='aot', eligible_for_chart=ranked, source_work_qualified=True, full_workload_qualified=ranked,
                formatted_loc=None, formatted_x=None, formatted_loc_complete=False, formatted_loc_qualified=False, formatted_loc_status='unavailable',
                report=evidence['path'], report_sha256=evidence['sha256'], source_report=str(native/'toolchain.json'),
-               loc_report=str(PACKET/'source-counts.json'), source_url=f'{REPO}/blob/{SOURCE_REVISION}/{relative}',
-               retained_source_revision=SOURCE_REVISION, source_link_label='Exact compiled Blood source',
+               loc_report=str((M3 if m3 else PACKET)/'source-counts.json'), source_url=f'{REPO}/blob/{revision}/{relative}',
+               retained_source_revision=revision, source_link_label='Exact compiled Blood source',
                upstream_source_url=profile.get('upstream'), local_adaptation=variant!='author' and b=='nbody',
                source_provenance='Unmodified Anomaly implementation.' if variant=='author' else
                                  'Adapted from the Blood compiler benchmark.' if b=='nbody' else 'Written for this suite with OpenAI Codex.',
@@ -93,7 +96,7 @@ def admit_program(root, data, bench, profile, unit, result, report, evidence, ra
     row['authorship'] = bound_authorship(data, row, root)
     row['publication_record'] = copy.deepcopy(row)
     old = data['program_inventory'].get(key)
-    assert old is None or (ranked and old['seconds'] is None and old['files']==[sha] and old['binary_sha256']==profile['binary_sha256'])
+    assert old is None or (ranked and old['seconds'] is None and old['files']==[sha] and (m3 or old['binary_sha256']==profile['binary_sha256']))
     assert key not in data['programs']
     data['program_inventory'][key] = row
     if ranked:
@@ -101,9 +104,23 @@ def admit_program(root, data, bench, profile, unit, result, report, evidence, ra
     return row
 
 
-def apply(root=ROOT, ranked=True, *, replay=None):
+def apply(root=ROOT, ranked=True, *, replay=None, m3=False):
+    if m3 and not ranked:
+        raise ValueError("M3 requires a completed campaign")
+    packet = M3 if m3 else PACKET
     paths = ['data/benchmarks.json','data/languages.json','site/src/languages.mjs','data/reproducibility.json','data/authorship-audit.json',LOGICAL]
-    originals = {p: (root/p).read_bytes() for p in paths}
+    current = {p: (root/p).read_bytes() for p in paths}
+    originals = current
+    if m3 and replay is None:
+        # Rebuild from the verified preview, never from an already promoted campaign.
+        # Require either that preview or the exact superseded native catalog.
+        previous = read(root, PACKET/'admission.json')['before']
+        prior = read(root, 'experiments/mech/native-aot/20261223-07/admission.json')['after']
+        if digest(current[paths[0]]) not in (prior[paths[0]], previous[paths[0]]):
+            raise ValueError('Unrecognized input catalog')
+        originals = {p:subprocess.check_output(['git','show',PREVIEW_REVISION+':'+p], cwd=root) for p in paths}
+        if {p:digest(raw) for p,raw in originals.items()} != previous:
+            raise ValueError('Native preview failed verification')
     before = json.loads(originals[paths[0]]) if replay is None else replay
     data = copy.deepcopy(before)
     languages = json.loads(originals[paths[1]])
@@ -113,19 +130,19 @@ def apply(root=ROOT, ranked=True, *, replay=None):
     logical = json.loads(originals[LOGICAL])
     assert logical['catalog_sha256'] == digest(originals[paths[0]])
     assert not any(l['key']==LANGUAGE and (l['timed_benchmarks'] or not ranked) for l in data['languages'])
-    native = NATIVE / 'ranked' if ranked else NATIVE
+    native = M3 if m3 else NATIVE / 'ranked' if ranked else NATIVE
     plan = read(root, native/'toolchain.json')
-    counts = read(root, PACKET/'source-counts.json')
+    counts = read(root, packet/'source-counts.json')
     path = native / ('full.json' if ranked else 'preflight.json')
     report, evidence = read(root, path), proof(root, path)
-    results = validate_report(root, ranked)
+    results = validate_report(root, ranked, m3=m3)
     appended, choices = [], {'fast': [], 'small': []}
     for bench in data['benchmarks']:
         rows = []
         for name, profile in plan['profiles'].items():
             if profile['benchmark'] != bench['key']:
                 continue
-            row = admit_program(root, data, bench, profile, counts['units'][name], results[name], report, evidence, ranked)
+            row = admit_program(root, data, bench, profile, counts['units'][name], results[name], report, evidence, ranked, m3=m3)
             key = row['key']
             rows.append(row)
             reproduction['programs'][key] = bound_reproduction(data, row, root)
@@ -137,19 +154,20 @@ def apply(root=ROOT, ranked=True, *, replay=None):
             choices['small'].append(small)
             bench['groups'].append(dict(language=LANGUAGE, label='Blood', programs=[r['key'] for r in rows], fast=fast,
                                         small=small, formatted_fast=None, formatted_small=None))
-    assert len(set(appended)) == 25
+    assert len(set(appended)) == (30 if m3 else 25)
     benches = [b['key'] for b in data['benchmarks']]
     language_row = dict(key=LANGUAGE, label='Blood', family='blood', family_label='Blood', variant_label='AOT', variant_order=0,
                         color='#dc354f', timed_benchmarks=benches if ranked else [], source_benchmarks=benches,
                         formatted_timed_benchmarks=[], formatted_source_benchmarks=[], runtime_family=META['platform'], runtime=META['runtime'],
                         execution_modes=META['execution'], execution='AOT', typing=META['typing'], paradigms=META['style'],
                         memory_models=META['memory'], classification_note=META['note'], line_style='solid',
-                        coverage_note='25 programs across 10 workloads. Eight fresh processes per speed-oriented implementation and three per compact or upstream implementation.' if ranked else
+                        coverage_note='30 programs across 10 workloads, compiled for Apple M3. Eight fresh processes per speed-oriented implementation and three per compact or upstream implementation.' if m3 else
+                                      '25 programs across 10 workloads. Eight fresh processes per speed-oriented implementation and three per compact or upstream implementation.' if ranked else
                                       'Each program passed one full-size output check on an Apple M3 running on battery power. These checks are excluded from rankings.',
                         release_year=2026, release_name='Blood', release_source='https://github.com/anomalyco/blood/releases/tag/v0.0.19',
                         release_note='Public pre-alpha release in 2026.')
     data['languages'] = [l for l in data['languages'] if l['key']!=LANGUAGE] + [language_row]
-    languages['languages'][LANGUAGE] = dict(META, displayed_program_count=25, measurement_basis=[evidence, proof(root, SERIES)] if ranked else [evidence])
+    languages['languages'][LANGUAGE] = dict(META, displayed_program_count=len(appended), measurement_basis=[evidence, proof(root, SERIES)] if ranked and not m3 else [evidence])
     languages['scope'] = f'{len(data["languages"])} execution variants with explicit classifications.'
     module[LANGUAGE] = {k: META[k] for k in ['platform','runtime','execution','typing','style','memory','note','sources']}
     if ranked:
@@ -160,9 +178,12 @@ def apply(root=ROOT, ranked=True, *, replay=None):
         if group['key'] in ['aot', 'functional'] and LANGUAGE not in group['languages']:
             group['languages'].append(LANGUAGE)
     data['protocol'][LANGUAGE] = report['timing_boundary'] if ranked else language_row['coverage_note']
-    for relative in (path, native/'toolchain.json', PACKET/'source-counts.json', native/'bounded.json', native/'inputs.json'):
+    if m3:
+        data['protocol']['blood_m3'] = str(M3/'full.json')
+        data['archive_paths'][str(M3/'freeze.json')] = str(M3/'freeze.json')
+    for relative in (path, native/'toolchain.json', packet/'source-counts.json', native/'bounded.json', native/'inputs.json'):
         data['archive_paths'][str(relative)] = str(relative)
-    if ranked:
+    if ranked and not m3:
         relative = SERIES
         data['archive_paths'][str(relative)] = str(relative)
     rebase = time_normalization.apply(data)
@@ -173,7 +194,7 @@ def apply(root=ROOT, ranked=True, *, replay=None):
     assert all(dict(new, groups=[g for g in new['groups'] if g['language']!=LANGUAGE])==old
                for old,new in zip(before['benchmarks'],previous['benchmarks']))
     if replay is not None:
-        saved = read(root,PACKET / ('admission.json' if ranked else 'preview-admission.json'))
+        saved = read(root,packet / ('admission.json' if ranked else 'preview-admission.json'))
         assert rebase == saved['time_normalization'] and saved['programs']==appended
         return data
     reproduction['summary'] = dict(programs=len(reproduction['programs']), version_strings=sum(bool(r['versions']) for r in reproduction['programs'].values()),
@@ -193,13 +214,13 @@ def apply(root=ROOT, ranked=True, *, replay=None):
                    after_catalog=logical['catalog_sha256'], source_owners_changed=False,
                    scope='Blood is outside the unchanged Python and Julia source qualification.')
     receipt = dict(schema='blood-catalog-admission.v1', status='RANKED' if ranked else 'PREVIEW', programs=appended,
-                   full_samples=sum(len(r['samples']) for r in results.values()), source_revision=SOURCE_REVISION, evidence=evidence,
+                   full_samples=sum(len(r['samples']) for r in results.values()), source_revision=M3_REVISION if m3 else SOURCE_REVISION, evidence=evidence,
                    historical_data_preserved=True, benchmark_executions=0, time_normalization=rebase,
                    before={p:digest(v) for p,v in originals.items()}, after={p:digest(v) for p,v in outputs.items()})
     prefix = '' if ranked else 'preview-'
     for name, obj in [('admission',receipt), ('logical-catalog-binding',binding)]:
-        outputs[str(PACKET/(prefix+name+'.json'))] = (json.dumps(obj,indent=2)+'\n').encode()
-    assert all((root/p).read_bytes()==v for p,v in originals.items())
+        outputs[str(packet/(prefix+name+'.json'))] = (json.dumps(obj,indent=2)+'\n').encode()
+    assert all((root/p).read_bytes()==v for p,v in current.items())
     for path, raw in outputs.items():
         (root/path).write_bytes(raw)
     print(receipt['status'], len(appended), 'programs', receipt['full_samples'], 'timing samples')
@@ -210,5 +231,6 @@ if __name__ == '__main__':
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument('--preview', action='store_true', help='List unranked full-output checks separately from timing samples.')
     mode.add_argument('--apply', action='store_true', help='Publish a fully qualified native campaign.')
+    parser.add_argument('--m3', action='store_true', help='Replace native results using the pinned pre-promotion catalog.')
     args = parser.parse_args()
-    apply(ranked=args.apply)
+    apply(ranked=args.apply, m3=args.m3)

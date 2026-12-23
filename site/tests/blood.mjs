@@ -26,8 +26,11 @@ const report={schema:'blood-browser.v1',status:'RUNNING',url:hero.href,cases:[],
 const benchmarks=['binarytrees','fannkuchredux','fasta','knucleotide','mandelbrot','nbody','pidigits','regexredux','revcomp','spectralnorm'];
 const published=new Set(['binarytrees','fannkuchredux','mandelbrot','nbody','spectralnorm']);
 const key=(b,variant)=>`${b}:blood-${b}-${variant}`;
-const programs=benchmarks.flatMap(b=>[key(b,'compact'),key(b,'fast'),...(published.has(b)?[key(b,'author')]:[])]);
-const runs=programs.flatMap(p=>Array.from({length:p.endsWith('-fast')?8:3},(_,i)=>p+'#'+(i+1)));
+const previewPrograms=benchmarks.flatMap(b=>[key(b,'compact'),key(b,'fast'),...(published.has(b)?[key(b,'author')]:[])]);
+const tuned=['binarytrees','fannkuchredux','fasta','pidigits','spectralnorm'];
+const programs=[...previewPrograms,...tuned.map(b=>key(b,'tuned'))];
+const trialCount=program=>/-(fast|tuned)$/.test(program)?8:3;
+const runs=programs.flatMap(p=>Array.from({length:trialCount(p)},(_,i)=>p+'#'+(i+1)));
 
 async function inspect(page,selector,b,variant,preview=false){
   const program=key(b,variant);
@@ -36,14 +39,20 @@ async function inspect(page,selector,b,variant,preview=false){
   assert.equal(await page.locator('#inspector-title').textContent(),'Blood');
   assert.equal(await page.locator('#detail-program').inputValue(),program);
   assert.equal(await page.locator('#detail-benchmark').inputValue(),b);
-  assert.equal(await page.locator('#inspector .timings-table tbody tr').count(),preview?0:variant==="fast"?8:3);
+  assert.equal(await page.locator('#inspector .timings-table tbody tr').count(),preview?0:trialCount(program));
   if(preview){
     assert.equal(await page.locator('#inspector [data-compare-program], #detail-profile, #include-program').count(),0);
     assert.match(await page.locator('#inspector .validation-time').textContent(),/^[\d.]+ s$/);
     assert.match(await page.locator('#inspector-body').textContent(),/Full-input output check · Unranked/);
   }
-  const source=new URL(`../../experiments/blood/0.0.19/source/${variant}/${b}.blood`,import.meta.url);
+  const source=new URL(`../../experiments/blood/0.0.19/${variant==='tuned'?'m3-v2/source/fast':'source/'+variant}/${b}.blood`,import.meta.url);
   assert.equal(await page.locator('#source-code').textContent(),await readFile(source,'utf8'),program+' source matches the archived candidate');
+  if(!preview&&variant==='tuned'){
+    const flags=page.locator('#reproduction-details .build-environment');
+    await flags.first().waitFor({state:'attached'});
+    assert.deepEqual(JSON.parse(await flags.first().textContent()),{BLOOD_CPU:'apple-m3'});
+    assert.match(await page.locator('.source-authorship').textContent(),/Earlier suite source/);
+  }
   if(preview&&variant==='fast'){
     // Switching benchmarks must still work without chart groups.
     await page.locator('#detail-benchmark').selectOption('nbody');
@@ -74,7 +83,7 @@ try{
     const mode=await page.locator('#language-results.source-preview').count()?'preview':'ranked';
     if(process.env.BLOOD_MODE)assert.equal(mode,process.env.BLOOD_MODE);
     const listed=await page.locator('#language-timings tbody [data-inspect-program]').evaluateAll(nodes=>nodes.map(n=>n.dataset.inspectProgram));
-    assert.deepEqual(listed.sort(),programs.slice().sort());
+    assert.deepEqual(listed.sort(),(mode==='preview'?previewPrograms:programs).slice().sort());
     if(mode==='preview'){
       assert.match(summary,/10\/10 selected benchmarks · 25 programs · Unranked/);
       assert.match(summary,/battery/i);
@@ -122,10 +131,11 @@ try{
       await page.close();
       continue;
     }
-    assert.match(summary,/10\/10 selected benchmarks · 25 programs · 125 recorded runs\b/);
+    assert.match(summary,/10\/10 selected benchmarks · 30 programs · 165 recorded runs\b/);
     await page.locator('#chart .endpoint[data-chart-language="blood"][data-program]').first().waitFor({state:'attached'});
     const points=await page.locator('#chart .endpoint[data-program][data-chart-language="blood"]:not(.overview-program-median)')
       .evaluateAll(nodes=>nodes.map(n=>({profile:n.dataset.profile,key:n.dataset.program})));
+    await inspect(page,`#language-timings [data-inspect-program="${key('fasta','tuned')}"]`,'fasta','tuned');
     await inspect(page,`#language-timings [data-inspect-program="${key('nbody','author')}"]`,'nbody','author');
     await inspect(page,`#language-timings [data-inspect-program="${key('pidigits','compact')}"]`,'pidigits','compact');
 
@@ -152,7 +162,7 @@ try{
     // Use all raw observations. A candidate's name does not determine its place on the chart.
     const candidates=programs.map(program=>{
       const samples=rows.filter(r=>r.key===program).sort((a,b)=>a.seconds-b.seconds);
-      assert.equal(samples.length,program.endsWith("-fast")?8:3);
+      assert.equal(samples.length,trialCount(program));
       const mid=Math.floor(samples.length/2), median=(samples[mid].seconds+samples[Math.ceil(samples.length/2)-1].seconds)/2;
       assert.ok(samples.every(r=>r.median===median&&r.loc===samples[0].loc),program);
       return samples[1];
@@ -173,7 +183,7 @@ try{
     assert.deepEqual(data.selected.sort(),runs.slice().sort());
     await inspect(page,`#sample-data-table .sample-implementation[data-sample-program="${key('fannkuchredux','fast')}"]`,'fannkuchredux','fast');
     report.cases.push({viewport,mode,summary,programs:listed.length,filtered:data.filtered.length,selected:data.selected.length,endpoints,
-      inspected:[key('nbody','author'),key('pidigits','compact'),key('fannkuchredux','fast')]});
+      inspected:[key('fasta','tuned'),key('nbody','author'),key('pidigits','compact'),key('fannkuchredux','fast')]});
     await page.close();
   }
   assert.deepEqual(report.page_errors,[]);
