@@ -2,11 +2,9 @@
 
 These native Apple Silicon programs cover all ten Computer Language Benchmarks Game workloads. Each workload has a compact Blood implementation and a separate speed-oriented implementation. Five also include an unmodified program from the language authors. The implementation names describe design goals. The fastest and smallest endpoints are selected by measured median time and normalized application lines respectively.
 
-## Validation and comparison
+## Validation
 
-The [four-run performance comparison](diagnostics.md) shows the optimized programs in seconds, multiples of Mech AOT and multiples of Rust. It also includes the before-and-after measurements for FASTA and reverse complement.
-
-The [Blood explorer](https://mech-lang.org/benchmarks/#s=2~5=4&m=blood) lists source, application LOC and one [full-size validation process](native-v1/preflight.json) for each executable. These checks ran on battery power and are excluded from the rankings. The [comparison table](comparison.md) divides each observed duration by the retained fastest median for Mech AOT and Rust on the same workload. A ratio below 1 means a shorter duration. The reference medians include startup and were measured separately on AC power.
+The [language explorer](https://mech-lang.org/benchmarks/#s=2~5=4&m=blood) lists the implementations and their source. [Full-size output checks](native-v1/preflight.json) and [development runs](native-v1/diagnostics.json) on battery power are excluded from the rankings. Each observation records the program and machine conditions for that run.
 
 ## Programs
 
