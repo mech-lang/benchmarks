@@ -71,7 +71,7 @@ def measure(build, output, samples, input_dir):
                 env = {**env, 'MECH_ARRAY_GRAIN': '22'}
             if snapshot == '20261223-02' and b == 'spectralnorm':
                 env = {**env, 'MECH_ARRAY_GRAIN': '12'}
-            if snapshot in {'20261223-03', '20261223-04', '20261223-05', '20261223-06'} and b == 'spectralnorm':
+            if snapshot >= '20261223-03' and b == 'spectralnorm':
                 env = {**env, 'MECH_ARRAY_GRAIN': '128'}
             r = one([app, *args], stdin, root / name, 60, environment=env)
             if r['timed_out'] or preflight() != data['power']:

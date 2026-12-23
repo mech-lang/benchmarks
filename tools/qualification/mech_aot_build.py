@@ -8,7 +8,7 @@ import subprocess
 from lean_run import ROOT, FULL, sha, atom
 
 ARCHIVE = ROOT / 'experiments/mech/native-aot'
-CURRENT = '20261223-06'
+CURRENT = '20261223-07'
 VERSIONS = {
     '20261222-02': ('b94b00a55b8b10968c038b6ebf652f9908bfd7cc', 8),
     '20261222-03': ('2b491b163d04b857d6ef79b2f5592b50b6260e5f', 14),
@@ -20,12 +20,13 @@ VERSIONS = {
     '20261223-03': ('40e071fb9f169a140c13fdd38ae73e6336d4356f', 0),
     '20261223-04': ('9b7ddb045c0308d4c77613f2b45a11c0929b4198', 0),
     '20261223-05': ('92bff862bfd813ea26a3505532c8268d86925133', 0),
-    CURRENT: ('37af385eaafc5e654c39779226467ec75e93d399', 0),
+    '20261223-06': ('37af385eaafc5e654c39779226467ec75e93d399', 0),
+    CURRENT: ('ac1e2721b2432f16e164040dfe17def5d7c00d68', 0),
 }
 
 
 def sources(snapshot, benchmark):
-    if snapshot == '20261223-06':
+    if snapshot in {'20261223-06', '20261223-07'}:
         snapshot = '20261223-05'
     if snapshot == '20261223-05':
         snapshot = '20261223-04'
@@ -47,6 +48,28 @@ CARGO = ['cargo', 'build', '--offline', '--release', '-p', 'mech', '-p', 'mech-g
          '--features', 'cranelift_build,mech-gpu/native-build,system_gmp',
          '--bin', 'mech', '--bin', 'mech-native-source', '--bin', 'mech-native-f64',
          '--bin', 'mech-native-map', '--message-format=json', '-j', '5']
+APPLICATION_FEATURES = ['sequence-cli', 'system-gmp']
+APPLICATION_CARGO = ['cargo', 'build', '--offline', '--release', '-p', 'mech-gpu',
+                     '--lib', '--no-default-features', '--features', ','.join(APPLICATION_FEATURES),
+                     '--message-format=json', '-j', '5']
+
+
+def cargo_artifacts(argv, workspace, env):
+    result = subprocess.run(argv, cwd=workspace, env=env, text=True, stdout=subprocess.PIPE)
+    artifacts = {}
+    for line in result.stdout.splitlines():
+        record = json.loads(line)
+        if record['reason'] == 'compiler-message':
+            print(record['message']['rendered'])
+        if record['reason'] != 'compiler-artifact':
+            continue
+        name = record['target']['name']
+        if record.get('executable'):
+            artifacts[name] = Path(record['executable'])
+        elif name in {'mech_gpu', 'serde_json'}:
+            artifacts[name] = next(Path(p) for p in record['filenames'] if p.endswith('.rlib'))
+    result.check_returncode()
+    return artifacts
 
 
 def build(workspace, destination, gmp, snapshot=CURRENT):
@@ -66,27 +89,21 @@ def build(workspace, destination, gmp, snapshot=CURRENT):
     if git('rev-parse', 'HEAD') != revision or git('status', '--porcelain','--untracked-files=no'):
         raise RuntimeError('Expected a clean Mech checkout at ' + revision)
     destination.mkdir(parents=True, exist_ok=False)
-    result = subprocess.run(CARGO, cwd=workspace, env=env, text=True, stdout=subprocess.PIPE)
-    output = result.stdout
-    artifacts = {}
-    for line in output.splitlines():
-        record = json.loads(line)
-        if record['reason'] == 'compiler-message':
-            print(record['message']['rendered'])
-        if record['reason'] != 'compiler-artifact':
-            continue
-        name = record['target']['name']
-        if record.get('executable'):
-            artifacts[name] = Path(record['executable'])
-        elif name in {'mech_gpu','serde_json'}:
-            artifacts[name] = next(Path(p) for p in record['filenames'] if p.endswith('.rlib'))
-    result.check_returncode()
+    artifacts = cargo_artifacts(CARGO, workspace, env)
     for name in ['mech', 'mech-native-map', 'mech-native-f64', 'mech-native-source']:
         if not artifacts[name].is_file() or not os.access(artifacts[name], os.X_OK):
             raise RuntimeError(f'Compiler artifact is not executable: {artifacts[name]}')
     plan = dict(compiler_revision=revision, compiler_command=CARGO, compiler_files={
         k: sha(artifacts[k]) for k in ['mech', 'mech-native-map', 'mech-native-f64','mech-native-source','mech_gpu','serde_json']},
         programs={})
+    runtime = artifacts
+    if snapshot >= '20261223-07':
+        # Link exactly the runtime features requested by the generated applications.
+        # A joint Cargo invocation would also enable the compiler's dependencies.
+        import tomllib
+        runtime = cargo_artifacts(APPLICATION_CARGO, workspace, env)
+        plan['application_runtime_command'] = APPLICATION_CARGO
+        plan['application_runtime_files'] = {k: sha(runtime[k]) for k in ['mech_gpu', 'serde_json']}
     for b in FULL:
         src = sources(snapshot, b) / (b + '.mec')
         out = destination / b
@@ -111,15 +128,20 @@ def build(workspace, destination, gmp, snapshot=CURRENT):
         else:
             flags = ['--scalar'] if b=='knucleotide' else []
             if b=='spectralnorm':
-                settings = ({'MECH_NUMERIC_ROWS': '16', 'MECH_NUMERIC_UNROLL': '4'} if snapshot in {'20261223-05', '20261223-06'} else
+                settings = ({'MECH_NUMERIC_ROWS': '16', 'MECH_NUMERIC_UNROLL': '2'} if snapshot >= '20261223-07' else
+                            {'MECH_NUMERIC_ROWS': '16', 'MECH_NUMERIC_UNROLL': '4'} if snapshot in {'20261223-05', '20261223-06'} else
                             {'MECH_NUMERIC_ROWS': '12', 'MECH_NUMERIC_UNROLL': '4'} if snapshot == '20261223-04' else
                             {'MECH_NUMERIC_ROWS': '8'} if strict else
                             {'MECH_NUMERIC_UNROLL': '4', 'MECH_NUMERIC_ROWS': '4'})
             emit = command(artifacts['mech-native-source'],src,'emit',out,*flags,environment=settings)
+            if snapshot >= '20261223-07':
+                dep = tomllib.loads((out/'Cargo.toml').read_text())['dependencies']['mech-gpu']
+                if dep.get('default-features', True) or sorted(dep['features']) != APPLICATION_FEATURES:
+                    raise ValueError(f'Runtime feature mismatch for {b}')
             obj, = out.glob('mech-*.o')
             link = command('rustc','--edition=2024','--crate-name','application','-C','opt-level=3',
-                           '-C','strip=symbols','-C','target-cpu=native','-L','dependency='+str(artifacts['mech_gpu'].parent),
-                           '--extern','mech_gpu='+str(artifacts['mech_gpu']),'--extern','serde_json='+str(artifacts['serde_json']),
+                           '-C','strip=symbols','-C','target-cpu=native','-L','dependency='+str(runtime['serde_json'].parent),
+                           '--extern','mech_gpu='+str(runtime['mech_gpu']),'--extern','serde_json='+str(runtime['serde_json']),
                            '-L','native='+str(gmp/'lib'),'-C','link-arg='+str(obj),out/'src/main.rs','-o',app)
         plan['programs'][b] = dict(emit=emit, link=link, environment=settings, source_sha256=sha(src),
                                    object_sha256=sha(obj), binary_sha256=sha(app), binary_bytes=app.stat().st_size)
