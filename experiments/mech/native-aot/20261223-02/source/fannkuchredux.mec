@@ -1,0 +1,85 @@
+NeedsFlip(p<[u8]:16,1>, flips<u64>) => <bool> := sequence/get(p, 1) != 0
+Flip(p<[u8]:16,1>, flips<u64>) = (q<[u8]:16,1>, count<u64>) :=
+  q := sequence/reverse-prefix(p, sequence/get(p, 1) + 1)
+  count := flips + 1.
+NeedsDigit(p<[u8]:16,1>, c<[u8]:16,1>, index<u64>, rank<u64>) => <bool> := rank > 0
+Digit(p<[u8]:16,1>, c<[u8]:16,1>, index<u64>, rank<u64>) = (q<[u8]:16,1>, counts<[u8]:16,1>, remaining<u64>, next<u64>) :=
+  factorial := number/factorial(rank)
+  digit := index / factorial
+  q := sequence/rotate-prefix(p, rank + 1, digit)
+  counts := sequence/set(c, rank + 1, digit)
+  remaining := number/mod(index, factorial)
+  next := rank - 1.
+NeedsCarry(p<[u8]:16,1>, c<[u8]:16,1>, rank<u64>, finished<bool>) => <bool> := finished == false
+Carry(p<[u8]:16,1>, c<[u8]:16,1>, rank<u64>, finished<bool>) = (q<[u8]:16,1>, counts<[u8]:16,1>, next<u64>, done<bool>) :=
+  digit := sequence/get(c, rank + 1) + 1
+  overflow := digit > rank
+  q := sequence/rotate-prefix(p, rank + 1, 1)
+  counts := sequence/set(c, rank + 1, control/select(overflow, 0, digit))
+  next := control/select(overflow, rank + 1, rank)
+  done := digit <= rank.
+Advance(p<[u8]:16,1>, c<[u8]:16,1>) = (q<[u8]:16,1>, counts<[u8]:16,1>) :=
+  (q, counts, rank, done) := control/while((p, c, 1, false), NeedsCarry, Carry).
+Preserve(p<[u8]:16,1>, c<[u8]:16,1>) = (q<[u8]:16,1>, counts<[u8]:16,1>) :=
+  q := p
+  counts := c.
+More(p<[u8]:16,1>, c<[u8]:16,1>, index<u64>, end<u64>, sum<i64>, maximum<u64>) => <bool> := index < end
+Permutation(p<[u8]:16,1>, c<[u8]:16,1>, index<u64>, end<u64>, sum<i64>, maximum<u64>) = (q<[u8]:16,1>, counts<[u8]:16,1>, next<u64>, stop<u64>, checksum<i64>, most<u64>) :=
+  (flipped, flips) := control/while((p, 0), NeedsFlip, Flip)
+  amount<i64> := flips
+  checksum := control/select(number/mod(index, 2) == 0, sum + amount, sum - amount)
+  most := number/max(maximum, flips)
+  next := index + 1
+  stop := end
+  (q, counts) := control/if(next < end, Advance, Preserve, (p, c)).
+Running(p1<[u8]:16,1>, p2<[u8]:16,1>, p3<[u8]:16,1>, p4<[u8]:16,1>, p5<[u8]:16,1>, p6<[u8]:16,1>, x1<u64>, x2<u64>, x3<u64>, x4<u64>, x5<u64>, x6<u64>, f1<u64>, f2<u64>, f3<u64>, f4<u64>, f5<u64>, f6<u64>) => <bool> := x1 != 0 || x2 != 0 || x3 != 0 || x4 != 0 || x5 != 0 || x6 != 0
+BatchFlip(p1<[u8]:16,1>, p2<[u8]:16,1>, p3<[u8]:16,1>, p4<[u8]:16,1>, p5<[u8]:16,1>, p6<[u8]:16,1>, x1<u64>, x2<u64>, x3<u64>, x4<u64>, x5<u64>, x6<u64>, f1<u64>, f2<u64>, f3<u64>, f4<u64>, f5<u64>, f6<u64>) = (q1<[u8]:16,1>, q2<[u8]:16,1>, q3<[u8]:16,1>, q4<[u8]:16,1>, q5<[u8]:16,1>, q6<[u8]:16,1>, y1<u64>, y2<u64>, y3<u64>, y4<u64>, y5<u64>, y6<u64>, g1<u64>, g2<u64>, g3<u64>, g4<u64>, g5<u64>, g6<u64>) :=
+  q1 := sequence/reverse-prefix(p1, x1 + 1)
+  q2 := sequence/reverse-prefix(p2, x2 + 1)
+  q3 := sequence/reverse-prefix(p3, x3 + 1)
+  q4 := sequence/reverse-prefix(p4, x4 + 1)
+  q5 := sequence/reverse-prefix(p5, x5 + 1)
+  q6 := sequence/reverse-prefix(p6, x6 + 1)
+  y1 := sequence/get(q1, 1)
+  y2 := sequence/get(q2, 1)
+  y3 := sequence/get(q3, 1)
+  y4 := sequence/get(q4, 1)
+  y5 := sequence/get(q5, 1)
+  y6 := sequence/get(q6, 1)
+  g1 := f1 + control/select(x1 != 0, 1, 0)
+  g2 := f2 + control/select(x2 != 0, 1, 0)
+  g3 := f3 + control/select(x3 != 0, 1, 0)
+  g4 := f4 + control/select(x4 != 0, 1, 0)
+  g5 := f5 + control/select(x5 != 0, 1, 0)
+  g6 := f6 + control/select(x6 != 0, 1, 0).
+AdvanceSix(p<[u8]:16,1>, c<[u8]:16,1>) = (q<[u8]:16,1>, counts<[u8]:16,1>) :=
+  (first, values, start, ready) := Carry(p, c, 3, false)
+  (q, counts, rank, done) := control/while((first, values, start, ready), NeedsCarry, Carry).
+Six(p<[u8]:16,1>, c<[u8]:16,1>, index<u64>, end<u64>, sum<i64>, maximum<u64>) = (q<[u8]:16,1>, counts<[u8]:16,1>, next<u64>, stop<u64>, checksum<i64>, most<u64>) :=
+  a := sequence/rotate-prefix(p, 3, 1)
+  b := sequence/rotate-prefix(p, 3, 2)
+  u := sequence/reverse-prefix(p, 2)
+  v := sequence/reverse-prefix(a, 2)
+  w := sequence/reverse-prefix(b, 2)
+  (q1, q2, q3, q4, q5, q6, y1, y2, y3, y4, y5, y6, g1, g2, g3, g4, g5, g6) := control/while((p, a, b, u, v, w, sequence/get(p, 1), sequence/get(a, 1), sequence/get(b, 1), sequence/get(u, 1), sequence/get(v, 1), sequence/get(w, 1), 0, 0, 0, 0, 0, 0), Running, BatchFlip)
+  f1<i64> := g1
+  f2<i64> := g2
+  f3<i64> := g3
+  f4<i64> := g4
+  f5<i64> := g5
+  f6<i64> := g6
+  checksum := sum + f1 - f4 + f2 - f5 + f3 - f6
+  most := number/max(maximum, number/max(number/max(number/max(g1, g2), g3), number/max(number/max(g4, g5), g6)))
+  next := index + 6
+  stop := end
+  (q, counts) := control/if(next < end, AdvanceSix, Preserve, (p, c)).
+StepSix(p<[u8]:16,1>, c<[u8]:16,1>, index<u64>, end<u64>, sum<i64>, maximum<u64>) = (q<[u8]:16,1>, counts<[u8]:16,1>, next<u64>, stop<u64>, checksum<i64>, most<u64>) :=
+  (q, counts, next, stop, checksum, most) := control/if(index + 5 < end, Six, Permutation, (p, c, index, end, sum, maximum)).
+Chunk(start<u64>, end<u64>, n<u64>) = (checksum<i64>, maximum<u64>) :=
+  (p, c, rest, rank) := control/while((sequence/iota-bytes(16), sequence/zero-bytes(16), start, n - 1), NeedsDigit, Digit)
+  (q, counts, index, stop, checksum, maximum) := control/while((p, c, start, end, 0<i64>, 0), More, StepSix).
+n := number/bounded(io/argument-u64(1), 0, 16)
+total := number/factorial(n)
+grain := number/max(6, total / 64 / 6 * 6)
+(checksum, maximum) := parallel/reduce-ranges(0, total, grain, Chunk, number/max(1, n), "sum,max")
+io/write(text/format("{}\nPfannkuchen({}) = {}\n", checksum, n, maximum))
