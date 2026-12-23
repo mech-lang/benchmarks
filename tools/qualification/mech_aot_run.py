@@ -9,6 +9,8 @@ import tempfile
 
 from lean_run import CORPUS, FULL, STDIN_BENCHES, atom, energy_output, sha
 from native_process import one
+from lean_run import now
+from native_policy import check_recipe
 from mech_aot_build import COMPACT, SHORT, VERSIONS, source_path
 
 SETTINGS = {
@@ -53,10 +55,20 @@ def measure(build, output, samples, input_dir):
                 hardware=inspect('sysctl', '-n', 'machdep.cpu.brand_string'),
                 system=inspect('sw_vers'), power=preflight(), settings=inspect('pmset', '-g', 'custom'),
                 corpus_sha256=sha(manifest), input_pins=PINS, runs=[], bounded=[])
-    if variant and (data['power'] != "Now drawing from 'AC Power'"
+    data['power_samples'] = []
+    data['build_sha256'] = sha(build / 'build.json')
+    if 'Apple M3' not in data['hardware']:
+        raise RuntimeError('Expected Apple M3')
+    if (data['power'] != "Now drawing from 'AC Power'"
                     or 'lowpowermode0' not in ''.join(data['settings'].partition('AC Power:')[2].split())):
-        raise RuntimeError('Compact qualification requires AC power with Low Power Mode off')
+        raise RuntimeError('Native qualification requires AC power with Low Power Mode off')
     for b, p in plan['programs'].items():
+        obj = build / b / 'main.o'
+        if not obj.exists():
+            obj, = (build / b).glob('mech-*.o')
+        if sha(obj) != p['object_sha256']:
+            raise ValueError(f'Wrong object for {b}')
+        check_recipe(b, p, obj)
         if sha(source_path(snapshot, b, variant)) != p['source_sha256']:
             raise ValueError(f'Wrong source for {b}')
     with tempfile.TemporaryDirectory() as tmp:
@@ -118,12 +130,22 @@ def measure(build, output, samples, input_dir):
                 inputs[label] = (input_dir / label / 'stdout.bin').resolve()
             if sha(inputs[label]) != PINS[label]:
                 raise RuntimeError(f'Wrong {label} FASTA input')
+        def sample_power():
+            power = preflight()
+            settings = inspect('pmset', '-g', 'custom')
+            if power != data['power'] or settings != data['settings']:
+                raise RuntimeError('Power or configuration changed')
+            data['power_samples'].append(dict(at_utc=now(), power=power))
+
         for trial in range(1, samples + 1):
             for b in (workloads if trial % 2 else reversed(workloads)):
                 n, length, digest = FULL[b]
                 label = 'regex' if b == 'regexredux' else 'large' if b in STDIN_BENCHES else None
                 stdin = inputs[label] if label else '/dev/null'
+                sample_power()
                 r = execute(b, n, stdin, f'{b}-{trial}')
+                sample_power()
+                r['object_sha256'] = plan['programs'][b]['object_sha256']
                 path = Path(r['stdout'].pop('path'))
                 r['stderr'].pop('path')
                 r['stdin'] = '$INPUT/' + label if label else '/dev/null'

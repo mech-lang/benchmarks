@@ -6,8 +6,10 @@ from pathlib import Path
 import subprocess
 
 if __package__:
+    from .native_policy import required_environment, floating_work, check_recipe
     from .lean_run import ROOT, FULL, sha, atom
 else:
+    from native_policy import required_environment, floating_work, check_recipe
     from lean_run import ROOT, FULL, sha, atom
 
 ARCHIVE = ROOT / 'experiments/mech/native-aot'
@@ -135,7 +137,7 @@ def build(workspace, destination, gmp, snapshot=CURRENT, *, variant=None):
         src = source_path(snapshot, b, variant)
         out = destination / b
         app = out / 'app'
-        settings = {}
+        settings = required_environment(b)
         if b in {'nbody','mandelbrot'}:
             out.mkdir()
             obj = out / 'main.o'
@@ -172,6 +174,9 @@ def build(workspace, destination, gmp, snapshot=CURRENT, *, variant=None):
                            '-L','native='+str(gmp/'lib'),'-C','link-arg='+str(obj),out/'src/main.rs','-o',app)
         plan['programs'][b] = dict(emit=emit, link=link, environment=settings, source_sha256=sha(src),
                                    object_sha256=sha(obj), binary_sha256=sha(app), binary_bytes=app.stat().st_size)
+        if b == 'fasta':
+            plan['programs'][b]['floating_work'] = floating_work(obj)
+        check_recipe(b, plan['programs'][b])
         print(b,plan['programs'][b]['binary_bytes'],flush=True)
         atom(destination/'build.json',plan)
 
