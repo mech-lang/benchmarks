@@ -44,3 +44,22 @@ Use the [native build procedure](../20261222-03/#reproduction) with the compiler
 ```sh
 python3 verify_bitmap.py "$MECH/target/release/mech-native-map" "$BUILD"
 ```
+
+## Repeat measurements
+
+A [second run](repeat.json) used the same ten binaries, inputs, settings and output checks for seven serial rounds on battery power. It passed all 149 additional input cases and all 70 full-size runs. Both sets of measurements remain separate. Rerun the same measurement command with a new output path and `--samples 7`.
+
+Free space on the output volume rose from approximately 1.3 to 2.0 GiB after removal of temporary build intermediates between runs. Reverse Complement wrote 254,166,745 bytes per process in both runs. Its median system CPU time changed from 0.145993 s to 0.056180 s. The difference between runs includes machine conditions and cannot be attributed to a change in generated code.
+
+| Program | First median (s) | Repeat median (s) | Repeat range (s) |
+| --- | ---: | ---: | ---: |
+| binarytrees | 0.159110 | 0.157942 | 0.156753–0.160564 |
+| fannkuchredux | 1.328897 | 1.341058 | 1.321908–1.380930 |
+| fasta | 0.442687 | 0.323858 | 0.317036–0.329282 |
+| knucleotide | 0.444476 | 0.446802 | 0.429845–0.455895 |
+| mandelbrot | 0.199936 | 0.183836 | 0.181894–0.185280 |
+| nbody | 1.056554 | 1.048781 | 1.046891–1.056741 |
+| pidigits | 0.280427 | 0.280842 | 0.276578–0.282120 |
+| regexredux | 0.135283 | 0.135770 | 0.132538–0.137288 |
+| revcomp | 0.219879 | 0.114027 | 0.109000–0.118238 |
+| spectralnorm | 0.055927 | 0.055615 | 0.055037–0.059039 |
