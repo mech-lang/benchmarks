@@ -3,9 +3,9 @@ import hashlib
 from pathlib import Path
 
 if __package__:
-    from .blood_evidence import FULL, INPUTS, PACKET, read, require
+    from .blood_evidence import FULL, INPUTS, PACKET, SERIES, read, require
 else:
-    from blood_evidence import FULL, INPUTS, PACKET, read, require
+    from blood_evidence import FULL, INPUTS, PACKET, SERIES, read, require
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -18,11 +18,11 @@ NBODY_SOURCE = NBODY_BASE + '/bench/bvr/suite.blood#L979-L1064'
 
 def proof(root, path):
     return dict(path=str(path), sha256=hashlib.sha256((root / path).read_bytes()).hexdigest(),
-                url=REPO + '/blob/main/' + str(path))
+                url=REPO + '/blob/7d0b46fd0584260267d1ae820c5fdfd401125983/' + str(path))
 
 
 def profile_for(data, row, root):
-    plan = read(root / PLAN)
+    plan = read(root / row["source_report"])
     name = row['variant'] + '-' + row['benchmark']
     profile = plan['profiles'][name]
     digest = profile['source_sha256']
@@ -77,19 +77,26 @@ def bound_authorship(data, row, root=ROOT):
 def bound_reproduction(data, row, root=ROOT):
     name, plan, profile = profile_for(data, row, root)
     ranked = row['eligible_for_chart']
-    report_path = NATIVE / ('full.json' if ranked else 'preflight.json')
-    report = read(root / report_path)
-    toolchain = proof(root, PLAN)
+    native = NATIVE / 'ranked' if ranked else NATIVE
+    report_path = Path(row['report'])
+    report = read(root / (native / ('full.json' if ranked else 'preflight.json')))
+    toolchain = proof(root, native / 'toolchain.json')
     require(report['toolchain_sha256'] == toolchain['sha256']
             and report['status'] == ('PASSED' if ranked else 'CORRECTNESS_ONLY')
             and row['binary_sha256'] == profile['binary_sha256'], name + ' build or run mode')
     cases = [r for r in report['cases'] if r['profile'] == name]
-    require([r['trial'] for r in cases] == ([1, 2, 3] if ranked else [1])
+    matched = ranked and row['variant'] == 'fast'
+    require(report_path == (SERIES if matched else native / ('full.json' if ranked else 'preflight.json')),
+            name + ' expected report')
+    if matched:
+        cases = [r for r in read(root / SERIES)['runs'] if r['benchmark'] == row['benchmark']]
+    require([r['trial'] for r in cases] == (list(range(1, 9)) if matched else [1, 2, 3] if ranked else [1])
             and all(r['valid'] and r['command'] == row['command'] for r in cases), name + ' process records')
     # The one-process output check is never a timing observation.
     samples = cases if ranked else []
+    import statistics
     require(row['samples'] == [r['elapsed_seconds'] for r in samples]
-            and row['seconds'] == (report['results'][name]['median_seconds'] if ranked else None),
+            and row['seconds'] == (statistics.median(row['samples']) if ranked else None),
             name + ' catalog timing mismatch')
     b = profile['benchmark']
     host = plan['host']
@@ -103,7 +110,7 @@ def bound_reproduction(data, row, root=ROOT):
         dependencies['bigint'] = 'Blood standard library ' + plan['version']
     inputs = {}
     if b in INPUTS:
-        path = NATIVE / 'inputs.json'
+        path = native / 'inputs.json'
         generator = read(root / path)[INPUTS[b]]
         inputs = dict(preparation=proof(root, path), command=generator['command'], inputs=[generator['stdout']])
     return dict(schema='benchmark-reproduction.v1', source_sha256=row['files'],
@@ -121,6 +128,6 @@ def bound_reproduction(data, row, root=ROOT):
                 host={k: host[k] for k in ('hardware', 'os', 'platform', 'clang')},
                 timing_boundary=row['timing_boundary'], samples=samples, output_validation=row['full_output_validation'],
                 recorded_at=samples[0]['started_utc'] if samples else None, binary_sha256=profile['binary_sha256'],
-                evidence=[proof(root, report_path), toolchain, proof(root, NATIVE / 'bounded.json')],
+                evidence=[proof(root, report_path), toolchain, proof(root, native / 'bounded.json')],
                 status='recorded-recipe' if ranked else 'gaps', missing=[] if ranked else ['Ranked full-process timings'],
                 replay_verified=False, methodology_url=REPO + '/blob/main/docs/methodology.md')

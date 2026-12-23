@@ -12,7 +12,7 @@ def table():
     ranked = bool(next(l for l in data['languages'] if l['key']=='blood')['timed_benchmarks'])
     results = validate_report(ROOT, ranked)
     if ranked:
-        print('Blood medians from three full processes. References are retained medians. Lower ratios are faster.')
+        print('Blood medians from eight full processes per speed-oriented program and three per other program. References are retained medians. Lower ratios are faster.')
     else:
         print('Unranked Blood checks on battery power, one full process per program. References are retained medians on AC power.')
     print()
