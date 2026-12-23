@@ -1,0 +1,85 @@
+"""Build Mech source-native AOT applications against one release compiler build."""
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+
+from lean_run import ROOT, FULL, sha, atom
+
+SOURCE = ROOT / 'experiments/mech/native-aot/20261222-02/source'
+REVISION = 'b94b00a55b8b10968c038b6ebf652f9908bfd7cc'
+CARGO = ['cargo', 'build', '--offline', '--release', '-p', 'mech', '-p', 'mech-gpu',
+         '--features', 'cranelift_build,mech-gpu/native-build,system_gmp',
+         '--bin', 'mech', '--bin', 'mech-native-source', '--bin', 'mech-native-f64',
+         '--bin', 'mech-native-map', '--message-format=json', '-j', '5']
+
+
+def build(workspace, destination, gmp):
+    env = dict(os.environ, CARGO_PROFILE_RELEASE_DEBUG='0', CARGO_INCREMENTAL='0',
+               C_INCLUDE_PATH=str(gmp / 'include'), LIBRARY_PATH=str(gmp / 'lib'))
+    def command(*args, environment=None):
+        argv = [str(x) for x in args]
+        subprocess.run(argv, check=True, cwd=workspace, env={**env, **(environment or {})})
+        return argv
+    def git(*args):
+        return subprocess.check_output(['git', *args], cwd=workspace, text=True).strip()
+    if git('rev-parse', 'HEAD') != REVISION or git('status', '--porcelain','--untracked-files=no'):
+        raise RuntimeError('Expected a clean Mech checkout at ' + REVISION)
+    destination.mkdir(parents=True, exist_ok=False)
+    output = subprocess.check_output(CARGO, cwd=workspace, env=env, text=True)
+    artifacts = {}
+    for line in output.splitlines():
+        record = json.loads(line)
+        if record['reason'] == 'compiler-message':
+            print(record['message']['rendered'])
+        if record['reason'] != 'compiler-artifact':
+            continue
+        name = record['target']['name']
+        if record.get('executable'):
+            artifacts[name] = Path(record['executable'])
+        elif name in {'mech_gpu','serde_json'}:
+            artifacts[name] = next(Path(p) for p in record['filenames'] if p.endswith('.rlib'))
+    plan = dict(compiler_revision=REVISION, compiler_command=CARGO, compiler_files={
+        k: sha(artifacts[k]) for k in ['mech', 'mech-native-map', 'mech-native-f64','mech-native-source','mech_gpu','serde_json']},
+        programs={})
+    for b in FULL:
+        src = SOURCE / (b + '.mec')
+        out = destination / b
+        app = out / 'app'
+        settings = {}
+        if b in {'nbody','mandelbrot'}:
+            out.mkdir()
+            obj = out / 'main.o'
+            if b == 'nbody':
+                emit = command(artifacts['mech-native-f64'], '0', src, 'emit-cranelift-simd',
+                               out/'main.c', obj, '--fp-contract', '--algebraic-powers',
+                               '--pack-state-tails', '--simplify-square-seeds', '--schedule-regions','8')
+            else:
+                emit = command(artifacts['mech-native-map'], src, 'emit-cranelift-simd',
+                               out/'main.c', obj, 'done','inside','width','pixel,row',
+                               '--fp-contract-loop','--packed-bits')
+            link = command('cc','-O3','-mcpu=native','-ffp-contract=off',out/'main.c',obj,'-lm','-pthread','-o',app)
+        else:
+            flags = ['--scalar'] if b=='knucleotide' else []
+            if b=='spectralnorm':
+                settings = {'MECH_NUMERIC_UNROLL':'4', 'MECH_NUMERIC_ROWS':'4'}
+            emit = command(artifacts['mech-native-source'],src,'emit',out,*flags,environment=settings)
+            obj, = out.glob('mech-*.o')
+            link = command('rustc','--edition=2024','--crate-name','application','-C','opt-level=3',
+                           '-C','strip=symbols','-C','target-cpu=native','-L','dependency='+str(artifacts['mech_gpu'].parent),
+                           '--extern','mech_gpu='+str(artifacts['mech_gpu']),'--extern','serde_json='+str(artifacts['serde_json']),
+                           '-L','native='+str(gmp/'lib'),'-C','link-arg='+str(obj),out/'src/main.rs','-o',app)
+        plan['programs'][b] = dict(emit=emit, link=link, environment=settings, source_sha256=sha(src),
+                                   object_sha256=sha(obj), binary_sha256=sha(app), binary_bytes=app.stat().st_size)
+        print(b,plan['programs'][b]['binary_bytes'],flush=True)
+        atom(destination/'build.json',plan)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('workspace',type=Path)
+    parser.add_argument('destination',type=Path)
+    parser.add_argument('--gmp',type=Path,default=Path('/opt/homebrew/opt/gmp'))
+    args = parser.parse_args()
+    build(args.workspace.resolve(),args.destination.resolve(),args.gmp.absolute())
