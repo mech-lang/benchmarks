@@ -8,12 +8,20 @@ import subprocess
 from lean_run import ROOT, FULL, sha, atom
 
 ARCHIVE = ROOT / 'experiments/mech/native-aot'
-CURRENT = '20261222-03'
+CURRENT = '20261222-04'
 VERSIONS = {
     '20261222-02': ('b94b00a55b8b10968c038b6ebf652f9908bfd7cc', 8),
-    CURRENT: ('2b491b163d04b857d6ef79b2f5592b50b6260e5f', 14),
+    '20261222-03': ('2b491b163d04b857d6ef79b2f5592b50b6260e5f', 14),
+    CURRENT: ('9ddcff5e44a4f2446bdb564a0f55e54110e5e349', 14),
 }
-SOURCE = ARCHIVE / CURRENT / 'source'
+
+
+def sources(snapshot):
+    # The fourth cohort tests a compiler-only change on the third cohort's programs.
+    return ARCHIVE / ('20261222-03' if snapshot == '20261222-04' else snapshot) / 'source'
+
+
+SOURCE = sources(CURRENT)
 REVISION = VERSIONS[CURRENT][0]
 CARGO = ['cargo', 'build', '--offline', '--release', '-p', 'mech', '-p', 'mech-gpu',
          '--features', 'cranelift_build,mech-gpu/native-build,system_gmp',
@@ -23,7 +31,7 @@ CARGO = ['cargo', 'build', '--offline', '--release', '-p', 'mech', '-p', 'mech-g
 
 def build(workspace, destination, gmp, snapshot=CURRENT):
     revision, schedule = VERSIONS[snapshot]
-    source = ARCHIVE / snapshot / 'source'
+    source = sources(snapshot)
     env = dict(os.environ, CARGO_PROFILE_RELEASE_DEBUG='0', CARGO_INCREMENTAL='0',
                C_INCLUDE_PATH=str(gmp / 'include'), LIBRARY_PATH=str(gmp / 'lib'))
     def command(*args, environment=None):

@@ -8,7 +8,7 @@ import subprocess
 import tempfile
 
 from lean_run import CORPUS, FULL, STDIN_BENCHES, atom, energy_output, one, sha
-from mech_aot_build import SOURCE, REVISION
+from mech_aot_build import VERSIONS, sources
 
 SETTINGS = {
     'regexredux': {'MECH_SEQUENCE_ASYNC': '1', 'MECH_SEQUENCE_BUFFER_REUSE': '1'},
@@ -38,18 +38,20 @@ def preflight():
 
 def measure(build, output, samples, input_dir):
     plan = json.loads((build / 'build.json').read_text())
-    if (plan['compiler_revision'] != REVISION or set(plan['programs']) != set(FULL)
+    revision = plan['compiler_revision']
+    snapshot = next((k for k, v in VERSIONS.items() if v[0] == revision), None)
+    if (snapshot not in {'20261222-03', '20261222-04'} or set(plan['programs']) != set(FULL)
             or output.exists() or samples < 1):
         raise ValueError('Expected a complete matching build, new output path and positive sample count')
     manifest = CORPUS / 'manifest.json'
     cases = json.loads(manifest.read_text())['cases']
     data = dict(schema='native-process-observations.v1', language='mech',
-                status='PROVISIONAL', chart_admission=False, revision=REVISION,
+                status='PROVISIONAL', chart_admission=False, revision=revision,
                 hardware=inspect('sysctl', '-n', 'machdep.cpu.brand_string'),
                 system=inspect('sw_vers'), power=preflight(), settings=inspect('pmset', '-g', 'custom'),
                 corpus_sha256=sha(manifest), input_pins=PINS, runs=[], bounded=[])
     for b, p in plan['programs'].items():
-        if sha(SOURCE / (b + '.mec')) != p['source_sha256']:
+        if sha(sources(snapshot) / (b + '.mec')) != p['source_sha256']:
             raise ValueError(f'Wrong source for {b}')
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
