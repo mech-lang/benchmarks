@@ -107,11 +107,17 @@ def version_label(versions):
         if value not in labels:labels.append(value)
     return ' / '.join(labels) or 'Not recorded'
 
-def build(data):
+def build(data, *, catalog_raw=None):
     index=Index(data);catalog={**data.get('program_inventory',{}),**data['programs']};records={}
+    if catalog_raw is not None:
+        index.fingerprints['data/benchmarks.json'] = hashlib.sha256(catalog_raw).hexdigest()
     languages={l['key']:l for l in data['languages']};benchmarks={b['key']:b for b in data['benchmarks']}
     for key,p in catalog.items():
         lang=p['language'];e=p.get('measured_backend',{}).get('evidence',{}) or {}
+        if p['language']=='mech' and p.get('report','').startswith('experiments/mech/native-aot/20261223-07/'):
+            from qualification.import_mech_aot import bound_reproduction
+            records[key]=bound_reproduction(data,p,ROOT)
+            continue
         if lang=='blood':
             from qualification.blood_provenance import bound_reproduction
             records[key]=bound_reproduction(data,p,ROOT)

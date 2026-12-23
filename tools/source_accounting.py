@@ -224,6 +224,22 @@ def historical_catalog(root, current):
         from qualification.import_mech_revcomp import append_catalog as append_mech_records, reconcile as reconcile_mech_records
         languages = json.loads((root / 'data/languages.json').read_bytes())
         expected, _ = append_mech_records(expected, languages, reconcile_mech_records(root), root)
+    # Replay the native additions in publication order, including denominator
+    # changes. Each step checks its source, output and raw process receipts.
+    languages = {row['key']: row for row in current['languages']}
+    if 'lua-clx' in languages:
+        from qualification.import_clx import apply as append_clx
+        expected = append_clx(root, replay=expected)
+    if 'blood' in languages:
+        from qualification.import_blood import apply as append_blood
+        expected = append_blood(root, ranked=False, replay=expected)
+        if languages['blood']['timed_benchmarks']:
+            expected = append_blood(root, ranked=True, replay=expected)
+    if 'mech_aot_20261223' in current['protocol']:
+        from qualification.import_mech_aot import append_catalog, BASE
+        expected, changes = append_catalog(expected,root)
+        admission = json.loads((root/BASE/'admission.json').read_bytes())
+        assert all(admission[k]==v for k,v in changes.items()), 'Native cohort admission drift'
     assert current == expected, 'Current catalog differs from the validated source-accounting transformation'
     assert report == receipt['transformation'], 'Source-accounting result differs'
     return before

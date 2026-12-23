@@ -125,7 +125,7 @@ def bound_reproduction(data, row, root=ROOT):
                 build_commands=[dict(stage='compiler', command=plan['compiler_build']),
                                 dict(stage='native libraries', command=[r['command'] for r in library_build['commands']]),
                                 dict(stage='application', command=build['command'])],
-                cwd=str(root), environment=row['runtime_environment'], parameters=dict(n=FULL[row['benchmark']][0]),
+                cwd=row['cwd'], environment=row['runtime_environment'], parameters=dict(n=FULL[row['benchmark']][0]),
                 input_records=dict(preparation=proof(root, PACKET / 'input-v1/report.json'),
                                    inputs=[r['stdout'] for r in inputs['cases']]) if row['benchmark'] in {'revcomp', 'knucleotide', 'regexredux'} else {},
                 dependencies=dict(libraries=plan['native_libraries'], pins=host['libraries'], library_build=proof(root, PACKET / 'library-build.json')),
@@ -136,17 +136,18 @@ def bound_reproduction(data, row, root=ROOT):
                 methodology_url=REPO + '/blob/main/docs/methodology.md')
 
 
-def apply(root=ROOT):
+def apply(root=ROOT, *, replay=None):
     paths = ['data/benchmarks.json', 'data/languages.json', 'site/src/languages.mjs', 'data/reproducibility.json', 'data/authorship-audit.json']
     originals = {p: (root / p).read_bytes() for p in paths}
-    data = json.loads(originals[paths[0]])
+    data = json.loads(originals[paths[0]]) if replay is None else copy.deepcopy(replay)
     before = copy.deepcopy(data)
     languages = json.loads(originals[paths[1]])
     text = originals[paths[2]].decode()
     prefix, rest = text.split('export const languageMetadata = ', 1)
     module = json.loads(rest.rstrip().removesuffix(';'))
     reproduction = json.loads(originals[paths[3]])
-    assert LANGUAGE not in languages['languages'] and LANGUAGE not in module
+    if replay is None:
+        assert LANGUAGE not in languages['languages'] and LANGUAGE not in module
     plan = read(root, PACKET / 'toolchain.json')
     bounded = read(root, PACKET / 'bounded-all-v2/report.json')
     full = read(root, PACKET / 'full-v1/report.json')
@@ -186,7 +187,7 @@ def apply(root=ROOT):
                    source_url=REPO + '/blob/' + revision + '/' + profile['source'], retained_source_revision=revision,
                    source_link_label='Exact compiled Lua source', upstream_source_url=profile.get('upstream_source'),
                    local_adaptation=b != 'regexredux', source_provenance='Locally authored Lua composition.' if b == 'revcomp' else 'Retained published Lua application with the exact adaptations and source chain recorded in toolchain.json.',
-                   command=rows[0]['command'], cwd=str(root), runtime_environment={'PATH': '/usr/bin:/bin', 'LC_ALL': 'C', 'LANG': 'C', 'TZ': 'UTC'},
+                   command=rows[0]['command'], cwd='/private/tmp/mech-clx-20261208', runtime_environment={'PATH': '/usr/bin:/bin', 'LC_ALL': 'C', 'LANG': 'C', 'TZ': 'UTC'},
                    binary_sha256=full['binaries'][b], sample_execution_metadata=rows,
                    timing_boundary=full['timing_boundary'], timing_summary='Median of three fresh full-size native executable processes. Startup, input, full computation/output and shutdown included. Offline compilation excluded. Historical comparison cohorts preserved.',
                    full_output_validation=dict(all_three_samples_passed=True, evidence=report_proof),
@@ -231,6 +232,8 @@ def apply(root=ROOT):
     assert all(dict(new, groups=[g for g in new['groups'] if g['language'] != LANGUAGE]) == old for old, new in zip(before['benchmarks'], data['benchmarks']))
     allowed = {'programs', 'program_inventory', 'files', 'archive_paths', 'benchmarks', 'languages', 'reference_summary', 'language_groups', 'protocol'}
     assert all(data[k] == value for k, value in before.items() if k not in allowed)
+    if replay is not None:
+        return data
     reproduction['summary'] = dict(programs=len(reproduction['programs']), version_strings=sum(bool(r['versions']) for r in reproduction['programs'].values()),
                                     statuses=dict(collections.Counter(r['status'] for r in reproduction['programs'].values())))
     records = {key: row['authorship'] for key, row in {**data['program_inventory'], **data['programs']}.items()}

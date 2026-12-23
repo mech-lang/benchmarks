@@ -1401,7 +1401,8 @@ function renderAliasDisclosure(program){
 function programSource(program,key){
   const file=data.files[key],metadata=program.file_roles?.[key];
   const details=metadata&&typeof metadata==='object'?metadata:{};
-  const sourceURL=program.files.length===1&&program.preview_label&&program.source_url?program.source_url:
+  const sourceURL=program.files.length===1&&program.source_url&&
+    (program.preview_label||/\/blob\/[0-9a-f]{40}\//.test(program.source_url))?program.source_url:
     details.source_path&&data.repository?.url?`${data.repository.url.replace(/\/$/,'')}/blob/main/${details.source_path.split('/').map(encodeURIComponent).join('/')}`:program.source_url;
   return {...file,...details,role:typeof metadata==='string'?metadata:details.role??file.role,source_url:sourceURL};
 }

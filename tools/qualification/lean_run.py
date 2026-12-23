@@ -56,7 +56,7 @@ def energy_output(raw, expected):
         return False
 
 
-def one(command, stdin, directory, timeout, *, environment=None):
+def one(command, stdin, directory, timeout):
     directory.mkdir(parents=True, exist_ok=False)
     record = dict(command=[str(x) for x in command], started_utc=now(), stdin=str(stdin))
     event = threading.Event()
@@ -78,7 +78,7 @@ def one(command, stdin, directory, timeout, *, environment=None):
         with open(stdin, 'rb') as inp, (directory / 'stdout.bin').open('wb') as out, (directory / 'stderr.bin').open('wb') as err:
             started = time.perf_counter_ns()
             proc = subprocess.Popen(command, stdin=inp, stdout=out, stderr=err, cwd=ROOT,
-                                    env={'PATH': '/usr/bin:/bin', 'LC_ALL': 'C', 'LANG': 'C', 'TZ': 'UTC', **(environment or {})}, start_new_session=True)
+                                    env={'PATH': '/usr/bin:/bin', 'LC_ALL': 'C', 'LANG': 'C', 'TZ': 'UTC'}, start_new_session=True)
             child[0] = proc.pid
             pid, status, usage = os.wait4(proc.pid, 0)
             ended = time.perf_counter_ns()

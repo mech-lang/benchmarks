@@ -91,6 +91,13 @@ filters, compatible comparisons, source, contracts and raw fork observations.
 ```sh
 python3 tools/export_catalog.py
 python3 tools/test_export_catalog.py
+# Recreate the three hash-checked BQN pilot inputs in a fresh checkout.
+python3 tools/qualification/bqn_reference_inputs.py
+python3 -m unittest discover -s tools/qualification -p 'test_native_publication.py'
+mkdir -p experiments/bqn/optimization-v1/.build
+for item in experiments/bqn/optimization-v1/reference-inputs/*.fasta.gz; do
+  gzip -dc "$item" > "experiments/bqn/optimization-v1/.build/$(basename "$item" .gz)"
+done
 python3 tools/verify_repository.py
 python3 tools/test_build_site.py
 python3 tools/test_authorship.py

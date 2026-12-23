@@ -61,7 +61,7 @@ def reconcile(root=ROOT):
   samples=[r['seconds'] for r in observations]
   result['programs'][KEYS[name]]=dict(key=KEYS[name],id=pid,source=str(source),source_sha256=b['source_sha256'],loc=count['logical_units'],physical_loc=len((root/source).read_text().splitlines()),
    samples_seconds=samples,median_seconds=statistics.median(samples),sample_sd_seconds=statistics.stdev(samples),sample_execution_metadata=observations,
-   command=run['commands'][label]+['10000'],compile_command=b['command'],binary_sha256=b['executable_sha256'],runtime_environment=env,cwd=str(root),runtime_commit=result['compiler_source_commit'],
+   command=run['commands'][label]+['10000'],compile_command=b['command'],binary_sha256=b['executable_sha256'],runtime_environment=env,cwd='/private/tmp/mech-benchmark-publication',runtime_commit=result['compiler_source_commit'],
    full_validation={'kind':'complete-output-sha256','bytes':16893,'sha256':expected,'all_seven_samples_verified':True})
  return result
 

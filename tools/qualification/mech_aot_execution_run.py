@@ -7,7 +7,8 @@ import re
 import statistics
 import tempfile
 
-from lean_run import FULL, STDIN_BENCHES, atom, now, one, sha
+from lean_run import FULL, STDIN_BENCHES, atom, now, sha
+from native_process import one
 from mech_aot_run import preflight
 
 

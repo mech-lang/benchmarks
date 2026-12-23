@@ -7,7 +7,8 @@ import statistics
 import subprocess
 import tempfile
 
-from lean_run import CORPUS, FULL, STDIN_BENCHES, atom, energy_output, one, sha
+from lean_run import CORPUS, FULL, STDIN_BENCHES, atom, energy_output, sha
+from native_process import one
 from mech_aot_build import COMPACT, SHORT, VERSIONS, source_path
 
 SETTINGS = {

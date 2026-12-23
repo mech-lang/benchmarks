@@ -133,6 +133,8 @@ try{
     await page.locator('#sample-data').waitFor({state:'visible'});
     // Reproduction records arrive in a second, lazy request and update every version cell.
     await page.locator('#sample-data-table tbody .sample-column-toolchain_version').filter({hasText:'0.0.19'}).first().waitFor();
+    await page.locator('#sample-page-size').selectOption('250');
+    await page.waitForFunction(n=>document.querySelectorAll('#sample-data-table tbody tr').length===n,runs.length);
     const rows=await page.locator('#sample-data-table tbody tr').evaluateAll(nodes=>nodes.map(row=>{
       const cell=field=>row.querySelector('.sample-column-'+field);
       const link=cell('implementation').querySelector('.sample-implementation');

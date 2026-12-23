@@ -76,7 +76,7 @@ def admit_program(root, data, bench, profile, unit, result, report, evidence, ra
                upstream_source_url=profile.get('upstream'), local_adaptation=variant!='author' and b=='nbody',
                source_provenance='Unmodified Anomaly implementation.' if variant=='author' else
                                  'Adapted from the Blood compiler benchmark.' if b=='nbody' else 'Written for this suite with OpenAI Codex.',
-               command=rows[0]['command'], cwd='$BENCHMARKS' if ranked else str(root), runtime_environment={'PATH':'/usr/bin:/bin', 'LC_ALL':'C', 'LANG':'C', 'TZ':'UTC'},
+               command=rows[0]['command'], cwd='$BENCHMARKS' if ranked else '/private/tmp/blood-bench-1222/suite', runtime_environment={'PATH':'/usr/bin:/bin', 'LC_ALL':'C', 'LANG':'C', 'TZ':'UTC'},
                binary_sha256=profile['binary_sha256'], sample_execution_metadata=rows if ranked else [],
                timing_boundary=report['timing_boundary'], timing_summary=timing,
                full_output_validation=dict(all_samples_passed=ranked, validated_processes=len(rows), evidence=evidence),
@@ -101,10 +101,10 @@ def admit_program(root, data, bench, profile, unit, result, report, evidence, ra
     return row
 
 
-def apply(root=ROOT, ranked=True):
+def apply(root=ROOT, ranked=True, *, replay=None):
     paths = ['data/benchmarks.json','data/languages.json','site/src/languages.mjs','data/reproducibility.json','data/authorship-audit.json',LOGICAL]
     originals = {p: (root/p).read_bytes() for p in paths}
-    before = json.loads(originals[paths[0]])
+    before = json.loads(originals[paths[0]]) if replay is None else replay
     data = copy.deepcopy(before)
     languages = json.loads(originals[paths[1]])
     prefix, rest = originals[paths[2]].decode().split('export const languageMetadata = ', 1)
@@ -172,6 +172,10 @@ def apply(root=ROOT, ranked=True):
     assert [r for r in previous['reference_summary'] if r['lang']!=LANGUAGE] == before['reference_summary']
     assert all(dict(new, groups=[g for g in new['groups'] if g['language']!=LANGUAGE])==old
                for old,new in zip(before['benchmarks'],previous['benchmarks']))
+    if replay is not None:
+        saved = read(root,PACKET / ('admission.json' if ranked else 'preview-admission.json'))
+        assert rebase == saved['time_normalization'] and saved['programs']==appended
+        return data
     reproduction['summary'] = dict(programs=len(reproduction['programs']), version_strings=sum(bool(r['versions']) for r in reproduction['programs'].values()),
                                     statuses=dict(collections.Counter(r['status'] for r in reproduction['programs'].values())))
     records = {key: row['authorship'] for key, row in {**data['program_inventory'], **data['programs']}.items()}

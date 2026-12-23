@@ -54,6 +54,10 @@ def audit(data,models):
             for key in keys:by_key[key].append((path.relative_to(ROOT).as_posix(),r))
     records={}
     for key,p in catalog.items():
+        if p['language']=='mech' and p.get('report','').startswith('experiments/mech/native-aot/20261223-07/'):
+            from qualification.import_mech_aot import bound_authorship
+            records[key]=bound_authorship(data,p,ROOT)
+            continue
         if p['language']=='blood':
             from qualification.blood_provenance import bound_authorship
             records[key]=bound_authorship(data,p,ROOT)

@@ -196,7 +196,7 @@ def append_catalog(before, root=ROOT):
             samples=r['samples_seconds'],timing_sd=r['sample_sd_seconds'],
             y=r['median_seconds']/bench['baseline_seconds'],
             report=evidence['results']['path'],report_sha256=evidence['results']['sha256'],
-            command=r['command'],runtime_environment=r['runtime_environment'],cwd=str(root),
+            command=r['command'],runtime_environment=r['runtime_environment'],cwd='/private/tmp/mech-benchmark-publication',
             binary_sha256=plan['runtime']['sha256'],execution_mode='jit',
             sample_execution_metadata=r['sample_execution_metadata'],
             native_observations=3,source_alias_of=parent['key'],timing_alias_of=None,

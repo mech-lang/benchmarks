@@ -34,6 +34,13 @@ def fixture(url=None,local=None):
 
 class Authorship(unittest.TestCase):
     def assert_bound_family_authorship(self,data,p):
+        alias = p.get('source_alias_of')
+        if alias in FAMILY_ADMISSIONS:
+            original = data['programs'][alias]
+            self.assertEqual(p['files'], original['files'])
+            self.assertEqual(p['authorship'], original['authorship'])
+            self.assertNotEqual(p['report'], original['report'])
+            return self.assert_bound_family_authorship(data, original)
         module_name=FAMILY_ADMISSIONS.get(p['key'])
         if module_name is None:return None
         module=importlib.import_module(module_name)

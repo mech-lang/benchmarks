@@ -1,0 +1,278 @@
+"""Admit source-verified, whole-process Mech AOT cohorts with separate history."""
+import collections
+import copy
+import hashlib
+import json
+import math
+import statistics
+import sys
+from datetime import datetime
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0,str(ROOT/'tools'))
+import time_normalization
+from qualification.lean_run import CORPUS, FULL, STDIN_BENCHES, sha
+
+BASE = Path('experiments/mech/native-aot/20261223-07')
+REVISION = 'ac1e2721b2432f16e164040dfe17def5d7c00d68'
+SOURCE_REVISION = '7d0b46fd0584260267d1ae820c5fdfd401125983'
+REPO = 'https://github.com/mech-lang/benchmarks'
+LOGICAL = Path('experiments/source-normalization/v2/qualification.json')
+TIMING = 'Fresh Mech AOT executable from process launch through exit, including startup, input, computation, output and shutdown. Offline compilation and verification excluded.'
+LABEL = 'Mech AOT · ac1e2721b2'
+STDOUT = '3e6c9ef9d26cfe312a4cd8e1b81b3f671b88fbce84de543e8c23c206a942504d'
+
+
+def load(path):
+    return json.loads(path.read_bytes())
+
+
+def require(ok,message):
+    if not ok:
+        raise ValueError('Mech AOT: ' + message)
+
+
+def proof(root,path):
+    return dict(path=str(path),sha256=sha(root/path),url=f'{REPO}/blob/{SOURCE_REVISION}/{path}')
+
+
+def check_cohort(root, folder, names):
+    build, runs = (load(root/folder/path) for path in ('build.json','runs.json'))
+    require(build['compiler_revision'] == runs['revision'] == REVISION, 'wrong compiler')
+    require(set(build['programs']) == set(names), 'wrong program set')
+    require(runs['build_sha256'] == sha(root/folder/'build.json'), 'build hash')
+    require(runs['completed'] and runs['language']=='mech' and runs['trials_requested']==8, 'incomplete run')
+    require('Apple M3' in runs['hardware'] and runs['power']=="Now drawing from 'AC Power'"
+            and 'lowpowermode0' in ''.join(runs['power_settings'].split('AC Power:')[-1].split()), 'host settings')
+    require(runs['input_pins']==dict(large=FULL['fasta'][2],regex='97197f5957a12f8a859ba7edff6d97994daa18afacd77db21fa68c6f2e447e38'), 'FASTA inputs')
+    require(runs['corpus_sha256']==sha(CORPUS/'manifest.json'), 'corpus')
+    cases={(c['benchmark'],c['case']) for c in load(CORPUS/'manifest.json')['cases'] if c['benchmark'] in names}
+    for row in runs['bounded']:
+        key=(row['benchmark'],row['case'])
+        require(key in cases and row['passed'] and row['binary_sha256']==build['programs'][key[0]]['binary_sha256'],'bounded check')
+        cases.remove(key)
+    require(not cases, 'missing bounded cases')
+    groups={k:[] for k in names}
+    if folder == BASE:
+        require(runs['power_samples'] and all(s['power'].startswith(runs['power'])
+                for s in runs['power_samples']), 'AC power changed during campaign')
+    end = datetime.fromisoformat(runs['started_utc'])
+    for r in runs['runs']:
+        b=r['benchmark']
+        binary=build['programs'][b]
+        n,length,digest=FULL[b]
+        if b=='nbody':
+            length,digest=26,STDOUT
+        start,stop=map(datetime.fromisoformat,(r['started_utc'],r['finished_utc']))
+        require(end <= start < stop <= datetime.fromisoformat(runs['finished_utc']), b+' overlapping sample')
+        end=stop
+        args=[] if b in STDIN_BENCHES else [str(n)]
+        if b=='mandelbrot':
+            args.append('8')
+        stdin='$INPUT/'+('regex' if b=='regexredux' else 'large') if b in STDIN_BENCHES else '/dev/null'
+        require(r['command']==[f'$BUILD/{b}/app',*args] and r['stdin']==stdin, b+' workload')
+        require(r['valid'] and r['exit_code']==0 and not r['timed_out'] and not r['stderr']['bytes']
+                and r['stdout']==dict(bytes=length,sha256=digest), b+' output')
+        require(all(r[k]==binary[k] for k in ('binary_sha256','source_sha256','object_sha256'))
+                and r['trial']==len(groups[b])+1 and r['elapsed_seconds']>0 and math.isfinite(r['elapsed_seconds']),b+' run')
+        groups[b].append(r)
+    for b,rows in groups.items():
+        require(len(rows)==8 and all(r['environment']==rows[0]['environment']for r in rows),b+' samples')
+    return build,runs,groups
+
+
+def bound_authorship(data, row, root=ROOT):
+    # Carry through the exact-source attribution when a program is recompiled.
+    parent=row.get('source_alias_of')
+    if parent:
+        old=data['program_inventory'].get(parent) or data['programs'][parent]
+        require(old['files']==row['files'], 'incorrect source alias')
+        return copy.deepcopy(old['authorship'])
+    source,=row['files']
+    terms=dict(id='Apache-2.0',url=REPO+'/blob/'+SOURCE_REVISION+'/LICENSE',scope='Suite-authored application',evidence='LICENSE')
+    return dict(schema='benchmark-authorship.v1',kind='ai-generated',label='AI generated',
+                source_sha256=[source],origin_status='suite-authored',origin_gaps=[],
+                retained_sources=[dict(source_sha256=source,url=row['source_url'])],
+                parent_programs=[],parent_sources=[],sources=[],attribution_notices=[],
+                ai=dict(tool='OpenAI Codex',models=[],status='unverified',matched_source_files=[],total_source_files=1,evidence=[]),
+                license=dict(status='identified',licenses=[terms],unresolved=[]),evidence=[row['source_report']])
+
+
+def bound_reproduction(data,row,root=ROOT):
+    folder=Path(row['report']).parent
+    build=load(root/folder/'build.json')
+    report=load(root/row['report'])
+    b=row['benchmark']
+    program=build['programs'][b]
+    cases=[r for r in report['runs'] if r['benchmark']==b]
+    require(row['samples']==[r['elapsed_seconds']for r in cases] and row['files']==[program['source_sha256']], b+' recipe')
+    evidence=proof(root, folder/'build.json')
+    commands=[dict(stage='compiler',command=build['compiler_command'],cwd='$MECH')]
+    if program['link'][0]=='rustc':
+        commands.append(dict(stage='application_runtime',command=build['application_runtime_command'],cwd='$MECH'))
+    commands.extend([dict(stage='emit',command=program['emit'],environment=program['environment'],cwd='$MECH'),
+                     dict(stage='link',command=program['link'],cwd='$MECH')])
+    return dict(schema='benchmark-reproduction.v1',source_sha256=row['files'],version_label=LABEL,
+                versions=[dict(component='Mech',value=REVISION,scope='Compiler revision',evidence=dict(evidence,field='/compiler_revision'))],
+                compiler_identity=dict(repository='https://github.com/mech-lang/mech',revision=REVISION,files=build['compiler_files']),
+                source_revision=SOURCE_REVISION,command=row['command'],build_commands=commands,cwd='$BENCHMARKS',
+                environment=row['runtime_environment'],parameters=dict(n=FULL[b][0],workload=f"N = {FULL[b][0]:,}"),
+                input_records=dict(stdin=cases[0]['stdin'],pins=report['input_pins']),dependencies=dict(
+                    versions=report['tool_versions'],runtime=build['application_runtime_files'],gmp='6.3.0',
+                    build_environment=program['environment']),host=dict(hardware=report['hardware'],os=report['system'],power=report['power']),
+                timing_boundary=TIMING,samples=cases,output_validation=row['full_output_validation'],
+                recorded_at=cases[0]['started_utc'],binary_sha256=program['binary_sha256'],
+                evidence=[proof(root,row['report']),evidence],status='recorded-recipe',missing=[],
+                replay_verified=False,methodology_url=REPO+'/blob/main/docs/methodology.md')
+
+
+def admit(root, data, bench, folder, variant, build, cases):
+    b = bench['key']
+    product = build['programs'][b]
+    source, = [s for s in product['emit'] if s.endswith('.mec')]
+    require(source.startswith('$BENCHMARKS/'), b+' source path')
+    path = source.removeprefix('$BENCHMARKS/')
+    raw = (root/path).read_bytes()
+    digest = hashlib.sha256(raw).hexdigest()
+    require(digest == product['source_sha256'], b+' source hash')
+    entry = data['files'].setdefault(digest, dict(sha256=digest, name=Path(path).name, path=path,
+                                                archive_path=path, code=raw.decode()))
+    require(entry['code'].encode()==raw, b+' catalog source')
+    # A semicolon inside a matrix literal delimits rows of the same expression.
+    lines = [s for s in raw.decode().splitlines() if s.strip() and not s.lstrip().startswith('--')]
+    loc = len(lines)
+    require(loc >= bench['baseline_loc'], b+' requires a new size baseline')
+    previous = next((p for p in data['programs'].values() if p['benchmark']==b and p['language']=='mech'
+                     and p['files']==[digest]), None)
+    if previous:
+        require(loc == previous['loc'], b+' source count changed')
+    role = dict(role='application', source_path=path, normalized_loc=loc, physical_loc=loc,
+                included_in_application_loc=True)
+    identity = f'mech-aot-{b}-20261223-{variant}'
+    key = b+':'+identity
+    require(key not in data['programs'] and key not in data['program_inventory'], 'duplicate '+key)
+    observations = [r['elapsed_seconds'] for r in cases]
+    elapsed = statistics.median(observations)
+    evidence = proof(root, folder/'runs.json')
+    compiler = proof(root, folder/'build.json')
+    environment = dict(PATH='/usr/bin:/bin', LC_ALL='C', LANG='C', TZ='UTC', **cases[0]['environment'])
+    row = dict(key=key, id=identity, receipt_key=identity, benchmark=b, language='mech', variant=variant,
+               seconds=elapsed, samples=observations, timing_sd=statistics.stdev(observations),
+               loc=loc, physical_loc=loc, canonical_loc=loc, loc_metric='statement-normalized',
+               files=[digest], file_roles={digest:role}, native_observations=len(cases),
+               execution_mode='aot', eligible_for_chart=True, source_work_qualified=True, full_workload_qualified=True,
+               formatted_loc=None, formatted_x=None, formatted_loc_complete=False, formatted_loc_qualified=False,
+               formatted_loc_status='unavailable', report=evidence['path'], report_sha256=evidence['sha256'],
+               source_report=compiler['path'], compiler_revision=REVISION, retained_source_revision=SOURCE_REVISION,
+               source_url=f'{REPO}/blob/{SOURCE_REVISION}/{path}', source_link_label='Exact compiled Mech source',
+               source_provenance=previous.get('source_provenance') if previous else 'Suite implementation written with OpenAI Codex.',
+               command=cases[0]['command'], cwd='$BENCHMARKS', runtime_environment=environment,
+               binary_sha256=product['binary_sha256'], native_object_sha256=product['object_sha256'],
+               sample_execution_metadata=cases, timing_boundary=TIMING,
+               timing_summary='Median of eight complete processes on Apple M3 with AC power and Low Power Mode off.',
+               full_output_validation=dict(all_samples_passed=True, validated_processes=len(cases), evidence=evidence),
+               x=loc/bench['baseline_loc'], y=elapsed/bench['baseline_seconds'])
+    if previous:
+        from source_lineage import SOURCE_REVISION as archive_revision
+        row['source_alias_of'] = previous['key']
+        # Authorship cites the earliest retained copy. The build receipt and
+        # source_url independently identify the byte-identical compiler input.
+        row['retained_source_revision'] = previous.get('retained_source_revision',archive_revision)
+    row['measured_backend'] = dict(key='mech', execution='aot', label=LABEL, verified=True,
+        evidence=dict(verified=True, report=row['report'], report_sha256=row['report_sha256'], command=row['command'],
+                      source_sha256=[digest], runtime_receipt=dict(verified=True, **compiler, report=compiler['path'],
+                      report_sha256=compiler['sha256'], field='/compiler_revision', value=REVISION,
+                      value_encoding='literal-saved-string')))
+    row['authorship'] = bound_authorship(data,row,root)
+    row['publication_record'] = copy.deepcopy(row)
+    data['program_inventory'][key] = data['programs'][key] = row
+    for relative in (path, evidence['path'], compiler['path']):
+        data['archive_paths'][relative] = relative
+    return key
+
+
+def append_catalog(before,root):
+    from qualification.mech_aot_build import COMPACT, SHORT, source_path
+    data = copy.deepcopy(before)
+    updated, choices = [], {}
+    benches = {b['key']:b for b in data['benchmarks']}
+    for variant,names in [('fast',FULL), ('compact',COMPACT), ('short',SHORT)]:
+        folder = BASE if variant=='fast' else BASE/variant
+        build, _, groups = check_cohort(root, folder, names)
+        for b,cases in groups.items():
+            expected = source_path(BASE.name,b,None if variant=='fast' else variant).relative_to(ROOT)
+            require('$BENCHMARKS/'+str(expected) in build['programs'][b]['emit'], b+' workload source')
+            key = admit(root, data, benches[b], folder, variant, build, cases)
+            updated.append(key)
+            next(g for g in benches[b]['groups'] if g['language']=='mech')['programs'].append(key)
+    pool = data['programs']
+    for b,bench in benches.items():
+        g = next(g for g in bench['groups'] if g['language']=='mech')
+        rows = [pool[k] for k in g['programs'] if pool[k].get('eligible_for_chart',True) and pool[k].get('seconds')]
+        old = {kind:g[kind] for kind in ('fast','small')}
+        g['fast'] = min(rows,key=lambda p:(p['seconds'],p['loc']))['key']
+        g['small'] = min(rows,key=lambda p:(p['loc'],p['seconds']))['key']
+        for kind,prior in old.items():
+            require(pool[g[kind]]['seconds'] <= pool[prior]['seconds'], b+' '+kind+' regression')
+        require(pool[g['small']]['loc'] <= pool[old['small']]['loc'], b+' LOC regression')
+        choices[b] = dict(before=old,after={k:g[k] for k in old})
+    ref = next(r for r in data['reference_summary'] if r['lang']=='mech')
+    for kind in ('fast','small'):
+        ref[kind] = {axis:statistics.geometric_mean(pool[c['after'][kind]][axis] for c in choices.values())
+                     for axis in ('x','y')}
+    lang = next(l for l in data['languages'] if l['key']=='mech')
+    lang['coverage_note'] = 'December 2026 AOT measurements use eight processes per program. The shortest N-body selection retains its October measurement.'
+    data['protocol']['mech_aot_20261223'] = TIMING
+    rebase = time_normalization.apply(data)
+    previous = time_normalization.historical_view(data,rebase)
+    for section in ('programs','program_inventory','files','archive_paths'):
+        require(all(previous[section][k]==v for k,v in before[section].items()), 'changed prior '+section)
+    for a,b in zip(previous['benchmarks'],before['benchmarks']):
+        require(dict(a,groups=[g for g in a['groups'] if g['language']!='mech']) ==
+                dict(b,groups=[g for g in b['groups'] if g['language']!='mech']), 'unrelated workload change')
+    require(len(updated)==len(set(updated))==21 and len(choices)==10,'incomplete campaign')
+    receipt = dict(schema='mech-native-admission.v1', compiler_revision=REVISION, source_revision=SOURCE_REVISION,
+                   programs=updated, choices=choices, full_samples=sum(len(pool[k]['samples']) for k in updated),
+                   time_normalization=rebase)
+    return data,receipt
+
+
+def apply(root=ROOT):
+    paths = ['data/benchmarks.json','data/languages.json','data/reproducibility.json','data/authorship-audit.json',str(LOGICAL)]
+    originals = {p:(root/p).read_bytes() for p in paths}
+    before, languages, reproduction, audit, logical = map(json.loads, originals.values())
+    digest = lambda raw:hashlib.sha256(raw).hexdigest()
+    require(logical['catalog_sha256']==digest(originals[paths[0]]),'stale source qualification')
+    data,receipt = append_catalog(before,root)
+    meta = languages['languages']['mech']
+    meta['displayed_program_count'] = sum(p['language']=='mech' for p in data['programs'].values())
+    meta['measurement_basis'].extend(proof(root,path/'runs.json') for path in (BASE,BASE/'compact',BASE/'short'))
+    from build_reproducibility import build as build_index
+    catalog_raw = (json.dumps(data,indent=2,allow_nan=False)+'\n').encode()
+    reproduction = build_index(data,catalog_raw=catalog_raw)
+    authors = [p['authorship'] for p in {**data['program_inventory'],**data['programs']}.values()]
+    audit.update(programs=len(authors), kinds=dict(collections.Counter(a['kind'] for a in authors)),
+                 license_status=dict(collections.Counter(a['license']['status'] for a in authors)),
+                 ai_status=dict(collections.Counter(a['ai']['status'] for a in authors)),
+                 origin_status=dict(collections.Counter(a['origin_status'] for a in authors)))
+    def dump(obj,ascii=True,sort=False):
+        return (json.dumps(obj,ensure_ascii=ascii,sort_keys=sort,indent=2,allow_nan=False)+'\n').encode()
+    outputs = dict(zip(paths,[catalog_raw,dump(languages),dump(reproduction,False),dump(audit)]))
+    logical['catalog_sha256'] = digest(outputs[paths[0]])
+    outputs[str(LOGICAL)] = dump(logical,False,True)
+    receipt.update(before={k:digest(v) for k,v in originals.items()},after={k:digest(v) for k,v in outputs.items()})
+    outputs[str(BASE/'admission.json')] = dump(receipt,False)
+    require(all((root/k).read_bytes()==v for k,v in originals.items()),'catalog changed while importing')
+    for k,v in outputs.items():
+        (root/k).write_bytes(v)
+    for b,c in receipt['choices'].items():
+        print(b,*[(data['programs'][k]['seconds'],data['programs'][k]['loc']) for k in c['after'].values()])
+
+
+if __name__=='__main__':
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--apply',required=True,action='store_true')
+    parser.parse_args()
+    apply()

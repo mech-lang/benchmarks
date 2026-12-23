@@ -126,13 +126,17 @@ def check_process(row, command, stdin, directory, output):
                 and (actual['bytes'], actual['sha256']) == target, str(directory) + ' ' + stream)
 
 
+def check_ac(power, settings):
+    ac = settings.partition('AC Power:')[2]
+    require(power.splitlines()[0] == "Now drawing from 'AC Power'"
+            and re.search(r'(?m)^\s*lowpowermode\s+0\s*$', ac), 'AC power with Low Power Mode off required')
+
+
 def check_environment(env, ranked):
     require(env['power'].startswith("Now drawing from '"), 'missing power state')
     if ranked:
-        ac = env['settings'].partition('AC Power:')[2]
-        require(env['power'].splitlines()[0] == "Now drawing from 'AC Power'"
-                and re.search(r'(?m)^\s*lowpowermode\s+0\s*$', ac)
-                and env['competing_jobs'] == [], 'ranked run requires idle AC host at full power')
+        check_ac(env['power'], env['settings'])
+        require(env['competing_jobs']==[], 'competing job at a process boundary')
 
 
 def validate_report(root, ranked):
@@ -200,9 +204,9 @@ def validate_report(root, ranked):
             and matched['corpus_sha256'] == bounded['corpus_sha256']
             and matched['input_pins'] == {k: r['stdout']['sha256'] for k, r in inputs.items()}
             and 'Apple M3' in matched['hardware'] and len(matched['runs']) == 80
-            and all(e['power'].startswith("Now drawing from 'AC Power'") for e in matched['power_samples']),
+            and matched['power_samples'] and all(e['power'].startswith("Now drawing from 'AC Power'") for e in matched['power_samples']),
             'wrong eight-round campaign')
-    check_environment(dict(power=matched['power'], settings=matched['power_settings'], competing_jobs=[]), True)
+    check_ac(matched['power'], matched['power_settings'])
     previous = datetime.fromisoformat(matched['started_utc'])
     for row in matched['runs']:
         start, end = (datetime.fromisoformat(row[k]) for k in ('started_utc', 'finished_utc'))
