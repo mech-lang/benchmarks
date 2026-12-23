@@ -57,7 +57,7 @@ def bound_authorship(data, row, root=ROOT):
         b = profile['benchmark']
         parent = plan['profiles']['fast-' + b]
         parents.append(f'{b}:blood-{b}-fast')
-        parent_sources.append(dict(program_key=parents[0], relationship='local predecessor',
+        parent_sources.append(dict(label='Earlier suite source', program_key=parents[0], relationship='local predecessor',
                                    source_sha256=parent['source_sha256'],
                                    url=REPO + '/blob/' + row['retained_source_revision'] + '/' + parent['source']))
     if upstream:
@@ -147,6 +147,13 @@ def bound_reproduction(data, row, root=ROOT):
         path = native / 'inputs.json'
         generator = read(root / path)[INPUTS[b]]
         inputs = dict(preparation=receipt(path), command=generator['command'], inputs=[generator['stdout']])
+    parameters = dict(n=FULL[b][0])
+    if m3:
+        label = 'FASTA input generated with N' if b in INPUTS else 'N'
+        parameters['workload'] = f"{label} = {FULL[b][0]:,}"
+    machine = {k:host[k] for k in ('hardware','os','platform','clang')}
+    if m3:
+        machine['power'] = dict(source='AC Power',low_power_mode=0)
     return dict(schema='benchmark-reproduction.v1', source_sha256=row['files'],
                 version_label='Blood ' + plan['version'],
                 versions=[dict(component='Blood', value=plan['version'], scope='Native compiler',
@@ -156,9 +163,9 @@ def bound_reproduction(data, row, root=ROOT):
                                        archive_sha256=plan['archive_sha256'], version_output=plan['version_output']),
                 source_revision=row['retained_source_revision'], command=row['command'],
                 build_commands=[build],
-                cwd=row['cwd'], environment=row['runtime_environment'], parameters=dict(n=FULL[b][0]),
+                cwd=row['cwd'], environment=row['runtime_environment'], parameters=parameters,
                 input_records=inputs, dependencies=dependencies,
-                host={k: host[k] for k in ('hardware', 'os', 'platform', 'clang')},
+                host=machine,
                 timing_boundary=row['timing_boundary'], samples=samples, output_validation=row['full_output_validation'],
                 recorded_at=samples[0]['started_utc'] if samples else None, binary_sha256=profile['binary_sha256'],
                 evidence=[receipt(report_path), toolchain, receipt(native / 'bounded.json')] + ([receipt(native/'freeze.json')] if m3 else []),

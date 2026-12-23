@@ -1,6 +1,6 @@
 # Mech native AOT on Apple M3
 
-Each median covers eight full-size runs on AC power. Program order and which executable ran first in each pair alternated between rounds. The shared timing lock allowed one process at a time. All 149 bounded cases passed. Every measured process returned the expected status, output length and SHA-256 digest. Whole-process medians are eligible for the language comparison.
+Each median covers eight full-size runs on AC power. Program order and which executable ran first in each pair alternated between rounds. The shared timing lock allowed one process at a time. All 149 bounded cases passed. Every measured process returned the expected status, output length and SHA-256 digest. The [replacement measurements](../20261223-08/) supersede these samples. All three FASTA builds here omitted the required floating-point setting, so their timings are excluded from the rankings and public history.
 
 The [whole-process runs](runs.json) start before process launch and end after exit. They include startup, input, computation, output and shutdown. Verification happens afterward. The [execution runs](execution-runs.json) use separate timing builds and an internal monotonic clock. Both windows include reading standard input and writing the answer.
 

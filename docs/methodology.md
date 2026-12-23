@@ -19,6 +19,10 @@ These are saved local measurements on an **Apple M3**, using AC power with Low P
 
 Admission requires the prescribed work, complete output validation, and actual full-size samples. Shortened runs, scaled estimates, unfinished sources, and failed work checks supply no plotted timing. General libraries are allowed; application-level benchmark algorithms must remain in the named language. Source corrections and application helpers count toward LOC. The archived reports describe exceptions, input policies, worker counts, allocation checks, and each cohort's validation evidence.
 
+Each result describes one program, compiler configuration and machine. Programs may differ in algorithms, use of libraries, worker counts and optimization effort. The fastest entry is the lowest measured median among the eligible implementations in the catalog. A difference between programs cannot by itself isolate the effect of a compiler change.
+
+The [FASTA specification](https://benchmarksgame-team.pages.debian.net/benchmarksgame/description/fasta.html) requires floating-point division and comparison when drawing random letters. The [native Mech measurement procedure](../experiments/mech/native-aot/20261223-08/) checks the compiler setting and object instructions in addition to the output. Earlier December FASTA builds without these checks are excluded from the current rankings and history.
+
 ## Timing and source size
 
 A profile's elapsed time is the median of its saved samples, usually three, with five-, seven-, eight-, and ten-sample cohorts retained where recorded. Fresh-process measurements include startup, runtime/module loading, execution-time JIT, input, computation, complete output, and shutdown. Ahead-of-time builds, hashing, and output comparisons are outside the timing interval. The cohort protocols retain their worker limits and controls for competing compilation and power changes.
