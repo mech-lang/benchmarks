@@ -52,3 +52,20 @@ Build commands, compiler versions, source hashes, binary hashes, runtime environ
 Reproduce with the native build procedure and `--snapshot 20261223-06`, using the pinned compiler revision in [build.json](build.json). [Validation](validation.json) additionally retains one complete full-size check per program before the eight paired rounds.
 
 The exact measured timing hosts and their descriptor inputs are retained in [timing-hosts](timing-hosts).
+
+## Repeat of compiled execution measurements
+
+The [repeat observations](execution-repeat.json) use the same ten [timing binaries](execution-build.json) and clock boundaries as the first execution series. In each of eight rounds the program ran alone, alternating first and second position with another implementation. Program order reversed each round. Each execution passed the complete output check. These samples are separate from the earlier eight observations and from launch-to-exit measurements.
+
+| Program | Median execution (s) | Range (s) |
+| --- | ---: | ---: |
+| binarytrees | 0.139408 | 0.138381–0.162342 |
+| fannkuchredux | 1.322371 | 1.299281–1.404857 |
+| fasta | 0.303003 | 0.288539–0.363842 |
+| knucleotide | 0.427694 | 0.420741–0.440559 |
+| mandelbrot | 0.170223 | 0.169549–0.176571 |
+| nbody | 1.033680 | 1.033452–1.037196 |
+| pidigits | 0.264394 | 0.246984–0.266634 |
+| regexredux | 0.118032 | 0.116577–0.124414 |
+| revcomp | 0.067229 | 0.065685–0.068660 |
+| spectralnorm | 0.038221 | 0.038059–0.046571 |
