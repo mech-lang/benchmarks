@@ -8,7 +8,7 @@ import subprocess
 from lean_run import ROOT, FULL, sha, atom
 
 ARCHIVE = ROOT / 'experiments/mech/native-aot'
-CURRENT = '20261223-05'
+CURRENT = '20261223-06'
 VERSIONS = {
     '20261222-02': ('b94b00a55b8b10968c038b6ebf652f9908bfd7cc', 8),
     '20261222-03': ('2b491b163d04b857d6ef79b2f5592b50b6260e5f', 14),
@@ -19,11 +19,14 @@ VERSIONS = {
     '20261223-02': ('fdc832e8a70427ee69c90c3f875936181a0b9d1b', 0),
     '20261223-03': ('40e071fb9f169a140c13fdd38ae73e6336d4356f', 0),
     '20261223-04': ('9b7ddb045c0308d4c77613f2b45a11c0929b4198', 0),
-    CURRENT: ('92bff862bfd813ea26a3505532c8268d86925133', 0),
+    '20261223-05': ('92bff862bfd813ea26a3505532c8268d86925133', 0),
+    CURRENT: ('37af385eaafc5e654c39779226467ec75e93d399', 0),
 }
 
 
 def sources(snapshot, benchmark):
+    if snapshot == '20261223-06':
+        snapshot = '20261223-05'
     if snapshot == '20261223-05':
         snapshot = '20261223-04'
     if snapshot == '20261223-04':
@@ -108,7 +111,7 @@ def build(workspace, destination, gmp, snapshot=CURRENT):
         else:
             flags = ['--scalar'] if b=='knucleotide' else []
             if b=='spectralnorm':
-                settings = ({'MECH_NUMERIC_ROWS': '16', 'MECH_NUMERIC_UNROLL': '4'} if snapshot == '20261223-05' else
+                settings = ({'MECH_NUMERIC_ROWS': '16', 'MECH_NUMERIC_UNROLL': '4'} if snapshot in {'20261223-05', '20261223-06'} else
                             {'MECH_NUMERIC_ROWS': '12', 'MECH_NUMERIC_UNROLL': '4'} if snapshot == '20261223-04' else
                             {'MECH_NUMERIC_ROWS': '8'} if strict else
                             {'MECH_NUMERIC_UNROLL': '4', 'MECH_NUMERIC_ROWS': '4'})
