@@ -8,11 +8,12 @@ import subprocess
 from lean_run import ROOT, FULL, sha, atom
 
 ARCHIVE = ROOT / 'experiments/mech/native-aot'
-CURRENT = '20261222-04'
+CURRENT = '20261222-05'
 VERSIONS = {
     '20261222-02': ('b94b00a55b8b10968c038b6ebf652f9908bfd7cc', 8),
     '20261222-03': ('2b491b163d04b857d6ef79b2f5592b50b6260e5f', 14),
-    CURRENT: ('9ddcff5e44a4f2446bdb564a0f55e54110e5e349', 14),
+    '20261222-04': ('9ddcff5e44a4f2446bdb564a0f55e54110e5e349', 14),
+    CURRENT: ('51a39af823c274e64d86a4717156d5272ca3d592', 14),
 }
 
 

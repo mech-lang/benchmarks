@@ -31,7 +31,7 @@ The [compiler revision](https://github.com/mech-lang/mech/tree/2b491b163d04b857d
 Use a clean checkout of the linked compiler revision, its offline Cargo dependencies, the macOS command-line tools, Homebrew GMP, Rust and Python 3.11 or newer. Run the following from the benchmarks repository with MECH set to the compiler checkout and BUILD set to a new directory.
 
 ```sh
-python3 tools/qualification/mech_aot_build.py "$MECH" "$BUILD"
+python3 tools/qualification/mech_aot_build.py "$MECH" "$BUILD" --snapshot 20261222-03
 python3 tools/qualification/mech_aot_run.py "$BUILD" "$BUILD/runs.json" --samples 5
 ```
 
