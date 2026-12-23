@@ -8,17 +8,20 @@ import subprocess
 from lean_run import ROOT, FULL, sha, atom
 
 ARCHIVE = ROOT / 'experiments/mech/native-aot'
-CURRENT = '20261222-06'
+CURRENT = '20261223-01'
 VERSIONS = {
     '20261222-02': ('b94b00a55b8b10968c038b6ebf652f9908bfd7cc', 8),
     '20261222-03': ('2b491b163d04b857d6ef79b2f5592b50b6260e5f', 14),
     '20261222-04': ('9ddcff5e44a4f2446bdb564a0f55e54110e5e349', 14),
     '20261222-05': ('51a39af823c274e64d86a4717156d5272ca3d592', 14),
-    CURRENT: ('885c0cbfdbb3232232de07a8c8c43d54478aca35', 14),
+    '20261222-06': ('885c0cbfdbb3232232de07a8c8c43d54478aca35', 14),
+    CURRENT: ('4c1d0c335a567d44a972fa8ed65e31661420e4d3', 10),
 }
 
 
 def sources(snapshot, benchmark):
+    if snapshot == '20261223-01' and benchmark not in {'binarytrees', 'mandelbrot'}:
+        snapshot = '20261222-06'
     if snapshot == '20261222-06' and benchmark != 'binarytrees':
         snapshot = '20261222-05'
     # The fourth cohort tests a compiler-only change on the third cohort's programs.
@@ -35,6 +38,10 @@ def build(workspace, destination, gmp, snapshot=CURRENT):
     revision, schedule = VERSIONS[snapshot]
     env = dict(os.environ, CARGO_PROFILE_RELEASE_DEBUG='0', CARGO_INCREMENTAL='0',
                C_INCLUDE_PATH=str(gmp / 'include'), LIBRARY_PATH=str(gmp / 'lib'))
+    strict = snapshot == '20261223-01'
+    if strict:
+        # Admit only the compiler switches in the recorded recipe.
+        env = {k: v for k, v in env.items() if not k.startswith('MECH_')}
     def command(*args, environment=None):
         argv = [str(x) for x in args]
         subprocess.run(argv, check=True, cwd=workspace, env={**env, **(environment or {})})
@@ -69,18 +76,23 @@ def build(workspace, destination, gmp, snapshot=CURRENT):
             out.mkdir()
             obj = out / 'main.o'
             if b == 'nbody':
+                options = ['--pack-state-tails', '--schedule-regions', str(schedule)]
+                if not strict:
+                    options = ['--fp-contract', '--algebraic-powers', '--pack-state-tails',
+                               '--simplify-square-seeds', '--schedule-regions', str(schedule)]
                 emit = command(artifacts['mech-native-f64'], '0', src, 'emit-cranelift-simd',
-                               out/'main.c', obj, '--fp-contract', '--algebraic-powers',
-                               '--pack-state-tails', '--simplify-square-seeds', '--schedule-regions', str(schedule))
+                               out/'main.c', obj, *options)
             else:
+                options = ['--square-document'] if strict else [
+                    'done', 'inside', 'width', 'pixel,row', '--fp-contract-loop', '--packed-bits']
                 emit = command(artifacts['mech-native-map'], src, 'emit-cranelift-simd',
-                               out/'main.c', obj, 'done','inside','width','pixel,row',
-                               '--fp-contract-loop','--packed-bits')
+                               out/'main.c', obj, *options)
             link = command('cc','-O3','-mcpu=native','-ffp-contract=off',out/'main.c',obj,'-lm','-pthread','-o',app)
         else:
             flags = ['--scalar'] if b=='knucleotide' else []
             if b=='spectralnorm':
-                settings = {'MECH_NUMERIC_UNROLL':'4', 'MECH_NUMERIC_ROWS':'4'}
+                settings = ({'MECH_NUMERIC_ROWS': '8'} if strict else
+                            {'MECH_NUMERIC_UNROLL': '4', 'MECH_NUMERIC_ROWS': '4'})
             emit = command(artifacts['mech-native-source'],src,'emit',out,*flags,environment=settings)
             obj, = out.glob('mech-*.o')
             link = command('rustc','--edition=2024','--crate-name','application','-C','opt-level=3',
