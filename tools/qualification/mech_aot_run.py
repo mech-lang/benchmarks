@@ -40,7 +40,7 @@ def measure(build, output, samples, input_dir):
     plan = json.loads((build / 'build.json').read_text())
     revision = plan['compiler_revision']
     snapshot = next((k for k, v in VERSIONS.items() if v[0] == revision), None)
-    if (snapshot not in {'20261222-03', '20261222-04', '20261222-05', '20261222-06', '20261223-01', '20261223-02'} or set(plan['programs']) != set(FULL)
+    if (snapshot is None or snapshot < '20261222-03' or set(plan['programs']) != set(FULL)
             or output.exists() or samples < 1):
         raise ValueError('Expected a complete matching build, new output path and positive sample count')
     manifest = CORPUS / 'manifest.json'
@@ -65,12 +65,14 @@ def measure(build, output, samples, input_dir):
             if b == 'mandelbrot':
                 args.append('8')
             env = SETTINGS.get(b, {})
-            if snapshot in {'20261222-05', '20261222-06', '20261223-01', '20261223-02'} and b == 'revcomp':
+            if snapshot >= '20261222-05' and b == 'revcomp':
                 env = {**env, 'MECH_RECORD_READ_AHEAD': '1'}
             if snapshot == '20261223-01' and b == 'spectralnorm':
                 env = {**env, 'MECH_ARRAY_GRAIN': '22'}
             if snapshot == '20261223-02' and b == 'spectralnorm':
                 env = {**env, 'MECH_ARRAY_GRAIN': '12'}
+            if snapshot == '20261223-03' and b == 'spectralnorm':
+                env = {**env, 'MECH_ARRAY_GRAIN': '128'}
             r = one([app, *args], stdin, root / name, 60, environment=env)
             if r['timed_out'] or preflight() != data['power']:
                 raise RuntimeError(f'Interrupted during {name}')

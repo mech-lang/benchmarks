@@ -8,7 +8,7 @@ import subprocess
 from lean_run import ROOT, FULL, sha, atom
 
 ARCHIVE = ROOT / 'experiments/mech/native-aot'
-CURRENT = '20261223-02'
+CURRENT = '20261223-03'
 VERSIONS = {
     '20261222-02': ('b94b00a55b8b10968c038b6ebf652f9908bfd7cc', 8),
     '20261222-03': ('2b491b163d04b857d6ef79b2f5592b50b6260e5f', 14),
@@ -16,11 +16,14 @@ VERSIONS = {
     '20261222-05': ('51a39af823c274e64d86a4717156d5272ca3d592', 14),
     '20261222-06': ('885c0cbfdbb3232232de07a8c8c43d54478aca35', 14),
     '20261223-01': ('4c1d0c335a567d44a972fa8ed65e31661420e4d3', 10),
-    CURRENT: ('fdc832e8a70427ee69c90c3f875936181a0b9d1b', 0),
+    '20261223-02': ('fdc832e8a70427ee69c90c3f875936181a0b9d1b', 0),
+    CURRENT: ('40e071fb9f169a140c13fdd38ae73e6336d4356f', 0),
 }
 
 
 def sources(snapshot, benchmark):
+    if snapshot == '20261223-03':
+        snapshot = '20261223-02'
     if snapshot == '20261223-02' and benchmark not in {'mandelbrot', 'nbody', 'fannkuchredux'}:
         snapshot = '20261223-01'
     if snapshot == '20261223-01' and benchmark not in {'binarytrees', 'mandelbrot'}:
@@ -41,7 +44,7 @@ def build(workspace, destination, gmp, snapshot=CURRENT):
     revision, schedule = VERSIONS[snapshot]
     env = dict(os.environ, CARGO_PROFILE_RELEASE_DEBUG='0', CARGO_INCREMENTAL='0',
                C_INCLUDE_PATH=str(gmp / 'include'), LIBRARY_PATH=str(gmp / 'lib'))
-    strict = snapshot in {'20261223-01', '20261223-02'}
+    strict = snapshot >= '20261223-01'
     if strict:
         # Admit only the compiler switches in the recorded recipe.
         env = {k: v for k, v in env.items() if not k.startswith('MECH_')}
