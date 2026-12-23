@@ -8,7 +8,7 @@ import subprocess
 from lean_run import ROOT, FULL, sha, atom
 
 ARCHIVE = ROOT / 'experiments/mech/native-aot'
-CURRENT = '20261223-03'
+CURRENT = '20261223-04'
 VERSIONS = {
     '20261222-02': ('b94b00a55b8b10968c038b6ebf652f9908bfd7cc', 8),
     '20261222-03': ('2b491b163d04b857d6ef79b2f5592b50b6260e5f', 14),
@@ -17,11 +17,14 @@ VERSIONS = {
     '20261222-06': ('885c0cbfdbb3232232de07a8c8c43d54478aca35', 14),
     '20261223-01': ('4c1d0c335a567d44a972fa8ed65e31661420e4d3', 10),
     '20261223-02': ('fdc832e8a70427ee69c90c3f875936181a0b9d1b', 0),
-    CURRENT: ('40e071fb9f169a140c13fdd38ae73e6336d4356f', 0),
+    '20261223-03': ('40e071fb9f169a140c13fdd38ae73e6336d4356f', 0),
+    CURRENT: ('9b7ddb045c0308d4c77613f2b45a11c0929b4198', 0),
 }
 
 
 def sources(snapshot, benchmark):
+    if snapshot == '20261223-04':
+        snapshot = '20261223-03'
     if snapshot == '20261223-03':
         snapshot = '20261223-02'
     if snapshot == '20261223-02' and benchmark not in {'mandelbrot', 'nbody', 'fannkuchredux'}:
@@ -97,7 +100,8 @@ def build(workspace, destination, gmp, snapshot=CURRENT):
         else:
             flags = ['--scalar'] if b=='knucleotide' else []
             if b=='spectralnorm':
-                settings = ({'MECH_NUMERIC_ROWS': '8'} if strict else
+                settings = ({'MECH_NUMERIC_ROWS': '12', 'MECH_NUMERIC_UNROLL': '4'} if snapshot == '20261223-04' else
+                            {'MECH_NUMERIC_ROWS': '8'} if strict else
                             {'MECH_NUMERIC_UNROLL': '4', 'MECH_NUMERIC_ROWS': '4'})
             emit = command(artifacts['mech-native-source'],src,'emit',out,*flags,environment=settings)
             obj, = out.glob('mech-*.o')
