@@ -1,44 +1,65 @@
 """Source and build records for Blood's verified native qualification packet."""
 import hashlib
+import re
+import statistics
+from functools import partial
 from pathlib import Path
 
 if __package__:
-    from .blood_evidence import FULL, INPUTS, PACKET, SERIES, read, require
+    from .blood_evidence import FULL, INPUTS, M3, PACKET, SERIES, check_m3_target, read, require
 else:
-    from blood_evidence import FULL, INPUTS, PACKET, SERIES, read, require
+    from blood_evidence import FULL, INPUTS, M3, PACKET, SERIES, check_m3_target, read, require
 
 
 ROOT = Path(__file__).resolve().parents[2]
 REPO = 'https://github.com/mech-lang/benchmarks'
 NATIVE = PACKET / 'native-v1'
 PLAN = NATIVE / 'toolchain.json'
+V1_EVIDENCE_REVISION = '7d0b46fd0584260267d1ae820c5fdfd401125983'
 NBODY_BASE = 'https://github.com/anomalyco/blood/blob/1783fd50c4bf9ee34ca4092cb0171060d321eae5'
 NBODY_SOURCE = NBODY_BASE + '/bench/bvr/suite.blood#L979-L1064'
 
 
-def proof(root, path):
+def proof(root, path, revision=V1_EVIDENCE_REVISION):
     return dict(path=str(path), sha256=hashlib.sha256((root / path).read_bytes()).hexdigest(),
-                url=REPO + '/blob/7d0b46fd0584260267d1ae820c5fdfd401125983/' + str(path))
+                url=REPO + '/blob/' + revision + '/' + str(path))
 
 
 def profile_for(data, row, root):
-    plan = read(root / row["source_report"])
+    path = Path(row['source_report'])
+    require(path in (PLAN, NATIVE / 'ranked/toolchain.json', M3 / 'toolchain.json'),
+            'unexpected Blood toolchain report')
+    plan = read(root / path)
     name = row['variant'] + '-' + row['benchmark']
     profile = plan['profiles'][name]
     digest = profile['source_sha256']
     source = data['files'][digest]
-    require(row['files'] == [digest] and source['path'] == profile['source']
+    require((profile['variant'], profile['benchmark']) == (row['variant'], row['benchmark'])
+            and row['files'] == [digest] and source['path'] == profile['source']
             and hashlib.sha256(source['code'].encode()).hexdigest() == digest,
             name + ' catalog source mismatch')
+    if path.parent == M3:
+        require(re.fullmatch('[0-9a-f]{40}', row['retained_source_revision'])
+                and row['loc_report'] == str(M3 / 'source-counts.json'), name + ' source review')
+        check_m3_target(name, profile, Path(profile['build_command'][-1]).parent)
     return name, plan, profile
 
 
 def bound_authorship(data, row, root=ROOT):
-    _, _, profile = profile_for(data, row, root)
+    _, plan, profile = profile_for(data, row, root)
     digest = profile['source_sha256']
     upstream = profile['variant'] == 'author'
     refs, notices, licenses = [], [], []
-    evidence = [str(PLAN), str(PACKET / 'README.md')]
+    m3 = Path(row['source_report']).parent == M3
+    evidence = [row['source_report'] if m3 else str(PLAN), str(PACKET / 'README.md')]
+    parents, parent_sources = [], []
+    if profile['variant'] == 'tuned':
+        b = profile['benchmark']
+        parent = plan['profiles']['fast-' + b]
+        parents.append(f'{b}:blood-{b}-fast')
+        parent_sources.append(dict(program_key=parents[0], relationship='local predecessor',
+                                   source_sha256=parent['source_sha256'],
+                                   url=REPO + '/blob/' + row['retained_source_revision'] + '/' + parent['source']))
     if upstream:
         kind, label = 'upstream', 'Published · Anomaly'
         url = profile['upstream']
@@ -67,7 +88,7 @@ def bound_authorship(data, row, root=ROOT):
     return dict(schema='benchmark-authorship.v1', kind=kind, label=label, source_sha256=row['files'],
                 origin_status='cited' if refs else 'suite-authored', origin_gaps=[],
                 retained_sources=[dict(source_sha256=digest, url=retained)],
-                parent_programs=[], parent_sources=[], sources=refs, attribution_notices=notices,
+                parent_programs=parents, parent_sources=parent_sources, sources=refs, attribution_notices=notices,
                 ai=dict(tool=None if upstream else 'OpenAI Codex', models=[],
                         status='not-applicable' if upstream else 'unverified',
                         matched_source_files=[], total_source_files=1, evidence=[]),
@@ -77,34 +98,47 @@ def bound_authorship(data, row, root=ROOT):
 def bound_reproduction(data, row, root=ROOT):
     name, plan, profile = profile_for(data, row, root)
     ranked = row['eligible_for_chart']
-    native = NATIVE / 'ranked' if ranked else NATIVE
+    native = Path(row['source_report']).parent
+    m3 = native == M3
+    require(native in ((M3, NATIVE / 'ranked') if ranked else (NATIVE,)), name + ' wrong source report')
+    revision = row.get('evidence_revision', row['retained_source_revision']) if m3 else V1_EVIDENCE_REVISION
+    require(re.fullmatch('[0-9a-f]{40}', revision), name + ' invalid evidence revision')
+    receipt = partial(proof, root, revision=revision)
     report_path = Path(row['report'])
     report = read(root / (native / ('full.json' if ranked else 'preflight.json')))
-    toolchain = proof(root, native / 'toolchain.json')
+    toolchain = receipt(native / 'toolchain.json')
     require(report['toolchain_sha256'] == toolchain['sha256']
             and report['status'] == ('PASSED' if ranked else 'CORRECTNESS_ONLY')
             and row['binary_sha256'] == profile['binary_sha256'], name + ' build or run mode')
     cases = [r for r in report['cases'] if r['profile'] == name]
-    matched = ranked and row['variant'] == 'fast'
+    matched = not m3 and ranked and row['variant'] == 'fast'
     require(report_path == (SERIES if matched else native / ('full.json' if ranked else 'preflight.json')),
             name + ' expected report')
     if matched:
         cases = [r for r in read(root / SERIES)['runs'] if r['benchmark'] == row['benchmark']]
-    require([r['trial'] for r in cases] == (list(range(1, 9)) if matched else [1, 2, 3] if ranked else [1])
+    trials = 8 if ranked and row['variant'] in ('fast', 'tuned') else 3 if ranked else 1
+    require([r['trial'] for r in cases] == list(range(1, trials + 1))
             and all(r['valid'] and r['command'] == row['command'] for r in cases), name + ' process records')
     # The one-process output check is never a timing observation.
     samples = cases if ranked else []
-    import statistics
     require(row['samples'] == [r['elapsed_seconds'] for r in samples]
             and row['seconds'] == (statistics.median(row['samples']) if ranked else None),
             name + ' catalog timing mismatch')
     b = profile['benchmark']
     host = plan['host']
     dependencies = dict(linkage=profile['linkage'])
+    build = dict(stage='application', command=profile['build_command'], cwd=profile['cwd'],
+                 manifest=receipt(profile['manifest']))
+    if m3:
+        require(row['report_sha256'] == receipt(report_path)['sha256']
+                and profile['manifest_sha256'] == build['manifest']['sha256']
+                and report['timing_boundary'] == row['timing_boundary'], name + ' mismatched recipe')
+        build['environment'] = profile['build_environment']
+        dependencies['target_cpu_evidence'] = profile['target_cpu_evidence']
     if b == 'regexredux':
         dependencies['regex'] = dict(url=plan['repository'] + '/tree/' + plan['revision'] + '/pkg/regex',
-                                     git_tree=plan['regex_tree'], workspace=proof(root, PACKET / 'manifests/workspace.blood'))
-    elif name == 'fast-pidigits':
+                                     git_tree=plan['regex_tree'], workspace=receipt(PACKET / 'manifests/workspace.blood'))
+    elif name in ('fast-pidigits', 'tuned-pidigits'):
         dependencies['gmp'] = dict(host['gmp'], version='6.3.0')
     elif name == 'compact-pidigits':
         dependencies['bigint'] = 'Blood standard library ' + plan['version']
@@ -112,7 +146,7 @@ def bound_reproduction(data, row, root=ROOT):
     if b in INPUTS:
         path = native / 'inputs.json'
         generator = read(root / path)[INPUTS[b]]
-        inputs = dict(preparation=proof(root, path), command=generator['command'], inputs=[generator['stdout']])
+        inputs = dict(preparation=receipt(path), command=generator['command'], inputs=[generator['stdout']])
     return dict(schema='benchmark-reproduction.v1', source_sha256=row['files'],
                 version_label='Blood ' + plan['version'],
                 versions=[dict(component='Blood', value=plan['version'], scope='Native compiler',
@@ -121,13 +155,12 @@ def bound_reproduction(data, row, root=ROOT):
                                        sha256=plan['compiler_sha256'], release_url=plan['release_url'],
                                        archive_sha256=plan['archive_sha256'], version_output=plan['version_output']),
                 source_revision=row['retained_source_revision'], command=row['command'],
-                build_commands=[dict(stage='application', command=profile['build_command'], cwd=profile['cwd'],
-                                     manifest=proof(root, profile['manifest']))],
+                build_commands=[build],
                 cwd=row['cwd'], environment=row['runtime_environment'], parameters=dict(n=FULL[b][0]),
                 input_records=inputs, dependencies=dependencies,
                 host={k: host[k] for k in ('hardware', 'os', 'platform', 'clang')},
                 timing_boundary=row['timing_boundary'], samples=samples, output_validation=row['full_output_validation'],
                 recorded_at=samples[0]['started_utc'] if samples else None, binary_sha256=profile['binary_sha256'],
-                evidence=[proof(root, report_path), toolchain, proof(root, native / 'bounded.json')],
+                evidence=[receipt(report_path), toolchain, receipt(native / 'bounded.json')] + ([receipt(native/'freeze.json')] if m3 else []),
                 status='recorded-recipe' if ranked else 'gaps', missing=[] if ranked else ['Ranked full-process timings'],
                 replay_verified=False, methodology_url=REPO + '/blob/main/docs/methodology.md')
