@@ -1,0 +1,139 @@
+"""Check a complete native Mech build and record serial, unranked process samples."""
+import argparse
+import fcntl
+import json
+from pathlib import Path
+import statistics
+import subprocess
+import tempfile
+
+from lean_run import CORPUS, FULL, STDIN_BENCHES, atom, energy_output, one, sha
+from mech_aot_build import SOURCE, REVISION
+
+SETTINGS = {
+    'regexredux': {'MECH_SEQUENCE_ASYNC': '1', 'MECH_SEQUENCE_BUFFER_REUSE': '1'},
+    'revcomp': {'MECH_SEQUENCE_BUFFER_REUSE': '1', 'MECH_SEQUENCE_PARTITIONS': '8'},
+    'knucleotide': {'MECH_SEQUENCE_PARTITIONS': '8'},
+    'spectralnorm': {'MECH_SEQUENCE_PARTITIONS': '8', 'MECH_ARRAY_GRAIN': '4'},
+}
+PINS = {
+    'large': FULL['fasta'][2],
+    'regex': '97197f5957a12f8a859ba7edff6d97994daa18afacd77db21fa68c6f2e447e38',
+}
+BUSY = {'cargo', 'rustc', 'cc', 'clang', 'clang++', 'cc1', 'ld', 'swiftc',
+        'mech-native-source', 'mech-native-f64', 'mech-native-map',
+        'hyperfine', 'roc', 'clx', 'julia', 'lua', 'blood', 'blood-dev'}
+
+
+def inspect(*args):
+    return subprocess.check_output(args, text=True).strip()
+
+
+def preflight():
+    jobs = {Path(s.strip()).name for s in inspect('/bin/ps', '-axo', 'comm').splitlines()}
+    if jobs & BUSY:
+        raise RuntimeError(f'Other builds or benchmarks active: {sorted(jobs & BUSY)}')
+    return inspect('/usr/bin/pmset', '-g', 'batt').splitlines()[0]
+
+
+def measure(build, output, samples, input_dir):
+    plan = json.loads((build / 'build.json').read_text())
+    if (plan['compiler_revision'] != REVISION or set(plan['programs']) != set(FULL)
+            or output.exists() or samples < 1):
+        raise ValueError('Expected a complete matching build, new output path and positive sample count')
+    manifest = CORPUS / 'manifest.json'
+    cases = json.loads(manifest.read_text())['cases']
+    data = dict(schema='native-process-observations.v1', language='mech',
+                status='PROVISIONAL', chart_admission=False, revision=REVISION,
+                hardware=inspect('sysctl', '-n', 'machdep.cpu.brand_string'),
+                system=inspect('sw_vers'), power=preflight(), settings=inspect('pmset', '-g', 'custom'),
+                corpus_sha256=sha(manifest), input_pins=PINS, runs=[], bounded=[])
+    for b, p in plan['programs'].items():
+        if sha(SOURCE / (b + '.mec')) != p['source_sha256']:
+            raise ValueError(f'Wrong source for {b}')
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+
+        def execute(b, n, stdin, name):
+            app = build / b / 'app'
+            binary = plan['programs'][b]['binary_sha256']
+            if sha(app) != binary or preflight() != data['power']:
+                raise RuntimeError('Binary or power source changed')
+            args = [] if b in STDIN_BENCHES else [str(n)]
+            if b == 'mandelbrot':
+                args.append('8')
+            env = SETTINGS.get(b, {})
+            r = one([app, *args], stdin, root / name, 60, environment=env)
+            if r['timed_out'] or preflight() != data['power']:
+                raise RuntimeError(f'Interrupted during {name}')
+            r['command'][0] = f'$BUILD/{b}/app'
+            r.pop('pid')
+            r.update(benchmark=b, language='mech', binary_sha256=binary,
+                     source_sha256=plan['programs'][b]['source_sha256'], environment=env)
+            return r
+
+        for c in cases:
+            b, name = c['benchmark'], c['case']
+            if b not in FULL:
+                continue
+            r = execute(b, c.get('n'), CORPUS / c['stdin']['path'], f'case-{len(data["bounded"])}')
+            raw = Path(r['stdout']['path']).read_bytes()
+            if c['expected_exit'] == 'nonzero':
+                ok = r['exit_code'] != 0 and r['stderr']['bytes'] > 0
+            else:
+                expected = (CORPUS / c['expected']['path']).read_bytes()
+                ok = (r['exit_code'] == 0 and not r['stderr']['bytes']
+                      and (energy_output(raw, expected) if b == 'nbody' else raw == expected))
+            if not ok:
+                raise RuntimeError(f'Bounded case failed: {b} {name}')
+            data['bounded'].append(dict(benchmark=b, case=name, passed=ok, exit=r['exit_code'],
+                                        stdout_sha256=r['stdout']['sha256'], binary_sha256=r['binary_sha256']))
+        print('Passed', len(data['bounded']), 'bounded cases', flush=True)
+        # Existing FASTA inputs and freshly generated ones must satisfy the
+        # same corpus hashes. Generation is always outside timed trials.
+        inputs = {}
+        for label, n in [('large', 25000000), ('regex', 5000000)]:
+            if input_dir is None:
+                r = execute('fasta', n, '/dev/null', 'input-' + label)
+                if r['exit_code'] or r['stderr']['bytes']:
+                    raise RuntimeError(f'Failed to produce {label} FASTA input')
+                inputs[label] = Path(r['stdout']['path'])
+            else:
+                inputs[label] = (input_dir / label / 'stdout.bin').resolve()
+            if sha(inputs[label]) != PINS[label]:
+                raise RuntimeError(f'Wrong {label} FASTA input')
+        for trial in range(1, samples + 1):
+            for b in (list(FULL) if trial % 2 else list(reversed(FULL))):
+                n, length, digest = FULL[b]
+                label = 'regex' if b == 'regexredux' else 'large' if b in STDIN_BENCHES else None
+                stdin = inputs[label] if label else '/dev/null'
+                r = execute(b, n, stdin, f'{b}-{trial}')
+                path = Path(r['stdout'].pop('path'))
+                r['stderr'].pop('path')
+                r['stdin'] = '$INPUT/' + label if label else '/dev/null'
+                if b == 'nbody':
+                    # Exact two-line energy output at 50 million turns.
+                    length = 26
+                    digest = '3e6c9ef9d26cfe312a4cd8e1b81b3f671b88fbce84de543e8c23c206a942504d'
+                ok = (r['stdout']['bytes'], r['stdout']['sha256']) == (length, digest)
+                if r['exit_code'] or r['stderr']['bytes'] or not ok:
+                    raise RuntimeError(f'Full output failed: {b} {trial}')
+                path.unlink()
+                r.update(valid=True, trial=trial)
+                data['runs'].append(r)
+                atom(output, data)
+                print(trial, b, r['elapsed_seconds'], flush=True)
+        for b in FULL:
+            print(b, statistics.median(r['elapsed_seconds'] for r in data['runs'] if r['benchmark'] == b))
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('build', type=Path)
+    parser.add_argument('output', type=Path)
+    parser.add_argument('--samples', type=int, default=5)
+    parser.add_argument('--input-dir', type=Path, help='Reuse pinned large and regex FASTA input folders')
+    args = parser.parse_args()
+    with open('/tmp/mech-clbg-timing.lock', 'a+') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        measure(args.build.resolve(), args.output.resolve(), args.samples, args.input_dir)

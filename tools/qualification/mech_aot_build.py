@@ -7,15 +7,23 @@ import subprocess
 
 from lean_run import ROOT, FULL, sha, atom
 
-SOURCE = ROOT / 'experiments/mech/native-aot/20261222-02/source'
-REVISION = 'b94b00a55b8b10968c038b6ebf652f9908bfd7cc'
+ARCHIVE = ROOT / 'experiments/mech/native-aot'
+CURRENT = '20261222-03'
+VERSIONS = {
+    '20261222-02': ('b94b00a55b8b10968c038b6ebf652f9908bfd7cc', 8),
+    CURRENT: ('2b491b163d04b857d6ef79b2f5592b50b6260e5f', 14),
+}
+SOURCE = ARCHIVE / CURRENT / 'source'
+REVISION = VERSIONS[CURRENT][0]
 CARGO = ['cargo', 'build', '--offline', '--release', '-p', 'mech', '-p', 'mech-gpu',
          '--features', 'cranelift_build,mech-gpu/native-build,system_gmp',
          '--bin', 'mech', '--bin', 'mech-native-source', '--bin', 'mech-native-f64',
          '--bin', 'mech-native-map', '--message-format=json', '-j', '5']
 
 
-def build(workspace, destination, gmp):
+def build(workspace, destination, gmp, snapshot=CURRENT):
+    revision, schedule = VERSIONS[snapshot]
+    source = ARCHIVE / snapshot / 'source'
     env = dict(os.environ, CARGO_PROFILE_RELEASE_DEBUG='0', CARGO_INCREMENTAL='0',
                C_INCLUDE_PATH=str(gmp / 'include'), LIBRARY_PATH=str(gmp / 'lib'))
     def command(*args, environment=None):
@@ -24,8 +32,8 @@ def build(workspace, destination, gmp):
         return argv
     def git(*args):
         return subprocess.check_output(['git', *args], cwd=workspace, text=True).strip()
-    if git('rev-parse', 'HEAD') != REVISION or git('status', '--porcelain','--untracked-files=no'):
-        raise RuntimeError('Expected a clean Mech checkout at ' + REVISION)
+    if git('rev-parse', 'HEAD') != revision or git('status', '--porcelain','--untracked-files=no'):
+        raise RuntimeError('Expected a clean Mech checkout at ' + revision)
     destination.mkdir(parents=True, exist_ok=False)
     output = subprocess.check_output(CARGO, cwd=workspace, env=env, text=True)
     artifacts = {}
@@ -40,11 +48,11 @@ def build(workspace, destination, gmp):
             artifacts[name] = Path(record['executable'])
         elif name in {'mech_gpu','serde_json'}:
             artifacts[name] = next(Path(p) for p in record['filenames'] if p.endswith('.rlib'))
-    plan = dict(compiler_revision=REVISION, compiler_command=CARGO, compiler_files={
+    plan = dict(compiler_revision=revision, compiler_command=CARGO, compiler_files={
         k: sha(artifacts[k]) for k in ['mech', 'mech-native-map', 'mech-native-f64','mech-native-source','mech_gpu','serde_json']},
         programs={})
     for b in FULL:
-        src = SOURCE / (b + '.mec')
+        src = source / (b + '.mec')
         out = destination / b
         app = out / 'app'
         settings = {}
@@ -54,7 +62,7 @@ def build(workspace, destination, gmp):
             if b == 'nbody':
                 emit = command(artifacts['mech-native-f64'], '0', src, 'emit-cranelift-simd',
                                out/'main.c', obj, '--fp-contract', '--algebraic-powers',
-                               '--pack-state-tails', '--simplify-square-seeds', '--schedule-regions','8')
+                               '--pack-state-tails', '--simplify-square-seeds', '--schedule-regions', str(schedule))
             else:
                 emit = command(artifacts['mech-native-map'], src, 'emit-cranelift-simd',
                                out/'main.c', obj, 'done','inside','width','pixel,row',
@@ -81,5 +89,6 @@ if __name__ == '__main__':
     parser.add_argument('workspace',type=Path)
     parser.add_argument('destination',type=Path)
     parser.add_argument('--gmp',type=Path,default=Path('/opt/homebrew/opt/gmp'))
+    parser.add_argument('--snapshot', choices=VERSIONS, default=CURRENT)
     args = parser.parse_args()
-    build(args.workspace.resolve(),args.destination.resolve(),args.gmp.absolute())
+    build(args.workspace.resolve(),args.destination.resolve(),args.gmp.absolute(), args.snapshot)
