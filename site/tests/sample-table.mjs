@@ -57,13 +57,24 @@ async function exported(page,scope,format){
   return await readFile(await file.path(),'utf8');
 }
 function parseCSV(text){
-  const result=[];let row=[],value='',quoted=false;
+  // Slice each field once. Repeated character concatenation retains millions
+  // of temporary string nodes when the CSV includes complete build recipes.
+  const result=[];
+  let row=[],start=0,quoted=false;
   for(let i=0;i<text.length;i++){
-    const c=text[i];if(c==='"'){if(quoted&&text[i+1]==='"'){value+='"';i++;}else quoted=!quoted;}
-    else if(c===','&&!quoted){row.push(value);value='';}
-    else if(c==='\r'&&!quoted&&text[i+1]==='\n'){row.push(value);result.push(row);row=[];value='';i++;}
-    else value+=c;
+    const c=text[i];
+    if(c==='"'){
+      if(quoted&&text[i+1]==='"')i++;
+      else quoted=!quoted;
+      continue;
+    }
+    if(quoted||(c!==','&&!(c==='\r'&&text[i+1]==='\n')))continue;
+    const value=text[start]==='"'?text.slice(start+1,i-1).replace(/""/g,'"'):text.slice(start,i);
+    row.push(value);
+    if(c==='\r'){result.push(row);row=[];i++;}
+    start=i+1;
   }
+  assert.ok(!quoted&&start===text.length,'missing closing quote or record terminator');
   return result;
 }
 try{
