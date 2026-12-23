@@ -18,15 +18,13 @@ VERSIONS = {
 }
 
 
-def sources(snapshot, benchmark=None):
+def sources(snapshot, benchmark):
     if snapshot == '20261222-06' and benchmark != 'binarytrees':
         snapshot = '20261222-05'
     # The fourth cohort tests a compiler-only change on the third cohort's programs.
     return ARCHIVE / ('20261222-03' if snapshot == '20261222-04' else snapshot) / 'source'
 
 
-SOURCE = sources(CURRENT)
-REVISION = VERSIONS[CURRENT][0]
 CARGO = ['cargo', 'build', '--offline', '--release', '-p', 'mech', '-p', 'mech-gpu',
          '--features', 'cranelift_build,mech-gpu/native-build,system_gmp',
          '--bin', 'mech', '--bin', 'mech-native-source', '--bin', 'mech-native-f64',
