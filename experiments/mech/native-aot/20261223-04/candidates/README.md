@@ -15,3 +15,15 @@ The generic fixed-shape compiler now lowers checked static rectangular selection
 [Worker-count observations](workers.json) compare four, six and eight Rayon workers on the existing Fannkuch Redux executable. The interrupted run contains two completed observations per setting. Nine bounded cases passed for each setting. It provides no basis for changing the default worker count.
 
 All observations include whole-process startup and shutdown. Each process ran alone under the shared timing lock. Outputs were written to fresh regular files and verified before an observation was retained.
+
+## Static loop comparison
+
+The [assembly counts](assembly.json) identify the four full column loops by their backward branches and SIMD divisions. Each two-lane division contributes two output terms. Counts include the loop branch, but exclude setup, guarded fallback and partial groups. They describe generated instructions rather than executed CPU instructions or elapsed time.
+
+| Kernel | Instructions per loop | Output terms per loop | Instructions per term | Stack accesses within loop |
+| --- | ---: | ---: | ---: | ---: |
+| Previous twelve rows, unroll four | 107 | 48 | 2.229 | 0 |
+| Shared difference, twelve rows, unroll four | 107 | 48 | 2.229 | 0 |
+| Shared difference, sixteen rows, unroll four | 139 | 64 | 2.172 | 0 |
+
+The wider group reduces loop instructions per term by 2.57% and has no stack loads or stores in these full column loops. Its actual runtime remains unqualified. The sixteen-row variant is retained for a matched timing run under stable conditions.
