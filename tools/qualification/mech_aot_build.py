@@ -8,7 +8,7 @@ import subprocess
 from lean_run import ROOT, FULL, sha, atom
 
 ARCHIVE = ROOT / 'experiments/mech/native-aot'
-CURRENT = '20261223-04'
+CURRENT = '20261223-05'
 VERSIONS = {
     '20261222-02': ('b94b00a55b8b10968c038b6ebf652f9908bfd7cc', 8),
     '20261222-03': ('2b491b163d04b857d6ef79b2f5592b50b6260e5f', 14),
@@ -18,11 +18,14 @@ VERSIONS = {
     '20261223-01': ('4c1d0c335a567d44a972fa8ed65e31661420e4d3', 10),
     '20261223-02': ('fdc832e8a70427ee69c90c3f875936181a0b9d1b', 0),
     '20261223-03': ('40e071fb9f169a140c13fdd38ae73e6336d4356f', 0),
-    CURRENT: ('9b7ddb045c0308d4c77613f2b45a11c0929b4198', 0),
+    '20261223-04': ('9b7ddb045c0308d4c77613f2b45a11c0929b4198', 0),
+    CURRENT: ('92bff862bfd813ea26a3505532c8268d86925133', 0),
 }
 
 
 def sources(snapshot, benchmark):
+    if snapshot == '20261223-05':
+        snapshot = '20261223-04'
     if snapshot == '20261223-04':
         snapshot = '20261223-03'
     if snapshot == '20261223-03':
@@ -60,7 +63,8 @@ def build(workspace, destination, gmp, snapshot=CURRENT):
     if git('rev-parse', 'HEAD') != revision or git('status', '--porcelain','--untracked-files=no'):
         raise RuntimeError('Expected a clean Mech checkout at ' + revision)
     destination.mkdir(parents=True, exist_ok=False)
-    output = subprocess.check_output(CARGO, cwd=workspace, env=env, text=True)
+    result = subprocess.run(CARGO, cwd=workspace, env=env, text=True, stdout=subprocess.PIPE)
+    output = result.stdout
     artifacts = {}
     for line in output.splitlines():
         record = json.loads(line)
@@ -73,6 +77,10 @@ def build(workspace, destination, gmp, snapshot=CURRENT):
             artifacts[name] = Path(record['executable'])
         elif name in {'mech_gpu','serde_json'}:
             artifacts[name] = next(Path(p) for p in record['filenames'] if p.endswith('.rlib'))
+    result.check_returncode()
+    for name in ['mech', 'mech-native-map', 'mech-native-f64', 'mech-native-source']:
+        if not artifacts[name].is_file() or not os.access(artifacts[name], os.X_OK):
+            raise RuntimeError(f'Compiler artifact is not executable: {artifacts[name]}')
     plan = dict(compiler_revision=revision, compiler_command=CARGO, compiler_files={
         k: sha(artifacts[k]) for k in ['mech', 'mech-native-map', 'mech-native-f64','mech-native-source','mech_gpu','serde_json']},
         programs={})
@@ -100,7 +108,8 @@ def build(workspace, destination, gmp, snapshot=CURRENT):
         else:
             flags = ['--scalar'] if b=='knucleotide' else []
             if b=='spectralnorm':
-                settings = ({'MECH_NUMERIC_ROWS': '12', 'MECH_NUMERIC_UNROLL': '4'} if snapshot == '20261223-04' else
+                settings = ({'MECH_NUMERIC_ROWS': '16', 'MECH_NUMERIC_UNROLL': '4'} if snapshot == '20261223-05' else
+                            {'MECH_NUMERIC_ROWS': '12', 'MECH_NUMERIC_UNROLL': '4'} if snapshot == '20261223-04' else
                             {'MECH_NUMERIC_ROWS': '8'} if strict else
                             {'MECH_NUMERIC_UNROLL': '4', 'MECH_NUMERIC_ROWS': '4'})
             emit = command(artifacts['mech-native-source'],src,'emit',out,*flags,environment=settings)
