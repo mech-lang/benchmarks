@@ -29,3 +29,14 @@ The [original programs](https://github.com/mech-lang/benchmarks/tree/7d642b3bfc4
 | FASTA | After | 0.6356 | 1.175× | 1.128× | 0.4971 | 1.9 |
 
 Reverse complement reserves space from the input file size when available, reuses the consumed prefix for the current record and compacts full rows with SIMD. FASTA unrolls four successive draws while keeping one linear congruential generator step per base and binary search over the unscaled cumulative probabilities.
+
+## Mandelbrot interior tests
+
+A separate [paired check](native-v1/mandelbrot-interior.json) kept the four-lane SIMD operations, parallel rows, escape checks every five iterations and 50-iteration limit. The second build removed only the block from `let quarter` up to `let limit` in [pixels](source/fast/mandelbrot.blood). This block recognizes groups of four points inside the main cardioid or the period-two bulb. It can mark those groups as inside immediately.
+
+| Blood build | Median seconds | × Mech AOT | × Rust |
+| --- | ---: | ---: | ---: |
+| With interior tests | 0.2286 | 0.517× | 0.541× |
+| Without interior tests | 0.6290 | 1.422× | 1.489× |
+
+Four pairs ran serially in alternating order on battery power. All eight 16,000 × 16,000 bitmaps matched the reference SHA-256. Both medians include all four runs. The interior tests yielded a 2.75× speedup in Blood. The retained Mech AOT and Rust sources do not use these tests, so the comparison includes an algorithmic difference.
