@@ -8,16 +8,19 @@ import subprocess
 from lean_run import ROOT, FULL, sha, atom
 
 ARCHIVE = ROOT / 'experiments/mech/native-aot'
-CURRENT = '20261222-05'
+CURRENT = '20261222-06'
 VERSIONS = {
     '20261222-02': ('b94b00a55b8b10968c038b6ebf652f9908bfd7cc', 8),
     '20261222-03': ('2b491b163d04b857d6ef79b2f5592b50b6260e5f', 14),
     '20261222-04': ('9ddcff5e44a4f2446bdb564a0f55e54110e5e349', 14),
-    CURRENT: ('51a39af823c274e64d86a4717156d5272ca3d592', 14),
+    '20261222-05': ('51a39af823c274e64d86a4717156d5272ca3d592', 14),
+    CURRENT: ('885c0cbfdbb3232232de07a8c8c43d54478aca35', 14),
 }
 
 
-def sources(snapshot):
+def sources(snapshot, benchmark=None):
+    if snapshot == '20261222-06' and benchmark != 'binarytrees':
+        snapshot = '20261222-05'
     # The fourth cohort tests a compiler-only change on the third cohort's programs.
     return ARCHIVE / ('20261222-03' if snapshot == '20261222-04' else snapshot) / 'source'
 
@@ -32,7 +35,6 @@ CARGO = ['cargo', 'build', '--offline', '--release', '-p', 'mech', '-p', 'mech-g
 
 def build(workspace, destination, gmp, snapshot=CURRENT):
     revision, schedule = VERSIONS[snapshot]
-    source = sources(snapshot)
     env = dict(os.environ, CARGO_PROFILE_RELEASE_DEBUG='0', CARGO_INCREMENTAL='0',
                C_INCLUDE_PATH=str(gmp / 'include'), LIBRARY_PATH=str(gmp / 'lib'))
     def command(*args, environment=None):
@@ -61,7 +63,7 @@ def build(workspace, destination, gmp, snapshot=CURRENT):
         k: sha(artifacts[k]) for k in ['mech', 'mech-native-map', 'mech-native-f64','mech-native-source','mech_gpu','serde_json']},
         programs={})
     for b in FULL:
-        src = source / (b + '.mec')
+        src = sources(snapshot, b) / (b + '.mec')
         out = destination / b
         app = out / 'app'
         settings = {}
