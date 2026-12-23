@@ -1,0 +1,111 @@
+namespace program
+
+// For A, C, G, T in either case, bits 1 and 2 give the Gray codes 0, 1, 3, 2.
+@inline(always)
+priv fn code(b: u8) -> u8 {
+    let g = (b >> 1) & 3
+    g ^ (g >> 1)
+}
+
+priv fn three(data: [u8]) -> (std.bytes.Bytes, u64) {
+    let found = false
+    let bits = std.bytes.Bytes.new()
+    let pending = 0u8
+    let n = 0u64
+    let start = 0u64
+    while start < data.len() {
+        let end = data.find_byte2(start, data.len(), '\r', '\n')
+        let line = data[start..end]
+        if line.starts_with(">") {
+            if found { break }
+            found = line.starts_with(">THREE") && (line.len() == 6 || line[6] == ' ' || line[6] == '\t')
+        } else if found && !line.starts_with(";") {
+            for b in line {
+                pending = (pending << 2) | code(b)
+                n += 1
+                if n % 4 == 0 { bits.push_byte(pending) }
+            }
+        }
+        start = end + 1
+    }
+    if n % 4 != 0 { bits.push_byte(pending << (2 * (4 - n % 4)).to_u8()) }
+    // An unaligned 64-bit load covers every 18-mer, even at the last byte.
+    bits.push_u64_be(0)
+    (move bits, n)
+}
+
+@derive(Copy)
+priv struct Job { k: u64, start: u64, end: u64 }
+
+priv fn count_frame(bits: [u8], job: Job) -> Map<u64, u64> {
+    let counts: Map<u64, u64> = Map.new()
+    let shift = 64 - 2 * job.k
+    let mask = (1u64 << (2 * job.k)) - 1
+    let i = job.start
+    while i < job.end {
+        let key = (bits.load_u64_be(i >> 2) >> (shift - 2 * (i & 3))) & mask
+        let slot = counts.ensure(key, 0)
+        counts.with_value_mut(slot) { mut n => n += 1 }
+        i += job.k
+    }
+    counts
+}
+
+priv fn histogram(bits: [u8], n: u64, k: u64) -> Map<u64, u64> needs { std.tasks.Tasks } {
+    let jobs: Vec<Job> = []
+    if n >= k {
+        let limit = n - k + 1
+        for frame in 0..k {
+            let start = frame
+            while start < limit {
+                let next = start + 2_000_000 * k
+                jobs.push(Job { k, start, end: if next < limit { next } else { limit } })
+                start = next
+            }
+        }
+    }
+    let shards = std.tasks.par_map_dynamic(jobs.view_of(), 1, |job: Job| -> Map<u64, u64> {
+        count_frame(bits, job)
+    })
+    let merged: Map<u64, u64> = Map.new()
+    for shard in shards {
+        shard.for_each(|key: u64, n: u64| -> () {
+            let slot = merged.ensure(key, 0)
+            merged.with_value_mut(slot) { mut total => total += n }
+        })
+    }
+    merged
+}
+
+priv fn decode(key: u64, k: u64) -> str {
+    let result = ""
+    let bases = b"ACGT"
+    for j in 0..k { result.push_byte(bases[(key >> (2 * (k - 1 - j))) & 3]) }
+    result
+}
+
+priv fn encode(query: [u8]) -> u64 {
+    let key = 0u64
+    for b in query { key = (key << 2) | code(b).to_u64() }
+    key
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let (bits, n) = three(std.sys.Stdio.read_all_bytes(std.u64.MAX)?)
+    provide { std.tasks.PoolTasks } {
+        for k in 1..=2 {
+            let rows = histogram(bits, n, k).entries()
+            rows.sort_by(|a: (u64, u64), b: (u64, u64)| -> std.Ordering { b.1.cmp(a.1).then(a.0.cmp(b.0)) })
+            for row in rows {
+                let pct = 100.0 * row.1.to_f64() / (n + 1 - k).to_f64()
+                std.sys.Stdio.write_out("${decode(row.0, k)} ${std.text.fmt_f64_fixed_ties_even(pct, 3)}\n")?
+            }
+            std.sys.Stdio.write_out("\n")?
+        }
+        for query in ["GGT", "GGTA", "GGTATT", "GGTATTTTAATT", "GGTATTTTAATTTATAGT"] {
+            let counts = histogram(bits, n, query.len())
+            let count = counts.get(encode(query)) ?? 0
+            std.sys.Stdio.write_out("$count\t$query\n")?
+        }
+    }
+}

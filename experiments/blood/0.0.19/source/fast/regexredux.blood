@@ -1,0 +1,70 @@
+namespace program
+
+priv fn compile(p: str) -> regex.Matcher fails { regex.Refused } {
+    regex.Matcher.compile_with_unicode(p, regex.ascii(), regex.CompileOptions { unicode: false })?
+}
+
+// All substitution patterns consume at least one byte. Reuse the match buffer
+// and alternate between two byte buffers over the ordered substitution passes.
+priv fn replace(input: [u8], re: regex.Matcher, sub: str, mut spans: buf<regex.Span>, mut output: std.bytes.Bytes) {
+    spans.clear()
+    re.find_all_bytes_into(input, mut spans)
+    output.clear()
+    let start = 0u64
+    for m in spans.view_of() {
+        output.push_bytes(input[start..m.lo])
+        output.push_str(sub)
+        start = m.hi
+    }
+    output.push_bytes(input[start..])
+}
+
+priv fn substitute(input: [u8], rules: [regex.Matcher]) -> u64 {
+    let a = std.bytes.Bytes.with_capacity(input.len())
+    let b = std.bytes.Bytes.with_capacity(input.len())
+    let spans = std.buf.new<regex.Span>()
+    replace(input, rules[0], "<4>", mut spans, mut a)
+    replace(a.view_of(), rules[1], "<3>", mut spans, mut b)
+    replace(b.view_of(), rules[2], "<2>", mut spans, mut a)
+    replace(a.view_of(), rules[3], "|", mut spans, mut b)
+    replace(b.view_of(), rules[4], "-", mut spans, mut a)
+    a.len()
+}
+
+priv fn strip(input: [u8]) -> std.bytes.Bytes fails { regex.Refused } {
+    let dna = std.bytes.Bytes.with_capacity(input.len())
+    let spans = std.buf.new<regex.Span>()
+    replace(input, compile(r">.*\n|\n")?, "", mut spans, mut dna)
+    dna
+}
+
+pub fn main() -> u8 needs { std.sys.Host } fails { std.sys.IoError, regex.Refused } {
+    let raw = std.sys.Stdio.read_all_bytes(std.u64.MAX)?
+    let dna = strip(raw.view_of())?
+    let size = dna.len()
+    let patterns: Vec<str> = [
+        "agggtaaa|tttaccct", "[cgt]gggtaaa|tttaccc[acg]", "a[act]ggtaaa|tttacc[agt]t",
+        "ag[act]gtaaa|tttac[agt]ct", "agg[act]taaa|ttta[agt]cct", "aggg[acg]aaa|ttt[cgt]ccct",
+        "agggt[cgt]aa|tt[acg]accct", "agggta[cgt]a|t[acg]taccct", "agggtaa[cgt]|[acg]ttaccct",
+    ]
+    let counts = Vec.new<regex.Matcher>()
+    for pattern in patterns { counts.push(compile(pattern)?) }
+    let rules = Vec.new<regex.Matcher>()
+    for pattern in ["tHa[Nt]", "aND|caN|Ha[DS]|WaS", "a[NSt]|BY", "<[^>]*>", r"\|[^|][^|]*\|"] {
+        rules.push(compile(pattern)?)
+    }
+    // First schedule the long substitution chain. Each other job counts a
+    // single pattern independently over the entire unmodified sequence.
+    let jobs = [9u64, 0, 1, 2, 3, 4, 5, 6, 7, 8]
+    let result = provide { std.tasks.PoolTasks } {
+        std.tasks.par_map_dynamic(jobs, 1, |i: u64| -> u64 {
+            if i == 9 { substitute(dna.view_of(), rules.view_of()) }
+            else { regex.find_all_bytes(counts[i], dna.view_of()).len() }
+        })
+    }
+    for i in 0..patterns.len() {
+        std.sys.Stdio.write_out("${patterns[i]} ${result[i + 1]}\n")?
+    }
+    std.sys.Stdio.write_out("\n${raw.len()}\n$size\n${result[0]}\n")?
+    0
+}

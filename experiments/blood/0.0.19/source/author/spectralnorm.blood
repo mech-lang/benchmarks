@@ -1,0 +1,85 @@
+/// CLBG `spectral-norm`: power iteration on the infinite matrix A(i, j).
+/// Zero `unsafe`, zero FFI; strict 1:1 match to `c/main.c`.
+namespace spectral_norm
+
+const MAX_N: u64 = 1_000_000_000
+
+@inline
+fn eval_a(i: u64, j: u64) -> f64 requires i < MAX_N && j < MAX_N {
+    let s = i + j
+    let denom = ((s * (s + 1)) >> 1) + i + 1
+    1.0 / denom.to_f64()
+}
+
+fn eval_a_times_u(n: u64, u: [f64], mut au: [f64]) {
+    if n > MAX_N || n > u.len() || n > au.len() { return }
+    for i: u64 in 0..n {
+        let sum: f64 = 0.0
+        for j: u64 in 0..n {
+            sum += eval_a(i, j) * u[j]
+        }
+        au[i] = sum
+    }
+}
+
+fn eval_at_times_u(n: u64, u: [f64], mut atu: [f64]) {
+    if n > MAX_N || n > u.len() || n > atu.len() { return }
+    for i: u64 in 0..n {
+        let sum: f64 = 0.0
+        for j: u64 in 0..n {
+            sum += eval_a(j, i) * u[j]
+        }
+        atu[i] = sum
+    }
+}
+
+fn eval_ata_times_u(n: u64, u: [f64], mut atau: [f64], mut tmp: [f64]) {
+    eval_a_times_u(n, u, mut tmp)
+    eval_at_times_u(n, tmp, mut atau)
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.SystemEnv, std.sys.SystemStdio, std.mem.Arena } {
+        let n: u64 = match std.sys.Env.arg(0) {
+            .Some(s) => std.num.parse_u64(s) catch {
+                std.Malformed { .. } => {
+                    std.sys.Stdio.eprintln("error: invalid N: $s")
+                    return 2
+                },
+                std.Overflow { .. } => {
+                    std.sys.Stdio.eprintln("error: N out of range: $s")
+                    return 2
+                },
+            },
+            .None => 2500,
+        }
+        if n > MAX_N {
+            std.sys.Stdio.eprintln("error: N out of range (max $MAX_N): $n")
+            return 2
+        }
+        let u: [f64] = std.slice.new<f64>(n, 1.0)
+        let v: [f64] = std.slice.new<f64>(n, 0.0)
+        let tmp: [f64] = std.slice.new<f64>(n, 0.0)
+        for _iter: u64 in 0..10 {
+            eval_ata_times_u(n, u, mut v, mut tmp)
+            eval_ata_times_u(n, v, mut u, mut tmp)
+        }
+        let vbv: f64 = 0.0
+        let vv: f64 = 0.0
+        for i: u64 in 0..n {
+            let vi = v[i]
+            vbv += u[i] * vi
+            vv += vi * vi
+        }
+        let ans = (vbv / vv).sqrt()
+        let out: str = ""
+        out.push_f64(ans, 9u8)
+        out.push("\n")
+        try {
+            std.sys.Stdio.write_out(out)?
+            0
+        } catch {
+            std.sys.IoError { .. } => 1,
+        }
+    }
+}

@@ -1,0 +1,104 @@
+/// CLBG `fannkuch-redux`: indexed-access pancake-flipping permutation loop.
+/// Zero `unsafe`, zero FFI; strict 1:1 match to `c/main.c`.
+namespace fannkuch_redux
+
+@derive(Copy)
+pub struct Outcome {
+    checksum: i64,
+    max_flips: i64,
+}
+
+fn fannkuch(n: u64) -> Outcome needs { std.mem.Arena } {
+    if n == 0 {
+        return Outcome { checksum: 0, max_flips: 0 }
+    }
+    let perm: [u64] = std.slice.new<u64>(n, 0)
+    let perm1: [u64] = std.slice.new<u64>(n, 0)
+    let count: [u64] = std.slice.new<u64>(n, 0)
+    for i: u64 in 0..n {
+        perm1[i] = i
+    }
+    let max_flips: i64 = 0
+    let perm_count: u64 = 0
+    let checksum: i64 = 0
+    let r: u64 = n
+
+    loop {
+        while r != 1 {
+            count[r - 1] = r
+            r -= 1
+        }
+        for i: u64 in 0..n {
+            perm[i] = perm1[i]
+        }
+        let flips: i64 = 0
+        loop {
+            let k = perm[0]
+            if k == 0 { break }
+            let k2 = (k + 1) >> 1
+            for i: u64 in 0..k2 {
+                let tmp = perm[i]
+                perm[i] = perm[k - i]
+                perm[k - i] = tmp
+            }
+            flips += 1
+        }
+        if flips > max_flips {
+            max_flips = flips
+        }
+        if (perm_count & 1) == 0 {
+            checksum += flips
+        } else {
+            checksum -= flips
+        }
+        loop {
+            if r == n {
+                return Outcome { checksum, max_flips }
+            }
+            let perm0 = perm1[0]
+            let i: u64 = 0
+            while i < r {
+                let j = i + 1
+                perm1[i] = perm1[j]
+                i = j
+            }
+            perm1[r] = perm0
+            count[r] -= 1
+            if count[r] > 0 { break }
+            r += 1
+        }
+        perm_count += 1
+    }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.SystemEnv, std.sys.SystemStdio, std.mem.Arena } {
+        let n: u64 = match std.sys.Env.arg(0) {
+            .Some(s) => std.num.parse_u64(s) catch {
+                std.Malformed { .. } => {
+                    std.sys.Stdio.eprintln("error: invalid N: $s")
+                    return 2
+                },
+                std.Overflow { .. } => {
+                    std.sys.Stdio.eprintln("error: N out of range: $s")
+                    return 2
+                },
+            },
+            .None => 10,
+        }
+        let res = fannkuch(n)
+        let out: str = ""
+        std.text.push_i64(mut out, res.checksum)
+        out.push("\nPfannkuchen(")
+        std.text.push_u64(mut out, n)
+        out.push(") = ")
+        std.text.push_i64(mut out, res.max_flips)
+        out.push("\n")
+        try {
+            std.sys.Stdio.write_out(out)?
+            0
+        } catch {
+            std.sys.IoError { .. } => 1,
+        }
+    }
+}

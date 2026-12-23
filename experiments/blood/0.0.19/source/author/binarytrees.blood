@@ -1,0 +1,91 @@
+/// CLBG `binary-trees`: per-node heap-allocated binary tree build, walk, and drop.
+/// Zero `unsafe`, zero FFI; uses a direct recursive enum allocating one `Node` cell
+/// per tree node including leaves (`2^(depth + 1) - 1` allocations per tree),
+/// matching `malloc`/`free` in `c/main.c` and CLBG's no-leaf-elision rule 1:1.
+namespace binary_trees
+
+pub enum Tree {
+    Empty,
+    Node { left: Tree, right: Tree },
+}
+
+fn bottom_up_tree(depth: u64) -> Tree {
+    if depth == 0 {
+        Tree.Node { left: Tree.Empty, right: Tree.Empty }
+    } else {
+        let d = depth - 1
+        Tree.Node {
+            left: bottom_up_tree(d),
+            right: bottom_up_tree(d),
+        }
+    }
+}
+
+fn item_check(t: Tree) -> u64 {
+    match t {
+        Tree.Empty => 0,
+        Tree.Node { left: Tree.Empty, .. } => 1,
+        Tree.Node { left, right } => 1 + item_check(left) + item_check(right),
+    }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.SystemEnv, std.sys.SystemStdio } {
+        let n: u64 = match std.sys.Env.arg(0) {
+            .Some(s) => std.num.parse_u64(s) catch {
+                std.Malformed { .. } => {
+                    std.sys.Stdio.eprintln("error: invalid N: $s")
+                    return 2
+                },
+                std.Overflow { .. } => {
+                    std.sys.Stdio.eprintln("error: N out of range: $s")
+                    return 2
+                },
+            },
+            .None => 16,
+        }
+        let min_depth: u64 = 4
+        let max_depth: u64 = if min_depth + 2 > n { min_depth + 2 } else { n }
+        let stretch_depth: u64 = max_depth + 1
+
+        let out: str = ""
+        let stretch_check = item_check(bottom_up_tree(stretch_depth))
+        out.push("stretch tree of depth ")
+        std.text.push_u64(mut out, stretch_depth)
+        out.push("\t check: ")
+        std.text.push_u64(mut out, stretch_check)
+        out.push("\n")
+
+        let long_lived = bottom_up_tree(max_depth)
+
+        let depth: u64 = min_depth
+        while depth <= max_depth {
+            let iterations: u64 = 1u64 << (max_depth - depth + min_depth)
+            let check: u64 = 0
+            for _i: u64 in 0..iterations {
+                check += item_check(bottom_up_tree(depth))
+            }
+            std.text.push_u64(mut out, iterations)
+            out.push("\t trees of depth ")
+            std.text.push_u64(mut out, depth)
+            out.push("\t check: ")
+            std.text.push_u64(mut out, check)
+            out.push("\n")
+            depth += 2
+        }
+
+        let long_check = item_check(long_lived)
+        out.push("long lived tree of depth ")
+        std.text.push_u64(mut out, max_depth)
+        out.push("\t check: ")
+        std.text.push_u64(mut out, long_check)
+        out.push("\n")
+
+        try {
+            std.sys.Stdio.write_out(out)?
+            0
+        } catch {
+            std.sys.IoError { .. } => 1,
+        }
+    }
+}

@@ -1,0 +1,40 @@
+namespace program
+
+priv fn matches(input: [u8], pattern: str) -> buf<regex.Span> fails { regex.Refused } {
+    let re = regex.Matcher.compile_with_unicode(pattern, regex.ascii(), regex.CompileOptions { unicode: false })?
+    regex.find_all_bytes(re, input)
+}
+
+priv fn replace(input: [u8], pattern: str, sub: str) -> std.bytes.Bytes fails { regex.Refused } {
+    let output = std.bytes.Bytes.with_capacity(input.len())
+    let start = 0u64
+    let spans = matches(input, pattern)?
+    for m in spans.view_of() {
+        output.push_bytes(input[start..m.lo])
+        output.push_str(sub)
+        start = m.hi
+    }
+    output.push_bytes(input[start..input.len()])
+    output
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio } fails { std.sys.IoError, regex.Refused } {
+    let raw = std.sys.Stdio.read_all_bytes(std.u64.MAX)?
+    let dna = replace(raw.view_of(), r">.*\n|\n", "")?
+    let size = dna.len()
+    let patterns: Vec<str> = [
+        "agggtaaa|tttaccct", "[cgt]gggtaaa|tttaccc[acg]", "a[act]ggtaaa|tttacc[agt]t",
+        "ag[act]gtaaa|tttac[agt]ct", "agg[act]taaa|ttta[agt]cct", "aggg[acg]aaa|ttt[cgt]ccct",
+        "agggt[cgt]aa|tt[acg]accct", "agggta[cgt]a|t[acg]taccct", "agggtaa[cgt]|[acg]ttaccct",
+    ]
+    for p in patterns {
+        let count = matches(dna.view_of(), p)?.len()
+        std.sys.Stdio.write_out("$p $count\n")?
+    }
+    for (p, sub) in [("tHa[Nt]", "<4>"), ("aND|caN|Ha[DS]|WaS", "<3>"),
+                     ("a[NSt]|BY", "<2>"), ("<[^>]*>", "|"), (r"\|[^|][^|]*\|", "-")] {
+        dna = replace(dna.view_of(), p, sub)?
+    }
+    std.sys.Stdio.write_out("\n${raw.len()}\n$size\n${dna.len()}\n")?
+    0
+}
