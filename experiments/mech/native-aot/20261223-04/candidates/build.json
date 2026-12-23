@@ -1,0 +1,268 @@
+{
+  "sun-frame": {
+    "emit": [
+      "$MECH/target/release/mech-native-f64",
+      "0",
+      "$BUILD/sun-frame/nbody.mec",
+      "emit-cranelift-simd",
+      "$BUILD/sun-frame/nbody/main.c",
+      "$BUILD/sun-frame/nbody/main.o"
+    ],
+    "link": [
+      "cc",
+      "-O3",
+      "-mcpu=native",
+      "-ffp-contract=off",
+      "$BUILD/sun-frame/nbody/main.c",
+      "$BUILD/sun-frame/nbody/main.o",
+      "-lm",
+      "-pthread",
+      "-o",
+      "$BUILD/sun-frame/nbody/app"
+    ],
+    "source_sha256": "f62146670399c922679bda80185c563f9ab0e61353b227ca6293995068cb5ffd",
+    "object_sha256": "4ddb160de296d4ac441710fb25e7b4f116b40ffb8d453f5a95ce74e91f989f17",
+    "binary_sha256": "1774ebfcc98b79c0c765b8b26b7a7212a3ce33da1c4e4c317785fdee4881d8ae",
+    "environment": {},
+    "compiler_revision": "92bff862bfd813ea26a3505532c8268d86925133",
+    "source_file": "sun-frame.mec"
+  },
+  "sun-square": {
+    "emit": [
+      "$MECH/target/release/mech-native-f64",
+      "0",
+      "$BUILD/sun-square/nbody.mec",
+      "emit-cranelift-simd",
+      "$BUILD/sun-square/nbody/main.c",
+      "$BUILD/sun-square/nbody/main.o"
+    ],
+    "link": [
+      "cc",
+      "-O3",
+      "-mcpu=native",
+      "-ffp-contract=off",
+      "$BUILD/sun-square/nbody/main.c",
+      "$BUILD/sun-square/nbody/main.o",
+      "-lm",
+      "-pthread",
+      "-o",
+      "$BUILD/sun-square/nbody/app"
+    ],
+    "source_sha256": "5e9b60fa49565a5ccf7c45bc1adf2bf8dec1bf1afb8f6a03884fb3c8e1e0f712",
+    "object_sha256": "4ddb160de296d4ac441710fb25e7b4f116b40ffb8d453f5a95ce74e91f989f17",
+    "binary_sha256": "1774ebfcc98b79c0c765b8b26b7a7212a3ce33da1c4e4c317785fdee4881d8ae",
+    "environment": {},
+    "compiler_revision": "92bff862bfd813ea26a3505532c8268d86925133",
+    "source_file": "sun-square.mec"
+  },
+  "rows-8-unroll-1": {
+    "emit": [
+      "$MECH/target/release/mech-native-source",
+      "$BUILD/rows-8-unroll-1/spectralnorm.mec",
+      "emit",
+      "$BUILD/rows-8-unroll-1/spectralnorm"
+    ],
+    "link": [
+      "rustc",
+      "--edition=2024",
+      "--crate-name",
+      "application",
+      "-C",
+      "opt-level=3",
+      "-C",
+      "strip=symbols",
+      "-C",
+      "target-cpu=native",
+      "-L",
+      "dependency=$MECH/target/release/deps",
+      "--extern",
+      "mech_gpu=$MECH/target/release/deps/libmech_gpu-51ab920a2d5dd62f.rlib",
+      "--extern",
+      "serde_json=$MECH/target/release/deps/libserde_json-d4cbf430bef4d513.rlib",
+      "-L",
+      "native=/opt/homebrew/opt/gmp/lib",
+      "-C",
+      "link-arg=$BUILD/rows-8-unroll-1/spectralnorm/mech-sequence.o",
+      "$BUILD/rows-8-unroll-1/spectralnorm/src/main.rs",
+      "-o",
+      "$BUILD/rows-8-unroll-1/spectralnorm/app"
+    ],
+    "source_sha256": "de2175fa75bbd5bfa0979e3c46fa5f193d564905eae9f3eb1ce8d06b9c9a0fb3",
+    "object_sha256": "832d42467d197bb403304db865199e268361144f85ee77bac48e21244b60c1c5",
+    "binary_sha256": "b01a2f041c003cc30a977acad799266694d6afd17dc5e4ceb1ebbc752e28dc5f",
+    "environment": {
+      "MECH_NUMERIC_ROWS": "8",
+      "MECH_NUMERIC_UNROLL": "1"
+    },
+    "compiler_revision": "92bff862bfd813ea26a3505532c8268d86925133",
+    "source_file": "../../20261222-05/source/spectralnorm.mec"
+  },
+  "rows-12-unroll-4": {
+    "emit": [
+      "$MECH/target/release/mech-native-source",
+      "$BUILD/rows-12-unroll-4/spectralnorm.mec",
+      "emit",
+      "$BUILD/rows-12-unroll-4/spectralnorm"
+    ],
+    "link": [
+      "rustc",
+      "--edition=2024",
+      "--crate-name",
+      "application",
+      "-C",
+      "opt-level=3",
+      "-C",
+      "strip=symbols",
+      "-C",
+      "target-cpu=native",
+      "-L",
+      "dependency=$MECH/target/release/deps",
+      "--extern",
+      "mech_gpu=$MECH/target/release/deps/libmech_gpu-51ab920a2d5dd62f.rlib",
+      "--extern",
+      "serde_json=$MECH/target/release/deps/libserde_json-d4cbf430bef4d513.rlib",
+      "-L",
+      "native=/opt/homebrew/opt/gmp/lib",
+      "-C",
+      "link-arg=$BUILD/rows-12-unroll-4/spectralnorm/mech-sequence.o",
+      "$BUILD/rows-12-unroll-4/spectralnorm/src/main.rs",
+      "-o",
+      "$BUILD/rows-12-unroll-4/spectralnorm/app"
+    ],
+    "source_sha256": "de2175fa75bbd5bfa0979e3c46fa5f193d564905eae9f3eb1ce8d06b9c9a0fb3",
+    "object_sha256": "d79cb26707b3f4834f768f1014e649e3b6c8c267ed1fc2f316066572b311c580",
+    "binary_sha256": "fe93173a0f9b5c8f4fc9051e6df629267e9af0b3209bce3a69c8d83063ffdaf0",
+    "environment": {
+      "MECH_NUMERIC_ROWS": "12",
+      "MECH_NUMERIC_UNROLL": "4"
+    },
+    "compiler_revision": "92bff862bfd813ea26a3505532c8268d86925133",
+    "source_file": "../../20261222-05/source/spectralnorm.mec"
+  },
+  "rows-16-unroll-1": {
+    "emit": [
+      "$MECH/target/release/mech-native-source",
+      "$BUILD/rows-16-unroll-1/spectralnorm.mec",
+      "emit",
+      "$BUILD/rows-16-unroll-1/spectralnorm"
+    ],
+    "link": [
+      "rustc",
+      "--edition=2024",
+      "--crate-name",
+      "application",
+      "-C",
+      "opt-level=3",
+      "-C",
+      "strip=symbols",
+      "-C",
+      "target-cpu=native",
+      "-L",
+      "dependency=$MECH/target/release/deps",
+      "--extern",
+      "mech_gpu=$MECH/target/release/deps/libmech_gpu-51ab920a2d5dd62f.rlib",
+      "--extern",
+      "serde_json=$MECH/target/release/deps/libserde_json-d4cbf430bef4d513.rlib",
+      "-L",
+      "native=/opt/homebrew/opt/gmp/lib",
+      "-C",
+      "link-arg=$BUILD/rows-16-unroll-1/spectralnorm/mech-sequence.o",
+      "$BUILD/rows-16-unroll-1/spectralnorm/src/main.rs",
+      "-o",
+      "$BUILD/rows-16-unroll-1/spectralnorm/app"
+    ],
+    "source_sha256": "de2175fa75bbd5bfa0979e3c46fa5f193d564905eae9f3eb1ce8d06b9c9a0fb3",
+    "object_sha256": "6dc866b9b3bcd6a465a3a36c52264957200ff60df7c4ccf56ff5f40e50554cfd",
+    "binary_sha256": "3568844feb36bfcd54dd15accdc8e491725a33bd6dbe9a301c2982fab092f28c",
+    "environment": {
+      "MECH_NUMERIC_ROWS": "16",
+      "MECH_NUMERIC_UNROLL": "1"
+    },
+    "compiler_revision": "92bff862bfd813ea26a3505532c8268d86925133",
+    "source_file": "../../20261222-05/source/spectralnorm.mec"
+  },
+  "rows-16-unroll-2": {
+    "emit": [
+      "$MECH/target/release/mech-native-source",
+      "$BUILD/rows-16-unroll-2/spectralnorm.mec",
+      "emit",
+      "$BUILD/rows-16-unroll-2/spectralnorm"
+    ],
+    "link": [
+      "rustc",
+      "--edition=2024",
+      "--crate-name",
+      "application",
+      "-C",
+      "opt-level=3",
+      "-C",
+      "strip=symbols",
+      "-C",
+      "target-cpu=native",
+      "-L",
+      "dependency=$MECH/target/release/deps",
+      "--extern",
+      "mech_gpu=$MECH/target/release/deps/libmech_gpu-51ab920a2d5dd62f.rlib",
+      "--extern",
+      "serde_json=$MECH/target/release/deps/libserde_json-d4cbf430bef4d513.rlib",
+      "-L",
+      "native=/opt/homebrew/opt/gmp/lib",
+      "-C",
+      "link-arg=$BUILD/rows-16-unroll-2/spectralnorm/mech-sequence.o",
+      "$BUILD/rows-16-unroll-2/spectralnorm/src/main.rs",
+      "-o",
+      "$BUILD/rows-16-unroll-2/spectralnorm/app"
+    ],
+    "source_sha256": "de2175fa75bbd5bfa0979e3c46fa5f193d564905eae9f3eb1ce8d06b9c9a0fb3",
+    "object_sha256": "7777b3418f35b2bd27249c3670636feeaff617165a57d3226d9d04e3d343573c",
+    "binary_sha256": "f84bae35d58456754ef7d613c795354e13d6fc5488d74fd0bae7d7f6862834d1",
+    "environment": {
+      "MECH_NUMERIC_ROWS": "16",
+      "MECH_NUMERIC_UNROLL": "2"
+    },
+    "compiler_revision": "92bff862bfd813ea26a3505532c8268d86925133",
+    "source_file": "../../20261222-05/source/spectralnorm.mec"
+  },
+  "rows-16-unroll-4": {
+    "emit": [
+      "$MECH/target/release/mech-native-source",
+      "$BUILD/rows-16-unroll-4/spectralnorm.mec",
+      "emit",
+      "$BUILD/rows-16-unroll-4/spectralnorm"
+    ],
+    "link": [
+      "rustc",
+      "--edition=2024",
+      "--crate-name",
+      "application",
+      "-C",
+      "opt-level=3",
+      "-C",
+      "strip=symbols",
+      "-C",
+      "target-cpu=native",
+      "-L",
+      "dependency=$MECH/target/release/deps",
+      "--extern",
+      "mech_gpu=$MECH/target/release/deps/libmech_gpu-51ab920a2d5dd62f.rlib",
+      "--extern",
+      "serde_json=$MECH/target/release/deps/libserde_json-d4cbf430bef4d513.rlib",
+      "-L",
+      "native=/opt/homebrew/opt/gmp/lib",
+      "-C",
+      "link-arg=$BUILD/rows-16-unroll-4/spectralnorm/mech-sequence.o",
+      "$BUILD/rows-16-unroll-4/spectralnorm/src/main.rs",
+      "-o",
+      "$BUILD/rows-16-unroll-4/spectralnorm/app"
+    ],
+    "source_sha256": "de2175fa75bbd5bfa0979e3c46fa5f193d564905eae9f3eb1ce8d06b9c9a0fb3",
+    "object_sha256": "23d75c3f508383f764ad9f65c3e90939ab87db30f66a9ad6b5d1a908707bff76",
+    "binary_sha256": "eea254d8bad6bdb33a31a13dafce67d09bea76290a7dbf13ae9d0fb34be792fd",
+    "environment": {
+      "MECH_NUMERIC_ROWS": "16",
+      "MECH_NUMERIC_UNROLL": "4"
+    },
+    "compiler_revision": "92bff862bfd813ea26a3505532c8268d86925133",
+    "source_file": "../../20261222-05/source/spectralnorm.mec"
+  }
+}
