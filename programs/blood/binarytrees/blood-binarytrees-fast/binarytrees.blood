@@ -1,0 +1,73 @@
+namespace program
+
+@derive(Copy, std.arena.Ordinal)
+priv struct Id { raw: u32 }
+@derive(Copy)
+priv struct Node { left: Id, right: Id }
+
+// Separate typed pools per worker. All nodes, including leaves, occupy one slot.
+priv const LEAF: Node = Node { left: Id { raw: 0 }, right: Id { raw: 0 } }
+
+@inline(always)
+priv fn pair(mut nodes: std.arena.Arena<Id, Node>) -> Id {
+    let left = nodes.alloc(LEAF)
+    let right = nodes.alloc(LEAF)
+    nodes.alloc(Node { left, right })
+}
+
+@overflow(wrap)
+priv fn tree(mut nodes: std.arena.Arena<Id, Node>, depth: u64) -> Id {
+    if depth == 2 {
+        let left = pair(mut nodes)
+        let right = pair(mut nodes)
+        return nodes.alloc(Node { left, right })
+    }
+    let left = tree(mut nodes, depth - 1)
+    let right = tree(mut nodes, depth - 1)
+    nodes.alloc(Node { left, right })
+}
+
+@overflow(wrap)
+priv fn check(nodes: std.arena.Arena<Id, Node>, root: Id) -> u64 {
+    let node = nodes.at(root)
+    if node.left.raw == node.right.raw { return 1 }
+    1 + check(nodes, node.left) + check(nodes, node.right)
+}
+
+priv fn pool(depth: u64) -> std.arena.Arena<Id, Node> {
+    std.arena.Arena.with_capacity((1u64 << (depth + 1)) - 1)
+}
+
+priv fn batch(depth: u64, count: u64) -> u64 {
+    let nodes = pool(depth)
+    let sum = 0u64
+    for _ in 0..count {
+        let root = tree(mut nodes, depth)
+        sum += check(nodes, root)
+        nodes.clear()
+    }
+    sum
+}
+
+pub fn main() needs { std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
+    let n = (std.sys.Env.arg(0) ?? "").parse_u64() ?? 0
+    let depth = if n < 6 { 6u64 } else { n }
+    let stretch = depth + 1
+    std.sys.Stdio.write_out("stretch tree of depth $stretch\t check: ${batch(stretch, 1)}\n")?
+    let kept = pool(depth)
+    let root = tree(mut kept, depth)
+    provide { std.tasks.PoolTasks } {
+        let d = 4u64
+        while d <= depth {
+            let count = 1u64 << (depth + 4 - d)
+            let chunks = if count < 32 { count } else { 32u64 }
+            let jobs = Vec.filled(chunks, count / chunks)
+            let sums = std.tasks.par_map_dynamic(jobs.view_of(), 1, |size: u64| -> u64 { batch(d, size) })
+            let sum = 0u64
+            for part in sums { sum += part }
+            std.sys.Stdio.write_out("$count\t trees of depth $d\t check: $sum\n")?
+            d += 2
+        }
+    }
+    std.sys.Stdio.write_out("long lived tree of depth $depth\t check: ${check(kept, root)}\n")?
+}

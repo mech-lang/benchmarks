@@ -1,0 +1,44 @@
+namespace program
+
+priv fn emit(bases: [u8], table: [u8]) -> bool needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let out = std.bytes.Bytes.new()
+    for i in 0..bases.len() {
+        let b = bases[bases.len() - 1 - i]
+        let c = table[b.to_u64()]
+        if c == 0 {
+            std.sys.Stdio.eprintln("Invalid IUPAC byte: $b")
+            return false
+        }
+        out.push_byte(c)
+        if i % 60 == 59 || i + 1 == bases.len() { out.push_byte('\n') }
+    }
+    std.sys.Stdio.write_out(out)?
+    true
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let from = b"ACGTUMRWSYKVHDBNacgtumrwsykvhdbn"
+    let to = b"TGCAAKYWSRMBDHVNTGCAAKYWSRMBDHVN"
+    let table = [0u8; 256]
+    for i in 0..from.len() { table[from[i].to_u64()] = to[i] }
+    let raw = std.sys.Stdio.read_all_bytes(std.u64.MAX)?
+    let data = raw.view_of()
+    let bases = std.bytes.Bytes.new()
+    let begun = false
+    let start = 0u64
+    while start < data.len() {
+        let end = data.find_byte2(start, data.len(), '\r', '\n')
+        let line = data[start..end]
+        if start < end && line[0] == '>' {
+            if !emit(bases, table)? { return 1 }
+            bases.clear()
+            std.sys.Stdio.write_out(line)?
+            std.sys.Stdio.write_out("\n")?
+            begun = true
+        } else if begun && start < end && line[0] != ';' {
+            bases.push_bytes(line)
+        }
+        start = end + 1
+    }
+    if emit(bases, table)? { 0 } else { 1 }
+}

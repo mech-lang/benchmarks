@@ -1,0 +1,34 @@
+namespace program
+
+priv fn big(n: u64) -> std.bigint.BigInt { std.bigint.BigInt.from_u64(n) }
+
+pub fn main() needs { std.sys.Env, std.sys.Stdio } fails { std.sys.IoError, std.DivByZero } {
+    let n = (std.sys.Env.arg(0) ?? "").parse_u64() ?? 0
+    let q = big(1)
+    let r = big(0)
+    let t = big(1)
+    let k = 1u64
+    let written = 0u64
+    let out = std.bytes.Bytes.new()
+    while written < n {
+        let a = q.mul(big(3)).add(r)
+        let digit = a.div(t)?
+        if digit == a.add(q).div(t)? {
+            out.push_u64(digit.to_u64_wrapping())
+            written += 1
+            if written % 10 == 0 || written == n {
+                for _ in 0..((10 - written % 10) % 10) { out.push_byte(' ') }
+                out.push_str("\t:$written\n")
+            }
+            r = r.sub(t.mul(digit)).mul(big(10))
+            q = q.mul(big(10))
+        } else {
+            let odd = big(2 * k + 1)
+            r = r.add(q.add(q)).mul(odd)
+            q = q.mul(big(k))
+            t = t.mul(odd)
+            k += 1
+        }
+    }
+    std.sys.Stdio.write_out(out)?
+}

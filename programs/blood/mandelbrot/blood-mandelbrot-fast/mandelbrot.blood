@@ -1,0 +1,56 @@
+namespace program
+
+// Compute four independent pixels, reversing their lanes for PBM bit order.
+@inline
+priv fn pixels(start: u64, step: f64, ci: simd<f64, 4>) -> u8 {
+    let x = start.to_f64()
+    let ix = std.simd.f64x4.from_array([x + 3.0, x + 2.0, x + 1.0, x])
+    let cr = ix * std.simd.f64x4.splat(step) - std.simd.f64x4.splat(1.5)
+    let quarter = std.simd.f64x4.splat(0.25)
+    let y2 = ci * ci
+    // Entire groups in the main cardioid or period-two bulb cannot escape.
+    let dx = cr - quarter
+    let q = dx * dx + y2
+    if (q * (q + dx) < quarter * y2).all() { return 15 }
+    let bx = cr + std.simd.f64x4.splat(1.0)
+    if (bx * bx + y2 < std.simd.f64x4.splat(0.0625)).all() { return 15 }
+
+    let limit = std.simd.f64x4.splat(4.0)
+    let r = std.simd.f64x4.splat(0.0)
+    let i = r
+    let rr = r
+    let ii = r
+    // Once outside radius two the orbit cannot return. Check five steps at a time.
+    for _ in 0..10 {
+        for _ in 0..5 {
+            i = (r + r) * i + ci
+            r = rr - ii + cr
+            rr = r * r
+            ii = i * i
+        }
+        if !(rr + ii <= limit).any() { return 0 }
+    }
+    (rr + ii <= limit).bitmask().to_u8()
+}
+
+pub fn main() -> u8 needs { std.sys.Host } {
+    let n = (std.sys.Env.arg(0) ?? "").parse_u64() ?? return 2
+    std.sys.Stdio.write_out("P4\n$n $n\n") ?? return 1
+    if n == 0 { return 0 }
+    let stride = (n + 7) / 8
+    let bitmap = Vec.filled<u8>(stride * n, 0)
+    let step = 2.0 / n.to_f64()
+    provide { std.tasks.PoolTasks } {
+        std.tasks.par_for_chunks_mut(mut bitmap.view_of_mut(), stride, |y: u64, mut row: [u8]| -> () {
+            let ci = std.simd.f64x4.splat(y.to_f64() * step - 1.0)
+            for j in 0..row.len() {
+                let left = pixels(j * 8, step, ci)
+                let right = pixels(j * 8 + 4, step, ci)
+                row[j] = (left << 4) | right
+            }
+            if n % 8 != 0 { row[stride - 1] &= 255u8 << (8 - n % 8).to_u8() }
+        })
+    }
+    std.sys.Stdio.write_out(bitmap.view_of()) ?? return 1
+    0
+}

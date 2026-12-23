@@ -4,6 +4,7 @@ Exact measured source bundles, organized by language variant, workload, then pro
 
 - [Ada](ada/)
 - [APL (GNU APL)](apl/)
+- [Blood](blood/)
 - [BQN (CBQN)](bqn/)
 - [C (GCC + LLVM)](c/)
 - [C# (AOT)](csharp-aot/)

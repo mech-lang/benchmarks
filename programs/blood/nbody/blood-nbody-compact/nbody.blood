@@ -1,0 +1,75 @@
+// Adapted from Anomaly's bench/bvr/suite.blood (MIT, Copyright 2026 Anomaly).
+// https://github.com/anomalyco/blood/blob/1783fd50c4bf9ee34ca4092cb0171060d321eae5/bench/bvr/suite.blood#L979-L1064
+namespace program
+
+priv const PI: f64 = 3.141592653589793
+priv const SOLAR: f64 = 4.0 * PI * PI
+priv const DT: f64 = 0.01
+
+@derive(Copy)
+priv struct Body { p: [f64; 3], v: [f64; 3], mass: f64 }
+
+priv fn planet(p: [f64; 3], v: [f64; 3], mass: f64) -> Body {
+    let velocity: [f64; 3] = [0.0; 3]
+    for k in 0..3 { velocity[k] = v[k] * 365.24 }
+    Body { p, v: velocity, mass: mass * SOLAR }
+}
+
+priv fn energy(b: [Body; 5]) -> f64 {
+    let e = 0.0
+    for i in 0..5 {
+        for v in b[i].v { e += 0.5 * b[i].mass * v * v }
+        for j in (i + 1)..5 {
+            let squared = 0.0
+            for k in 0..3 {
+                let d = b[i].p[k] - b[j].p[k]
+                squared += d * d
+            }
+            e -= b[i].mass * b[j].mass / squared.sqrt()
+        }
+    }
+    e
+}
+
+priv fn advance(mut b: [Body; 5]) {
+    for i in 0..5 {
+        for j in (i + 1)..5 {
+            let d: [f64; 3] = [0.0; 3]
+            let squared = 0.0
+            for k in 0..3 {
+                d[k] = b[i].p[k] - b[j].p[k]
+                squared += d[k] * d[k]
+            }
+            let mag = DT / (squared * squared.sqrt())
+            for k in 0..3 {
+                b[i].v[k] -= d[k] * b[j].mass * mag
+                b[j].v[k] += d[k] * b[i].mass * mag
+            }
+        }
+        for k in 0..3 { b[i].p[k] += DT * b[i].v[k] }
+    }
+}
+
+pub fn main() -> u8 needs { std.sys.Host } {
+    let n = (std.sys.Env.arg(0) ?? "").parse_u64() ?? return 2
+    let b = [
+        planet([0.0; 3], [0.0; 3], 1.0),
+        planet([4.841431442464721, -1.1603200440274284, -0.10362204447112311],
+               [0.001660076642744037, 0.007699011184197404, -6.90460016972063e-5], 0.0009547919384243266),
+        planet([8.34336671824458, 4.124798564124305, -0.4035234171143214],
+               [-0.002767425107268624, 0.004998528012349172, 2.3041729757376393e-5], 0.0002858859806661308),
+        planet([12.894369562139131, -15.111151401698631, -0.22330757889265573],
+               [0.002964601375647616, 0.0023784717395948095, -2.9658956854023756e-5], 4.366244043351563e-5),
+        planet([15.379697114850917, -25.919314609987964, 0.17925877295037118],
+               [0.0026806777249038932, 0.001628241700382423, -9.515922545197159e-5], 5.1513890204661145e-5),
+    ]
+    for k in 0..3 {
+        let momentum = 0.0
+        for body in b { momentum += body.v[k] * body.mass }
+        b[0].v[k] = -momentum / SOLAR
+    }
+    let initial = energy(b)
+    for _ in 0..n { advance(mut b) }
+    std.sys.Stdio.write_out("${std.text.fmt_f64_fixed(initial, 9)}\n${std.text.fmt_f64_fixed(energy(b), 9)}\n") ?? return 1
+    0
+}

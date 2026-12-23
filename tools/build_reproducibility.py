@@ -112,6 +112,10 @@ def build(data):
     languages={l['key']:l for l in data['languages']};benchmarks={b['key']:b for b in data['benchmarks']}
     for key,p in catalog.items():
         lang=p['language'];e=p.get('measured_backend',{}).get('evidence',{}) or {}
+        if lang=='blood':
+            from qualification.blood_provenance import bound_reproduction
+            records[key]=bound_reproduction(data,p,ROOT)
+            continue
         report=p.get('report','');doc=index.load(report)
         # A selector is usable only with its actual report and exact samples.
         candidates=[]

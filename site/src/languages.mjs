@@ -1304,5 +1304,26 @@ export const languageMetadata = {
       "https://github.com/samyeyo/clx",
       "https://www.lua.org/manual/5.5/manual.html#2.5"
     ]
+  },
+  "blood": {
+    "platform": "native",
+    "runtime": "Blood 0.0.19 native executable",
+    "execution": [
+      "aot"
+    ],
+    "typing": "static",
+    "style": [
+      "imperative",
+      "functional"
+    ],
+    "memory": [
+      "owned",
+      "rc"
+    ],
+    "note": "Blood compiles native executables and checks ownership statically. Shared handles use reference counting.",
+    "sources": [
+      "https://github.com/anomalyco/blood",
+      "https://blood-lang.org"
+    ]
   }
 };

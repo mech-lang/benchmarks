@@ -1,0 +1,80 @@
+/// CLBG `mandelbrot`: generates an N x N portable bitmap (PBM P4) to stdout.
+/// Zero `unsafe`, zero FFI; strict 1:1 match to `c/main.c`.
+namespace mandelbrot
+
+const ITER: u64 = 50
+const LIMIT_SQ: f64 = 4.0
+
+pub fn main() -> u8 {
+    provide { std.sys.SystemEnv, std.sys.SystemStdio } {
+        let n: u64 = match std.sys.Env.arg(0) {
+            .Some(s) => std.num.parse_u64(s) catch {
+                std.Malformed { .. } => {
+                    std.sys.Stdio.eprintln("error: invalid N: $s")
+                    return 2
+                },
+                std.Overflow { .. } => {
+                    std.sys.Stdio.eprintln("error: N out of range: $s")
+                    return 2
+                },
+            },
+            .None => 4000,
+        }
+        let header: str = "P4\n"
+        std.text.push_u64(mut header, n)
+        header.push(" ")
+        std.text.push_u64(mut header, n)
+        header.push("\n")
+
+        let row_bytes = (n + 7) >> 3
+        let out = std.bytes.Bytes.with_capacity(header.len() + row_bytes * n)
+        out.push_str(header)
+
+        let nf = n.to_f64()
+        let inv_n = 2.0 / nf
+        let tail_shift: u64 = 8 - (n & 7)
+
+        for y: u64 in 0..n {
+            let ci = y.to_f64() * inv_n - 1.0
+            let byte_acc: u64 = 0
+            let bit_num: u64 = 0
+            for x: u64 in 0..n {
+                let cr = x.to_f64() * inv_n - 1.5
+                let zr: f64 = 0.0
+                let zi: f64 = 0.0
+                let tr: f64 = 0.0
+                let ti: f64 = 0.0
+                let i: u64 = 0
+                while i < ITER && (tr + ti <= LIMIT_SQ) {
+                    zi = 2.0 * zr * zi + ci
+                    zr = tr - ti + cr
+                    tr = zr * zr
+                    ti = zi * zi
+                    i += 1
+                }
+                byte_acc = byte_acc << 1
+                if tr + ti <= LIMIT_SQ {
+                    byte_acc = byte_acc | 1
+                }
+                bit_num += 1
+                if bit_num == 8 {
+                    out.push_byte(byte_acc.to_u8())
+                    byte_acc = 0
+                    bit_num = 0
+                } else if x == n - 1 {
+                    byte_acc = byte_acc << tail_shift
+                    out.push_byte(byte_acc.to_u8())
+                    byte_acc = 0
+                    bit_num = 0
+                }
+            }
+        }
+
+        try {
+            std.sys.Stdio.write_out(out.view_of())?
+            0
+        } catch {
+            std.sys.IoError { .. } => 1,
+        }
+    }
+}

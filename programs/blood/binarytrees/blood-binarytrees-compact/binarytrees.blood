@@ -1,0 +1,30 @@
+namespace program
+
+priv struct Node { children: Option<(Box<Node>, Box<Node>)> }
+
+priv fn tree(depth: u64) -> Box<Node> {
+    if depth == 0 { return Box.new(Node { children: .None }) }
+    Box.new(Node { children: .Some((tree(depth - 1), tree(depth - 1))) })
+}
+
+priv fn check(root: Box<Node>) -> u64 {
+    let .Some(children) = root.view().children else { return 1 }
+    1 + check(children.0) + check(children.1)
+}
+
+pub fn main() needs { std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
+    let n = (std.sys.Env.arg(0) ?? "").parse_u64() ?? 0
+    let depth = if n < 6 { 6u64 } else { n }
+    let stretch = depth + 1
+    std.sys.Stdio.write_out("stretch tree of depth $stretch\t check: ${check(tree(stretch))}\n")?
+    let kept = tree(depth)
+    let d = 4u64
+    while d <= depth {
+        let count = 1u64 << (depth + 4 - d)
+        let sum = 0u64
+        for _ in 0..count { sum += check(tree(d)) }
+        std.sys.Stdio.write_out("$count\t trees of depth $d\t check: $sum\n")?
+        d += 2
+    }
+    std.sys.Stdio.write_out("long lived tree of depth $depth\t check: ${check(kept)}\n")?
+}

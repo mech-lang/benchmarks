@@ -1,0 +1,39 @@
+namespace program
+
+priv fn denominator(i: u64, j: u64) -> f64 {
+    let k = i + j
+    (k * (k + 1) / 2 + i + 1).to_f64()
+}
+
+priv fn multiply(x: [f64], transpose: bool) -> Vec<f64> {
+    let result = Vec.filled(x.len(), 0.0)
+    for i in 0..x.len() {
+        let sum = 0.0
+        for j in 0..x.len() {
+            let d = if transpose { denominator(j, i) } else { denominator(i, j) }
+            sum += x[j] / d
+        }
+        result[i] = sum
+    }
+    result
+}
+
+priv fn multiply_ata(x: [f64]) -> Vec<f64> {
+    multiply(multiply(x, false).view_of(), true)
+}
+
+priv fn dot(x: [f64], y: [f64]) -> f64 {
+    let sum = 0.0
+    for i in 0..x.len() { sum += x[i] * y[i] }
+    sum
+}
+
+pub fn main() -> u8 needs { std.sys.Host } {
+    let n = (std.sys.Env.arg(0) ?? "").parse_u64() ?? return 2
+    let v = Vec.filled(n, 1.0)
+    for _ in 0..19 { v = multiply_ata(v.view_of()) }
+    let u = multiply_ata(v.view_of())
+    let norm = (dot(u.view_of(), v.view_of()) / dot(v.view_of(), v.view_of())).sqrt()
+    std.sys.Stdio.write_out("${std.text.fmt_f64_fixed(norm, 9)}\n") ?? return 1
+    0
+}

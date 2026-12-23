@@ -1,0 +1,41 @@
+namespace program
+
+priv const ALU: str = "GGCCGGGCGCGGTGGCTCACGCCTGTAATCCCAGCACTTTGGGAGGCCGAGGCGGGCGGATCACCTGAGGTCAGGAGTTCGAGACCAGCCTGGCCAACATGGTGAAACCCCGTCTCTACTAAAAATACAAAAATTAGCCGGGCGTGGTGGCGCGCGCCTGTAATCCCAGCTACTCGGGAGGCTGAGGCAGGAGAATCGCTTGAACCCGGGAGGCGGAGGTTGCAGTGAGCCGAGATCGCGCCACTGCACTCCAGCCTGGGCGACAGAGCGAGACTCCGTCTCAAAAA"
+
+priv fn record(header: str, n: u64, alphabet: [u8], weights: [f64], mut seed: u64)
+    needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let cumulative: Vec<f64> = []
+    let total = 0.0
+    for p in weights {
+        total += p
+        cumulative.push(total)
+    }
+    let out = std.bytes.Bytes.with_capacity(65536)
+    out.push_str(">$header\n")
+    for i in 0..n {
+        let j = i % alphabet.len()
+        if !weights.is_empty() {
+            seed = (seed * 3877 + 29573) % 139968
+            let x = seed.to_f64() / 139968.0
+            j = 0
+            while x >= cumulative[j] { j += 1 }
+        }
+        out.push_byte(alphabet[j])
+        if i % 60 == 59 || i + 1 == n { out.push_byte('\n') }
+        if out.len() >= 65535 {
+            std.sys.Stdio.write_out(out)?
+            out.clear()
+        }
+    }
+    std.sys.Stdio.write_out(out)?
+}
+
+pub fn main() needs { std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
+    let n = (std.sys.Env.arg(0) ?? "").parse_u64() ?? 0
+    let seed = 42u64
+    record("ONE Homo sapiens alu", 2 * n, ALU, [], mut seed)?
+    record("TWO IUB ambiguity codes", 3 * n, "acgtBDHKMNRSVWY",
+        [0.27, 0.12, 0.12, 0.27, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02], mut seed)?
+    record("THREE Homo sapiens frequency", 5 * n, "acgt",
+        [0.3029549426680, 0.1979883004921, 0.1975473066391, 0.3015094502008], mut seed)?
+}

@@ -1,0 +1,76 @@
+namespace program
+
+// GMP on 64-bit macOS uses two 32-bit fields and one pointer per mpz_t.
+// Only GMP accesses the contents of these aligned, two-word buffers.
+priv extern service Gmp {
+    priv fn init(@ptr mut dst: [u64], x: u64) = "__gmpz_init_set_ui"
+    priv fn clear(@ptr mut x: [u64]) = "__gmpz_clear"
+    priv fn mul(@ptr mut dst: [u64], @ptr x: [u64], factor: u64) = "__gmpz_mul_ui"
+    priv fn addmul(@ptr mut dst: [u64], @ptr x: [u64], factor: u64) = "__gmpz_addmul_ui"
+    priv fn submul(@ptr mut dst: [u64], @ptr x: [u64], factor: u64) = "__gmpz_submul_ui"
+    priv fn quotient(@ptr mut dst: [u64], @ptr x: [u64], @ptr d: [u64]) = "__gmpz_tdiv_q"
+    priv fn get(@ptr x: [u64]) -> u64 = "__gmpz_get_ui"
+    priv fn swap(@ptr mut a: [u64], @ptr mut b: [u64]) = "__gmpz_swap"
+}
+
+priv fn scale(mut x: [u64; 2], factor: u64, mut scratch: [u64; 2]) needs { Gmp } {
+    Gmp.mul(mut scratch, x, factor)
+    Gmp.swap(mut scratch, mut x)
+}
+
+priv fn digits(n: u64) -> std.bytes.Bytes needs { Gmp } {
+    let q = [0u64; 2]
+    let r = [0u64; 2]
+    let t = [0u64; 2]
+    let a = [0u64; 2]
+    let y = [0u64; 2]
+    Gmp.init(mut q, 1)
+    Gmp.init(mut r, 0)
+    Gmp.init(mut t, 1)
+    Gmp.init(mut a, 0)
+    Gmp.init(mut y, 0)
+    let out = std.bytes.Bytes.with_capacity(2 * n + 16)
+    let k = 1u64
+    let written = 0u64
+    while written < n {
+        // Evaluate (3q + r) / t, then (4q + r) / t using the same numerator buffer.
+        Gmp.mul(mut a, q, 3)
+        Gmp.addmul(mut a, r, 1)
+        Gmp.quotient(mut y, a, t)
+        let digit = Gmp.get(y)
+        Gmp.addmul(mut a, q, 1)
+        Gmp.quotient(mut y, a, t)
+        if digit == Gmp.get(y) {
+            out.push_byte('0' + digit.to_u8())
+            written += 1
+            if written % 10 == 0 || written == n {
+                for _ in 0..((10 - written % 10) % 10) { out.push_byte(' ') }
+                out.push_str("\t:")
+                out.push_u64(written)
+                out.push_byte('\n')
+            }
+            Gmp.submul(mut r, t, digit)
+            scale(mut r, 10, mut a)
+            scale(mut q, 10, mut a)
+        } else {
+            let odd = 2 * k + 1
+            Gmp.addmul(mut r, q, 2)
+            scale(mut r, odd, mut a)
+            scale(mut q, k, mut a)
+            scale(mut t, odd, mut a)
+            k += 1
+        }
+    }
+    Gmp.clear(mut q)
+    Gmp.clear(mut r)
+    Gmp.clear(mut t)
+    Gmp.clear(mut a)
+    Gmp.clear(mut y)
+    out
+}
+
+pub fn main() needs { std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
+    let n = (std.sys.Env.arg(0) ?? "").parse_u64() ?? 0
+    let out = provide { Gmp } { digits(n) }
+    std.sys.Stdio.write_out(out)?
+}

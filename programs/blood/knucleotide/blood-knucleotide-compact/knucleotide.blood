@@ -1,0 +1,49 @@
+namespace program
+
+priv fn three(data: [u8]) -> str fails { std.Malformed } {
+    let found = false
+    let seq = std.bytes.Bytes.new()
+    let start = 0u64
+    while start < data.len() {
+        let end = data.find_byte2(start, data.len(), '\r', '\n')
+        let line = data[start..end]
+        if line.starts_with(">") {
+            if found { break }
+            found = line.starts_with(">THREE") && (line.len() == 6 || line[6] == ' ' || line[6] == '\t')
+        } else if found && !line.starts_with(";") {
+            seq.push_bytes(line)
+        }
+        start = end + 1
+    }
+    std.bytes.Bytes.into_str(move seq)?.upper()
+}
+
+priv fn counts(seq: str, k: u64) -> Map<str, u64> {
+    let freq: Map<str, u64> = Map.new()
+    for frame in 0..k {
+        let i = frame
+        while i + k <= seq.len() {
+            let slot = freq.ensure_str(seq[i..i + k], 0)
+            freq.with_value_mut(slot) { mut n => n += 1 }
+            i += k
+        }
+    }
+    freq
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    let seq = three(std.sys.Stdio.read_all_bytes(std.u64.MAX)?)?
+    for k in 1..=2 {
+        let rows = counts(seq, k).entries()
+        rows.sort_by(|a: (str, u64), b: (str, u64)| -> std.Ordering { b.1.cmp(a.1).then(a.0.cmp(b.0)) })
+        for row in rows {
+            let pct = 100.0 * row.1.to_f64() / (seq.len() + 1 - k).to_f64()
+            std.sys.Stdio.write_out("${row.0} ${std.text.fmt_f64_fixed_ties_even(pct, 3)}\n")?
+        }
+        std.sys.Stdio.write_out("\n")?
+    }
+    for query in ["GGT", "GGTA", "GGTATT", "GGTATTTTAATT", "GGTATTTTAATTTATAGT"] {
+        let n = counts(seq, query.len()).get(query) ?? 0
+        std.sys.Stdio.write_out("$n\t$query\n")?
+    }
+}

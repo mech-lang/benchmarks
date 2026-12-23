@@ -1,0 +1,33 @@
+namespace program
+
+pub fn main() needs { std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
+    let n = (std.sys.Env.arg(0) ?? "").parse_u64() ?? 0
+    let p = [0u8; 16]
+    let rotations = [0u64; 16]
+    for i in 0..n { p[i] = i.to_u8() }
+    let best = 0i64
+    let checksum = 0i64
+    let sign = 1i64
+    loop {
+        let work = p
+        let flips = 0i64
+        while work[0] != 0 {
+            let last = work[0].to_u64()
+            for i in 0..((last + 1) / 2) { work.swap(i, last - i) }
+            flips += 1
+        }
+        checksum += sign * flips
+        if flips > best { best = flips }
+        sign = -sign
+        let k = 1u64
+        while k < n {
+            p.rotate(0, 1, k + 1)
+            rotations[k] += 1
+            if rotations[k] <= k { break }
+            rotations[k] = 0
+            k += 1
+        }
+        if k >= n { break }
+    }
+    std.sys.Stdio.write_out("$checksum\nPfannkuchen($n) = $best\n")?
+}

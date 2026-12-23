@@ -210,6 +210,10 @@ const mechKeys=()=>data.languages.filter(l=>isMechLanguage(l.key)).map(l=>l.key)
 const displayColor=key=>state.view==='mech'?(mechViewColors[key]??colors[key]):colors[key];
 const inLanguageView=()=>state.view==='language'&&!!state.languageFocus;
 const languageOverviewVisible=()=>!!state.languageFocus&&(inLanguageView()||state.languageFocus.comparison);
+// Source previews are an inventory view. Output checks never become timing samples.
+const sourceOnly=l=>l?.source_benchmarks?.length>0&&l.timed_benchmarks?.length===0;
+const sourcePreview=()=>inLanguageView()&&state.languageFocus.keys.every(key=>sourceOnly(language(key)));
+const checkDuration=p=>Number.isFinite(p.preflight_seconds)&&p.preflight_seconds>0?seconds(p.preflight_seconds):'—';
 const samplesVisible=()=>layerPresentation(state.sampleMode).visible;
 const densityVisible=()=>layerPresentation(state.densityMode).visible;
 const focusKeys=()=>new Set(state.languageFocus?.keys??[]);
@@ -276,6 +280,9 @@ function showLanguageOverview(key,{family=false,restoreProgram=false}={}){
 function leaveLanguageFocusForSelection(){
   if(!state.languageFocus)return;
   rememberedLanguageView={...savedChartSelection(),languageFocus:{...state.languageFocus}};
+  if(sourcePreview()&&$('#inspector').open){
+    $('#inspector').close();$('#chart-detail-layout').classList.remove('inspector-open');
+  }
   state.languageFocus=null;if(state.view==='language')state.view='summary';state.global=false;
 }
 function selectBenchmarks(keys,{clearFilters=false}={}){
@@ -328,6 +335,23 @@ function languageMedianStatistics(entry){
   medianStatistics.set(entry,statistics);
   return statistics;
 }
+// Reuse the program table and its click handlers, keeping the ranked columns
+// intact when switching back to an ordinary language or restoring history.
+const timingHeaders=$('#language-timings thead').innerHTML;
+const timingSummary=$('.language-timings summary').textContent;
+function renderSourcePreview(focus,programs,selected){
+  const covered=new Set(programs.map(p=>p.benchmark)).size;
+  const note=language(focus.variant).coverage_note??'Each time comes from one full-input output check. These checks are excluded from rankings.';
+  $('#language-overview-summary').textContent=`${covered}/${selected.size} selected benchmarks · ${programs.length} programs · Unranked. ${note}`;
+  $('#language-timings thead').innerHTML='<tr><th scope="col">Benchmark</th><th scope="col">Program / source</th><th scope="col" title="Normalized application lines">App LOC</th><th scope="col">Unranked check</th></tr>';
+  $('#language-timings tbody').innerHTML=data.benchmarks.filter(b=>selected.has(b.key)).map(b=>{
+    const rows=programs.filter(p=>p.benchmark===b.key);
+    return rows.map((p,i)=>`<tr class="${p.key===focus.program?'chosen':''}">
+      ${i===0?`<th scope="rowgroup" rowspan="${rows.length}">${esc(b.title)}</th>`:''}
+      <td><button data-inspect-program="${esc(p.key)}" title="${esc(p.id)}" aria-label="View ${esc(b.title)} source, ${esc(p.preview_label??p.id)}">${esc(p.preview_label??p.id)}</button>${p.source_url?` <a class="preview-source-link" href="${esc(p.source_url)}" target="_blank" rel="noopener" aria-label="Open ${esc(b.title)} source in repository, ${esc(p.preview_label??p.id)}" title="Open source in repository">↗</a>`:''}</td>
+      <td class="ratio">${p.loc}</td><td class="ratio validation-time">${checkDuration(p)}</td></tr>`).join('');
+  }).join('')||'<tr><td class="missing-timing" colspan="4">Select a benchmark to browse its programs.</td></tr>';
+}
 function renderLanguageOverview(){
   const focus=state.languageFocus,panel=$('#language-overview');
   panel.hidden=!languageOverviewVisible();
@@ -337,6 +361,17 @@ function renderLanguageOverview(){
   $('#language-view-tab').hidden=!tabFocus;
   if(tabFocus)$('#language-view-tab').textContent=tabFocus.label;
   if(panel.hidden)return;
+  const preview=sourcePreview();
+  $('#language-comparisons').hidden=preview;
+  $('.overview-statistics-note').hidden=preview;
+  $('#overview-comparison-language').closest('label').hidden=preview;
+  $('#overview-compare').hidden=preview;
+  $('#return-language-overview').textContent=preview?'Reset selections':'Back to language overview';
+  if($('#language-results').classList.contains('source-preview')!==preview){
+    $('#language-results').classList.toggle('source-preview',preview);
+    $('.language-timings summary').textContent=preview?'Programs and full-input output checks':timingSummary;
+    if(!preview)$('#language-timings thead').innerHTML=timingHeaders;
+  }
   const selectedBenchmarks=effectiveBenchmarks();
   const programs=focusPrograms().filter(p=>selectedBenchmarks.has(p.benchmark)),measured=programs.filter(measuredTiming);
   const covered=data.benchmarks.filter(b=>measured.some(p=>p.benchmark===b.key)),observations=observationSummary(measured);
@@ -349,19 +384,23 @@ function renderLanguageOverview(){
     const missing=[...state.languages].filter(key=>!active?.groups.some(g=>g.language===key&&g.programs.some(id=>plottable(viewData.programs[id]))));
     if(missing.length)$('#language-overview-summary').textContent+=` ${missing.map(shortName).join(', ')}: no eligible ${metricName()} comparison for ${benchmark(state.focus).title}.`;
   }
-  $('#return-language-overview').hidden=!focus.comparison;
+  $('#return-language-overview').hidden=!preview&&!focus.comparison;
   $('#overview-variant').innerHTML=focus.keys.map(k=>`<option value="${k}">${esc(shortName(k))}</option>`).join('');
   $('#overview-variant').closest('label').hidden=focus.keys.length===1;
   if(!focus.keys.includes(focus.variant))focus.variant=focus.keys[0];
   if(!benchmark(focus.benchmark))focus.benchmark=data.benchmarks[0].key;
   $('#overview-variant').value=focus.variant;
   $('#overview-benchmark').innerHTML=data.benchmarks.map(b=>`<option value="${b.key}" ${b.key===focus.benchmark?'selected':''}>${esc(b.title)}</option>`).join('');
-  const others=data.languages.filter(l=>l.key!==focus.variant);
+  const others=data.languages.filter(l=>l.key!==focus.variant&&!sourceOnly(l));
   const previous=focus.comparisonLanguage??$('#overview-comparison-language').value;
   $('#overview-comparison-language').innerHTML=others.map(l=>`<option value="${l.key}">${esc(shortName(l.key))}</option>`).join('');
   $('#overview-comparison-language').value=others.some(l=>l.key===previous)?previous:others.some(l=>l.key==='mech')?'mech':others[0]?.key??'';
   $('#overview-compare').disabled=!others.length;
   $('#overview-inspect').disabled=!programs.some(p=>p.language===focus.variant&&p.benchmark===focus.benchmark);
+  if(preview){
+    renderSourcePreview(focus,programs,selectedBenchmarks);
+    return;
+  }
   $('#language-timings tbody').innerHTML=data.benchmarks.filter(b=>selectedBenchmarks.has(b.key)).map(b=>{
     const rows=programs.filter(p=>p.benchmark===b.key);
     if(!rows.length)return `<tr><th scope="row">${esc(b.title)}</th><td colspan="8" class="missing-timing">No published program or timing.</td></tr>`;
@@ -372,7 +411,7 @@ function renderLanguageOverview(){
 function renderLanguageComparisons(){
   const focus=state.languageFocus,target=focus.variant,label=shortName(target);
   const locData=axisData(data,state.locMetric);
-  const rows=languageRelativeComparisons(isSourceSizeMetric(state.locMetric)?locData:data,target,{benchmarks:effectiveBenchmarks(),locData});
+  const rows=languageRelativeComparisons(isSourceSizeMetric(state.locMetric)?locData:data,target,{benchmarks:effectiveBenchmarks(),locData}).filter(row=>!sourceOnly(row.language));
   rows.sort((a,b)=>Number(b.target)-Number(a.target)||shortName(a.language.key).localeCompare(shortName(b.language.key),'en',{sensitivity:'base'}));
   const scope=data.benchmarks.filter(b=>effectiveBenchmarks().has(b.key)).map(b=>b.title);
   $('#language-comparisons-title').textContent=`Every language relative to ${label}`;
@@ -582,7 +621,9 @@ function currentRankings(){
   return medianRankings(currentEntries(),{referenceLanguage:languageOverviewVisible()?state.languageFocus.variant:null});
 }
 function renderMedianRankings(){
-  const active=state.view==='rankings'||languageOverviewVisible(),panel=$('#median-rankings');panel.hidden=!active;$('.chart-card').hidden=['rankings','data'].includes(state.view);
+  const preview=sourcePreview(),active=!preview&&(state.view==='rankings'||languageOverviewVisible());
+  $('#median-rankings').hidden=!active;
+  $('.chart-card').hidden=preview||['rankings','data'].includes(state.view);
   if(!active)return;
   const rankings=currentRankings(),count=rankings.speed.entries.length,reference=rankings.speed.reference_language;
   const origin=reference===null?'the ratio-coordinate median':shortName(reference);
@@ -596,7 +637,7 @@ function renderMedianRankings(){
   renderRankingCharts({container:$('#median-ranking-cards'),rankings,labelFor:shortName,colorFor:displayColor,onOpenLanguage:showLanguageOverview,locTitle:metricLabel()});
 }
 function update(){
-  if(state.view==='data'||state.view==='rankings'){disposeChartHover?.();disposeChartHover=null;}
+  if(state.view==='data'||state.view==='rankings'||sourcePreview()){disposeChartHover?.();disposeChartHover=null;}
   benchmarkEntries=null;
   syncSampleInspector();
   model=comparison(plotData(),allSelection());
@@ -605,11 +646,12 @@ function update(){
   // program. Avoid constructing those tables and SVGs twice in one update.
   if($('#inspector').open)renderInspector({renderRelated:false});
   renderLanguageOverview();renderMedianRankings();
-  const dataView=state.view==='data';
+  const dataView=state.view==='data',preview=sourcePreview();
   $('#sample-data').hidden=!dataView;
   for(const selector of ['.loc-metric-control','.axes-control','.year-playback','#formatted-loc-note','#normalized-loc-note','#qualified-logical-note','#source-size-note','.method']){
     const element=$(selector);
-    if(selector==='#formatted-loc-note')element.hidden=dataView||state.locMetric!=='formatted';
+    if(preview)element.hidden=true;
+    else if(selector==='#formatted-loc-note')element.hidden=dataView||state.locMetric!=='formatted';
     else if(selector==='#normalized-loc-note')element.hidden=dataView||state.locMetric!=='canonical';
     else if(selector==='#qualified-logical-note')element.hidden=dataView||state.locMetric!=='logical';
     else if(selector==='#source-size-note')element.hidden=dataView||!isSourceSizeMetric(state.locMetric)||state.locMetric==='logical';
@@ -618,7 +660,7 @@ function update(){
   if(dataView)renderSampleTable();
   else if(state.view!=='rankings')renderChart();
   if(!dataView&&state.view!=='rankings'&&!languageOverviewVisible())renderTable();
-  $('#selection-summary').textContent=`${effectiveBenchmarks().size}/${data.benchmarks.length} selected · ${familyCount(model.entries.map(e=>e.language.key))} languages · ${model.entries.length} variants · ${state.disabled.size} hidden`;
+  $('#selection-summary').textContent=preview?`${state.languageFocus.label} · Source preview`:`${effectiveBenchmarks().size}/${data.benchmarks.length} selected · ${familyCount(model.entries.map(e=>e.language.key))} languages · ${model.entries.length} variants · ${state.disabled.size} hidden`;
   const visible=currentEntries();
   const enabled=effectiveLanguages();
   const partial=visible.filter(partialEntry);
@@ -694,7 +736,9 @@ function renderControls(){
     const matches=matchesBenchmark(b.key,state.benchmarkFilters);
     return `<div class="control-row ${matches?'':'benchmark-excluded'}"><input type="checkbox" data-benchmark="${b.key}" aria-label="Include ${esc(b.title)}" ${selectedBenchmarks.has(b.key)?'checked':''} ${matches?'':'disabled'}><button class="benchmark-name ${state.focus===b.key&&state.view==='benchmark'?'active':''}" data-inspect-benchmark="${b.key}">${esc(b.title)}</button></div>`;
   }).join('');
-  const languageRow=(l,child=false)=>`<div class="control-row ${child?'variant-row':''} ${allowed.has(l.key)?'':'year-excluded'} ${matchesTraits(traits.get(l.key),state.traits)?'':'trait-excluded'}"><input type="checkbox" data-language="${l.key}" aria-label="Include ${esc(shortName(l.key))}" ${enabled.has(l.key)?'checked':''} ${!matchesTraits(traits.get(l.key),state.traits)||!allowed.has(l.key)||state.view==='mech'&&!isMechLanguage(l.key)?'disabled':''}><button class="language-name ${child?'':'family-name'} ${focusKeys().has(l.key)?'active':''}" data-open-language="${l.key}" title="Open ${esc(shortName(l.key))} timings and programs"><span class="color-key" style="${colorKeyStyle(l.key)}"></span><span>${esc(child?(l.variant_label??shortName(l.key)):shortName(l.key))}${child?'':`<small class="release-label">${l.release_year}</small>`}${l.timed_benchmarks.length<10?`<small class="coverage-label" title="${esc(l.coverage_note??'Incomplete measured coverage')}">${l.timed_benchmarks.length}/10 admitted</small>`:''}</span></button><button class="spread-toggle" data-spread="${l.key}" aria-label="Toggle ${esc(shortName(l.key))} standard deviation" aria-pressed="${state.ellipses.has(l.key)}" title="${esc(shortName(l.key))}: standard-deviation ellipses" ${!enabled.has(l.key)||state.view==='mech'&&!isMechLanguage(l.key)?'disabled':''}><svg viewBox="0 0 28 18" aria-hidden="true"><ellipse cx="14" cy="9" rx="11" ry="5.5" transform="rotate(-22 14 9)" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="14" cy="9" r="1.5" fill="currentColor"/></svg></button></div>`;
+  const languageRow=(l,child=false)=>sourceOnly(l)?
+    `<div class="control-row"><button class="language-name preview-language ${focusKeys().has(l.key)?'active':''}" data-open-language="${esc(l.key)}" title="${esc(l.coverage_note??'Browse source programs')}"><span class="color-key" style="${colorKeyStyle(l.key)}"></span><span>${esc(shortName(l.key))}<small class="release-label">${l.release_year}</small><small class="coverage-label">Source preview</small></span></button></div>`:
+    `<div class="control-row ${child?'variant-row':''} ${allowed.has(l.key)?'':'year-excluded'} ${matchesTraits(traits.get(l.key),state.traits)?'':'trait-excluded'}"><input type="checkbox" data-language="${l.key}" aria-label="Include ${esc(shortName(l.key))}" ${enabled.has(l.key)?'checked':''} ${!matchesTraits(traits.get(l.key),state.traits)||!allowed.has(l.key)||state.view==='mech'&&!isMechLanguage(l.key)?'disabled':''}><button class="language-name ${child?'':'family-name'} ${focusKeys().has(l.key)?'active':''}" data-open-language="${l.key}" title="Open ${esc(shortName(l.key))} timings and programs"><span class="color-key" style="${colorKeyStyle(l.key)}"></span><span>${esc(child?(l.variant_label??shortName(l.key)):shortName(l.key))}${child?'':`<small class="release-label">${l.release_year}</small>`}${l.timed_benchmarks.length<10?`<small class="coverage-label" title="${esc(l.coverage_note??'Incomplete measured coverage')}">${l.timed_benchmarks.length}/10 admitted</small>`:''}</span></button><button class="spread-toggle" data-spread="${l.key}" aria-label="Toggle ${esc(shortName(l.key))} standard deviation" aria-pressed="${state.ellipses.has(l.key)}" title="${esc(shortName(l.key))}: standard-deviation ellipses" ${!enabled.has(l.key)||state.view==='mech'&&!isMechLanguage(l.key)?'disabled':''}><svg viewBox="0 0 28 18" aria-hidden="true"><ellipse cx="14" cy="9" rx="11" ry="5.5" transform="rotate(-22 14 9)" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="14" cy="9" r="1.5" fill="currentColor"/></svg></button></div>`;
   $('#language-controls').innerHTML=families().map(family=>{
     if(family.members.length===1)return `<div class="language-family" data-language-family="${family.key}">${languageRow(family.members[0])}</div>`;
     const eligible=family.members.filter(l=>matchesTraits(traits.get(l.key),state.traits)&&allowed.has(l.key)&&(state.view!=='mech'||isMechLanguage(l.key))),count=eligible.filter(l=>enabled.has(l.key)).length;
@@ -779,6 +823,10 @@ function openPoint(info){
     if(state.view!=='data')renderChart();
   }
   if(state.view==='data')$('#data-inspector-host').scrollIntoView({block:'nearest'});
+  if(sourcePreview()){
+    $('#inspector').scrollTop=0;
+    $('#inspector').scrollIntoView({block:'nearest'});
+  }
   clearHoverDetails();
   $('#close-inspector').focus({preventScroll:true});
   queueViewLink({push:true});
@@ -804,7 +852,7 @@ function renderChart(){
   disposeChartHover?.();disposeChartHover=null;
   // The Rankings tab has no visible scatter plot. Rebuild it when that view
   // is shown again, including any selection changes made while it was hidden.
-  if(state.view==='rankings')return;
+  if(state.view==='rankings'||sourcePreview())return;
   // Cached circles must not keep a retired plot, its handlers or its sibling
   // SVG tree alive. They are attached only to the current visible sample layer.
   if(renderedSamplePlot){
@@ -1174,8 +1222,12 @@ function renderChart(){
   updateHighlight();
 }
 function syncSampleInspector(){
-  const inspector=$('#inspector'),host=state.view==='data'?$('#data-inspector-host'):$('#chart-detail-layout');
-  if(inspector.parentNode!==host)host.append(inspector);
+  const inspector=$('#inspector'),preview=sourcePreview();
+  const host=preview?$('#language-results'):state.view==='data'?$('#data-inspector-host'):$('#chart-detail-layout');
+  if(inspector.parentNode!==host){
+    if(preview)host.prepend(inspector);
+    else host.append(inspector);
+  }
 }
 function currentDataRows(){
   return sortSamples(filterSamples(sampleDataset,{languages:effectiveLanguages(),benchmarks:effectiveBenchmarks(),
@@ -1319,6 +1371,7 @@ function renderTable(){
 }
 function selectedProgram(){
   if(state.detail.program)return catalogProgram(state.detail.program);
+  if(sourceOnly(language(state.detail.language)))return benchmarkPrograms(state.detail.benchmark,state.detail.language)[0]??null;
   const viewData=plotData();
   const group=viewData.benchmarks.find(b=>b.key===state.detail.benchmark)?.groups.find(g=>g.language===state.detail.language);
   if(!group)return null;
@@ -1348,7 +1401,8 @@ function renderAliasDisclosure(program){
 function programSource(program,key){
   const file=data.files[key],metadata=program.file_roles?.[key];
   const details=metadata&&typeof metadata==='object'?metadata:{};
-  const sourceURL=details.source_path&&data.repository?.url?`${data.repository.url.replace(/\/$/,'')}/blob/main/${details.source_path.split('/').map(encodeURIComponent).join('/')}`:program.source_url;
+  const sourceURL=program.files.length===1&&program.preview_label&&program.source_url?program.source_url:
+    details.source_path&&data.repository?.url?`${data.repository.url.replace(/\/$/,'')}/blob/main/${details.source_path.split('/').map(encodeURIComponent).join('/')}`:program.source_url;
   return {...file,...details,role:typeof metadata==='string'?metadata:details.role??file.role,source_url:sourceURL};
 }
 function sourceRoleLabel(role){
@@ -1364,15 +1418,16 @@ function renderAuthorship(program){
   const licenseLinks=terms.licenses.map(l=>`<li><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.id)}</a> · ${esc(l.scope)}</li>`).join('');
   const notices=a.attribution_notices.map(n=>`<li>${esc(n.text)} <small>(${esc(data.files[n.source_sha256]?.name??n.source_sha256)}, line ${n.line})</small></li>`).join('');
   const retained=(a.retained_sources??[]).map(s=>`<li><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(data.files[s.source_sha256]?.name??'Retained source')}</a><br><small>SHA-256: ${esc(s.source_sha256)}</small></li>`).join('');
-  return `<section class="detail-section source-authorship"><h3>Authorship and license</h3><p><strong>${esc(a.label)}</strong></p>${(a.origin_gaps??[]).map(gap=>`<p class="profile-note">${esc(gap)}</p>`).join('')}<p class="profile-note">${esc(models)}</p>${sourceLinks?`<ul>${sourceLinks}</ul>`:''}${retained?`<details><summary>Exact measured source revisions</summary><ul>${retained}</ul></details>`:''}<p class="profile-note">Source license evidence: ${esc(terms.status)}. Runtime and external library licenses are separate.</p>${licenseLinks?`<ul>${licenseLinks}</ul>`:''}${terms.unresolved.map(note=>`<p class="profile-note">${esc(note)}</p>`).join('')}${notices?`<details><summary>Original attribution notices</summary><ul>${notices}</ul></details>`:''}</section>`;
+  return `<section class="detail-section source-authorship"><h3>Authorship and license</h3><p><strong>${esc(a.label)}</strong></p>${(a.origin_gaps??[]).map(gap=>`<p class="profile-note">${esc(gap)}</p>`).join('')}<p class="profile-note">${esc(models)}</p>${sourceLinks?`<ul>${sourceLinks}</ul>`:''}${retained?`<details><summary>Exact source revisions</summary><ul>${retained}</ul></details>`:''}<p class="profile-note">Source license evidence: ${esc(terms.status)}. Runtime and external library licenses are separate.</p>${licenseLinks?`<ul>${licenseLinks}</ul>`:''}${terms.unresolved.map(note=>`<p class="profile-note">${esc(note)}</p>`).join('')}${notices?`<details><summary>Original attribution notices</summary><ul>${notices}</ul></details>`:''}</section>`;
 }
 function renderReproduction(program){
+  const preview=sourceOnly(language(program.language));
   const r=data.reproducibility?.[program.key];if(!r)return '';
-  if(!r.versions){requestReproduction();return '<section class="detail-section source-reproduction"><details id="reproduction-details"><summary>Reproduce this timing</summary><p class="recipe-loading">Loading recorded reproduction details…</p></details></section>';}
+  if(!r.versions){requestReproduction();return `<section class="detail-section source-reproduction"><details id="reproduction-details"><summary>Reproduce this ${preview?'check':'timing'}</summary><p class="recipe-loading">Loading recorded reproduction details…</p></details></section>`;}
   const json=value=>esc(JSON.stringify(value,null,2));
   const versions=r.versions.map(v=>`<li>${esc(v.component)} · ${esc(v.value)}<br><small>${esc(v.scope)}${v.evidence?` · <a href="${esc(v.evidence.url)}" target="_blank" rel="noopener">saved evidence</a> (${esc(v.evidence.field)})`:''}</small></li>`).join('');
   const commands=r.build_commands.map(c=>`<p>${esc(c.stage.replaceAll('_',' '))}</p><pre>${json(c.command)}</pre>`).join('');
-  return `<section class="detail-section source-reproduction"><details id="reproduction-details"><summary>Reproduce this timing · ${r.missing.length?`${r.missing.length} gaps`:'recorded recipe'}</summary><p>Versions, commands and paths below are historical records. Relocate paths and install the pinned dependencies before running. Clean-machine replay has not been verified.</p>${versions?`<h4>Compiler and runtime versions</h4><ul>${versions}</ul>`:'<p>Exact version not recorded.</p>'}<h4>Input and timing</h4><p>${esc(r.parameters.workload)}</p><p>${esc(typeof r.timing_boundary==='string'?r.timing_boundary:JSON.stringify(r.timing_boundary))}</p><h4>Build and run</h4>${commands||'<p>Build command not recovered.</p>'}<p>Timed command</p><pre>${json(r.command)}</pre><p>Working directory: ${esc(r.cwd??'Not recorded')}</p><h4>Platform and environment</h4><pre>${json({host:r.host,environment:r.environment})}</pre><details><summary>Inputs, dependency pins, compiler identity and output checks</summary><pre>${json({parameters:r.parameters,inputs:r.input_records,dependencies:r.dependencies,compiler_identity:r.compiler_identity,binary_sha256:r.binary_sha256,samples:r.samples,output_validation:r.output_validation})}</pre></details>${r.missing.length?`<h4>Missing information</h4><ul>${r.missing.map(m=>`<li>${esc(m)}</li>`).join('')}</ul>`:''}<h4>Saved reports</h4><ul>${r.evidence.map(e=>`<li><a href="${esc(e.url)}" target="_blank" rel="noopener">${esc(e.path)}</a>${e.field?` · ${esc(e.field)}`:''}<br><small>SHA-256: ${esc(e.sha256)}</small></li>`).join('')}</ul><p><a href="${esc(r.methodology_url)}" target="_blank" rel="noopener">Measurement and validation methodology</a></p></details></section>`;
+  return `<section class="detail-section source-reproduction"><details id="reproduction-details"><summary>Reproduce this ${preview?'check':'timing'} · ${r.missing.length?`${r.missing.length} gaps`:'recorded recipe'}</summary><p>Versions, commands and paths below are historical records. Relocate paths and install the pinned dependencies before running. Clean-machine replay has not been verified.</p>${versions?`<h4>Compiler and runtime versions</h4><ul>${versions}</ul>`:'<p>Exact version not recorded.</p>'}<h4>Input and timing</h4><p>${esc(r.parameters.workload)}</p><p>${esc(typeof r.timing_boundary==='string'?r.timing_boundary:JSON.stringify(r.timing_boundary))}</p><h4>Build and run</h4>${commands||'<p>Build command not recovered.</p>'}<p>${preview?'Validation':'Timed'} command</p><pre>${json(r.command)}</pre><p>Working directory: ${esc(r.cwd??'Not recorded')}</p><h4>Platform and environment</h4><pre>${json({host:r.host,environment:r.environment})}</pre><details><summary>Inputs, dependency pins, compiler identity and output checks</summary><pre>${json({parameters:r.parameters,inputs:r.input_records,dependencies:r.dependencies,compiler_identity:r.compiler_identity,binary_sha256:r.binary_sha256,samples:r.samples,output_validation:r.output_validation})}</pre></details>${r.missing.length?`<h4>Missing information</h4><ul>${r.missing.map(m=>`<li>${esc(m)}</li>`).join('')}</ul>`:''}<h4>Saved reports</h4><ul>${r.evidence.map(e=>`<li><a href="${esc(e.url)}" target="_blank" rel="noopener">${esc(e.path)}</a>${e.field?` · ${esc(e.field)}`:''}<br><small>SHA-256: ${esc(e.sha256)}</small></li>`).join('')}</ul><p><a href="${esc(r.methodology_url)}" target="_blank" rel="noopener">Measurement and validation methodology</a></p></details></section>`;
 }
 function renderLocAudit(program){
   if(program.source_accounting){
@@ -1432,7 +1487,7 @@ function renderInspector({renderRelated=true}={}){
   if(!program){$('#inspector-context').textContent='Program unavailable';$('#inspector-title').textContent='Program details';$('#inspector-body').replaceChildren();return;}
   const b=benchmark(program.benchmark),lang=language(program.language),group=plotData().benchmarks.find(item=>item.key===b.key)?.groups.find(g=>g.language===program.language);
   const entry=model.entries.find(e=>e.language.key===program.language);
-  const pending=program.seconds==null;
+  const pending=program.seconds==null,preview=sourceOnly(lang);
   if(inLanguageView()&&focusKeys().has(program.language)){
     state.languageFocus.program=program.key;state.languageFocus.variant=program.language;state.languageFocus.benchmark=program.benchmark;
   }
@@ -1449,11 +1504,18 @@ function renderInspector({renderRelated=true}={}){
   const canonicalProgram=group?.programs.includes(program.key)??false;
   const browsing=state.view==='data'?dataBrowsingPrograms():state.languageFocus&&focusKeys().has(program.language)?focusPrograms():availablePrograms;
   const browsingIndex=browsing.findIndex(p=>p.key===program.key);
-  const navigation=`<div class="program-navigation"><button class="quiet-button" data-step-program="-1" ${browsingIndex<=0?'disabled':''}>Previous program</button><span>${browsingIndex+1} / ${browsing.length} published programs</span><button class="quiet-button" data-step-program="1" ${browsingIndex>=browsing.length-1?'disabled':''}>Next program</button></div>${state.languageFocus&&focusKeys().has(program.language)?`<button class="inspector-comparison quiet-button" data-compare-program="${program.key}">Compare this benchmark</button>`:`<button class="inspector-comparison quiet-button" data-open-language="${program.language}">Open language overview</button>`}`;
+  const navigation=`<div class="program-navigation"><button class="quiet-button" data-step-program="-1" ${browsingIndex<=0?'disabled':''}>Previous program</button><span>${browsingIndex+1} / ${browsing.length} published programs</span><button class="quiet-button" data-step-program="1" ${browsingIndex>=browsing.length-1?'disabled':''}>Next program</button></div>${preview?'':state.languageFocus&&focusKeys().has(program.language)?`<button class="inspector-comparison quiet-button" data-compare-program="${program.key}">Compare this benchmark</button>`:`<button class="inspector-comparison quiet-button" data-open-language="${program.language}">Open language overview</button>`}`;
   const bestComparison=pending||!eligibleForChart(program)?'':`<p class="profile-note best-comparison">This program: <strong>${program.seconds.toFixed(6)} s</strong> · <strong>${(program.seconds/b.baseline_seconds).toFixed(3)}× best time</strong>, against this benchmark’s fixed best-time baseline (<strong>${b.baseline_seconds.toFixed(6)} s</strong>).</p>`;
   const formattedNote=`<p class="profile-note formatted-source-count">${esc(formattedText(program))}. ${esc((program.formatted_loc_evidence?.reasons??[]).join(' '))}${state.locMetric==='formatted'&&!plottable(plotProgram(program))?' This program has no eligible formatted chart coordinate; its original source and measured timing remain available.':''}</p>`;
   const sizeNote=isSourceSizeMetric(state.locMetric)?`<p class="profile-note source-axis-count">Selected source metric: ${esc(sourceValueText(program))}.${!plottable(plotProgram(program))?' No eligible coordinate is available; missing counts are not estimated.':''}</p>`:'';
-  $('#inspector-body').innerHTML=`${aggregate}${navigation}<div class="inspector-controls"><label>Benchmark<select id="detail-benchmark">${available.map(item=>`<option value="${item.key}" ${item.key===b.key?'selected':''}>${esc(item.title)}</option>`).join('')}</select></label><label>Profile<select id="detail-profile"><option value="fast" ${pending?'disabled':''} ${state.detail.kind==='fast'?'selected':''}>Fastest</option><option value="small" ${state.detail.kind==='small'?'selected':''}>${fewestName()}</option></select></label><label class="program-choice">Program<select id="detail-program">${availablePrograms.map(p=>`<option value="${p.key}" ${program.key===p.key?'selected':''}>${esc(p.id)} · ${esc(sourceValueText(p))} · ${seconds(p.seconds)}</option>`).join('')}</select></label></div>
+  const controls=`<div class="inspector-controls"><label>Benchmark<select id="detail-benchmark">${available.map(item=>`<option value="${item.key}" ${item.key===b.key?'selected':''}>${esc(item.title)}</option>`).join('')}</select></label>${preview?'':`<label>Profile<select id="detail-profile"><option value="fast" ${pending?'disabled':''} ${state.detail.kind==='fast'?'selected':''}>Fastest</option><option value="small" ${state.detail.kind==='small'?'selected':''}>${fewestName()}</option></select></label>`}<label class="program-choice">Program<select id="detail-program">${availablePrograms.map(p=>`<option value="${p.key}" ${program.key===p.key?'selected':''}>${preview?`${esc(p.preview_label??p.id)} · ${p.loc} LOC`:`${esc(p.id)} · ${esc(sourceValueText(p))} · ${seconds(p.seconds)}`}</option>`).join('')}</select></label></div>`;
+  const sourcePanel=`<section class="detail-section"><div class="code-toolbar"><select id="detail-file" aria-label="Source file">${program.files.map((key,i)=>`<option value="${i}" ${i===Math.min(state.detail.file,program.files.length-1)?'selected':''}>${esc(data.files[key].name)}${sourceRoleLabel(programSource(program,key).role)}</option>`).join('')}</select><a id="download-source" href="#">Download source</a>${file.source_url?`<a href="${esc(file.source_url)}" target="_blank" rel="noopener">${esc(program.source_link_label??'Upstream listing')}</a>`:''}${program.license_url?`<a href="${esc(program.license_url)}" target="_blank" rel="noopener">License</a>`:''}</div><pre><code id="source-code"></code></pre><div class="source-meta">${file.loc_note?esc(file.loc_note)+'<br>':''}Verified source SHA-256: ${file.sha256}${program.report?`<br>${preview?'Output check':'Timing report'}: ${esc(program.report)}`:''}</div></section>`;
+  $('#inspector-body').innerHTML=preview?`${navigation}${controls}
+    <p class="profile-note"><strong class="validation-time">${checkDuration(program)}</strong> · Full-input output check · Unranked</p>
+    <p class="profile-note">${esc(b.workload)}</p>
+    ${sourcePanel}${renderAuthorship(program)}${renderReproduction(program)}
+    ${renderLocAudit(program)}${renderLogicalSourceUnits(program,sourceHash)}${renderSourceMetrics(program,sourceHash)}`:
+    `${aggregate}${navigation}${controls}
     ${canonicalProgram?`<label class="inclusion"><input id="include-program" type="checkbox" ${pending||!eligibleForChart(program)||inLanguageView()?'disabled':''} ${pending||!eligibleForChart(program)||state.disabled.has(program.key)?'':'checked'}>Include this program in the speed comparison${inLanguageView()?' · all published programs shown in this view':''}</label>`:`<p class="profile-note">This program remains available in the language overview. The main comparison selects eligible fastest and ${esc(fewestName().toLowerCase())} endpoints under the selected source measure.</p>`}<p class="profile-note">${esc(b.workload)}</p>
     <div class="detail-stats"><div class="detail-stat"><strong>${program.loc}</strong><span>normalized app LOC · retained rules</span></div><div class="detail-stat"><strong>${formattedValue(program)}</strong><span>qualified formatted app LOC</span></div><div class="detail-stat"><strong>${seconds(program.seconds)}</strong><span>${program.timing_alias_of?'shared median time':'median measured time'}</span></div><div class="detail-stat"><strong>${pending?'Not measured':seconds(program.timing_sd)}</strong><span>${program.timing_alias_of?'shared run-to-run SD':'run-to-run SD'}</span></div></div>
     ${formattedNote}${sizeNote}${renderAliasDisclosure(program)}${renderAuthorship(program)}${renderReproduction(program)}
@@ -1464,7 +1526,7 @@ function renderInspector({renderRelated=true}={}){
     ${renderLocAudit(program)}
     ${renderLogicalSourceUnits(program,sourceHash)}
     ${renderSourceMetrics(program,sourceHash)}
-    <section class="detail-section"><div class="code-toolbar"><select id="detail-file" aria-label="Source file">${program.files.map((key,i)=>`<option value="${i}" ${i===Math.min(state.detail.file,program.files.length-1)?'selected':''}>${esc(data.files[key].name)}${sourceRoleLabel(programSource(program,key).role)}</option>`).join('')}</select><a id="download-source" href="#">Download source</a>${file.source_url?`<a href="${esc(file.source_url)}" target="_blank" rel="noopener">${esc(program.source_link_label??'Upstream listing')}</a>`:''}${program.license_url?`<a href="${esc(program.license_url)}" target="_blank" rel="noopener">License</a>`:''}</div><pre><code id="source-code"></code></pre><div class="source-meta">${file.loc_note?esc(file.loc_note)+'<br>':''}Verified source SHA-256: ${file.sha256}<br>Timing report: ${esc(program.report)}</div></section>
+    ${sourcePanel}
     ${program.local_adaptation?`<p class="profile-note source-provenance">${program.source_accounting?.removed_loc?'Recorded admission notes (previous LOC policy): ':''}${esc(program.source_provenance)}</p>`:''}${program.algorithm?.reason?`<p class="profile-note">${esc(program.algorithm.reason)}</p>`:''}${program.runtime_policy?`<p class="profile-note">Runtime policy: ${esc(program.runtime_policy)}</p>`:''}${program.runtime_support?`<p class="profile-note">${esc(program.runtime_support)}</p>`:''}
     <section class="detail-section"><h3>Benchmark programs</h3><div class="variant-list"><table><thead><tr>${sortHeader('implementations','show','Show')}${sortHeader('implementations','program','Program')}${sortHeader('implementations','loc','LOC')}${sortHeader('implementations','median','Median')}</tr></thead><tbody>${implementations.map(item=>`<tr class="${item.key===program.key?'chosen':''}"><td><label><input data-toggle-program="${item.key}" type="checkbox" aria-label="Include ${esc(item.id)}" ${item.seconds==null||!eligibleForChart(item)||inLanguageView()||!group?.programs.includes(item.key)?'disabled':''} ${item.seconds==null||!eligibleForChart(item)||state.disabled.has(item.key)?'':'checked'}></label></td><td><button data-inspect-program="${item.key}">${esc(item.id)}</button></td><td>${item.loc}</td><td>${seconds(item.seconds)}</td></tr>`).join('')}</tbody></table></div></section>`;
   $('#source-code').textContent=file.code;
@@ -1595,7 +1657,7 @@ async function start(){
   $('#reset').onclick=()=>reset();
   $('#reset-rankings').onclick=()=>reset({rankings:true});
   $('#close-inspector').onclick=closeInspector;
-  $('#return-language-overview').onclick=()=>{const focus=state.languageFocus;showLanguageOverview(focus.selectionKey,{family:focus.family,restoreProgram:true});};
+  $('#return-language-overview').onclick=()=>{if(sourcePreview()){reset();return;}const focus=state.languageFocus;showLanguageOverview(focus.selectionKey,{family:focus.family,restoreProgram:true});};
   $('#overview-compare').onclick=()=>compareOverviewProgram();
   $('#overview-inspect').onclick=()=>{
     const focus=state.languageFocus,rows=benchmarkPrograms(focus.benchmark,focus.variant);
@@ -1667,7 +1729,7 @@ async function start(){
     if(element.id==='detail-file'){state.detail.file=Number(element.value);renderInspector();}
   });
   document.addEventListener('keydown',event=>{if(event.key==='Escape'&&$('#inspector').open)closeInspector();});
-  const chartSizeChanged=()=>!['rankings','data'].includes(state.view)&&(Math.max(290,$('#chart').clientWidth)!==renderedChartWidth||(innerWidth<=720)!==renderedChartMobile);
+  const chartSizeChanged=()=>!sourcePreview()&&!['rankings','data'].includes(state.view)&&(Math.max(290,$('#chart').clientWidth)!==renderedChartWidth||(innerWidth<=720)!==renderedChartMobile);
   new ResizeObserver(()=>{
     if(!chartSizeChanged()||chartResizeFrame!==null)return;
     chartResizeFrame=requestAnimationFrame(()=>{chartResizeFrame=null;if(chartSizeChanged())renderChart();});

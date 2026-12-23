@@ -24,7 +24,7 @@ BROWSER_FIELDS = frozenset({
 })
 PROGRAM_FIELDS = frozenset({
     'key', 'id', 'benchmark', 'language', 'loc', 'loc_metric', 'physical_loc', 'x', 'y',
-    'seconds', 'samples', 'timing_sd', 'timing_summary', 'sample_details',
+    'seconds', 'samples', 'timing_sd', 'timing_summary', 'sample_details', 'preflight_seconds', 'preview_label',
     'files', 'file_roles', 'report', 'report_sha256', 'source_report', 'loc_report',
     'binary_sha256', 'runtime_arguments', 'command', 'execution_mode', 'measured_backend',
     'formatted_loc', 'formatted_loc_status', 'formatted_loc_complete',
