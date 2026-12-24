@@ -8,7 +8,7 @@ from pathlib import Path
 import statistics
 from urllib.parse import quote
 
-from qualification.import_mech_aot import BASE, REPO, ROOT, load
+from qualification.import_mech_aot import BASE, REPO, ROOT, load, load_measurements
 from qualification.mech_releases import RELEASES, REPORTS
 from qualification.native_policy import check_recipe
 
@@ -38,7 +38,8 @@ def run_files():
                 yield path.relative_to(ROOT), variant, folder.name
     for release in RELEASES:
         for variant in release.variants:
-            yield release.directory(variant)/'runs.json', variant, release.folder.name
+            for path in release.reports(variant):
+                yield path, variant, release.folder.name
 
 
 def export(target):
@@ -49,6 +50,7 @@ def export(target):
     # Only the latest selected programs belong in the current column.
     choices = {}
     admitted = {}
+    idiomatic = {}
     for release in RELEASES:
         admission = load(ROOT/release.folder/'admission.json')
         assert admission['source_revision'] == release.source_revision
@@ -66,6 +68,8 @@ def export(target):
             pair = row['report'], row['benchmark']
             assert REPORTS[pair[0]] == release and pair not in admitted
             admitted[pair] = key
+            if row['variant'] == 'idiomatic':
+                idiomatic[row['benchmark']] = key
     games = load(target/'game-comparisons.json')
     assert games['hardware']=='Apple M3' and set(choices)=={r['key'] for r in games['cases']}
     older = games.setdefault('previous_cases', copy.deepcopy(games['cases']))
@@ -108,6 +112,7 @@ def export(target):
         assert old['rust']==case['rust'] and old['mech']['program']==choices[b]['before']['fast']
         endpoints[b] = {stage:{kind:endpoint(key) for kind,key in rows.items()}
                         for stage,rows in choices[b].items()}
+        endpoints[b]['after']['idiomatic'] = endpoint(idiomatic[b])
         earlier,latest = (endpoints[b][stage]['fast'] for stage in ['before','after'])
         assert earlier['samples']==old['mech']['samples'] and earlier['seconds']==old['mech']['seconds']
         key = latest['program']
@@ -120,17 +125,23 @@ def export(target):
     games['timing'] = 'Whole-process median from launch through exit, including startup, input and output.'
     games['selection'] = 'Fastest eligible Mech AOT and Rust AOT programs on Apple M3. Mech was measured in December 2026 and Rust in October 2026.'
     for path, variant, cohort in run_files():
-        doc, build = load(ROOT/path), load(ROOT/path.with_name('build.json'))
+        build, doc = load_measurements(ROOT, path)
         current = str(path) in REPORTS
         assert doc['language']=='mech' and 'Apple M3' in doc['hardware']
         assert doc['revision']==build['compiler_revision']
         power = {'Battery Power':'Battery','AC Power':'AC'}[doc['power'].split("'")[1]]
         by_bench = collections.defaultdict(list)
         for sample in doc['runs']:
-            assert sample['valid'] and sample['exit_code']==0 and not sample['timed_out']
-            binary = build['programs'][sample['benchmark']]
-            assert all(sample[k]==binary[k] for k in ('source_sha256','binary_sha256'))
-            by_bench[sample['benchmark']].append(sample)
+            b = sample['benchmark']
+            # Three first drafts have a separately verified final source and report.
+            if current and REPORTS[str(path)].report(variant, b) != path:
+                continue
+            binary = build['programs'][b]
+            assert sample['exit_code']==0 and not sample['timed_out']
+            assert sample['binary_sha256']==binary['binary_sha256']
+            if path.name == 'runs.json':
+                assert sample['valid'] and sample['source_sha256']==binary['source_sha256']
+            by_bench[b].append(sample)
         for b,rows in by_bench.items():
             try:
                 check_recipe(b,build['programs'][b])
@@ -140,7 +151,7 @@ def export(target):
                 if current or b!='fasta':
                     raise
                 continue
-            digest = rows[0]['source_sha256']
+            digest = build['programs'][b]['source_sha256']
             values = [r['elapsed_seconds'] for r in rows]
             entry = dict(language='mech', benchmark=b, variant=variant, revision=doc['revision'],
                          recorded_at=rows[0]['started_utc'], power=power, samples=values,

@@ -92,7 +92,17 @@ class NativePublication(unittest.TestCase):
             name = program['benchmark']
             self.assertEqual(current['choices'][name]['before'], previous['choices'][name]['after'])
             self.assertEqual(program['compiler_revision'], release.revision)
-            self.assertEqual(program['report'], str(release.folder/'runs.json'))
+            self.assertEqual(program['report'], str(release.report(program['variant'],name)))
+            raw = mech.load(ROOT/program['report'])['runs']
+            expected = [r for r in raw if r['benchmark']==name and r.get('version','refined')=='refined']
+            self.assertEqual(expected,recipes[key]['samples'])
+            self.assertEqual(program['files'], [mech.sha(ROOT/program['file_roles'][program['files'][0]]['source_path'])])
+            self.assertTrue(all(r['binary_sha256']==program['binary_sha256'] for r in expected))
+            if name in release.refinements:
+                self.assertEqual(program['source_report'], str(release.folder/'refined/plan.json'))
+                self.assertEqual(len(raw),108)
+                self.assertTrue(all(r['version']=='refined' for r in expected))
+                self.assertIn(program['source_report'],[item['path'] for item in recipes[key]['evidence']])
             self.assertEqual(recipes[key]['source_revision'], release.source_revision)
             self.assertEqual(recipes[key]['compiler_identity']['revision'], release.revision)
             self.assertEqual(program['samples'], [s['elapsed_seconds'] for s in recipes[key]['samples']])
@@ -101,6 +111,20 @@ class NativePublication(unittest.TestCase):
             self.assertIn('/blob/' + release.source_revision + '/', program['source_url'])
             prior_key = previous['choices'][name]['after']['fast']
             self.assertNotEqual(recipes[prior_key]['compiler_identity']['revision'], release.revision)
+
+    def test_refinements_reject_missing_samples_and_mismatched_builds(self):
+        release = mech.RELEASES[-1]
+        report = release.folder/'refined/observations.json'
+        original = mech.load
+        for field, value in [('version','first'), ('binary_sha256','bad'), ('stdout',{'bytes':0,'sha256':'bad'}),
+                             ('trial',999), ('elapsed_seconds',0), ('exit_code',1)]:
+            def tamper(path):
+                doc = original(path)
+                if path == ROOT/report:
+                    next(r for r in doc['runs'] if r['version']=='refined')[field] = value
+                return doc
+            with self.subTest(field=field), patch.object(mech,'load',tamper), self.assertRaises(ValueError):
+                mech.load_measurements(ROOT,report)
 
     def test_native_endpoints(self):
         catalog = mech.load(ROOT/'data/benchmarks.json')
@@ -118,8 +142,9 @@ class NativePublication(unittest.TestCase):
                 self.assertEqual(g['small'],min(candidates,key=lambda r:(r['loc'],r['seconds']))['key'])
                 if g['language']=='mech':
                     old = receipt['choices'][b['key']]['before']
-                    for kind,metric in [('fast','seconds'), ('small','seconds'), ('small','loc')]:
-                        self.assertLessEqual(pool[g[kind]][metric],pool[old[kind]][metric])
+                    for kind,axes in [('fast',('seconds','loc')), ('small',('loc','seconds'))]:
+                        self.assertLessEqual(tuple(pool[g[kind]][axis] for axis in axes),
+                                             tuple(pool[old[kind]][axis] for axis in axes))
 
 
 if __name__=='__main__':

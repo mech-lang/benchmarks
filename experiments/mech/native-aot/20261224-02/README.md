@@ -50,7 +50,7 @@ Across the ten programs, the previous sources used 35 calls to `sequence/get`, e
 - **Reverse Complement** separates reversal, alphabet translation and wrapping, then combines text with `+`. The record pipeline preserves the order of input records.
 - **Spectral Norm** constructs the seed with a comprehension and applies `seed |19> step` before the last step. Division by the denominator stays explicit. Computing a rounded reciprocal and multiplying would change the floating-point operation order.
 
-The standalone applications retain the existing command-line and stream interfaces, including the record and scan writers. This keeps their I/O contract and launch cost consistent. The study covers the fast AOT sources only. It does not change the published rankings or the separate compact variants.
+The standalone applications retain the existing command-line and stream interfaces, including the record and scan writers. This keeps their I/O contract and launch cost consistent. The [catalogue admission](admission.json) includes 12 observations for each final source. The fastest and shortest rankings consider all qualified programs, including the earlier compact variants.
 
 ## Compiler checks
 

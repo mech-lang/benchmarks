@@ -5,6 +5,7 @@ import hashlib
 import json
 import math
 import statistics
+import subprocess
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -35,7 +36,8 @@ def require(ok,message):
 
 
 def proof(root,path):
-    release = REPORTS[str(Path(path).with_name('runs.json'))]
+    report = 'observations.json' if Path(path).name in ('observations.json', 'plan.json') else 'runs.json'
+    release = REPORTS[str(Path(path).with_name(report))]
     return dict(path=str(path),sha256=sha(root/path),url=f'{REPO}/blob/{release.source_revision}/{path}')
 
 
@@ -93,6 +95,41 @@ def check_cohort(root, folder, names, *, revision=REVISION, trials=8):
     return build,runs,groups
 
 
+def load_measurements(root, path):
+    """Read the recorded build and samples, keeping follow-up controls out of the release."""
+    path = Path(path)
+    if path.name == 'runs.json':
+        return load(root/path.with_name('build.json')), load(root/path)
+    release = REPORTS[str(path)]
+    build_path = release.folder/'build.json'
+    build = load(root/build_path)
+    initial = load(root/release.folder/'runs.json')
+    plan_path = path.with_name('plan.json')
+    plan, report = load(root/plan_path), load(root/path)
+    require(report['plan_sha256'] == sha(root/plan_path) and plan['first_sha256'] == sha(root/build_path)
+            and set(plan['programs']) == set(release.refinements) and plan['trials'] == release.trials,
+            'follow-up identity')
+    require(report['power'] == initial['power'] and report['settings'] == initial['power_settings']
+            and report['hardware'] == 'Apple M3' and report['hardware'] in initial['hardware'].splitlines()
+            and report['corpus_sha256'] == initial['corpus_sha256'],
+            'follow-up conditions')
+    # The follow-up plan pins the first build for the compiler and runtime.
+    # Its own programs and process records supply the new object and timing evidence.
+    build['programs'] = plan['programs']
+    report.update({key: initial[key] for key in ('revision', 'language', 'system', 'tool_versions', 'input_pins')})
+    report['runs'] = [r for r in report['runs'] if r['version'] == 'refined']
+    for b, program in build['programs'].items():
+        check_recipe(b, program)
+        rows = [r for r in report['runs'] if r['benchmark'] == b]
+        require([r['trial'] for r in rows] == list(range(1, release.trials+1))
+                and all(r['binary_sha256'] == program['binary_sha256'] and r['exit_code'] == 0
+                        and not r['timed_out'] and not r['stderr']['bytes']
+                        and (r['stdout']['bytes'], r['stdout']['sha256']) == FULL[b][1:]
+                        and 0 < r['elapsed_seconds'] < math.inf for r in rows), b+' follow-up samples')
+    require(len(report['runs']) == len(release.refinements)*release.trials, 'unexpected follow-up samples')
+    return build, report
+
+
 def bound_authorship(data, row, root=ROOT):
     # Carry through the exact-source attribution when a program is recompiled.
     parent=row.get('source_alias_of')
@@ -112,9 +149,9 @@ def bound_authorship(data, row, root=ROOT):
 
 def bound_reproduction(data,row,root=ROOT):
     release = REPORTS[row['report']]
-    folder=Path(row['report']).parent
-    build=load(root/folder/'build.json')
-    report=load(root/row['report'])
+    path = Path(row['report'])
+    build, report = load_measurements(root, path)
+    folder = release.folder if path.name == 'observations.json' else path.parent
     require(build['compiler_revision'] == report['revision'] == row['compiler_revision'] == release.revision,
             'reproduction compiler mismatch')
     b=row['benchmark']
@@ -127,6 +164,12 @@ def bound_reproduction(data,row,root=ROOT):
         commands.append(dict(stage='application_runtime',command=build['application_runtime_command'],cwd='$MECH'))
     commands.extend([dict(stage='emit',command=program['emit'],environment=program['environment'],cwd='$MECH'),
                      dict(stage='link',command=program['link'],cwd='$MECH')])
+    proofs = [proof(root, path), evidence]
+    if path.name == 'observations.json':
+        proofs.extend([proof(root, path.with_name('plan.json')), proof(root, folder/'runs.json')])
+        # The three-way runner calls the output directory $REFINED.
+        for stage in commands:
+            stage['command'] = [s.replace('$BUILD/', '$REFINED/') for s in stage['command']]
     return dict(schema='benchmark-reproduction.v1',source_sha256=row['files'],version_label=release.label,
                 versions=[dict(component='Mech',value=release.revision,scope='Compiler revision',evidence=dict(evidence,field='/compiler_revision'))],
                 compiler_identity=dict(repository='https://github.com/mech-lang/mech',revision=release.revision,files=build['compiler_files']),
@@ -138,13 +181,14 @@ def bound_reproduction(data,row,root=ROOT):
                     build_environment=program['environment']),host=dict(hardware=report['hardware'],os=report['system'],power=report['power']),
                 timing_boundary=TIMING,samples=cases,output_validation=row['full_output_validation'],
                 recorded_at=cases[0]['started_utc'],binary_sha256=program['binary_sha256'],
-                evidence=[proof(root,row['report']),evidence],status='recorded-recipe',missing=[],
+                evidence=proofs,status='recorded-recipe',missing=[],
                 replay_verified=False,methodology_url=REPO+'/blob/main/docs/methodology.md')
 
 
-def admit(root, data, bench, folder, variant, build, cases):
+def admit(root, data, bench, release, variant, build, cases):
     b = bench['key']
-    release = REPORTS[str(folder/'runs.json')]
+    folder = release.directory(variant)
+    report = release.report(variant, b)
     product = build['programs'][b]
     source, = [s for s in product['emit'] if s.endswith('.mec')]
     require(source.startswith('$BENCHMARKS/'), b+' source path')
@@ -171,9 +215,9 @@ def admit(root, data, bench, folder, variant, build, cases):
     observations = [r['elapsed_seconds'] for r in cases]
     elapsed = statistics.median(observations)
     count = 'eight' if len(cases) == 8 else str(len(cases))
-    evidence = proof(root, folder/'runs.json')
+    evidence = proof(root, report)
     compiler = proof(root, folder/'build.json')
-    environment = dict(PATH='/usr/bin:/bin', LC_ALL='C', LANG='C', TZ='UTC', **cases[0]['environment'])
+    environment = dict(PATH='/usr/bin:/bin', LC_ALL='C', LANG='C', TZ='UTC', **cases[0].get('environment', {}))
     row = dict(key=key, id=identity, receipt_key=identity, benchmark=b, language='mech', variant=variant,
                seconds=elapsed, samples=observations, timing_sd=statistics.stdev(observations),
                loc=loc, physical_loc=loc, canonical_loc=loc, loc_metric='statement-normalized',
@@ -181,7 +225,8 @@ def admit(root, data, bench, folder, variant, build, cases):
                execution_mode='aot', eligible_for_chart=True, source_work_qualified=True, full_workload_qualified=True,
                formatted_loc=None, formatted_x=None, formatted_loc_complete=False, formatted_loc_qualified=False,
                formatted_loc_status='unavailable', report=evidence['path'], report_sha256=evidence['sha256'],
-               source_report=compiler['path'], compiler_revision=release.revision, retained_source_revision=release.source_revision,
+               source_report=str(report.with_name('plan.json')) if b in release.refinements else compiler['path'],
+               compiler_revision=release.revision, retained_source_revision=release.source_revision,
                source_url=f'{REPO}/blob/{release.source_revision}/{path}', source_link_label='Exact compiled Mech source',
                source_provenance=previous.get('source_provenance') if previous else 'Suite implementation written with OpenAI Codex.',
                command=cases[0]['command'], cwd='$BENCHMARKS', runtime_environment=environment,
@@ -208,7 +253,7 @@ def admit(root, data, bench, folder, variant, build, cases):
     row['authorship'] = bound_authorship(data,row,root)
     row['publication_record'] = copy.deepcopy(row)
     data['program_inventory'][key] = data['programs'][key] = row
-    for relative in (path, evidence['path'], compiler['path']):
+    for relative in (path, evidence['path'], compiler['path'], row['source_report']):
         data['archive_paths'][relative] = relative
     return key
 
@@ -218,15 +263,28 @@ def append_catalog(before, root, release=RELEASES[0]):
     data = copy.deepcopy(before)
     updated, choices = [], {}
     benches = {b['key']:b for b in data['benchmarks']}
-    workloads = {'fast': FULL, 'compact': COMPACT, 'short': SHORT}
+    workloads = {'fast': FULL, 'idiomatic': FULL, 'compact': COMPACT, 'short': SHORT}
     for variant in release.variants:
         folder = release.directory(variant)
         build, _, groups = check_cohort(root, folder, workloads[variant],
                                         revision=release.revision, trials=release.trials)
+        if release.refinements:
+            # The study checks the two interleaved cohorts, the three-version
+            # follow-up, bounded outputs, workload order and process boundaries.
+            subprocess.run([sys.executable, str(root/folder/'verify.py')], check=True, stdout=subprocess.DEVNULL)
+            followup, observations = load_measurements(root, release.refinement_report)
+            for b,program in followup['programs'].items():
+                require(all(r['environment'] == {} for r in groups[b]), b+' follow-up environment')
+                build['programs'][b] = program
+                groups[b] = [r for r in observations['runs'] if r['benchmark']==b]
         for b,cases in groups.items():
-            expected = source_path(release.snapshot,b,None if variant=='fast' else variant).relative_to(ROOT)
+            if b in release.refinements:
+                expected = folder/'refined'/(b+'.mec')
+            else:
+                mode = variant if variant in ('compact', 'short') else None
+                expected = source_path(release.snapshot,b,mode).relative_to(ROOT)
             require('$BENCHMARKS/'+str(expected) in build['programs'][b]['emit'], b+' workload source')
-            key = admit(root, data, benches[b], folder, variant, build, cases)
+            key = admit(root, data, benches[b], release, variant, build, cases)
             updated.append(key)
             next(g for g in benches[b]['groups'] if g['language']=='mech')['programs'].append(key)
     pool = data['programs']
@@ -236,9 +294,12 @@ def append_catalog(before, root, release=RELEASES[0]):
         old = {kind:g[kind] for kind in ('fast','small')}
         g['fast'] = min(rows,key=lambda p:(p['seconds'],p['loc']))['key']
         g['small'] = min(rows,key=lambda p:(p['loc'],p['seconds']))['key']
-        for kind,prior in old.items():
-            require(pool[g[kind]]['seconds'] <= pool[prior]['seconds'], b+' '+kind+' regression')
-        require(pool[g['small']]['loc'] <= pool[old['small']]['loc'], b+' LOC regression')
+        # A shorter program can trade time for LOC. Each ranking must improve
+        # its own primary measure, using the other measure only to break ties.
+        for kind, axes in [('fast', ('seconds','loc')), ('small', ('loc','seconds'))]:
+            current = tuple(pool[g[kind]][axis] for axis in axes)
+            prior = tuple(pool[old[kind]][axis] for axis in axes)
+            require(current <= prior, b+' '+kind+' regression')
         choices[b] = dict(before=old,after={k:g[k] for k in old})
     ref = next(r for r in data['reference_summary'] if r['lang']=='mech')
     for kind in ('fast','small'):
@@ -274,7 +335,7 @@ def apply(root=ROOT, release=RELEASES[-1]):
     data,receipt = append_catalog(before, root, release)
     meta = languages['languages']['mech']
     meta['displayed_program_count'] = sum(p['language']=='mech' for p in data['programs'].values())
-    meta['measurement_basis'].extend(proof(root,release.directory(v)/'runs.json') for v in release.variants)
+    meta['measurement_basis'].extend(proof(root, path) for v in release.variants for path in release.reports(v))
     from build_reproducibility import build as build_index
     catalog_raw = (json.dumps(data,indent=2,allow_nan=False)+'\n').encode()
     reproduction = build_index(data,catalog_raw=catalog_raw)
