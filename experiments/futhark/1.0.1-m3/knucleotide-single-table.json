@@ -1,0 +1,120 @@
+{
+  "binary_sha256": "5fd209ca1c5fc3d693902dff9ccb9260e4f49c7deddc58460e7cfd1fd1729e4e",
+  "source_sha256": "16a3121efd81351073ba9e07b839ec2a1f59d5def41a75d5812aa80249cf5d00",
+  "generated_c_sha256": "2e92376198d48cb7e85f251e15046b49b0e8e8c8bfd4a931f31607f114996139",
+  "command": [
+    "$WORK/futhark",
+    "multicore",
+    "--library",
+    "-o",
+    "$WORK/build/knucleotide/program",
+    "$WORK/sources/knucleotide.fut"
+  ],
+  "link": [
+    "/opt/homebrew/opt/llvm@22/bin/clang-22",
+    "-O3",
+    "-mcpu=apple-m3",
+    "-ffp-contract=off",
+    "-isysroot",
+    "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk",
+    "-I",
+    "$WORK/build/knucleotide",
+    "$WORK/futhark.c",
+    "$WORK/build/knucleotide/program.c",
+    "-o",
+    "$WORK/build/knucleotide/app",
+    "-lm",
+    "-lpthread"
+  ],
+  "bounded": [
+    {
+      "case": "ties-and-stop",
+      "passed": true,
+      "exit": 0,
+      "stdout_sha256": "9de07a431d2c38e34d24a86542d28efb5badc944dee1abfe1c8830bd0aa82ae7"
+    },
+    {
+      "case": "one-base",
+      "passed": true,
+      "exit": 0,
+      "stdout_sha256": "2f77c6365af9b12e590731f5b7f46f45d295fe12a59487dd0f2cd85ab84b15e4"
+    },
+    {
+      "case": "empty",
+      "passed": true,
+      "exit": 0,
+      "stdout_sha256": "8c9dbdafde27be96f0413a3be0497ccc04c7c54bbfcddf106b1fa39ed7a1682b"
+    },
+    {
+      "case": "missing",
+      "passed": true,
+      "exit": 0,
+      "stdout_sha256": "8c9dbdafde27be96f0413a3be0497ccc04c7c54bbfcddf106b1fa39ed7a1682b"
+    },
+    {
+      "case": "crlf-comment-eof",
+      "passed": true,
+      "exit": 0,
+      "stdout_sha256": "ee9f7a7ec3053c9fbd8dbd27889682be64d2fd6d1e4354295a1395cac916c6ed"
+    },
+    {
+      "case": "embedded-header-comment",
+      "passed": true,
+      "exit": 0,
+      "stdout_sha256": "04324f010a0d6307b059dc1ce2e4cba03d304f9fa9c24f505c672a1e0dc68d19"
+    },
+    {
+      "case": "arbitrary-widths",
+      "passed": true,
+      "exit": 0,
+      "stdout_sha256": "78e220a584e4ea619d9ca9b6feff7354cd4950c018b840ffd5f74287117dd930"
+    },
+    {
+      "case": "header-eof",
+      "passed": true,
+      "exit": 0,
+      "stdout_sha256": "8c9dbdafde27be96f0413a3be0497ccc04c7c54bbfcddf106b1fa39ed7a1682b"
+    },
+    {
+      "case": "empty-input",
+      "passed": true,
+      "exit": 0,
+      "stdout_sha256": "8c9dbdafde27be96f0413a3be0497ccc04c7c54bbfcddf106b1fa39ed7a1682b"
+    },
+    {
+      "case": "exact-token-cr",
+      "passed": true,
+      "exit": 0,
+      "stdout_sha256": "3db337b7afc51bf48b98dc51c90b0f7f442588a31180437e23ce853b0a9a2340"
+    },
+    {
+      "case": "exact-token-controls",
+      "passed": true,
+      "exit": 0,
+      "stdout_sha256": "ee9f7a7ec3053c9fbd8dbd27889682be64d2fd6d1e4354295a1395cac916c6ed"
+    },
+    {
+      "case": "tail",
+      "passed": true,
+      "exit": 0,
+      "stdout_sha256": "440e19750a6674f9e29bd927eb0ae295da65d8c9110964959d0638a52e27a16c"
+    },
+    {
+      "case": "specified-composite-space",
+      "passed": true,
+      "exit": 0,
+      "stdout_sha256": "440e19750a6674f9e29bd927eb0ae295da65d8c9110964959d0638a52e27a16c"
+    },
+    {
+      "case": "specified-composite-tab",
+      "passed": true,
+      "exit": 0,
+      "stdout_sha256": "440e19750a6674f9e29bd927eb0ae295da65d8c9110964959d0638a52e27a16c"
+    }
+  ],
+  "timeout": {
+    "n": 10000,
+    "elapsed_seconds": 45.374122708,
+    "timed_out": true
+  }
+}
