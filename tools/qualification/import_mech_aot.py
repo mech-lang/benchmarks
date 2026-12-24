@@ -15,13 +15,13 @@ import time_normalization
 from qualification.native_policy import check_recipe, required_environment
 from qualification.lean_run import CORPUS, FULL, STDIN_BENCHES, sha
 
-BASE = Path('experiments/mech/native-aot/20261223-08')
-REVISION = 'ac1e2721b2432f16e164040dfe17def5d7c00d68'
-SOURCE_REVISION = '768852c40a5c5a3ec6a7bfa3d0cf0c0028d7818d'
+from qualification.mech_releases import RELEASES, REPORTS
+
+BASE = RELEASES[0].folder
+REVISION = RELEASES[0].revision
 REPO = 'https://github.com/mech-lang/benchmarks'
 LOGICAL = Path('experiments/source-normalization/v2/qualification.json')
 TIMING = 'Fresh Mech AOT executable from process launch through exit, including startup, input, computation, output and shutdown. Offline compilation and verification excluded.'
-LABEL = 'Mech AOT · ac1e2721b2'
 STDOUT = '3e6c9ef9d26cfe312a4cd8e1b81b3f671b88fbce84de543e8c23c206a942504d'
 
 
@@ -35,7 +35,8 @@ def require(ok,message):
 
 
 def proof(root,path):
-    return dict(path=str(path),sha256=sha(root/path),url=f'{REPO}/blob/{SOURCE_REVISION}/{path}')
+    release = REPORTS[str(Path(path).with_name('runs.json'))]
+    return dict(path=str(path),sha256=sha(root/path),url=f'{REPO}/blob/{release.source_revision}/{path}')
 
 
 def check_cohort(root, folder, names, *, revision=REVISION, trials=8):
@@ -100,7 +101,7 @@ def bound_authorship(data, row, root=ROOT):
         require(old['files']==row['files'], 'incorrect source alias')
         return copy.deepcopy(old['authorship'])
     source,=row['files']
-    terms=dict(id='Apache-2.0',url=REPO+'/blob/'+SOURCE_REVISION+'/LICENSE',scope='Suite-authored application',evidence='LICENSE')
+    terms=dict(id='Apache-2.0',url=REPO+'/blob/'+REPORTS[row['report']].source_revision+'/LICENSE',scope='Suite-authored application',evidence='LICENSE')
     return dict(schema='benchmark-authorship.v1',kind='ai-generated',label='AI generated',
                 source_sha256=[source],origin_status='suite-authored',origin_gaps=[],
                 retained_sources=[dict(source_sha256=source,url=row['source_url'])],
@@ -110,9 +111,12 @@ def bound_authorship(data, row, root=ROOT):
 
 
 def bound_reproduction(data,row,root=ROOT):
+    release = REPORTS[row['report']]
     folder=Path(row['report']).parent
     build=load(root/folder/'build.json')
     report=load(root/row['report'])
+    require(build['compiler_revision'] == report['revision'] == row['compiler_revision'] == release.revision,
+            'reproduction compiler mismatch')
     b=row['benchmark']
     program=build['programs'][b]
     cases=[r for r in report['runs'] if r['benchmark']==b]
@@ -123,10 +127,10 @@ def bound_reproduction(data,row,root=ROOT):
         commands.append(dict(stage='application_runtime',command=build['application_runtime_command'],cwd='$MECH'))
     commands.extend([dict(stage='emit',command=program['emit'],environment=program['environment'],cwd='$MECH'),
                      dict(stage='link',command=program['link'],cwd='$MECH')])
-    return dict(schema='benchmark-reproduction.v1',source_sha256=row['files'],version_label=LABEL,
-                versions=[dict(component='Mech',value=REVISION,scope='Compiler revision',evidence=dict(evidence,field='/compiler_revision'))],
-                compiler_identity=dict(repository='https://github.com/mech-lang/mech',revision=REVISION,files=build['compiler_files']),
-                source_revision=SOURCE_REVISION,command=row['command'],build_commands=commands,cwd='$BENCHMARKS',
+    return dict(schema='benchmark-reproduction.v1',source_sha256=row['files'],version_label=release.label,
+                versions=[dict(component='Mech',value=release.revision,scope='Compiler revision',evidence=dict(evidence,field='/compiler_revision'))],
+                compiler_identity=dict(repository='https://github.com/mech-lang/mech',revision=release.revision,files=build['compiler_files']),
+                source_revision=release.source_revision,command=row['command'],build_commands=commands,cwd='$BENCHMARKS',
                 environment=row['runtime_environment'],parameters=dict(n=FULL[b][0],workload=(
                     ('FASTA input generated with N' if b in STDIN_BENCHES else 'N')+f" = {FULL[b][0]:,}")),
                 input_records=dict(stdin=cases[0]['stdin'],pins=report['input_pins']),dependencies=dict(
@@ -140,6 +144,7 @@ def bound_reproduction(data,row,root=ROOT):
 
 def admit(root, data, bench, folder, variant, build, cases):
     b = bench['key']
+    release = REPORTS[str(folder/'runs.json')]
     product = build['programs'][b]
     source, = [s for s in product['emit'] if s.endswith('.mec')]
     require(source.startswith('$BENCHMARKS/'), b+' source path')
@@ -160,11 +165,12 @@ def admit(root, data, bench, folder, variant, build, cases):
         require(loc == previous['loc'], b+' source count changed')
     role = dict(role='application', source_path=path, normalized_loc=loc, physical_loc=loc,
                 included_in_application_loc=True)
-    identity = f'mech-aot-{b}-20261223-{variant}'
+    identity = f'mech-aot-{b}-{release.date}-{variant}'
     key = b+':'+identity
     require(key not in data['programs'] and key not in data['program_inventory'], 'duplicate '+key)
     observations = [r['elapsed_seconds'] for r in cases]
     elapsed = statistics.median(observations)
+    count = 'eight' if len(cases) == 8 else str(len(cases))
     evidence = proof(root, folder/'runs.json')
     compiler = proof(root, folder/'build.json')
     environment = dict(PATH='/usr/bin:/bin', LC_ALL='C', LANG='C', TZ='UTC', **cases[0]['environment'])
@@ -175,13 +181,13 @@ def admit(root, data, bench, folder, variant, build, cases):
                execution_mode='aot', eligible_for_chart=True, source_work_qualified=True, full_workload_qualified=True,
                formatted_loc=None, formatted_x=None, formatted_loc_complete=False, formatted_loc_qualified=False,
                formatted_loc_status='unavailable', report=evidence['path'], report_sha256=evidence['sha256'],
-               source_report=compiler['path'], compiler_revision=REVISION, retained_source_revision=SOURCE_REVISION,
-               source_url=f'{REPO}/blob/{SOURCE_REVISION}/{path}', source_link_label='Exact compiled Mech source',
+               source_report=compiler['path'], compiler_revision=release.revision, retained_source_revision=release.source_revision,
+               source_url=f'{REPO}/blob/{release.source_revision}/{path}', source_link_label='Exact compiled Mech source',
                source_provenance=previous.get('source_provenance') if previous else 'Suite implementation written with OpenAI Codex.',
                command=cases[0]['command'], cwd='$BENCHMARKS', runtime_environment=environment,
                binary_sha256=product['binary_sha256'], native_object_sha256=product['object_sha256'],
                sample_execution_metadata=cases, timing_boundary=TIMING,
-               timing_summary='Median of eight complete processes on Apple M3 with AC power and Low Power Mode off.',
+               timing_summary=f'Median of {count} complete processes on Apple M3 with AC power and Low Power Mode off.',
                full_output_validation=dict(all_samples_passed=True, validated_processes=len(cases), evidence=evidence),
                x=loc/bench['baseline_loc'], y=elapsed/bench['baseline_seconds'])
     if required_environment(b):
@@ -194,10 +200,10 @@ def admit(root, data, bench, folder, variant, build, cases):
         # Authorship cites the earliest retained copy. The build receipt and
         # source_url independently identify the byte-identical compiler input.
         row['retained_source_revision'] = previous.get('retained_source_revision',archive_revision)
-    row['measured_backend'] = dict(key='mech', execution='aot', label=LABEL, verified=True,
+    row['measured_backend'] = dict(key='mech', execution='aot', label=release.label, verified=True,
         evidence=dict(verified=True, report=row['report'], report_sha256=row['report_sha256'], command=row['command'],
                       source_sha256=[digest], runtime_receipt=dict(verified=True, **compiler, report=compiler['path'],
-                      report_sha256=compiler['sha256'], field='/compiler_revision', value=REVISION,
+                      report_sha256=compiler['sha256'], field='/compiler_revision', value=release.revision,
                       value_encoding='literal-saved-string')))
     row['authorship'] = bound_authorship(data,row,root)
     row['publication_record'] = copy.deepcopy(row)
@@ -207,16 +213,18 @@ def admit(root, data, bench, folder, variant, build, cases):
     return key
 
 
-def append_catalog(before,root):
+def append_catalog(before, root, release=RELEASES[0]):
     from qualification.mech_aot_build import COMPACT, SHORT, source_path
     data = copy.deepcopy(before)
     updated, choices = [], {}
     benches = {b['key']:b for b in data['benchmarks']}
-    for variant,names in [('fast',FULL), ('compact',COMPACT), ('short',SHORT)]:
-        folder = BASE if variant=='fast' else BASE/variant
-        build, _, groups = check_cohort(root, folder, names)
+    workloads = {'fast': FULL, 'compact': COMPACT, 'short': SHORT}
+    for variant in release.variants:
+        folder = release.directory(variant)
+        build, _, groups = check_cohort(root, folder, workloads[variant],
+                                        revision=release.revision, trials=release.trials)
         for b,cases in groups.items():
-            expected = source_path('20261223-07',b,None if variant=='fast' else variant).relative_to(ROOT)
+            expected = source_path(release.snapshot,b,None if variant=='fast' else variant).relative_to(ROOT)
             require('$BENCHMARKS/'+str(expected) in build['programs'][b]['emit'], b+' workload source')
             key = admit(root, data, benches[b], folder, variant, build, cases)
             updated.append(key)
@@ -238,7 +246,10 @@ def append_catalog(before,root):
                      for axis in ('x','y')}
     lang = next(l for l in data['languages'] if l['key']=='mech')
     lang['coverage_note'] = 'December 2026 AOT measurements use eight processes per program. Each ranking selects among all qualified measurements, including the earlier programs.'
-    data['protocol']['mech_aot_20261223'] = TIMING
+    if release != RELEASES[0]:
+        lang['coverage_note'] = ('December 2026 AOT measurements use 8 or 12 whole processes per program. '
+                                 'Rankings retain the fastest qualified median for each workload.')
+    data['protocol'][release.protocol] = TIMING
     rebase = time_normalization.apply(data)
     previous = time_normalization.historical_view(data,rebase)
     for section in ('programs','program_inventory','files','archive_paths'):
@@ -246,23 +257,24 @@ def append_catalog(before,root):
     for a,b in zip(previous['benchmarks'],before['benchmarks']):
         require(dict(a,groups=[g for g in a['groups'] if g['language']!='mech']) ==
                 dict(b,groups=[g for g in b['groups'] if g['language']!='mech']), 'unrelated workload change')
-    require(len(updated)==len(set(updated))==21 and len(choices)==10,'incomplete campaign')
-    receipt = dict(schema='mech-native-admission.v1', compiler_revision=REVISION, source_revision=SOURCE_REVISION,
+    require(len(updated) == len(set(updated)) == sum(len(workloads[v]) for v in release.variants)
+            and set(choices) == set(FULL), 'incomplete campaign')
+    receipt = dict(schema='mech-native-admission.v1', compiler_revision=release.revision, source_revision=release.source_revision,
                    programs=updated, choices=choices, full_samples=sum(len(pool[k]['samples']) for k in updated),
                    time_normalization=rebase)
     return data,receipt
 
 
-def apply(root=ROOT):
+def apply(root=ROOT, release=RELEASES[-1]):
     paths = ['data/benchmarks.json','data/languages.json','data/reproducibility.json','data/authorship-audit.json',str(LOGICAL)]
     originals = {p:(root/p).read_bytes() for p in paths}
     before, languages, reproduction, audit, logical = map(json.loads, originals.values())
     digest = lambda raw:hashlib.sha256(raw).hexdigest()
     require(logical['catalog_sha256']==digest(originals[paths[0]]),'stale source qualification')
-    data,receipt = append_catalog(before,root)
+    data,receipt = append_catalog(before, root, release)
     meta = languages['languages']['mech']
     meta['displayed_program_count'] = sum(p['language']=='mech' for p in data['programs'].values())
-    meta['measurement_basis'].extend(proof(root,path/'runs.json') for path in (BASE,BASE/'compact',BASE/'short'))
+    meta['measurement_basis'].extend(proof(root,release.directory(v)/'runs.json') for v in release.variants)
     from build_reproducibility import build as build_index
     catalog_raw = (json.dumps(data,indent=2,allow_nan=False)+'\n').encode()
     reproduction = build_index(data,catalog_raw=catalog_raw)
@@ -277,7 +289,7 @@ def apply(root=ROOT):
     logical['catalog_sha256'] = digest(outputs[paths[0]])
     outputs[str(LOGICAL)] = dump(logical,False,True)
     receipt.update(before={k:digest(v) for k,v in originals.items()},after={k:digest(v) for k,v in outputs.items()})
-    outputs[str(BASE/'admission.json')] = dump(receipt,False)
+    outputs[str(release.folder/'admission.json')] = dump(receipt,False)
     require(all((root/k).read_bytes()==v for k,v in originals.items()),'catalog changed while importing')
     for k,v in outputs.items():
         (root/k).write_bytes(v)

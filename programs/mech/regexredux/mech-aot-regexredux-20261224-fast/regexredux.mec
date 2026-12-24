@@ -1,0 +1,41 @@
+Line(pattern<string>, count<u64>) = (line<string>) :=
+  line := string/concat(string/concat(pattern, " "), string/concat(number/format(count, 0), "\n")).
+raw := io/read()
+initial := text/length(raw)
+dna := raw |> regex/replace-bytes(_, ">[^\n]*\n|\n", "")
+cleaned := text/length(dna)
+pattern0 := "agggtaaa|tttaccct"
+pattern1 := "[cgt]gggtaaa|tttaccc[acg]"
+pattern2 := "a[act]ggtaaa|tttacc[agt]t"
+pattern3 := "ag[act]gtaaa|tttac[agt]ct"
+pattern4 := "agg[act]taaa|ttta[agt]cct"
+pattern5 := "aggg[acg]aaa|ttt[cgt]ccct"
+pattern6 := "agggt[cgt]aa|tt[acg]accct"
+pattern7 := "agggta[cgt]a|t[acg]taccct"
+pattern8 := "agggtaa[cgt]|[acg]ttaccct"
+count0 := regex/count-bytes(dna, pattern0)
+count1 := regex/count-bytes(dna, pattern1)
+count2 := regex/count-bytes(dna, pattern2)
+count3 := regex/count-bytes(dna, pattern3)
+count4 := regex/count-bytes(dna, pattern4)
+count5 := regex/count-bytes(dna, pattern5)
+count6 := regex/count-bytes(dna, pattern6)
+count7 := regex/count-bytes(dna, pattern7)
+count8 := regex/count-bytes(dna, pattern8)
+four := dna |> regex/replace-bytes(_, "tHa[Nt]", "<4>")
+three := four |> regex/replace-bytes(_, "aND|caN|Ha[DS]|WaS", "<3>")
+two := three |> regex/replace-bytes(_, "a[NSt]|BY", "<2>")
+bars := two |> regex/replace-bytes(_, "<[^>]*>", "|")
+final := bars |> regex/replace-bytes(_, "\\|[^|][^|]*\\|", "-")
+io/write(Line(pattern0, count0))
+io/write(Line(pattern1, count1))
+io/write(Line(pattern2, count2))
+io/write(Line(pattern3, count3))
+io/write(Line(pattern4, count4))
+io/write(Line(pattern5, count5))
+io/write(Line(pattern6, count6))
+io/write(Line(pattern7, count7))
+io/write(Line(pattern8, count8))
+io/write(string/concat("\n", string/concat(number/format(initial, 0), "\n")))
+io/write(string/concat(number/format(cleaned, 0), "\n"))
+io/write(string/concat(number/format(text/length(final), 0), "\n"))

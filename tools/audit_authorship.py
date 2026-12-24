@@ -3,6 +3,8 @@
 from pathlib import Path
 import argparse,collections,hashlib,json,re
 from source_lineage import lineage,exact_source,retained_path,SOURCE_REVISION
+from qualification.mech_releases import REPORTS as NATIVE_REPORTS
+
 ROOT=Path(__file__).resolve().parents[1]
 REPO='https://github.com/mech-lang/benchmarks'
 BSD='https://benchmarksgame-team.pages.debian.net/benchmarksgame/license.html'
@@ -54,7 +56,7 @@ def audit(data,models):
             for key in keys:by_key[key].append((path.relative_to(ROOT).as_posix(),r))
     records={}
     for key,p in catalog.items():
-        if p['language']=='mech' and p.get('report','').startswith('experiments/mech/native-aot/20261223-08/'):
+        if p['language']=='mech' and p.get('report') in NATIVE_REPORTS:
             from qualification.import_mech_aot import bound_authorship
             records[key]=bound_authorship(data,p,ROOT)
             continue

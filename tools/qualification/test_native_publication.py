@@ -79,9 +79,32 @@ class NativePublication(unittest.TestCase):
             with self.subTest(field=field), patch.object(mech,'load',tamper), self.assertRaises(ValueError):
                 mech.check_cohort(ROOT,BASE,mech.FULL)
 
+    def test_release_adds_twelve_fresh_samples_to_each_workload(self):
+        catalog = mech.load(ROOT/'data/benchmarks.json')
+        recipes = mech.load(ROOT/'data/reproducibility.json')['programs']
+        releases = [mech.load(ROOT/r.folder/'admission.json') for r in mech.RELEASES]
+        release = mech.RELEASES[-1]
+        previous, current = releases[-2:]
+        self.assertEqual(current['full_samples'], 120)
+        self.assertEqual(len(current['programs']), 10)
+        for key in current['programs']:
+            program = catalog['programs'][key]
+            name = program['benchmark']
+            self.assertEqual(current['choices'][name]['before'], previous['choices'][name]['after'])
+            self.assertEqual(program['compiler_revision'], release.revision)
+            self.assertEqual(program['report'], str(release.folder/'runs.json'))
+            self.assertEqual(recipes[key]['source_revision'], release.source_revision)
+            self.assertEqual(recipes[key]['compiler_identity']['revision'], release.revision)
+            self.assertEqual(program['samples'], [s['elapsed_seconds'] for s in recipes[key]['samples']])
+            self.assertEqual(len(program['samples']), release.trials)
+            self.assertEqual(program['seconds'], statistics.median(program['samples']))
+            self.assertIn('/blob/' + release.source_revision + '/', program['source_url'])
+            prior_key = previous['choices'][name]['after']['fast']
+            self.assertNotEqual(recipes[prior_key]['compiler_identity']['revision'], release.revision)
+
     def test_native_endpoints(self):
         catalog = mech.load(ROOT/'data/benchmarks.json')
-        receipt = mech.load(ROOT/BASE/'admission.json')
+        receipt = mech.load(ROOT/mech.RELEASES[-1].folder/'admission.json')
         pool = catalog['programs']
         for b in catalog['benchmarks']:
             for g in b['groups']:

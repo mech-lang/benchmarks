@@ -8,12 +8,14 @@ from pathlib import Path
 import statistics
 from urllib.parse import quote
 
-from qualification.import_mech_aot import BASE, REPO, ROOT, SOURCE_REVISION, load
+from qualification.import_mech_aot import BASE, REPO, ROOT, load
+from qualification.mech_releases import RELEASES, REPORTS
 from qualification.native_policy import check_recipe
 
 
 def receipt(path):
-    return f'{REPO}/blob/{SOURCE_REVISION}/{path}'
+    release = REPORTS.get(str(path), RELEASES[0])
+    return f'{REPO}/blob/{release.source_revision}/{path}'
 
 
 def inspector(key):
@@ -34,17 +36,36 @@ def run_files():
             path = (folder if variant=='fast' else folder/variant)/'runs.json'
             if path.is_file():
                 yield path.relative_to(ROOT), variant, folder.name
-    for variant in ('fast','compact','short'):
-        yield (BASE if variant=='fast' else BASE/variant)/'runs.json', variant, BASE.name
+    for release in RELEASES:
+        for variant in release.variants:
+            yield release.directory(variant)/'runs.json', variant, release.folder.name
 
 
 def export(target):
     data = load(ROOT/'data/benchmarks.json')
     programs = data['programs']
     recipes = load(ROOT/'data/reproducibility.json')['programs']
-    admission = load(ROOT/BASE/'admission.json')
-    assert admission['source_revision']==SOURCE_REVISION
-    choices = admission['choices']
+    # Keep the original October endpoints and follow each checked admission.
+    # Only the latest selected programs belong in the current column.
+    choices = {}
+    admitted = {}
+    for release in RELEASES:
+        admission = load(ROOT/release.folder/'admission.json')
+        assert admission['source_revision'] == release.source_revision
+        assert admission['compiler_revision'] == release.revision
+        if choices:
+            assert choices.keys() == admission['choices'].keys()
+        for b, change in admission['choices'].items():
+            if b in choices:
+                assert choices[b]['after'] == change['before']
+                choices[b]['after'] = change['after']
+            else:
+                choices[b] = change
+        for key in admission['programs']:
+            row = programs[key]
+            pair = row['report'], row['benchmark']
+            assert REPORTS[pair[0]] == release and pair not in admitted
+            admitted[pair] = key
     games = load(target/'game-comparisons.json')
     assert games['hardware']=='Apple M3' and set(choices)=={r['key'] for r in games['cases']}
     older = games.setdefault('previous_cases', copy.deepcopy(games['cases']))
@@ -98,10 +119,9 @@ def export(target):
                             host=recipe['host'])
     games['timing'] = 'Whole-process median from launch through exit, including startup, input and output.'
     games['selection'] = 'Fastest eligible Mech AOT and Rust AOT programs on Apple M3. Mech was measured in December 2026 and Rust in October 2026.'
-    admitted = {(programs[key]['report'], programs[key]['benchmark']):key for key in admission['programs']}
     for path, variant, cohort in run_files():
         doc, build = load(ROOT/path), load(ROOT/path.with_name('build.json'))
-        current = BASE in path.parents
+        current = str(path) in REPORTS
         assert doc['language']=='mech' and 'Apple M3' in doc['hardware']
         assert doc['revision']==build['compiler_revision']
         power = {'Battery Power':'Battery','AC Power':'AC'}[doc['power'].split("'")[1]]

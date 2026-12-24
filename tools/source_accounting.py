@@ -235,11 +235,13 @@ def historical_catalog(root, current):
         expected = append_blood(root, ranked=False, replay=expected)
         if languages['blood']['timed_benchmarks']:
             expected = append_blood(root, ranked=True, replay=expected, m3='blood_m3' in current['protocol'])
-    if 'mech_aot_20261223' in current['protocol']:
-        from qualification.import_mech_aot import append_catalog, BASE
-        expected, changes = append_catalog(expected,root)
-        admission = json.loads((root/BASE/'admission.json').read_bytes())
-        assert all(admission[k]==v for k,v in changes.items()), 'Native cohort admission drift'
+    from qualification.mech_releases import RELEASES
+    for release in RELEASES:
+        if release.protocol in current['protocol']:
+            from qualification.import_mech_aot import append_catalog
+            expected, changes = append_catalog(expected, root, release)
+            admission = json.loads((root/release.folder/'admission.json').read_bytes())
+            assert all(admission[k]==v for k,v in changes.items()), 'Native cohort admission drift'
     assert current == expected, 'Current catalog differs from the validated source-accounting transformation'
     assert report == receipt['transformation'], 'Source-accounting result differs'
     return before
