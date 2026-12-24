@@ -393,3 +393,11 @@ Source, compute objects, raw observations, power/swap scope and rejected patches
 remain retained; production and published timings are unchanged. Copy avoidance
 alone does not establish a runtime gain, and allocation/I/O/scheduling causes
 remain unisolated.
+
+### 2026-12-24 — FASTA with proven integer bounds and ordered scan output
+
+The compiler uses unsigned upper bounds to remove overflow guards when the largest possible sum or product fits. It counts packed comparison masks directly. The runtime formats proven independent scan blocks in their own disjoint output slices and writes completed batches in order while workers compute the next batch.
+
+On the unchanged short source, elapsed time fell from **0.300417 s to 0.126144 s** (2.382× speedup). With the prior runtime, the new generated code took 0.187623 s. These medians use 12 fresh processes per build on an Apple M3 with AC power. Peak physical footprint rose from 3.7 MB to 11.2 MB in separate profiles. All builds keep `MECH_CONTROL_EXACT_FLOAT_COMPARE=0`. Each random draw retains the floating division and probability comparisons. The output contains 254,166,745 bytes and matches the [suite digest](../../../tools/qualification/lean_run.py).
+
+[Source variants, measured stages and raw observations](../experiments/mech/fasta-ordered-scan-v1/README.md) · [Compiler and runtime changes](https://github.com/mech-lang/mech/compare/ac1e2721b2432f16e164040dfe17def5d7c00d68...58d6fe20dcfb5d4211c2ff2c44065f100c551a3c)

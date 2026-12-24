@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-10-22",
+  "updated_at": "2026-12-24",
   "scope": "Mech compiler, runtime and language optimization studies; historical receipts remain authoritative.",
   "hardware": "Apple M3; each receipt specifies power, workers, source and timing conditions.",
   "ratio_definition": "speedup = before_seconds / after_seconds; elapsed_change_percent = 100 * (after_seconds / before_seconds - 1). These are within-study comparisons, not x-of-Mech language rankings.",
@@ -1008,6 +1008,100 @@
           "before_x_fresh_mech_aot": 1.0,
           "after_x_fresh_mech_aot": 1.0230996932826053,
           "selected": false
+        }
+      ]
+    },
+    {
+      "id": "fasta-ordered-scan-v1",
+      "date": "2026-12-24",
+      "title": "FASTA with proven integer bounds and ordered scan output",
+      "change_kind": "compiler and runtime",
+      "status": "measured",
+      "inspiration": "Profiles showed duplicate scalar and vector comparisons, redundant checked arithmetic and serial row formatting.",
+      "mechanism": "The compiler uses unsigned upper bounds to remove overflow guards when the largest possible sum or product fits. It counts packed comparison masks directly. The runtime formats proven independent scan blocks in their own disjoint output slices and writes completed batches in order while workers compute the next batch.",
+      "selected_runtime_commit": "58d6fe20dcfb5d4211c2ff2c44065f100c551a3c",
+      "previous_runtime_commit": "ac1e2721b2432f16e164040dfe17def5d7c00d68",
+      "evidence": [
+        "experiments/mech/fasta-ordered-scan-v1/README.md",
+        "experiments/mech/fasta-ordered-scan-v1/builds.json",
+        "experiments/mech/fasta-ordered-scan-v1/checks.json",
+        "experiments/mech/fasta-ordered-scan-v1/measurements.json",
+        "experiments/mech/fasta-ordered-scan-v1/runs.json",
+        "experiments/mech/fasta-ordered-scan-v1/counters.json",
+        "experiments/mech/fasta-ordered-scan-v1/exploration.json"
+      ],
+      "frozen_snapshot": "experiments/mech/fasta-ordered-scan-v1/builds.json",
+      "limitations": [
+        "A single Apple M3 on AC power. The other sources were checked in separate four- and eight-round runs.",
+        "The combined build trades a larger bounded output buffer for shorter elapsed time.",
+        "Prototypes are diagnostic only. The definitive measurements include the skipped-loop correction."
+      ],
+      "measurements": [
+        {
+          "label": "Range proofs and SIMD counts on the old runtime",
+          "cohort": "short",
+          "before_build": "previous",
+          "after_build": "compiler",
+          "before_seconds": 0.3004170835,
+          "after_seconds": 0.18762314600000002,
+          "speedup": 1.6011728291774832,
+          "elapsed_change_percent": -37.545780082110404,
+          "samples_per_variant": 12
+        },
+        {
+          "label": "Ordered output with the same generated object",
+          "cohort": "short",
+          "before_build": "compiler",
+          "after_build": "combined",
+          "before_seconds": 0.18762314600000002,
+          "after_seconds": 0.1261435415,
+          "speedup": 1.4873781389751135,
+          "elapsed_change_percent": -32.76760133848305,
+          "samples_per_variant": 12
+        },
+        {
+          "label": "Combined changes on the short source",
+          "cohort": "short",
+          "before_build": "previous",
+          "after_build": "combined",
+          "before_seconds": 0.3004170835,
+          "after_seconds": 0.1261435415,
+          "speedup": 2.3815494628395224,
+          "elapsed_change_percent": -58.010529883863946,
+          "samples_per_variant": 12
+        },
+        {
+          "label": "Expanded count source",
+          "cohort": "other_sources",
+          "before_build": "prior_long",
+          "after_build": "long",
+          "before_seconds": 0.32675018749999996,
+          "after_seconds": 0.12425056200000001,
+          "speedup": 2.629768286279461,
+          "elapsed_change_percent": -61.97383605173906,
+          "samples_per_variant": 4
+        },
+        {
+          "label": "Binary-search source",
+          "cohort": "other_sources",
+          "before_build": "prior_search",
+          "after_build": "search",
+          "before_seconds": 1.512019125,
+          "after_seconds": 1.5136842505,
+          "speedup": 0.9988999518892727,
+          "elapsed_change_percent": 0.11012595492139177,
+          "samples_per_variant": 4
+        },
+        {
+          "label": "Binary-search source, independent repeat",
+          "cohort": "search_repeat",
+          "before_build": "prior_search",
+          "after_build": "search",
+          "before_seconds": 1.4967845629999998,
+          "after_seconds": 1.4837662919999999,
+          "speedup": 1.0087738015549959,
+          "elapsed_change_percent": -0.8697491490630704,
+          "samples_per_variant": 8
         }
       ]
     }
