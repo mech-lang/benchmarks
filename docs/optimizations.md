@@ -427,4 +427,12 @@ of Fannkuch Redux went from 0.683107 s to 0.695360 s (0.9824×). Mandelbrot
 and N-body produced byte-identical executables. Every entry passed its
 bounded cases and matched the full output on each of 12 paired launches.
 
+A second study reran the three changed executables with slower medians in all
+six orders alongside their revisions and the original controls. Grouped reads
+and larger construction batches brought Binary Trees to 0.093066 s against
+0.094451 s (1.0149×). Separate complete batches and a carry test on the old
+digit brought Fannkuch Redux to 0.675077 s against 0.683137 s (1.0119×).
+FASTA measured 0.129551 s against 0.130054 s (1.0039×), with six faster and
+six slower rounds.
+
 [All ten programs, compiler changes and paired observations](../experiments/mech/native-aot/20261224-02/README.md)

@@ -1,9 +1,13 @@
 """Verify both versions, time boundaries, outputs and balanced run order."""
+import argparse
 import json
+import shutil
+from pathlib import Path
 import math
 from datetime import datetime
 from statistics import median
 
+import refine
 from pair import FULL, HERE, PREVIOUS, ROOT, TRIALS
 from import_mech_aot import check_cohort, require, sha
 from mech_aot_build import VERSIONS, source_path
@@ -52,13 +56,47 @@ def verify():
             finish = end
         before[name].append(a['elapsed_seconds'])
 
-    print('Benchmark         Baseline (s)   Rewrite (s)   Speedup   Same object')
-    for name in FULL:
+    refine.verify(refine.FOLDER)
+    followup = json.loads((refine.FOLDER / 'observations.json').read_bytes())
+    plan = json.loads((refine.FOLDER / 'plan.json').read_bytes())
+    require(set(plan['programs']) == {'binarytrees', 'fannkuchredux', 'fasta'}, 'refinement set')
+    require(finish <= datetime.fromisoformat(plan['frozen_utc']), 'overlap between studies')
+    require(followup['settings'] == runs['power_settings'], 'power policy changed')
+    selected = {}
+    print('Benchmark         Baseline (s)   Rewrite (s)   Speedup   Same executable')
+    for name in sorted(FULL):
+        source = source_path(HERE.name, name)
+        program = build['programs'][name]
         x = median(before[name])
         y = median(r['elapsed_seconds'] for r in current[name])
-        same = old['programs'][name]['object_sha256'] == build['programs'][name]['object_sha256']
+        if name in plan['programs']:
+            def times(version):
+                return median(r['elapsed_seconds'] for r in followup['runs']
+                              if r['benchmark'] == name and r['version'] == version)
+            require(previous[name][0]['environment'] == current[name][0]['environment'] == {},
+                    name + ' follow-up invocation')
+            source = refine.FOLDER / (name + '.mec')
+            program = plan['programs'][name]
+            require(program['emit'] == [build['programs'][name]['emit'][0],
+                                       '$BENCHMARKS/' + str(source.relative_to(ROOT)),
+                                       *build['programs'][name]['emit'][2:]]
+                    and program['environment'] == build['programs'][name]['environment'],
+                    name + ' follow-up build')
+            x, y = times('baseline'), times('refined')
+        selected[name] = source
+        same = old['programs'][name]['binary_sha256'] == program['binary_sha256']
         print(f'{name:18} {x:12.6f} {y:12.6f} {x/y:9.4f}×   {same}')
+    return selected
 
 
 if __name__ == '__main__':
-    verify()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--export', type=Path, help='Copy the ten checked sources to a new folder')
+    args = parser.parse_args()
+    selected = verify()
+    if args.export:
+        args.export.mkdir(parents=True, exist_ok=False)
+        for name, source in selected.items():
+            target = args.export / (name + '.mec')
+            shutil.copyfile(source, target)
+            require(sha(target) == sha(source), name + ' exported source')
