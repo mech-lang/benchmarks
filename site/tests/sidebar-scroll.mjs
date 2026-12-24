@@ -79,7 +79,8 @@ try{
     assert.deepEqual(await page.evaluate(()=>window.benchmarkExplorer.getSelection()),selection);
     await page.evaluate(()=>scrollTo(0,500));await settle(page);
     const sticky=await snapshot(page);fits(sticky);
-    assert.ok(Math.abs(sticky.top-16)<1,'Sidebar stays pinned while the page scrolls');
+    const tabs=await page.locator('#tabs').boundingBox();
+    assert.ok(Math.abs(sticky.top-tabs.y-tabs.height-12)<1,'Sidebar stays pinned while the page scrolls');
     await page.setViewportSize({width,height:height-120});await settle(page);
     fits(await snapshot(page));
     rows.push({width,height,initial,scrolled,sticky,checks:['wheel','last language','scroll chaining','keyboard','selection unchanged','sticky','viewport resize']});

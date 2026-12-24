@@ -25,6 +25,7 @@ class Element {
   setAttribute(key,value){this.attributes[key]=String(value);if(key.startsWith('data-'))this.dataset[key.slice(5).replace(/-([a-z])/g,(_,letter)=>letter.toUpperCase())]=String(value);if(key==='class')this.classList.add(...String(value).split(' '));}
   getAttribute(key){return this.attributes[key]??null;}
   removeAttribute(key){delete this.attributes[key];}
+  prepend(child){this.append(child);this.children.unshift(this.children.pop());}
   append(child){if(child.parentNode)child.parentNode.children=child.parentNode.children.filter(node=>node!==child);child.parentNode=this;this.children.push(child);}
   insertBefore(child,before){this.children=this.children.filter(node=>node!==child);child.parentNode=this;this.children.splice(this.children.indexOf(before),0,child);}
   replaceChildren(){for(const child of this.children)child.parentNode=null;this.children=[];}
@@ -57,7 +58,7 @@ const source=fs.readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8');
 const html=fs.readFileSync(new URL('../src/index.html',import.meta.url),'utf8');
 const css=fs.readFileSync(new URL('../src/style.css',import.meta.url),'utf8');
 const context=vm.createContext({...math,...formatted,...benchmarkFilters,...labels,document,window:{addEventListener(){},innerHeight:900},innerWidth:1000,innerHeight:900,
-  AbortController,
+  AbortController,URLSearchParams,location:{search:""},explorerIcon:()=>"",
   ResizeObserver:class{observe(){}},requestAnimationFrame:run=>{const id=++nextFrame;frames.set(id,run);return id;},cancelAnimationFrame:id=>frames.delete(id),
   matchMedia:()=>({matches:false,addEventListener(){}}),emptyTraitFilters:()=>({}),filterLanguageKeys:keys=>new Set(keys),
   axisData:data=>data,projectProgram:program=>program,console,Set,Map,

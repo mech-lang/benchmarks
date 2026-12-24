@@ -10,7 +10,7 @@ const fields=['benchmarks','languages','ellipses','disabled','collapsed','view',
   'variant','languageBenchmark','languageProgram','compare','with','compareProgram',
   'inspect','detail.language','detail.benchmark','detail.kind','detail.program',
   'detail.file','detail.aggregate','sort.data','sort.comparison','sort.timings',
-  'sort.implementations','query','dataPage','dataPageSize','rows','tab','zoom'];
+  'sort.implementations','query','dataPage','dataPageSize','rows','tab','zoom','labels','swapped'];
 const ids=new Map(fields.map((field,index)=>[field,index.toString(36)]));
 const names=new Map([...ids].map(([field,id])=>[id,field]));
 // These wire values, like field IDs, may only be extended.

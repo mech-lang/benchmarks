@@ -5,10 +5,13 @@ import {renderRankingCharts} from './rankings.mjs?v=20261013-combined2';
 import {axisData,projectProgram,hasFormattedLOC,formattedText,formattedValue,sourceMetricDefinitions,sourceMetricKeys,isSourceSizeMetric,sourceMetricValue} from './formatted_axis.mjs?v=20261013-combined2';
 import {createLabelPlacer} from './labels.mjs';
 import {encodeView,decodeView} from './view_state.mjs';
+import {mountHeader,mountTabs,explorerIcon,bindChartActions,shareChart} from './explorer.mjs';
 import {attachScatterControls,bindZoomButtons,clampScatterDomain,scatterCoordinates,tickStep} from './scatter_controls.mjs';
 import {sampleRows,filterSamples,sortSamples,sampleColumns,exportRows,samplesCSV} from './sample_data.mjs';
 
 const $=selector=>document.querySelector(selector);
+const standaloneChart=new URLSearchParams(location.search).get('embed')==='1';
+let chartActions;
 // The same controls live in the desktop sidebar or the phone's modal drawer.
 // Native dialog supplies the focus boundary and makes the background inert.
 const filterDrawer=$('#filter-drawer'),filterTrigger=$('#open-filters');
@@ -22,7 +25,7 @@ function sizeFilterSidebar(){
     filterControls.style.removeProperty('--filter-sidebar-height');
     return;
   }
-  const top=Math.max(16,filterControls.getBoundingClientRect().top);
+  const top=filterControls.getBoundingClientRect().top;
   const height=Math.max(0,Math.floor((window.visualViewport?.height??window.innerHeight)-top-16));
   const value=`${height}px`;
   if(filterControls.style.getPropertyValue('--filter-sidebar-height')!==value)
@@ -36,6 +39,7 @@ window.addEventListener('resize',queueFilterSidebarSize,{passive:true});
 window.visualViewport?.addEventListener('resize',queueFilterSidebarSize,{passive:true});
 const filterHeadingObserver=new ResizeObserver(queueFilterSidebarSize);
 filterHeadingObserver.observe($('.page-heading'));
+filterHeadingObserver.observe($('#tabs'));
 function restoreFilterScroll(){
   filterTrigger.setAttribute('aria-expanded','false');
   if(!filterScroll)return;
@@ -96,7 +100,7 @@ let renderedSamplePlot=null,renderedDensityLayer=null,disposeChartHover=null;
 let benchmarkEntries=null,densityCache=null;
 const state={benchmarks:new Set(),benchmarkFilters:emptyBenchmarkFilters(),languages:new Set(),disabled:new Set(),ellipses:new Set(['mech']),
   dataQuery:'',dataPage:0,dataPageSize:100,dataSelected:[],
-  view:'summary',focus:'nbody',locMetric:'canonical',fast:true,small:true,sampleMode:'dim',medianMode:'highlight',densityMode:'off',focusMeans:true,global:false,playing:false,collapsedFamilies:new Set(),releaseYearStart:null,releaseYear:null,playbackYear:null,traits:emptyTraitFilters(),languageFocus:null,
+  view:'summary',focus:'nbody',locMetric:'canonical',fast:true,small:true,sampleMode:'dim',medianMode:'highlight',densityMode:'off',focusMeans:true,global:false,labels:true,swapped:false,playing:false,collapsedFamilies:new Set(),releaseYearStart:null,releaseYear:null,playbackYear:null,traits:emptyTraitFilters(),languageFocus:null,
   detail:{language:'mech',benchmark:'nbody',kind:'fast',program:null,aggregate:false,file:0}};
 const colors={};
 const mechViewColors={mech:'#F6C04E','mech-jit':'#FFE59A','mech-resident':'#C99B2E'};
@@ -109,7 +113,7 @@ let viewDefaults=null,restoringView=false,viewLinkQueued=false,pushViewLink=fals
 function captureView(selection=state,inspectorOpen=$('#inspector').open){
   const sets=key=>Object.fromEntries(Object.entries(selection[key]).map(([key,values])=>[key,[...values]]));
   const focus=selection.languageFocus;
-  return {...Object.fromEntries(['view','focus','locMetric','fast','small','sampleMode','medianMode','densityMode','focusMeans','global','releaseYearStart','releaseYear','playbackYear','dataQuery','dataPage','dataPageSize','dataSelected'].map(key=>[key,key.startsWith('data')?state[key]:selection[key]])),
+  return {...Object.fromEntries(['view','focus','locMetric','fast','small','sampleMode','medianMode','densityMode','focusMeans','global','labels','swapped','releaseYearStart','releaseYear','playbackYear','dataQuery','dataPage','dataPageSize','dataSelected'].map(key=>[key,key.startsWith('data')?state[key]:selection[key]])),
     ...Object.fromEntries(['benchmarks','languages','ellipses','disabled','collapsedFamilies'].map(key=>[key,[...selection[key]]])),
     traits:sets('traits'),benchmarkFilters:sets('benchmarkFilters'),viewport:selection.viewport??null,
     languageFocus:focus?Object.fromEntries(['selectionKey','family','variant','benchmark','program','comparison','comparisonLanguage','comparisonProgram'].map(key=>[key,focus[key]??null])):null,
@@ -143,6 +147,10 @@ function writeViewLink({force=false}={}){
   const url=new URL(location.href);url.hash=hash;
   history[push?'pushState':'replaceState'](null,'',url);
   lastViewLink=hash;lastViewWrite=performance.now();
+  if(standaloneChart){
+    url.searchParams.delete('embed');
+    $('#chart-open-explorer').href=url.href;
+  }
   $('#copy-view-status').textContent='';$('#view-link-fallback').hidden=true;
 }
 function queueViewLink({push=false}={}){
@@ -362,7 +370,11 @@ function renderLanguageOverview(){
   $('#mean-table-wrap').hidden=$('#table-metric-note').hidden=!panel.hidden;
   const tabFocus=focus??rememberedLanguageView?.languageFocus;
   $('#language-view-tab').hidden=!tabFocus;
-  if(tabFocus)$('#language-view-tab').textContent=tabFocus.label;
+  if(tabFocus){
+    const tab=$('#language-view-tab');
+    if(tab.lastChild?.nodeType===3)tab.lastChild.textContent=tabFocus.label;
+    else tab.textContent=tabFocus.label;
+  }
   if(panel.hidden)return;
   const preview=sourcePreview();
   $('#language-comparisons').hidden=preview;
@@ -561,8 +573,10 @@ function renderYears(){
   }
   const shown=shownReleaseYear(),progress=state.playbackYear==null?'':` ${state.playing?'Playback through':'Playback paused at'} ${shown}; selected window ends ${to}.`;
   $('#release-year-status').textContent=`${eligible.size} of ${traitLanguageKeys().size} matching entries in ${from}–${shown}.${progress}`;
-  $('#playback-year').textContent=state.playbackYear==null?`${from}–${to}`:`${state.playing?'Through':'Paused at'} ${shown}`;
-  $('#play-years').textContent=state.playing?'Pause window':'Play window';
+  $('#playback-year').textContent=state.playbackYear==null?'':`${state.playing?'Through':'Paused at'} ${shown}`;
+  const play=$('#play-years');
+  if(play.getAttribute('aria-pressed')!==String(state.playing)||!play.firstElementChild)
+    play.innerHTML=state.playing?explorerIcon('pause')+'Pause window':explorerIcon('play')+'Play window';
   $('#play-years').disabled=!playbackYears().length;
   $('#play-years').setAttribute('aria-pressed',String(state.playing));
 }
@@ -627,7 +641,7 @@ function renderMedianRankings(){
   const preview=sourcePreview(),active=!preview&&(state.view==='rankings'||languageOverviewVisible());
   $('#median-rankings').hidden=!active;
   $('.chart-card').hidden=preview||['rankings','data'].includes(state.view);
-  if($('.chart-card').hidden&&$('#expanded-chart').open)$('#expanded-chart').close();
+  if($('.chart-card').hidden&&$('#expanded-chart').open)chartActions.setExpanded(false);
   if(!active)return;
   const rankings=currentRankings(),count=rankings.speed.entries.length,reference=rankings.speed.reference_language;
   const origin=reference===null?'the ratio-coordinate median':shortName(reference);
@@ -656,15 +670,15 @@ function update(){
   renderLanguageOverview();renderMedianRankings();
   const dataView=state.view==='data',preview=sourcePreview();
   $('#sample-data').hidden=!dataView;
-  for(const selector of ['.loc-metric-control','.axes-control','.year-playback','#formatted-loc-note','#normalized-loc-note','#qualified-logical-note','#source-size-note','.method']){
-    const element=$(selector);
-    if(preview)element.hidden=true;
-    else if(selector==='#formatted-loc-note')element.hidden=dataView||state.locMetric!=='formatted';
-    else if(selector==='#normalized-loc-note')element.hidden=dataView||state.locMetric!=='canonical';
-    else if(selector==='#qualified-logical-note')element.hidden=dataView||state.locMetric!=='logical';
-    else if(selector==='#source-size-note')element.hidden=dataView||!isSourceSizeMetric(state.locMetric)||state.locMetric==='logical';
-    else element.hidden=dataView;
-  }
+  const otherView=$('.chart-card').hidden;
+  $('.chart-toolbar').hidden=!otherView;
+  const metric=$('.loc-metric-control');
+  const metricHost=otherView?$('#rankings-metric'):$('#axis-tools');
+  if(metric.parentNode!==metricHost)metricHost.prepend(metric);
+  metric.hidden=preview||dataView;
+  const share=$('.share-view'),shareHost=otherView?$('#other-share'):$('#share-dialog');
+  if(share.parentNode!==shareHost)shareHost.append(share);
+  $('.method').hidden=dataView||preview;
   if(dataView)renderSampleTable();
   else if(state.view!=='rankings')renderChart();
   if(!dataView&&state.view!=='rankings'&&!languageOverviewVisible())renderTable();
@@ -676,7 +690,7 @@ function update(){
   $('#benchmark-filter-count').textContent=effectiveBenchmarks().size;
   $('#language-filter-count').textContent=familyCount(state.view==='mech'?mechKeys().filter(key=>enabled.has(key)):enabled);
   for(const button of document.querySelectorAll('[data-view]'))button.setAttribute('aria-pressed',button.dataset.view===(languageOverviewVisible()?'language':state.view));
-  $('#focused-benchmark').hidden=state.view!=='benchmark';
+  $('#benchmark-picker').hidden=$('#focused-benchmark').hidden=state.view!=='benchmark';
   $('#focused-benchmark').value=state.focus;
   renderPlotOptions();
   for(const [id,key] of [['fast-profile','fast'],['small-profile','small'],['show-global','global']])$('#'+id).checked=state[key];
@@ -722,13 +736,18 @@ function renderPlotOptions(){
 }
 function renderControls(){
   $('#loc-metric').value=state.locMetric;
+  $('#source-axis-label').textContent=state.view==='rankings'?'Source metric':state.swapped?'Y axis':'X axis';
+  $('#time-axis-label').textContent=state.swapped?'X axis':'Y axis';
+  $('#axis-tools').classList.toggle('swapped',state.swapped);
+  $('#labels').checked=state.labels;
   $('#formatted-loc-note').hidden=state.locMetric!=='formatted';
   $('#normalized-loc-note').hidden=state.locMetric!=='canonical';
   $('#source-size-note').hidden=!isSourceSizeMetric(state.locMetric)||state.locMetric==='logical';
   $('#qualified-logical-note').hidden=state.locMetric!=='logical';
   $('#small-profile-label').textContent=fewestName();
   $('#small-profile').closest('label').title=`Include ${fewestName().toLowerCase()} program samples and medians`;
-  $('#plot-source-caption').textContent=`${state.locMetric==='logical'?'Fewer units':isSourceSizeMetric(state.locMetric)?'Smaller source':'Fewer lines'} left · faster below · log₂ axes`;
+  const shorter=state.locMetric==='logical'?'Fewer units':isSourceSizeMetric(state.locMetric)?'Smaller source':'Fewer lines';
+  $('#plot-source-caption').textContent=state.swapped?`Faster left · ${shorter.toLowerCase()} below · log₂ axes`:`${shorter} left · faster below · log₂ axes`;
   const allowed=yearKeys(),enabled=effectiveLanguages();
   const active=document.activeElement;
   const focusAttribute=filterControls.contains(active)?['data-language','data-family','data-open-language','data-open-family','data-trait-option','data-benchmark-facet','data-spread','data-benchmark'].find(attribute=>active.hasAttribute(attribute)):null;
@@ -753,6 +772,7 @@ function renderControls(){
     const expanded=!state.collapsedFamilies.has(family.key),first=family.members[0];
     return `<div class="language-family" data-language-family="${family.key}"><div class="control-row family-row ${eligible.length?'':'year-excluded'}"><input type="checkbox" data-family="${family.key}" aria-label="Include all ${esc(family.label)} variants" ${count&&count===eligible.length?'checked':''} ${eligible.length?'':'disabled'}><button class="language-name family-name ${family.members.some(l=>focusKeys().has(l.key))?'active':''}" data-open-family="${family.key}" title="Open all ${esc(family.label)} execution variants"><span class="color-key" style="${colorKeyStyle(first.key)}"></span><span>${esc(family.label)}<small class="release-label">${first.release_year}</small></span></button><button class="family-disclosure" data-toggle-family="${family.key}" aria-label="${expanded?'Collapse':'Expand'} ${esc(family.label)} variants" aria-expanded="${expanded}" aria-controls="variants-${family.key}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3 10 8 5 13"/></svg></button></div><div class="family-variants" id="variants-${family.key}" ${expanded?'':'hidden'}>${family.members.map(l=>languageRow(l,true)).join('')}</div></div>`;
   }).join('');
+  filterLanguageList();
   for(const input of document.querySelectorAll('[data-family]')){
     const family=families().find(f=>f.key===input.dataset.family);
     const eligible=family.members.filter(l=>matchesTraits(traits.get(l.key),state.traits)&&allowed.has(l.key)&&(state.view!=='mech'||isMechLanguage(l.key))),count=eligible.filter(l=>enabled.has(l.key)).length;
@@ -765,6 +785,11 @@ function renderControls(){
   $('#trait-filter-status').textContent=`${enabled.size} matching variants`;
   $('#clear-traits').disabled=state.view==='mech'||!traitDimensions.some(({key})=>state.traits[key].size);
   if(focusAttribute)filterControls.querySelector(`[${focusAttribute}="${focusValue}"]`)?.focus({preventScroll:true});
+}
+function filterLanguageList(){
+  const term=($('#search').value??'').trim().toLowerCase();
+  for(const family of document.querySelectorAll('[data-language-family]'))
+    family.hidden=!!term&&!family.textContent.toLowerCase().includes(term);
 }
 function currentEntries(){
   if(state.view!=='benchmark')return model.entries;
@@ -807,7 +832,13 @@ function densityField(inputs,domain){
   }
   return densityCache.fields.get(key);
 }
-function currentDensityField(){return densityField(currentSampleInputs(),state.viewport??selectedPlotDomain());}
+function transpose({xMin,xMax,yMin,yMax}){
+  return {xMin:yMin,xMax:yMax,yMin:xMin,yMax:xMax};
+}
+function currentDensityField(){
+  const domain=state.viewport&&state.swapped?transpose(state.viewport):state.viewport;
+  return densityField(currentSampleInputs(),domain??selectedPlotDomain());
+}
 function currentGlobalStatistics(entries=currentEntries()){
   if(!globalStatisticsByEntries.has(entries))globalStatisticsByEntries.set(entries,globalStatistics(entries));
   return globalStatisticsByEntries.get(entries);
@@ -847,7 +878,7 @@ function closeInspector(){
 }
 function clearHoverDetails(){
   const details=$('#hover-details');
-  const message='Hover a point or line for details.';
+  const message='Pinch to zoom · Drag or scroll to pan · Select a point for details';
   if(details.textContent!==message)details.textContent=message;
   if(details.classList.contains('active'))details.classList.remove('active');
 }
@@ -880,6 +911,7 @@ function renderChart(){
   const rawSamples=layers.showSamples?sampleInputs:[];
   const selectedBenchmarks=effectiveBenchmarks();
   $('#chart-title').textContent=pairComparison?`${shortName(state.languageFocus.variant)} and ${shortName(state.languageFocus.comparisonLanguage)} · ${selectedBenchmarks.size} shared benchmarks`:languageView?`${state.languageFocus.label} across selected benchmarks`:single?benchmark(state.focus).title:isMech?'Mech across selected benchmarks':`${selectedBenchmarks.size} selected benchmark${selectedBenchmarks.size===1?'':'s'}`;
+  if(!pairComparison&&!languageView&&!single&&!isMech)$('#chart-title').textContent=state.swapped?'Time vs. source size':'Source size vs. time';
   if(isMech){
     $('#chart-subtitle').innerHTML=mechKeys().map(key=>`<span class="mech-mode-key" data-mode-key="${key}" style="color:${displayColor(key)}"><svg width="22" height="8" viewBox="0 0 22 8" aria-hidden="true"><line x1="0" y1="4" x2="22" y2="4" stroke="currentColor" stroke-width="2.5" ${lineDash(key)?`stroke-dasharray="${lineDash(key)}"`:''}/></svg>${esc(language(key).variant_label)}</span>`).join('')+'<span>Benchmark endpoints</span>';
   }else{
@@ -887,10 +919,11 @@ function renderChart(){
     $('#chart-subtitle').textContent=languageView?'Highlighted program medians, individual runs and benchmark covariance · other languages provide context':single?`${selectedSource?`${selectedSource.id} · selected source · `:''}${benchmark(state.focus).workload}`:entries.some(partialEntry)?'Equal-weight geometric means · partial suites labelled n/selected':'Equal-weight geometric means · selected benchmark subset';
   }
   const empty=layers.empty;
+  $('#export').disabled=!sampleInputs.length;
   $('#empty-state').hidden=!empty;
   $('#empty-state').textContent=single&&!selectedBenchmarks.has(state.focus)?'Include this benchmark and adjust its category filters to show it on the chart.':!selectedBenchmarks.size?'Select a benchmark or clear its category filters.':!state.fast&&!state.small?`Select Fastest or ${fewestName()} to show their samples, medians and density.`:entries.length&&!layers.showSamples&&!layers.showMedians&&!layers.showDensity&&!layers.showGlobal?'Enable Global median & SD, or choose Dim or Highlight for Samples, Medians or Density.':state.languages.size&&!allSelection().languages.size?'No enabled languages match this release-year window. Adjust either handle or choose All years.':`No eligible measured ${metricName()} comparisons. Missing counts are unavailable; enable a language or restore its programs.`;
   const width=Math.max(290,svg.clientWidth);
-  const height=$('#expanded-chart').open?Math.max(260,$('#chart-wrap').clientHeight):
+  const height=standaloneChart||$('#expanded-chart').open?Math.max(260,$('#chart-wrap').clientHeight):
     innerWidth<=720?Math.max(330,width*.86):Math.min(690,Math.max(440,width*.59));
   renderedChartWidth=width;renderedChartHeight=height;renderedChartMobile=innerWidth<=720;
   svg.setAttribute('viewBox',`0 0 ${width} ${height}`);svg.style.aspectRatio=`${width}/${height}`;
@@ -918,7 +951,8 @@ function renderChart(){
     if(!domains.has(key))domains.set(key,selectedPlotDomain(focusMeans));
     return domains.get(key);
   };
-  const fitted=framing(state.focusMeans),limits=framing(false);
+  const orient=domain=>state.swapped?transpose(domain):domain;
+  const fitted=orient(framing(state.focusMeans)),limits=orient(framing(false));
   state.viewport=clampScatterDomain(state.viewport,limits,fitted);
   currentDomain=state.viewport??fitted;
   for(const id of ['zoom-in','zoom-out','zoom-reset'])$('#'+id).disabled=empty;
@@ -926,16 +960,18 @@ function renderChart(){
   svg.dataset.locMetric=state.locMetric;
   const bounds={width,height,...margins,w,h};
   const coordinates=scatterCoordinates(currentDomain,bounds);
-  const X=x=>coordinates.x(Math.log2(x)),Y=y=>coordinates.y(Math.log2(y));
+  const X=p=>coordinates.x(Math.log2(state.swapped?p.y:p.x));
+  const Y=p=>coordinates.y(Math.log2(state.swapped?p.x:p.y));
   const inFrame=(x,y)=>x>=margins.left&&x<=margins.left+w&&y>=margins.top&&y<=margins.top+h;
   const defs=node('defs',{},svg),clip=node('clipPath',{id:'plot-clip'},defs);
   node('rect',{x:margins.left,y:margins.top,width:w,height:h},clip);
   const baselineClip=node('clipPath',{id:'baseline-clip'},defs);
-  node('rect',{x:X(1),y:margins.top,width:Math.max(0,margins.left+w-X(1)),height:Math.max(0,Y(1)-margins.top)},baselineClip);
+  const baselineX=coordinates.x(0),baselineY=coordinates.y(0);
+  node('rect',{x:baselineX,y:margins.top,width:Math.max(0,margins.left+w-baselineX),height:Math.max(0,baselineY-margins.top)},baselineClip);
   let heatContent=null;
   $('#density-legend').hidden=!density;
   if(density){
-    const field=densityField(sampleInputs,currentDomain);
+    const field=densityField(sampleInputs,orient(currentDomain));
     const heat=node('g',{class:'density-field','clip-path':'url(#plot-clip)','pointer-events':'none',opacity:layers.densityLayer.opacity,
       'data-layer':'density','data-layer-mode':state.densityMode,'data-density-variants':field.variants,'data-density-runs':field.runs,'data-density-programs':field.programs,'data-density-peak':field.peak},svg);
     renderedDensityLayer=heat;
@@ -945,8 +981,12 @@ function renderChart(){
       const scaled=field.peak?Math.sqrt(value/field.peak)*3:0,index=Math.min(2,Math.floor(scaled)),fraction=scaled-index;
       return `rgb(${stops[index].map((v,i)=>Math.round(v+(stops[index+1][i]-v)*fraction)).join(',')})`;
     };
-    for(const cell of field.cells)node('rect',{x:margins.left+cell.column*w/field.columns,y:margins.top+h-(cell.row+1)*h/field.rows,
-      width:w/field.columns+.25,height:h/field.rows+.25,fill:color(cell.value),'data-density-cell':`${cell.column}:${cell.row}`},heatContent);
+    const columns=state.swapped?field.rows:field.columns,rows=state.swapped?field.columns:field.rows;
+    for(const cell of field.cells){
+      const column=state.swapped?cell.row:cell.column,row=state.swapped?cell.column:cell.row;
+      node('rect',{x:margins.left+column*w/columns,y:margins.top+h-(row+1)*h/rows,
+        width:w/columns+.25,height:h/rows+.25,fill:color(cell.value),'data-density-cell':`${column}:${row}`},heatContent);
+    }
     $('#density-population').textContent=field.runs?`${field.runs} recorded runs · ${field.programs} measured programs · ${field.variants} variants · equal run weights · smoothing ${summaryNumber(field.bandwidth_x)} × ${summaryNumber(field.bandwidth_y)} log₂ doublings. Relative intensity; dot visibility does not change density.`:'No recorded runs in the current data selection.';
   }
   const axes=node('g',{'data-layer':'axes','pointer-events':'none'},svg);
@@ -972,10 +1012,12 @@ function renderChart(){
     tick('y',domain.yMin,domain.yMax,h,c.y);
   }
   updateTicks(currentDomain);
-  const axisTitle=width<540?`${metricUnit()} / fewest · log₂`:state.locMetric==='formatted'?'Qualified formatted LOC / fewest qualified LOC · log₂':state.locMetric==='canonical'?'Normalized LOC (retained rules) / fewest retained LOC · log₂':`${metricLabel()} / fewest ${metricUnit()} · log₂`;
-  text(svg,axisTitle,margins.left+w/2,height-17,{class:'axis-title','text-anchor':'middle'});
-  svg.setAttribute('aria-label',`${metricLabel()} and elapsed time on logarithmic base-2 axes`);
-  text(svg,width<540?'Time / fastest · log₂':'Time / fastest median · log₂',0,0,{class:'axis-title','text-anchor':'middle',transform:`translate(14 ${margins.top+h/2}) rotate(-90)`});
+  const sourceTitle=`${metricUnit()} / fewest · log₂`;
+  const timeTitle=width<540?'Time / fastest · log₂':'Time / fastest median · log₂';
+  const [xTitle,yTitle]=state.swapped?[timeTitle,sourceTitle]:[sourceTitle,timeTitle];
+  text(svg,xTitle,margins.left+w/2,height-17,{class:'axis-title','text-anchor':'middle'});
+  svg.setAttribute('aria-label',`${metricLabel()} and elapsed time. ${xTitle} horizontally, ${yTitle} vertically`);
+  text(svg,yTitle,0,0,{class:'axis-title','text-anchor':'middle',transform:`translate(14 ${margins.top+h/2}) rotate(-90)`});
   if(empty)return;
   const plot=node('g',{},node('g',{'clip-path':'url(#plot-clip)'},svg));
   const samplePlot=node('g',{'data-layer':'samples','data-layer-mode':state.sampleMode,opacity:layers.sampleLayer.opacity,style:'--chart-opacity:1'},plot);
@@ -988,7 +1030,7 @@ function renderChart(){
     if(entry&&!state.ellipses.has(entry.language.key))continue;
     const region=(sigma===2?statistics[kind]?.spread2:statistics[kind]?.spread);if(!region)continue;
     const color=entry?displayColor(entry.language.key):kind==='fast'?'#edf3f6':'#f6c04e';
-    node('path',{d:region.boundary.map((p,i)=>`${i?'L':'M'}${X(p.x)},${Y(p.y)}`).join(' ')+'Z',
+    node('path',{d:region.boundary.map((p,i)=>`${i?'L':'M'}${X(p)},${Y(p)}`).join(' ')+'Z',
       class:'global-spread','data-global-profile':kind,'data-global-sigma':sigma,
       fill:color,'fill-opacity':sigma===2?.025:.065,
       stroke:color,'stroke-opacity':sigma===2?.4:.85,
@@ -1087,7 +1129,7 @@ function renderChart(){
     return chosen;
   }
   function drawSpread({entry,kind,region,sigma},parent=medianPlot,hover=false){
-    const d=region.boundary.map((p,i)=>`${i?'L':'M'}${X(p.x)},${Y(p.y)}`).join(' ')+'Z';
+    const d=region.boundary.map((p,i)=>`${i?'L':'M'}${X(p)},${Y(p)}`).join(' ')+'Z';
     return node('path',{d,fill:displayColor(entry.language.key),'fill-opacity':sigma===2?(kind==='fast'?.035:.018):(kind==='fast'?.10:.05),
       stroke:displayColor(entry.language.key),'stroke-opacity':sigma===2?.3:.6,'stroke-width':sigma===2?.9:1.2,
       'stroke-dasharray':sigma===2?'2 5':kind==='small'?'5 4':lineDash(entry.language.key),class:'spread-area',
@@ -1109,10 +1151,10 @@ function renderChart(){
     const name=label??`${shortName(entry.language.key)} · ${kind==='fast'?'fastest':fewestName().toLowerCase()}`;
     const description=program?`${name}\n${benchmark(benchmarkKey).title} · ${program.loc} ${metricUnit()} · ${seconds(program.seconds)}\n${program.samples.length} ${program.timing_alias_of?'shared timing samples':'timing samples'}`:`${name}\n${ratio(point.x)} ${metricUnit()} · ${ratio(point.y)} time\n${coverageLabel(entry)} selected benchmarks${partialEntry(entry)?` · missing ${missingNames(entry)}`:''}`;
     attrs['aria-label']=description.replaceAll('\n',', ');
-    const mark=kind==='small'?node('rect',{...attrs,x:X(point.x)-size,y:Y(point.y)-size,width:size*2,height:size*2},medianPlot):node('circle',{...attrs,cx:X(point.x),cy:Y(point.y),r:size},medianPlot);
-    if(!faint)labelObstacles.push({x:X(point.x)-size-2,y:Y(point.y)-size-2,width:size*2+4,height:size*2+4});
+    const mark=kind==='small'?node('rect',{...attrs,x:X(point)-size,y:Y(point)-size,width:size*2,height:size*2},medianPlot):node('circle',{...attrs,cx:X(point),cy:Y(point),r:size},medianPlot);
+    if(!faint)labelObstacles.push({x:X(point)-size-2,y:Y(point)-size-2,width:size*2+4,height:size*2+4});
     const info={language:entry.language.key,kind,program:program?.key,benchmark:benchmarkKey,aggregate:mean};
-    const hit={x:X(point.x),y:Y(point.y),size,faint,kind,info,description};
+    const hit={x:X(point),y:Y(point),size,faint,kind,info,description};
     if(inFrame(hit.x,hit.y))hitPoints.push(hit);
     else mark.setAttribute('tabindex','-1');
     // Dense means can overlap. Pick the closest visible center within that
@@ -1129,7 +1171,7 @@ function renderChart(){
   function pair(entry,fast,small,{mean=false,faint=false,benchmarkKey=null,label=null}={}){
     if(!layers.showMedians)return;
     if(state.fast&&state.small&&!same(fast,small)){
-      const geometry={x1:X(small.x),y1:Y(small.y),x2:X(fast.x),y2:Y(fast.y)};
+      const geometry={x1:X(small),y1:Y(small),x2:X(fast),y2:Y(fast)};
       node('line',{...geometry,stroke:displayColor(entry.language.key),
         'stroke-width':mean&&isMechLanguage(entry.language.key)?2.8:1.9,'stroke-dasharray':lineDash(entry.language.key),opacity:faint?.15:1,
         class:'connector','data-chart-language':entry.language.key,style:`--chart-opacity:${faint?.15:1}`},medianPlot);
@@ -1144,7 +1186,7 @@ function renderChart(){
     if(state.fast)marker(fast,entry,'fast',{faint,mean,program:mean?null:fast,benchmarkKey,label});
     if(label&&!faint&&(state.fast||state.small)){
       const a=state.small?small:fast,b=state.fast?fast:small;
-      lineLabels.push({label,language:entry.language.key,benchmark:benchmarkKey,a:{x:X(a.x),y:Y(a.y)},b:{x:X(b.x),y:Y(b.y)}});
+      lineLabels.push({label,language:entry.language.key,benchmark:benchmarkKey,a:{x:X(a),y:Y(a)},b:{x:X(b),y:Y(b)}});
     }
   }
   // Recorded runs supply the background cloud. Keep summary endpoints in Medians.
@@ -1165,7 +1207,7 @@ function renderChart(){
       r:2.4,'stroke-width':1.15,class:'timing-run','data-sample':'true',
       'data-chart-language':program.language,'data-program':program.key,'data-timing-run':runNumber,
       'data-run-seconds':elapsed,'data-observation-source':timingOwner(program),tabindex:0,role:'button'})});
-    const cached=programNodes.get(runNumber),run=cached.node,x=X(point.x),y=Y(point.y),color=displayColor(entry.language.key);
+    const cached=programNodes.get(runNumber),run=cached.node,x=X(point),y=Y(point),color=displayColor(entry.language.key);
     const tabIndex=inFrame(x,y)?0:-1;
     if(cached.tabIndex!==tabIndex){run.setAttribute('tabindex',tabIndex);cached.tabIndex=tabIndex;}
     if(cached.x!==x){run.setAttribute('cx',x);cached.x=x;}
@@ -1206,7 +1248,7 @@ function renderChart(){
   }
   if(layers.showGlobal)for(const {entry,statistics} of overlayEntries)for(const kind of visibleKinds){
     if(!statistics[kind])continue;
-    const statistic='median',point=statistics[kind].median,x=X(point.x),y=Y(point.y),size=8;
+    const statistic='median',point=statistics[kind].median,x=X(point),y=Y(point),size=8;
     const name=`${entry?shortName(entry.language.key):'Global'} ${kind==='fast'?'fastest':fewestName().toLowerCase()} median`;
     const description=`${name}\n${ratio(point.x)} ${metricUnit()} · ${ratio(point.y)} time\n${statistics[kind].n} ${languageView?'benchmarks':'visible execution variants'}, equal weight`;
     const color=entry?displayColor(entry.language.key):kind==='fast'?'#edf3f6':'#f6c04e';
@@ -1214,7 +1256,7 @@ function renderChart(){
       class:'global-center','data-global-profile':kind,'data-global-statistic':statistic,
       'data-ratio-x':point.x,'data-ratio-y':point.y,'data-median-language':entry?.language.key??null,fill:color,
       stroke:'#151b21','stroke-width':2,tabindex:inFrame(x,y)?0:-1,role:'img','aria-label':description.replaceAll('\n',', ')},globalPlot);
-    text(globalPlot,`${entry?`${entry.language.variant_label??chartName(entry.language.key)} · `:''}${kind==='fast'?'Fastest':fewestName()} median`,x+12,y-12,{class:'median-label',fill:color});
+    if(state.labels)text(globalPlot,`${entry?`${entry.language.variant_label??chartName(entry.language.key)} · `:''}${kind==='fast'?'Fastest':fewestName()} median`,x+12,y-12,{class:'median-label',fill:color});
     labelObstacles.push({x:x-size-3,y:y-size-3,width:2*size+6,height:2*size+6});
     const hover=event=>highlightPointer(event,entry?.language.key??null,description);
     mark.addEventListener('pointerenter',hover);mark.addEventListener('pointerleave',clearHover);
@@ -1224,7 +1266,7 @@ function renderChart(){
   // Label only the visible profiles, not their faint benchmark samples. Prefer
   // a nearby offset along the line and avoid covering another label or marker.
   const labels=node('g',{class:'line-labels'},medianPlot),pendingLabels=[];
-  for(const item of lineLabels){
+  for(const item of state.labels?lineLabels:[]){
     // A means-focused range can crop benchmark pairs. Keep their labels with
     // their lines rather than pinning labels for offscreen pairs to the border.
     if(Math.max(item.a.x,item.b.x)<margins.left||Math.min(item.a.x,item.b.x)>margins.left+w||
@@ -1312,7 +1354,7 @@ function dataBrowsingPrograms(){
   return [...new Map(currentDataRows().flatMap(r=>r.implementations).map(p=>[p.key,p])).values()];
 }
 function sampleImplementationLink(program){
-  const url=new URL(location.href);url.hash=encodeView({...viewDefaults,view:'data',inspectorOpen:true,
+  const url=new URL(location.href);url.searchParams.delete('embed');url.hash=encodeView({...viewDefaults,view:'data',inspectorOpen:true,
     detail:{language:program.language,benchmark:program.benchmark,program:program.key,kind:'fast',file:0,aggregate:false}},viewDefaults);
   return url.href;
 }
@@ -1391,8 +1433,7 @@ function initSampleTable(){
       languages:data.languages.filter(l=>rows.some(r=>r.language===l.key)),
       benchmarks:data.benchmarks.filter(b=>rows.some(r=>r.benchmark===b.key)).map(({groups,...metadata})=>metadata),
       files:Object.fromEntries([...new Set(Object.values(programs).flatMap(p=>p.files))].map(key=>[key,data.files[key]]))},null,2)+'\n';
-    const url=URL.createObjectURL(new Blob([content],{type:format==='csv'?'text/csv;charset=utf-8':'application/json'}));
-    const a=document.createElement('a');a.href=url;a.download=`benchmark-samples-${scope}.${format}`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    downloadSamples(content,`benchmark-samples-${scope}.${format}`,format==='csv'?'text/csv;charset=utf-8':'application/json');
     $('#sample-export-status').textContent=`Exported ${records.length.toLocaleString()} rows`;
     }catch(error){$('#sample-export-status').textContent=error.message;}
     finally{updateSampleExportButton();}
@@ -1609,7 +1650,7 @@ function reset({rankings=false,render=true}={}){
   state.collapsedFamilies.clear();
   state.traits=emptyTraitFilters();
   state.benchmarkFilters=emptyBenchmarkFilters();
-  Object.assign(state,{locMetric:'canonical',fast:true,small:true,sampleMode:'dim',medianMode:'highlight',densityMode:'off',focusMeans:true,global:false});fullReleaseWindow();
+  Object.assign(state,{locMetric:'canonical',fast:true,small:true,sampleMode:'dim',medianMode:'highlight',densityMode:'off',focusMeans:true,global:false,labels:true,swapped:false});fullReleaseWindow();
   if(focus){state.languageFocus={...focus,program:null,savedDetail:null,savedInspectorOpen:false};showLanguageOverview(focus.selectionKey,{family:focus.family});}
   else if(render)update();
 }
@@ -1643,7 +1684,86 @@ function sameJSONValue(left,right){
   const keys=Object.keys(left),otherKeys=Object.keys(right);
   return keys.length===otherKeys.length&&keys.every((key,index)=>key===otherKeys[index]&&sameJSONValue(left[key],right[key]));
 }
+function initExplorerChrome(){
+  const expanded=$('#expanded-chart'),card=$('.chart-card');
+  const method=$('#method-dialog'),share=$('#share-dialog');
+  for(const panel of [method,share]){
+    panel.querySelector('.close-button').onclick=()=>panel.close();
+    panel.addEventListener('click',event=>{
+      if(event.target!==panel)return;
+      const box=panel.getBoundingClientRect();
+      if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)panel.close();
+    });
+  }
+  const methodCopy=$('.method-copy');
+  method.onclose=()=>$('.method').append(methodCopy);
+  chartActions=bindChartActions({
+    onClear:clearHoverDetails,
+    onEscape:()=>!$('#inspector').open&&!share.open&&!method.open,
+    onMethod(){
+      $('#method-content').append(methodCopy);
+      method.showModal();
+      method.scrollTop=0;
+    },
+    onExport:exportChart,
+    onShare(){
+      writeViewLink({force:true});
+      shareChart({url:location.href,title:$('#chart-title').textContent+' · Benchmarks Game',
+        openDialog(title,html){
+          $('#chart-share-fields').innerHTML=html;
+          share.showModal();
+          return share;
+        }});
+    },
+    onExpand(on){
+      if(on){
+        expanded.append(card);
+        expanded.showModal();
+      }else{
+        expanded.close();
+        expanded.before(card);
+      }
+      if(!card.hidden){
+        renderChart();
+        $('#enlarge').focus({preventScroll:true});
+      }
+    }
+  });
+  expanded.addEventListener('cancel',event=>{
+    event.preventDefault();
+    if($('#inspector').open)closeInspector();
+    else chartActions.setExpanded(false);
+  });
+}
+async function exportChart(){
+  const button=$('#export');
+  const samples=currentSampleInputs();
+  const ids=new Set(samples.map(({program,run})=>timingOwner(program)+'#'+run));
+  button.disabled=true;
+  try{
+    await ensureReproduction();
+    const rows=sampleDataset.filter(row=>ids.has(row.id));
+    const content=samplesCSV(exportRows(rows,sampleImplementationLink));
+    downloadSamples(content,'benchmark-chart.csv','text/csv;charset=utf-8');
+  }catch(error){showHoverDetails(error.message);}
+  finally{button.disabled=!currentSampleInputs().length;}
+}
+function downloadSamples(content,name,type){
+  const url=URL.createObjectURL(new Blob([content],{type}));
+  const a=document.createElement('a');a.href=url;a.download=name;a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
 async function start(){
+  document.body.classList.toggle('chart-only',standaloneChart);
+  mountHeader();
+  for(const button of document.querySelectorAll('#tabs [data-view]')){
+    const name=button.dataset.view;
+    button.insertAdjacentHTML('afterbegin',explorerIcon(name==='summary'?'scatter':name));
+  }
+  mountTabs($('#tabs'));
+  $('#open-filters').insertAdjacentHTML('afterbegin',explorerIcon('filters'));
+  $('#swap').innerHTML=explorerIcon('swap');
+  $('.search').insertAdjacentHTML('afterbegin',explorerIcon('search'));
   const dataURL=new URL('./data.json',import.meta.url),assetVersion=new URL(import.meta.url).searchParams.get('v');
   if(assetVersion)dataURL.searchParams.set('v',assetVersion);
   data=await fetch(dataURL).then(response=>{if(!response.ok)throw new Error('Could not load measured benchmark data.');return response.json();});
@@ -1695,6 +1815,12 @@ async function start(){
     toggle.onclick=()=>{setExpanded(body.hidden);queueViewLink();};
   }
   viewDefaults=captureView();restoreViewLink();
+  if(standaloneChart){
+    const url=new URL(location.href);
+    url.searchParams.delete('embed');
+    $('#chart-open-explorer').href=url.href;
+    $('#chart-open-explorer').hidden=false;
+  }
   let restoreQueued=false;
   const queueRestore=()=>{if(!restoreQueued&&lastViewLink!==location.hash){restoreQueued=true;queueMicrotask(()=>{restoreQueued=false;restoreViewLink();});}};
   addEventListener('popstate',queueRestore);addEventListener('hashchange',queueRestore);
@@ -1704,25 +1830,7 @@ async function start(){
     catch{const input=$('#view-link-fallback');input.hidden=false;input.value=location.href;input.focus();input.select();$('#copy-view-status').textContent='Copy the selected link';}
   };
   bindZoomButtons(()=>scatterController);
-  const expanded=$('#expanded-chart'),card=$('.chart-card'),expand=$('#expand-chart');
-  expand.onclick=()=>{
-    if(expanded.open){expanded.close();return;}
-    expanded.append(card);
-    expanded.showModal();
-    expand.setAttribute('aria-pressed','true');
-    expand.textContent='Exit expanded view';
-    expand.focus({preventScroll:true});
-    renderChart();
-  };
-  expanded.onclose=()=>{
-    expanded.before(card);
-    expand.setAttribute('aria-pressed','false');
-    expand.textContent='Expand chart';
-    if(!card.hidden){
-      renderChart();
-      expand.focus({preventScroll:true});
-    }
-  };
+  initExplorerChrome();
   initSampleTable();
   $('#all-benchmarks').onclick=()=>selectBenchmarks(data.benchmarks.map(b=>b.key),{clearFilters:true});
   $('#no-benchmarks').onclick=()=>selectBenchmarks([],{clearFilters:true});
@@ -1738,7 +1846,7 @@ async function start(){
   $('#all-release-years').onclick=()=>{leaveLanguageFocusForSelection();const {min,max}=yearBounds();setReleaseWindow(min,max);};
   $('#play-years').onclick=()=>{leaveLanguageFocusForSelection();playYears();};
   addEventListener('pagehide',pauseYears,{once:true});
-  $('#reset').onclick=()=>reset();
+  $('#reset').onclick=()=>{closeFilterDrawer();reset();};
   $('#reset-rankings').onclick=()=>reset({rankings:true});
   $('#close-inspector').onclick=closeInspector;
   $('#return-language-overview').onclick=()=>{if(sourcePreview()){reset();return;}const focus=state.languageFocus;showLanguageOverview(focus.selectionKey,{family:focus.family,restoreProgram:true});};
@@ -1750,6 +1858,13 @@ async function start(){
   $('#focused-benchmark').onchange=event=>{state.focus=event.target.value;update();};
   for(const [id,key] of [['fast-profile','fast'],['small-profile','small'],['show-global','global']])$('#'+id).onchange=event=>{if(event.target.disabled)return;state[key]=event.target.checked;updatePlot();};
   $('#loc-metric').onchange=event=>setLOCMetric(event.target.value);
+  $('#labels').onchange=event=>{state.labels=event.target.checked;updatePlot();};
+  $('#swap').onclick=()=>{
+    state.swapped=!state.swapped;
+    if(state.viewport)state.viewport=transpose(state.viewport);
+    renderControls();updatePlot();
+  };
+  $('#search').oninput=filterLanguageList;
   $('#chart-axes').onchange=event=>{if(!['means','samples'].includes(event.target.value))return;state.focusMeans=event.target.value==='means';state.viewport=null;updatePlot();};
   for(const [id,key] of [['show-samples','samples'],['show-medians','medians'],['show-density','density']])$('#'+id).onchange=event=>setLayerModes({[key]:event.target.value});
   document.addEventListener('click',event=>{
@@ -1812,10 +1927,10 @@ async function start(){
     if(element.id==='detail-program'){state.detail.program=element.value;state.detail.file=0;renderInspector();}
     if(element.id==='detail-file'){state.detail.file=Number(element.value);renderInspector();}
   });
-  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&$('#inspector').open)closeInspector();});
+  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&$('#inspector').open&&!$('#share-dialog').open&&!$('#method-dialog').open)closeInspector();});
   const chartSizeChanged=()=>!sourcePreview()&&!['rankings','data'].includes(state.view)&&
     (Math.max(290,$('#chart').clientWidth)!==renderedChartWidth||(innerWidth<=720)!==renderedChartMobile||
-      ($('#expanded-chart').open&&Math.max(260,$('#chart-wrap').clientHeight)!==renderedChartHeight));
+      ((standaloneChart||$('#expanded-chart').open)&&Math.max(260,$('#chart-wrap').clientHeight)!==renderedChartHeight));
   new ResizeObserver(()=>{
     if(!chartSizeChanged()||chartResizeFrame!==null)return;
     chartResizeFrame=requestAnimationFrame(()=>{chartResizeFrame=null;if(chartSizeChanged())renderChart();});

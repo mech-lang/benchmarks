@@ -15,36 +15,45 @@
   <title>Mech Benchmark Explorer</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23151b21'/%3E%3Cpath d='M7 7v18h18M10 21l6-7 7-5' fill='none' stroke='%23f6c04e' stroke-width='2'/%3E%3Ccircle cx='16' cy='14' r='3' fill='%23f6c04e'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./mech-palette.css">
+  <link rel="stylesheet" href="./explorer.css">
   <link rel="stylesheet" href="./style.css?v=20261014-mobile-sidebar-v1">
   <script type="module" src="./app.mjs?v=20261014-mobile-sidebar-v1"></script>
 </head>
 <body>
-  <header class="masthead">
-    <a class="brand" href="https://mech-lang.org/blog/" target="_blank" rel="noopener">MECH<span>/</span></a>
-    <span class="edition">Benchmark Game · v0.4</span>
-    <a class="blog-link" href="/metrics/">Mech over time →</a>
+  <header>
+    <img class="mech-wordmark" src="./mech-wordmark.png" width="3081" height="744" alt="Mech">
+    <nav><a class="blog-link" href="/metrics/">Mech over time ↗</a></nav>
   </header>
   <main>
-    <div class="page-heading"><h1>Benchmark explorer</h1><div id="selection-summary" class="selection-summary" aria-live="polite">Loading measured results…</div></div>
+    <div class="page-heading"><h1>Benchmarks Game</h1><a href="./advent-of-code-2026/">Advent of Code 2026 ↗</a></div>
     <div id="load-error" role="alert" hidden></div>
+    <div id="tabs" class="view-tabs" role="group" aria-label="Chart view">
+      <button data-view="summary" aria-pressed="true">All benchmarks</button>
+      <button data-view="benchmark" aria-pressed="false">Benchmark</button>
+      <button data-view="mech" aria-pressed="false">Mech</button>
+      <button data-view="rankings" aria-pressed="false">Rankings</button>
+      <button data-view="data" aria-pressed="false">Data</button>
+      <button id="language-view-tab" data-view="language" aria-pressed="false" hidden>Language overview</button>
+    </div>
     <div class="mobile-filter-bar">
-      <button id="open-filters" class="quiet-button" aria-haspopup="dialog" aria-controls="filter-drawer" aria-expanded="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14"/></svg>Filters</button>
-      <span>Languages · years · benchmarks</span>
+      <button id="open-filters" class="quiet-button" aria-haspopup="dialog" aria-controls="filter-drawer" aria-expanded="false">Filters</button>
+      <span>Benchmarks · years · languages</span>
     </div>
     <div class="workspace">
       <aside class="controls" aria-label="Chart selections" tabindex="0">
+        <div class="rail-head"><strong>Filters</strong><button id="reset" class="link">Reset selections</button></div>
         <section><div class="section-heading"><h2><button id="toggle-benchmark-filters" class="filter-toggle" aria-expanded="true" aria-controls="benchmark-filter-body">Benchmarks <span id="benchmark-filter-count"></span></button></h2><div class="text-actions"><button id="all-benchmarks">All</button><button id="no-benchmarks">None</button></div></div>
           <div class="filter-body" id="benchmark-filter-body">
-          <p class="control-note">Check to include. Click a name to inspect.</p>
-          <fieldset class="group-controls"><legend>Benchmark filters</legend><p>Benchmarks can have several tags. Choices within a group are alternatives; combine groups to narrow the selection. Empty groups include all.</p><div id="benchmark-groups"></div><div class="trait-filter-footer"><span id="benchmark-filter-status" aria-live="polite"></span><button id="clear-benchmark-filters">Clear filters</button></div></fieldset>
           <div id="benchmark-controls"></div>
+          <details class="facet-details"><summary>Benchmark filters</summary><fieldset class="group-controls"><p>Benchmarks can have several tags. Choices within a group are alternatives; combine groups to narrow the selection. Empty groups include all.</p><div id="benchmark-groups"></div><div class="trait-filter-footer"><span id="benchmark-filter-status" aria-live="polite"></span><button id="clear-benchmark-filters">Clear filters</button></div></fieldset>
+          </details>
           </div>
         </section>
         <section><div class="section-heading"><h2><button id="toggle-language-filters" class="filter-toggle" aria-expanded="true" aria-controls="language-filter-body">Languages <span id="language-filter-count"></span></button></h2><div class="text-actions"><button id="all-languages">All</button><button id="no-languages">None</button><button id="only-mech">Mech</button></div></div>
           <div class="filter-body" id="language-filter-body">
-          <p class="control-note">Check to include. Click a language name for its timings, programs and comparisons. Oval buttons keep covariance contours visible.</p>
-          <fieldset class="year-controls"><legend>Release-year window</legend>
+          <fieldset class="year-controls" aria-label="Release-year window">
             <div class="year-heading"><span>Release window</span><output id="release-year-value" for="release-year-start release-year-end"></output><button id="all-release-years" class="year-all" title="Show the full release-year span">All</button></div>
+            <div class="year-playback"><button id="play-years" class="quiet-button" aria-pressed="false">Play window</button><output id="playback-year" aria-label="Playback progress"></output></div>
             <div id="release-year-window" class="year-window">
               <div class="year-window-track" aria-hidden="true"></div>
               <input id="release-year-start" type="range" step="1" aria-label="First language release year, inclusive" aria-describedby="release-year-help release-year-status">
@@ -52,36 +61,23 @@
             </div>
             <div class="year-range-labels"><span id="release-year-min"></span><span id="release-year-max"></span></div>
             <div id="release-decades" class="year-decades" role="group" aria-label="Choose a release decade"></div>
-            <p id="release-year-help" class="year-help">Drag the upper handle for the first year and the lower handle for the last, or choose a decade. Both end years are included.</p>
+            <p id="release-year-help" class="year-help">Drag either handle or choose a decade.</p>
             <p id="release-year-status" class="year-status" aria-live="polite"></p>
             <details class="year-sources"><summary>Year sources</summary><p>First release or public introduction, including early previews. Mech uses 2026 for the version under test. Runtime variants share their language's year.</p><ul id="release-year-sources"></ul></details>
           </fieldset>
-          <fieldset class="group-controls"><legend>Language filters</legend><p>Combine categories to narrow the selection. Choices within a category are alternatives; an empty category includes all.</p><div id="language-groups"></div><div class="trait-filter-footer"><span id="trait-filter-status" aria-live="polite"></span><button id="clear-traits">Clear filters</button></div></fieldset>
+          <details class="facet-details"><summary>Language filters</summary><fieldset class="group-controls"><p>Combine categories to narrow the selection. Choices within a category are alternatives; an empty category includes all.</p><div id="language-groups"></div><div class="trait-filter-footer"><span id="trait-filter-status" aria-live="polite"></span><button id="clear-traits">Clear filters</button></div></fieldset>
+          </details>
+          <div class="search"><input id="search" type="search" placeholder="Find a language" aria-label="Find a language"></div>
           <div id="language-controls"></div>
           <details id="coverage-note" class="coverage-note"><summary>Measured coverage</summary><p id="coverage-message" class="coverage-copy"></p></details>
           </div>
         </section>
       </aside>
       <div class="stage">
-        <div class="chart-toolbar">
-          <div class="view-tabs" role="group" aria-label="Chart view">
-            <button data-view="summary" aria-pressed="true">All benchmarks</button>
-            <button data-view="benchmark" aria-pressed="false">Benchmark</button>
-            <button data-view="mech" aria-pressed="false">Mech</button>
-            <button data-view="rankings" aria-pressed="false">Rankings</button>
-            <button data-view="data" aria-pressed="false">Data</button>
-            <button id="language-view-tab" data-view="language" aria-pressed="false" hidden>Language overview</button>
-          </div>
-          <label class="loc-metric-control">Source metric <select id="loc-metric" aria-label="Source metric" aria-describedby="normalized-loc-note formatted-loc-note qualified-logical-note source-size-note"><option value="canonical">Normalized LOC · retained rules</option><option value="formatted">Qualified formatted LOC</option><option value="logical">Qualified logical units · partial coverage</option><option value="bytes">Application UTF-8 bytes</option><option value="gzip">Application gzip bytes</option><option value="bpe">Application BPE tokens · cl100k_base</option></select></label>
-          <select id="focused-benchmark" aria-label="Benchmark to inspect" hidden></select>
-          <label class="axes-control">Axes <select id="chart-axes" aria-label="Chart framing"><option value="means" selected>Medians</option><option value="samples">All samples</option></select></label>
-          <div class="year-playback"><button id="play-years" class="quiet-button" aria-pressed="false">Play window</button><output id="playback-year" aria-label="Release-year window and playback progress"></output></div>
-          <div class="share-view"><button id="copy-view-link" class="quiet-button" title="Copy a compact link to this exact view">Copy short link</button><span id="copy-view-status" role="status" aria-live="polite"></span><input id="view-link-fallback" aria-label="Link to this view" readonly hidden></div>
+        <div class="chart-toolbar" hidden>
+          <div id="rankings-metric"></div>
+          <div id="other-share"></div>
         </div>
-        <p id="normalized-loc-note" class="profile-note">Normalized application LOC retains the recorded cohort rules. Those rules differ and have known statement/literal-wrapping gaps; this is not a uniformly recertified logical-LOC ranking. Qualified logical units is a separate option for an exact-source subset. Data and source details also show byte, gzip and BPE measurements.</p>
-        <p id="formatted-loc-note" class="profile-note" hidden>Qualified formatted LOC counts nonblank, noncomment source lines after the language project's formatter. A total is blank until every counted application source and workload-specific helper has qualified output. Chart positions and median rankings require qualified formatted coordinates; incomplete counts are omitted. Original timing measurements, sources and the fixed best-time baseline are preserved.</p>
-        <p id="qualified-logical-note" class="profile-note" hidden>Qualified logical units · partial coverage uses native parse evidence and versioned written-source owner rules for reviewed Python/Julia (v2) and Clojure (v1) sources. Independent statements and bindings remain visible when packed; data-array row wrapping and closing syntax add no units. Conditional and loop rules are documented per policy. This measures application syntax owners, separately from formatter lines; it is not a whole-language certificate or a universal fairness score. Only qualified, eligible, timed candidates select endpoints and each workload's fixed minimum. Unreviewed counts stay blank, with no retained-LOC fallback. Timings and their best-time baseline are unchanged; Data, details and exports identify the exact policy and evidence. Complementary byte/gzip/BPE sizes include comments and whitespace; BPE depends on vocabulary and Unicode spelling.</p>
-        <p id="source-size-note" class="profile-note" hidden>Application sizes measure the exact included original source, including comments and whitespace. Each measure uses its own fixed minimum per workload and selects endpoints from every admitted, timed candidate, including programs beyond the retained LOC endpoints. Missing counts are omitted. gzip sums separately compressed file fragments; BPE uses pinned cl100k_base and depends on vocabulary and Unicode spelling. These are complementary text measures, with no claim of language-neutral fairness. Timings and their best-time baseline are unchanged. Submitted and excluded-support sizes remain in Data, source details and exports.</p>
         <section id="sample-data" aria-labelledby="sample-data-title" hidden>
           <div class="sample-data-heading"><div><h2 id="sample-data-title">Data</h2><p id="sample-data-summary" role="status" aria-live="polite"></p></div><button id="reset-sample-data" class="quiet-button">Show all data</button></div>
           <p class="control-note">Every retained implementation; sidebar filters apply. Shared runs appear once. Time × best uses each benchmark’s fixed fastest median. Blank cells mean unavailable.</p>
@@ -103,29 +99,69 @@
 
         </section>
 
+        <dialog id="share-dialog" class="explorer-dialog" aria-labelledby="share-title">
+          <div class="dialog-title"><h2 id="share-title">Share chart</h2><button class="close-button" aria-label="Close share dialog">×</button></div>
+          <div id="chart-share-fields"></div>
+          <div class="share-view"><button id="copy-view-link" class="quiet-button" title="Copy a compact link to this exact view">Copy explorer link</button><span id="copy-view-status" role="status" aria-live="polite"></span><input id="view-link-fallback" aria-label="Link to this view" readonly hidden></div>
+        </dialog>
+        <dialog id="method-dialog" class="explorer-dialog" aria-labelledby="method-title">
+          <div class="dialog-title"><h2 id="method-title">Method</h2><button class="close-button" aria-label="Close method">×</button></div>
+        <p id="normalized-loc-note" class="profile-note">Normalized application LOC retains the recorded cohort rules. Those rules differ and have known statement/literal-wrapping gaps; this is not a uniformly recertified logical-LOC ranking. Qualified logical units is a separate option for an exact-source subset. Data and source details also show byte, gzip and BPE measurements.</p>
+        <p id="formatted-loc-note" class="profile-note" hidden>Qualified formatted LOC counts nonblank, noncomment source lines after the language project's formatter. A total is blank until every counted application source and workload-specific helper has qualified output. Chart positions and median rankings require qualified formatted coordinates; incomplete counts are omitted. Original timing measurements, sources and the fixed best-time baseline are preserved.</p>
+          <div id="method-content"></div>
+        </dialog>
         <dialog id="expanded-chart" aria-label="Expanded benchmark chart"></dialog>
+        <p id="qualified-logical-note" class="profile-note" hidden>Qualified logical units · partial coverage uses native parse evidence and versioned written-source owner rules for reviewed Python/Julia (v2) and Clojure (v1) sources. Independent statements and bindings remain visible when packed; data-array row wrapping and closing syntax add no units. Conditional and loop rules are documented per policy. This measures application syntax owners, separately from formatter lines; it is not a whole-language certificate or a universal fairness score. Only qualified, eligible, timed candidates select endpoints and each workload's fixed minimum. Unreviewed counts stay blank, with no retained-LOC fallback. Timings and their best-time baseline are unchanged; Data, details and exports identify the exact policy and evidence. Complementary byte/gzip/BPE sizes include comments and whitespace; BPE depends on vocabulary and Unicode spelling.</p>
+        <p id="source-size-note" class="profile-note" hidden>Application sizes measure the exact included original source, including comments and whitespace. Each measure uses its own fixed minimum per workload and selects endpoints from every admitted, timed candidate, including programs beyond the retained LOC endpoints. Missing counts are omitted. gzip sums separately compressed file fragments; BPE uses pinned cl100k_base and depends on vocabulary and Unicode spelling. These are complementary text measures, with no claim of language-neutral fairness. Timings and their best-time baseline are unchanged. Submitted and excluded-support sizes remain in Data, source details and exports.</p>
         <div class="chart-card">
           <div id="chart-detail-layout" class="chart-detail-layout">
           <div class="chart-plot">
-          <div class="chart-heading"><div><h2 id="chart-title">All ten benchmarks</h2><p id="chart-subtitle">Equal-weight geometric means</p></div><button id="expand-chart" class="quiet-button" aria-pressed="false">Expand chart</button><button id="reset" class="quiet-button">Reset selections</button></div>
-          <div class="plot-options">
-            <label title="Include fastest-program samples and medians"><input id="fast-profile" type="checkbox" checked> <span class="circle-symbol"></span>Fastest</label>
-            <label title="Include fewest-LOC program samples and medians"><input id="small-profile" type="checkbox" checked> <span class="square-symbol"></span><span id="small-profile-label">Fewest LOC</span></label>
+          <div class="chart-heading">
+            <h2 id="chart-title">All ten benchmarks</h2>
+            <div class="chart-actions">
+              <a id="chart-open-explorer" href="./" hidden target="_blank" rel="noopener noreferrer">Open explorer ↗</a>
+              <button id="settings-toggle" class="bordered" aria-controls="chart-settings" aria-expanded="true">Controls</button>
+              <button id="help" class="bordered" aria-label="Method" title="How to read these charts">Method</button>
+              <button id="export" class="bordered" aria-label="Export CSV" title="Export the selected chart samples">Export CSV</button>
+              <button id="share-chart" class="bordered" aria-label="Share chart" title="Link or embed this chart">Share</button>
+              <button id="fullscreen-controls" class="bordered" aria-controls="chart-settings" aria-expanded="false" hidden>Controls</button>
+              <button id="enlarge" class="bordered" title="Fullscreen chart" aria-label="Fullscreen chart" aria-pressed="false"></button>
+            </div>
+            <div id="selection-summary" class="selection-summary" aria-live="polite">Loading measured results…</div>
+            <p id="chart-subtitle">Equal-weight geometric means</p>
+          </div>
+          <div id="chart-settings">
+            <div class="measure-tools">
+              <div id="axis-tools">
+                <label class="loc-metric-control"><span id="source-axis-label">X axis</span><select id="loc-metric" aria-label="Source metric" aria-describedby="normalized-loc-note formatted-loc-note qualified-logical-note source-size-note"><option value="canonical">Normalized LOC · retained rules</option><option value="formatted">Qualified formatted LOC</option><option value="logical">Qualified logical units · partial coverage</option><option value="bytes">Application UTF-8 bytes</option><option value="gzip">Application gzip bytes</option><option value="bpe">Application BPE tokens · cl100k_base</option></select></label>
+                <button id="swap" type="button" aria-label="Swap axes" title="Swap axes"></button>
+                <div class="time-axis"><span id="time-axis-label">Y axis</span><span>Time / fastest median</span></div>
+              </div>
+              <label id="benchmark-picker" hidden>Benchmark<select id="focused-benchmark" aria-label="Benchmark to inspect" hidden></select></label>
+            </div>
+            <div class="plot-options">
+              <label class="axes-control">Frame<select id="chart-axes" aria-label="Chart framing"><option value="means" selected>Medians</option><option value="samples">All samples</option></select></label>
             <label>Samples <select id="show-samples" aria-label="Recorded samples layer"><option value="off">Off</option><option value="dim" selected>Dim</option><option value="highlight">Highlight</option></select></label>
             <label>Medians <select id="show-medians" aria-label="Medians layer"><option value="off">Off</option><option value="dim">Dim</option><option value="highlight" selected>Highlight</option></select></label>
             <label>Density <select id="show-density" aria-label="Recorded sample density layer"><option value="off" selected>Off</option><option value="dim">Dim</option><option value="highlight">Highlight</option></select></label>
+            <div class="chart-checks">
+            <label title="Include fastest-program samples and medians"><input id="fast-profile" type="checkbox" checked> <span class="circle-symbol"></span>Fastest</label>
+            <label title="Include fewest-LOC program samples and medians"><input id="small-profile" type="checkbox" checked> <span class="square-symbol"></span><span id="small-profile-label">Fewest LOC</span></label>
+            <label><input id="labels" type="checkbox" checked>Labels</label>
             <label title="Show coordinate medians and covariance independently of the other chart layers."><input id="show-global" type="checkbox"><span id="median-option-label">Global median &amp; SD</span></label>
+            </div>
             <div class="zoom-tools" role="group" aria-label="Scatter zoom">
               <button class="quiet-button" id="zoom-out" aria-label="Zoom out" title="Zoom out">−</button>
               <button class="quiet-button" id="zoom-in" aria-label="Zoom in" title="Zoom in">+</button>
               <button class="quiet-button" id="zoom-reset" title="Reset pan and zoom">Reset zoom</button>
             </div>
           </div>
-          <div class="chart-hover-details"><p id="hover-details" role="status" aria-live="polite" aria-atomic="true">Hover a point or line for details.</p></div>
+          </div>
+          <div class="chart-hover-details"><p id="hover-details" role="status" aria-live="polite" aria-atomic="true">Pinch to zoom · Drag or scroll to pan · Select a point for details</p></div>
           <p id="global-statistics-note" class="global-statistics-note inactive" aria-hidden="true">Global: median · 1σ / 2σ covariance</p>
           <div id="density-legend" class="density-legend" hidden><div class="density-scale"><span>Relative density</span><span>Low</span><span class="density-colorbar" aria-hidden="true"></span><span>High</span></div><p id="density-population" aria-live="polite"></p></div>
           <div id="chart-wrap"><svg id="chart" role="group" tabindex="0" aria-label="Source lines and elapsed time on logarithmic base-2 axes" aria-describedby="chart-help"></svg><div id="empty-state" hidden></div></div>
-          <div class="plot-caption"><span id="plot-source-caption">Fewer lines left · faster below · log₂ axes</span><span id="chart-help">Drag to pan · Pinch or Ctrl + scroll to zoom · Select a point for details</span></div>
+          <div class="plot-caption"><span id="plot-source-caption">Fewer lines left · faster below · log₂ axes</span><span id="chart-help">Ctrl or Command + scroll to zoom · Select a point for code and timings</span></div>
           </div>
   <dialog id="inspector" aria-labelledby="inspector-title">
     <div class="inspector-header"><div><p id="inspector-context" class="eyebrow"></p><h2 id="inspector-title">Program details</h2></div><button id="close-inspector" class="close-button" aria-label="Close program details">×</button></div>
