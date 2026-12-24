@@ -1,10 +1,10 @@
 # Futhark 1.0.1 on Apple M3
 
-The December 24, 2026 run covers nine Benchmarks Game workloads on the Apple M3. The eight previously eligible workloads use the Futhark multicore CPU backend with eight workers. K-nucleotide uses the single-threaded C backend. Both use the same generic C adapter for input and output. The clock includes startup, input, computation, output and shutdown. Compilation and output checks occur outside the clock.
+The December 24, 2026 run covers nine Benchmarks Game workloads on the Apple M3. The eight previously eligible workloads and the faster K-nucleotide program use the Futhark multicore CPU backend with eight workers. The first K-nucleotide program uses the single-threaded C backend. Both use the same generic C adapter for input and output. The clock includes startup, input, computation, output and shutdown. Compilation and output checks occur outside the clock.
 
-[Performance candidates](fast.json) · [Compact programs](compact.json) · [K-nucleotide](knucleotide-full.json) · [Validation](verify.py) · [Original program keys](selection.json)
+[Performance candidates](fast.json) · [Compact programs](compact.json) · [K-nucleotide](knucleotide-full.json) · [Batched K-nucleotide](knucleotide-batched.json) · [Validation](verify.py) · [Original program keys](selection.json)
 
-The runner alternates traversal order and checks AC power and Low Power Mode before and after each launch. All 51 full-size outputs match the workload reference hashes. All applicable bounded cases passed, including the seven invalid reverse-complement inputs. The benchmark executable uses the same fixed CPU target and floating-point contract setting as the earlier Futhark suite. Each median includes all three launches.
+The runner alternates traversal order and checks AC power and Low Power Mode before and after each launch. All 54 full-size outputs match the workload reference hashes. All applicable bounded cases passed, including the seven invalid reverse-complement inputs. The benchmark executable uses the same fixed CPU target and floating-point contract setting as the earlier Futhark suite. Each median includes all three launches.
 
 ## Results
 
@@ -14,7 +14,7 @@ The fastest measured Futhark 1.0.1 program for each workload is shown below. Eac
 | --- | --- | ---: |
 | Fannkuch-redux | [fannkuchredux-buffered](sources/fannkuchredux-buffered.fut) | 5.790341 |
 | FASTA | [fasta-optimized](sources/fasta-optimized.fut) | 0.987191 |
-| K-nucleotide | [knucleotide-8](sources/knucleotide-8.fut) | 618.444411 |
+| K-nucleotide | [knucleotide-batched](sources/knucleotide-batched.fut) | 6.198959 |
 | Mandelbrot | [mandelbrot-optimized](sources/mandelbrot-optimized.fut) | 0.871039 |
 | N-body | [nbody-optimized](sources/nbody-optimized.fut) | 1.081914 |
 | Pi digits | [pidigits-optimized](sources/pidigits-optimized.fut) | 3.145522 |
@@ -22,7 +22,7 @@ The fastest measured Futhark 1.0.1 program for each workload is shown below. Eac
 | Reverse complement | [revcomp-optimized](sources/revcomp-optimized.fut) | 0.438677 |
 | Spectral norm | [spectralnorm-optimized](sources/spectralnorm-optimized.fut) | 0.132706 |
 
-The partitioned K-nucleotide program ran in 619.630913 s, 614.111458 s, 618.444411 s. All three outputs matched the same 259-byte reference.
+The [original K-nucleotide program](sources/knucleotide-8.fut) ran in 619.630913 s, 614.111458 s and 618.444411 s. The batched program ran in 6.178169 s, 6.297688 s and 6.198959 s. All six outputs matched the same 259-byte reference. The median improved by 99.77×.
 
 ## Changes from Futhark 0.27.1
 
@@ -53,11 +53,12 @@ export PYTHONPATH=../../../tools/qualification
 set -e
 fast="fannkuchredux-optimized fasta-optimized mandelbrot-optimized nbody-optimized pidigits-optimized regexredux revcomp-optimized spectralnorm-optimized fannkuchredux-buffered"
 compact="fasta-compact mandelbrot nbody regexredux-compact revcomp-compact spectralnorm fannkuchredux-compact"
-python3 probe.py ./futhark build $fast $compact
+python3 probe.py ./futhark build $fast $compact knucleotide-batched
 python3 probe_c.py ./futhark build knucleotide-8
 python3 pilot.py replay/fast.json 3 $fast
 python3 pilot.py replay/compact.json 3 $compact
 python3 knucleotide_run.py replay/knucleotide-full.json 3 knucleotide-8
+python3 knucleotide_multi.py replay/knucleotide-batched.json 3 knucleotide-batched
 ```
 
 To check the stored timings and source identities without executing the benchmarks, run `python3 experiments/futhark/1.0.1-m3/verify.py` from the repository root.
@@ -67,6 +68,10 @@ To check the stored timings and source identities without executing the benchmar
 Both CPU backends allocate a temporary node, copy it into a flat array and release it within the construction loop. The [C](c-lifetime.txt) and [multicore](multicore-lifetime.txt) probes use the same [non-inlined constructor](../../../archive/compiler/futhark-allocation/20261010/probes/node-noinline.fut). The [recursive type](recursive-type.log) and [allocator](foreign-allocator.log) probes fail type checking. The task requires each node to remain allocated through construction and traversal.
 
 ## K-nucleotide
+
+The [batched version](sources/knucleotide-batched.fut) assigns ranges of 8,192 consecutive window starts to the multicore backend. Each range starts with an empty DIKU table. The first 16 windows initialize it and the remaining windows grow it. The same rolling two-bit encoding supplies one key and a count of one per window. The library's `insert_with` calls `adjust`, which looks up the slot for every key and accumulates counts with `reduce_by_index` in the hash table. Each width processes every overlapping window before the requested counts are read and combined.
+
+The [optimization measurements](knucleotide-optimization.json) include a three-second profile of the earlier program with FASTA N = 500,000. The allocator was at the top of 1,181 of 2,336 sampled stacks. Batching reduces repeated allocation and rehashing. Full-input screening took 8.984 s with two equal batches of 16,384 windows, 6.870 s with a small first batch and 8,192-window ranges, and 6.289 s with rolling keys at that size. Switching from DIKU's static key to its seeded 64-bit key took 6.162 s. The final three measurements use the latter algorithm. The changes combine batching, key encoding and parallelism.
 
 The [single-table prototype](sources/knucleotide.fut) uses DIKU's external linear hash map at the [pinned revision](dependencies.json). It starts empty, updates each overlapping window individually, and completes all seven widths. The earlier [eligibility review](../library-map-review-v1/README.md) excludes the suite's custom table. The new library rebuilds storage when inserting and scans the values when updating. It passed all 14 bounded cases and reached the 45-second diagnostic limit at FASTA N = 10,000.
 

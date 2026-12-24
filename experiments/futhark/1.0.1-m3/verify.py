@@ -22,15 +22,17 @@ def validate(report,folder):
     assert report['completed'] and 'Futhark 1.0.1.' in report['compiler'] and report['hardware']=='Apple M3'
     assert report['inputs']==PINS and report['corpus_sha256']==sha(CORPUS/'manifest.json')
     single = list(report['programs']) == ['knucleotide-8']
+    batched = list(report['programs']) == ['knucleotide-batched']
     assert report['compiler_sha256']==json.loads((folder/'fast.json').read_bytes())['compiler_sha256']
     assert report['adapter_sha256']==sha(folder/'futhark.c') and report['workers']==(1 if single else 8)
     assert report['power']=="Now drawing from 'AC Power'" and 'lowpowermode0' in ''.join(report['settings'].split('AC Power:')[-1].split())
     pins=report['source_pins']
     assert all(sha(folder/k)==v for k,v in pins.items() if (folder/k).is_file())
     assert all(k.startswith('lib/') for k in pins if not (folder/k).is_file())
-    if single:
+    if single or batched:
         assert all(str(file.relative_to(folder)) in pins for file in (folder/'lib').rglob('*.fut'))
-    assert report['controller_sha256']==sha(folder/('knucleotide_run.py' if single else 'pilot.py'))
+    controller = 'knucleotide_run.py' if single else 'knucleotide_multi.py' if batched else 'pilot.py'
+    assert report['controller_sha256']==sha(folder/controller)
     assert report['build_sha256']==sha(folder/('probe_c.py' if single else 'probe.py'))
     assert report['process_sha256']==sha(root/'tools/qualification/native_process.py')
     expected=list(report['programs'])
@@ -68,13 +70,29 @@ def validate(report,folder):
         assert [r['trial'] for r in runs]==list(range(1,report['trials']+1))
         print(name,statistics.median(r['elapsed_seconds'] for r in runs))
 if __name__=='__main__':
-    reports = ['fast.json','compact.json','knucleotide-full.json']
+    reports = ['fast.json','compact.json','knucleotide-full.json','knucleotide-batched.json']
     runs = []
     for file in reports:
         report = json.loads((here/file).read_bytes())
         validate(report,here)
         runs.extend(report['runs'])
-    assert len(runs)==51 and {r['benchmark'] for r in runs}==set(FULL)-{'binarytrees'}
+    assert len(runs)==54 and {r['benchmark'] for r in runs}==set(FULL)-{'binarytrees'}
+    original = [r for r in runs if r['profile']=='knucleotide-8']
+    improved = [r for r in runs if r['profile']=='knucleotide-batched']
+    assert len(original)==len(improved)==3
+    assert max(r['elapsed_seconds'] for r in improved) < min(r['elapsed_seconds'] for r in original)
+    assert len({r['stdout']['sha256'] for r in original+improved})==1
+    diagnostic = json.loads((here/'knucleotide-optimization.json').read_bytes())
+    profile = diagnostic['profile']
+    assert profile['original_sha256']==original[0]['binary_sha256']
+    assert sum(profile['allocator_top_frames'].values())==1181 and profile['thread_samples']==2336
+    for entry in diagnostic['diagnostic_runs']:
+        assert entry['valid'] and entry['exit_code']==0 and not entry['timed_out']
+        if entry['profile']!='8':
+            build = diagnostic['profiles'][entry['profile']]
+            assert entry['binary_sha256']==build['binary_sha256'] and build['bounded_pass']==14
+        if entry['n']==25000000:
+            assert entry['stdout']==original[0]['stdout'] and entry['input_sha256']==PINS['large']
     runs.sort(key=lambda r:r['started_utc'])
     for left,right in zip(runs,runs[1:]):
         assert datetime.datetime.fromisoformat(left['finished_utc']) <= datetime.datetime.fromisoformat(right['started_utc'])
