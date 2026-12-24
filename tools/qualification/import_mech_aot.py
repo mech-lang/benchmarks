@@ -38,16 +38,16 @@ def proof(root,path):
     return dict(path=str(path),sha256=sha(root/path),url=f'{REPO}/blob/{SOURCE_REVISION}/{path}')
 
 
-def check_cohort(root, folder, names):
+def check_cohort(root, folder, names, *, revision=REVISION, trials=8):
     build, runs = (load(root/folder/path) for path in ('build.json','runs.json'))
-    require(build['compiler_revision'] == runs['revision'] == REVISION, 'wrong compiler')
+    require(build['compiler_revision'] == runs['revision'] == revision, 'wrong compiler')
     require(set(build['programs']) == set(names), 'wrong program set')
     for name, program in build['programs'].items():
         check_recipe(name, program)
-    require(build['trials'] == 8 and build['frozen_utc'] < runs['started_utc'] and
+    require(build['trials'] == trials and build['frozen_utc'] < runs['started_utc'] and
             build['controller_sha256'] == sha(root/'tools/qualification/mech_aot_run.py'), 'measurement plan')
     require(runs['build_sha256'] == sha(root/folder/'build.json'), 'build hash')
-    require(runs['completed'] and runs['language']=='mech' and runs['trials_requested']==8, 'incomplete run')
+    require(runs['completed'] and runs['language']=='mech' and runs['trials_requested']==trials, 'incomplete run')
     require('Apple M3' in runs['hardware'] and runs['power']=="Now drawing from 'AC Power'"
             and 'lowpowermode0' in ''.join(runs['power_settings'].split('AC Power:')[-1].split()), 'host settings')
     require(runs['input_pins']==dict(large=FULL['fasta'][2],regex='97197f5957a12f8a859ba7edff6d97994daa18afacd77db21fa68c6f2e447e38'), 'FASTA inputs')
@@ -88,7 +88,7 @@ def check_cohort(root, folder, names):
                 and r['trial']==len(groups[b])+1 and r['elapsed_seconds']>0 and math.isfinite(r['elapsed_seconds']),b+' run')
         groups[b].append(r)
     for b,rows in groups.items():
-        require(len(rows)==8 and all(r['environment']==rows[0]['environment']for r in rows),b+' samples')
+        require(len(rows)==trials and all(r['environment']==rows[0]['environment']for r in rows),b+' samples')
     return build,runs,groups
 
 

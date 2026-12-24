@@ -25,6 +25,7 @@ COMPACT = {
     'regexredux': 'mech-regex-final-reuse-signed/regexredux.mec',
 }
 VERSIONS = {
+    '20261224-01': ('b65a5c4230ac59c4ca4122a96ca37c4176a45390', 0),
     '20261222-02': ('b94b00a55b8b10968c038b6ebf652f9908bfd7cc', 8),
     '20261222-03': ('2b491b163d04b857d6ef79b2f5592b50b6260e5f', 14),
     '20261222-04': ('9ddcff5e44a4f2446bdb564a0f55e54110e5e349', 14),
@@ -41,6 +42,12 @@ VERSIONS = {
 
 
 def sources(snapshot, benchmark):
+    if snapshot == '20261224-01':
+        if benchmark == 'binarytrees':
+            return ARCHIVE / snapshot / 'source'
+        if benchmark == 'fasta':
+            return ARCHIVE / '20261223-07' / 'short/source'
+        snapshot = '20261223-07'
     if snapshot in {'20261223-06', '20261223-07'}:
         snapshot = '20261223-05'
     if snapshot == '20261223-05':

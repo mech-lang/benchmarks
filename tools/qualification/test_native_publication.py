@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 import import_mech_aot as mech
 from qualification import blood_evidence as blood
-from qualification.mech_aot_build import COMPACT, SHORT
+from qualification.mech_aot_build import COMPACT, SHORT, VERSIONS, source_path
 
 ROOT, BASE = mech.ROOT, mech.BASE
 
@@ -26,6 +26,23 @@ class NativePublication(unittest.TestCase):
         intervals.sort(key=lambda r:r['started_utc'])
         for left,right in zip(intervals,intervals[1:]):
             self.assertLessEqual(datetime.fromisoformat(left['finished_utc']), datetime.fromisoformat(right['started_utc']))
+
+    def test_separate_release_keeps_catalogue_pins(self):
+        stamp = '20261224-01'
+        folder = BASE.parent / stamp
+        revision = VERSIONS[stamp][0]
+        build, runs, groups = mech.check_cohort(ROOT, folder, mech.FULL, revision=revision, trials=12)
+        self.assertFalse(runs['chart_admission'])
+        self.assertEqual(len(runs['bounded']), 149)
+        for b in mech.FULL:
+            self.assertEqual(len(groups[b]), 12)
+            self.assertEqual(mech.sha(source_path(stamp, b)), build['programs'][b]['source_sha256'])
+        with self.assertRaisesRegex(ValueError, 'wrong compiler'):
+            mech.check_cohort(ROOT, folder, mech.FULL)
+        with self.assertRaisesRegex(ValueError, 'measurement plan'):
+            mech.check_cohort(ROOT, folder, mech.FULL, revision=revision)
+        with self.assertRaisesRegex(ValueError, 'wrong compiler'):
+            mech.check_cohort(ROOT, BASE, mech.FULL, revision=revision, trials=12)
 
     def test_fasta_recipe(self):
         for folder in (BASE, BASE/'compact', BASE/'short'):

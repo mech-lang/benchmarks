@@ -401,3 +401,19 @@ The compiler uses unsigned upper bounds to remove overflow guards when the large
 On the unchanged short source, elapsed time fell from **0.300417 s to 0.126144 s** (2.382× speedup). With the prior runtime, the new generated code took 0.187623 s. These medians use 12 fresh processes per build on an Apple M3 with AC power. Peak physical footprint rose from 3.7 MB to 11.2 MB in separate profiles. All builds keep `MECH_CONTROL_EXACT_FLOAT_COMPARE=0`. Each random draw retains the floating division and probability comparisons. The output contains 254,166,745 bytes and matches the [suite digest](../../../tools/qualification/lean_run.py).
 
 [Source variants, measured stages and raw observations](../experiments/mech/fasta-ordered-scan-v1/README.md) · [Compiler and runtime changes](https://github.com/mech-lang/mech/compare/ac1e2721b2432f16e164040dfe17def5d7c00d68...58d6fe20dcfb5d4211c2ff2c44065f100c551a3c)
+
+### 2026-12-24 — Native counters, exact quotients and record construction
+
+The compiler packs independent bounded counters, shortens byte-selection dependencies and stores groups of compact references together. The runtime schedules independent ranges on demand, keeps ordered reductions and uses high limbs to certify exact integer quotients. A separate Binary Trees source revision groups independent reads and expands one more constructor level.
+
+| Change | Previous | New | Speedup | Runs per build |
+| --- | ---: | ---: | ---: | ---: |
+| Fannkuch Redux · same source | 1.338312 s | 0.679439 s | 1.970× | 8 |
+| Pi Digits · same source | 0.278142 s | 0.229985 s | 1.209× | 8 |
+| Binary Trees · same source | 0.154455 s | 0.106605 s | 1.449× | 12 |
+| Binary Trees · source and grain on the new compiler | 0.106605 s | 0.095293 s | 1.119× | 12 |
+| Binary Trees · combined | 0.154455 s | 0.095293 s | 1.621× | 12 |
+
+Whole-process medians from separate matched trials on one Apple M3, running on AC power. The Binary Trees source change is measured against the original program on the new compiler. All ten full-size programs passed validation under one compiler revision.
+
+[Release measurements and source](../experiments/mech/native-aot/20261224-01/README.md) · [Legality and regression checks](../experiments/mech/native-aot/20261224-01/legality.md) · [Raw stage observations](../experiments/mech/native-aot/20261224-01/stages.json)

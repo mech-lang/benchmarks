@@ -1104,6 +1104,90 @@
           "samples_per_variant": 8
         }
       ]
+    },
+    {
+      "id": "native-stages-20261224-01",
+      "date": "2026-12-24",
+      "title": "Native counters, exact quotients and record construction",
+      "change_kind": "compiler, runtime and source",
+      "status": "measured",
+      "inspiration": "Process profiles showed excess counter and shuffle work, repeated multi-limb division, and allocation and traversal costs.",
+      "mechanism": "The compiler packs independent bounded counters, shortens byte-selection dependencies and stores groups of compact references together. The runtime schedules independent ranges on demand, keeps ordered reductions and uses high limbs to certify exact integer quotients. A separate Binary Trees source revision groups independent reads and expands one more constructor level.",
+      "selected_runtime_commit": "b65a5c4230ac59c4ca4122a96ca37c4176a45390",
+      "previous_runtime_commit": "ac1e2721b2432f16e164040dfe17def5d7c00d68",
+      "evidence": [
+        "experiments/mech/native-aot/20261224-01/README.md",
+        "experiments/mech/native-aot/20261224-01/build.json",
+        "experiments/mech/native-aot/20261224-01/runs.json",
+        "experiments/mech/native-aot/20261224-01/legality.md",
+        "experiments/mech/native-aot/20261224-01/stages.json",
+        "experiments/mech/native-aot/20261224-01/counters.c",
+        "experiments/mech/native-aot/20261224-01/verify.py",
+        "experiments/mech/native-aot/20261224-01/source/binarytrees.mec"
+      ],
+      "frozen_snapshot": "experiments/mech/native-aot/20261224-01/build.json",
+      "limitations": [
+        "One Apple M3 on AC power. Interleaved release and matched stage trials are separate cohorts.",
+        "Only the matched unchanged-source measurements isolate compiler and runtime work. Binary Trees also has a source change.",
+        "Process profiles are separate from elapsed-time trials."
+      ],
+      "measurements": [
+        {
+          "label": "Fannkuch Redux · same source",
+          "cohort": "fannkuchredux",
+          "before_build": "previous",
+          "after_build": "current",
+          "before_seconds": 1.3383116255,
+          "after_seconds": 0.6794393955,
+          "speedup": 1.9697292125887629,
+          "elapsed_change_percent": -49.231600282470986,
+          "samples_per_variant": 8
+        },
+        {
+          "label": "Pi Digits · same source",
+          "cohort": "pidigits",
+          "before_build": "previous",
+          "after_build": "current",
+          "before_seconds": 0.2781418335,
+          "after_seconds": 0.22998491650000003,
+          "speedup": 1.209391631994266,
+          "elapsed_change_percent": -17.313798645107436,
+          "samples_per_variant": 8
+        },
+        {
+          "label": "Binary Trees · same source",
+          "cohort": "binarytrees",
+          "before_build": "previous",
+          "after_build": "compiler_only",
+          "before_seconds": 0.154455396,
+          "after_seconds": 0.1066047705,
+          "speedup": 1.448860077045051,
+          "elapsed_change_percent": -30.980222600963703,
+          "samples_per_variant": 12
+        },
+        {
+          "label": "Binary Trees · source and grain on the new compiler",
+          "cohort": "binarytrees",
+          "before_build": "compiler_only",
+          "after_build": "current",
+          "before_seconds": 0.1066047705,
+          "after_seconds": 0.09529304150000001,
+          "speedup": 1.1187046695324547,
+          "elapsed_change_percent": -10.610903195931554,
+          "samples_per_variant": 12
+        },
+        {
+          "label": "Binary Trees · combined",
+          "cohort": "binarytrees",
+          "before_build": "previous",
+          "after_build": "current",
+          "before_seconds": 0.154455396,
+          "after_seconds": 0.09529304150000001,
+          "speedup": 1.6208465336894509,
+          "elapsed_change_percent": -38.303844366822894,
+          "samples_per_variant": 12
+        }
+      ]
     }
   ]
 }
