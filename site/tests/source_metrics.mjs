@@ -47,7 +47,7 @@ const shared=sampleRows({...data,program_inventory:{[alias.key]:alias}});
 assert.equal(shared.length,3);
 assert.equal(exportRows(shared,p=>p.key)[0].timing_aliases[0].source_metrics.application.utf8_bytes,12);
 
-const app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8');
+const app=readFileSync(new URL('../src/game.mjs',import.meta.url),'utf8');
 const rendering=app.slice(app.indexOf('function renderSourceMetrics('),app.indexOf('function renderInspector('));
 const esc=text=>String(text).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const render=new Function('data','esc',rendering+'\nreturn renderSourceMetrics;')(data,esc);

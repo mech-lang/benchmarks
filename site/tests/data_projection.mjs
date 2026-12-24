@@ -10,7 +10,7 @@ import {languageTraits} from '../src/traits.mjs';
 
 // Use the actual source/audit rendering functions without starting the page or
 // constructing a DOM. These functions close over only data and HTML escaping.
-const app=fs.readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8');
+const app=fs.readFileSync(new URL('../src/game.mjs',import.meta.url),'utf8');
 const rendering=app.slice(app.indexOf('function renderAliasDisclosure('),app.indexOf('function renderInspector('));
 assert.ok(rendering.includes('function renderAliasDisclosure('));
 assert.ok(rendering.includes('function renderLocAudit('));
