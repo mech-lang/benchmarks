@@ -57,11 +57,13 @@ const source=fs.readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8');
 const html=fs.readFileSync(new URL('../src/index.html',import.meta.url),'utf8');
 const css=fs.readFileSync(new URL('../src/style.css',import.meta.url),'utf8');
 const context=vm.createContext({...math,...formatted,...benchmarkFilters,...labels,document,window:{addEventListener(){},innerHeight:900},innerWidth:1000,innerHeight:900,
+  AbortController,
   ResizeObserver:class{observe(){}},requestAnimationFrame:run=>{const id=++nextFrame;frames.set(id,run);return id;},cancelAnimationFrame:id=>frames.delete(id),
   matchMedia:()=>({matches:false,addEventListener(){}}),emptyTraitFilters:()=>({}),filterLanguageKeys:keys=>new Set(keys),
   axisData:data=>data,projectProgram:program=>program,console,Set,Map,
   realAxisData:formatted.axisData,realProjectProgram:formatted.projectProgram,
   setTimeout:()=>0,clearTimeout(){}});
+vm.runInContext(fs.readFileSync(new URL('../src/scatter_controls.mjs',import.meta.url),'utf8').replace(/^export /gm,''),context);
 const executable=source.replace(/^import .*;\n/gm,'').replaceAll('import.meta.url',"'file:///test/app.mjs'")
   .replace(/start\(\)\.catch\(error=>\{[^\n]+\}\);\s*$/,'');
 vm.runInContext(executable+`\nglobalThis.harness={

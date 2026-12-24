@@ -1,4 +1,5 @@
 import {compactViewHash,expandViewHash} from './compact_links.mjs';
+import {encodeViewport,decodeViewport} from './scatter_controls.mjs';
 
 // Versioned, catalog-validated links. Defaults stay compact; empty selections
 // are explicit. URL data never supplies markup, source code or object keys.
@@ -19,6 +20,7 @@ function encodeLegacyView(view,defaults){
   for(const key of Object.keys(enums))put(key,view[key],defaults[key]);
   for(const key of booleans)put(key,Number(view[key]),Number(defaults[key]));
   put('benchmark',view.focus,defaults.focus);
+  if(view.viewport)p.set('zoom',encodeViewport(view.viewport));
   for(const key of ['releaseYearStart','releaseYear','playbackYear'])if(view[key]!=null)put(key,view[key],defaults[key]);
   for(const category of ['traits','benchmarkFilters']){
     const active=Object.entries(view[category]).flatMap(([key,values])=>sorted(values).map(value=>key+':'+value));
@@ -74,6 +76,7 @@ export function decodeView(hash,defaults,spec,nested=false){
   for(const [key,values] of Object.entries(enums))if(values.includes(p.get(key)))result[key]=p.get(key);
   for(const key of booleans)if(['0','1'].includes(p.get(key)))result[key]=p.get(key)==='1';
   if(spec.benchmarks.includes(p.get('benchmark')))result.focus=p.get('benchmark');
+  if(p.has('zoom'))result.viewport=decodeViewport(p.get('zoom'));
   for(const key of ['releaseYearStart','releaseYear','playbackYear'])if(p.has(key)){
     const value=Number(p.get(key));
     if(Number.isInteger(value)&&value>=spec.yearMin&&value<=spec.yearMax)result[key]=value;

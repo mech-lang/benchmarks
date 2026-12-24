@@ -5,6 +5,7 @@ import {renderRankingCharts} from './rankings.mjs?v=20261013-combined2';
 import {axisData,projectProgram,hasFormattedLOC,formattedText,formattedValue,sourceMetricDefinitions,sourceMetricKeys,isSourceSizeMetric,sourceMetricValue} from './formatted_axis.mjs?v=20261013-combined2';
 import {createLabelPlacer} from './labels.mjs';
 import {encodeView,decodeView} from './view_state.mjs';
+import {attachScatterControls,bindZoomButtons,clampScatterDomain,scatterCoordinates,tickStep} from './scatter_controls.mjs';
 import {sampleRows,filterSamples,sortSamples,sampleColumns,exportRows,samplesCSV} from './sample_data.mjs';
 
 const $=selector=>document.querySelector(selector);
@@ -100,9 +101,9 @@ const state={benchmarks:new Set(),benchmarkFilters:emptyBenchmarkFilters(),langu
 const colors={};
 const mechViewColors={mech:'#F6C04E','mech-jit':'#FFE59A','mech-resident':'#C99B2E'};
 const domains=new Map();
-let currentDomain=null;
+let currentDomain=null,scatterController=null,viewportScope=null;
 let playbackTimer=null;
-let renderedChartWidth=null,renderedChartMobile=null,chartResizeFrame=null;
+let renderedChartWidth=null,renderedChartHeight=null,renderedChartMobile=null,chartResizeFrame=null;
 const tableSort={data:{key:'language_label',direction:1},comparison:{key:'language',direction:1},timings:{key:'run',direction:1},implementations:{key:null,direction:1}};
 let viewDefaults=null,restoringView=false,viewLinkQueued=false,pushViewLink=false,lastViewLink=null,viewLinkTimer=null,lastViewWrite=-Infinity;
 function captureView(selection=state,inspectorOpen=$('#inspector').open){
@@ -110,7 +111,7 @@ function captureView(selection=state,inspectorOpen=$('#inspector').open){
   const focus=selection.languageFocus;
   return {...Object.fromEntries(['view','focus','locMetric','fast','small','sampleMode','medianMode','densityMode','focusMeans','global','releaseYearStart','releaseYear','playbackYear','dataQuery','dataPage','dataPageSize','dataSelected'].map(key=>[key,key.startsWith('data')?state[key]:selection[key]])),
     ...Object.fromEntries(['benchmarks','languages','ellipses','disabled','collapsedFamilies'].map(key=>[key,[...selection[key]]])),
-    traits:sets('traits'),benchmarkFilters:sets('benchmarkFilters'),
+    traits:sets('traits'),benchmarkFilters:sets('benchmarkFilters'),viewport:selection.viewport??null,
     languageFocus:focus?Object.fromEntries(['selectionKey','family','variant','benchmark','program','comparison','comparisonLanguage','comparisonProgram'].map(key=>[key,focus[key]??null])):null,
     inspectorOpen,detail:{...selection.detail,program:inspectorOpen?(selection===state?selectedProgram()?.key:selection.detail.program??focus?.program)??null:selection.detail.program},
     tableSort:structuredClone(tableSort),
@@ -164,6 +165,7 @@ function restoreViewLink(){
   const {inspectorOpen,tableSort:sorts,benchmarkExpanded,languageExpanded}=restored;
   const {inspectorOpen:ignored,...selection}=inflateView(restored);
   Object.assign(state,selection,{playing:false});
+  viewportScope=null;
   Object.assign(tableSort,sorts);
   if(restored.languageTab)rememberedLanguageView=inflateView(restored.languageTab);
   for(const [kind,expanded] of [['benchmark',benchmarkExpanded],['language',languageExpanded]]){
@@ -311,6 +313,7 @@ function selectView(view){
       const {inspectorOpen,...selection}=rememberedLanguageView;
       const sampleState=Object.fromEntries(['dataQuery','dataPage','dataPageSize','dataSelected'].map(key=>[key,state[key]]));
       Object.assign(state,selection,sampleState);
+      viewportScope=null;
       if(inspectorOpen&&!$('#inspector').open){$('#inspector').show();$('#chart-detail-layout').classList.add('inspector-open');}
       if(!inspectorOpen&&$('#inspector').open){$('#inspector').close();$('#chart-detail-layout').classList.remove('inspector-open');}
       update();$('#language-overview-title').focus({preventScroll:true});
@@ -454,8 +457,8 @@ function compareOverviewProgram(key=null){
   const missing=[from,to].filter(k=>!viewData.benchmarks.find(item=>item.key===b).groups.some(g=>g.language===k&&g.programs.some(id=>plottable(viewData.programs[id]))));
   if(missing.length)showHoverDetails(`${missing.map(shortName).join(', ')} has no eligible ${metricName()} comparison for ${benchmark(b).title}. Original timing and source records remain available.`);
 }
-function languageViewDomain(metric=state.locMetric){
-  const domain={...chartDomain(axisData(data,metric),{...state,benchmarks:effectiveBenchmarks()})},keys=focusKeys();
+function languageViewDomain(metric,focusMeans){
+  const domain={...chartDomain(axisData(data,metric),{...state,focusMeans,benchmarks:effectiveBenchmarks()})},keys=focusKeys();
   const include=point=>{
     if(!(point.x>0&&point.y>0))return;
     domain.xMin=Math.min(domain.xMin,Math.log2(point.x)-.15);domain.xMax=Math.max(domain.xMax,Math.log2(point.x)+.25);
@@ -464,13 +467,13 @@ function languageViewDomain(metric=state.locMetric){
   for(const p of focusPrograms().filter(p=>effectiveBenchmarks().has(p.benchmark)).map(p=>plotProgram(p,metric)).filter(plottable)){
     include(p);
     const b=benchmark(p.benchmark);
-    if(!state.focusMeans)for(const elapsed of p.samples)if(Number.isFinite(elapsed)&&elapsed>0)include({x:p.x,y:elapsed/b.baseline_seconds});
+    if(!focusMeans)for(const elapsed of p.samples)if(Number.isFinite(elapsed)&&elapsed>0)include({x:p.x,y:elapsed/b.baseline_seconds});
   }
   const entries=comparison(axisData(data,metric),{benchmarks:effectiveBenchmarks(),languages:keys,disabled:new Set()}).entries;
   for(const entry of entries){
     const statistics=languageMedianStatistics(entry);
     for(const kind of ['fast','small']){
-      if(!state.focusMeans){
+      if(!focusMeans){
         for(const p of entry.spread2[kind]?.boundary??[])include(p);
         for(const p of statistics[kind]?.spread2?.boundary??[])include(p);
       }
@@ -479,14 +482,14 @@ function languageViewDomain(metric=state.locMetric){
   }
   return domain;
 }
-function sourceComparisonDomain(metric=state.locMetric){
-  const domain={...chartDomain(plotData(metric),{...state,benchmarks:effectiveBenchmarks()})},original=catalogProgram(state.languageFocus?.comparisonProgram);
+function sourceComparisonDomain(metric,focusMeans){
+  const domain={...chartDomain(plotData(metric),{...state,focusMeans,benchmarks:effectiveBenchmarks()})},original=catalogProgram(state.languageFocus?.comparisonProgram);
   const p=original?plotProgram(original,metric):null;
   if(!p||!plottable(p))return domain;
   const b=benchmark(p.benchmark);
   if(Number.isFinite(p.x)&&p.x>0){domain.xMin=Math.min(domain.xMin,Math.log2(p.x)-.15);domain.xMax=Math.max(domain.xMax,Math.log2(p.x)+.25);}
   if(Number.isFinite(p.y)&&p.y>0){domain.yMin=Math.min(domain.yMin,Math.log2(p.y)-.18);domain.yMax=Math.max(domain.yMax,Math.log2(p.y)+.25);}
-  if(!state.focusMeans)for(const elapsed of p.samples)if(Number.isFinite(elapsed)&&elapsed>0){
+  if(!focusMeans)for(const elapsed of p.samples)if(Number.isFinite(elapsed)&&elapsed>0){
     const y=Math.log2(elapsed/b.baseline_seconds);
     domain.yMin=Math.min(domain.yMin,y-.18);domain.yMax=Math.max(domain.yMax,y+.25);
   }
@@ -624,6 +627,7 @@ function renderMedianRankings(){
   const preview=sourcePreview(),active=!preview&&(state.view==='rankings'||languageOverviewVisible());
   $('#median-rankings').hidden=!active;
   $('.chart-card').hidden=preview||['rankings','data'].includes(state.view);
+  if($('.chart-card').hidden&&$('#expanded-chart').open)$('#expanded-chart').close();
   if(!active)return;
   const rankings=currentRankings(),count=rankings.speed.entries.length,reference=rankings.speed.reference_language;
   const origin=reference===null?'the ratio-coordinate median':shortName(reference);
@@ -637,7 +641,11 @@ function renderMedianRankings(){
   renderRankingCharts({container:$('#median-ranking-cards'),rankings,labelFor:shortName,colorFor:displayColor,onOpenLanguage:showLanguageOverview,locTitle:metricLabel()});
 }
 function update(){
-  if(state.view==='data'||state.view==='rankings'||sourcePreview()){disposeChartHover?.();disposeChartHover=null;}
+  if(state.view==='data'||state.view==='rankings'||sourcePreview()){
+    scatterController?.destroy();scatterController=null;
+    disposeChartHover?.();disposeChartHover=null;
+    state.viewport=null;viewportScope=null;
+  }
   benchmarkEntries=null;
   syncSampleInspector();
   model=comparison(plotData(),allSelection());
@@ -720,7 +728,7 @@ function renderControls(){
   $('#qualified-logical-note').hidden=state.locMetric!=='logical';
   $('#small-profile-label').textContent=fewestName();
   $('#small-profile').closest('label').title=`Include ${fewestName().toLowerCase()} program samples and medians`;
-  $('#plot-source-caption').textContent=`${state.locMetric==='logical'?'Fewer units':isSourceSizeMetric(state.locMetric)?'Smaller source':'Fewer lines'} left · faster below · fixed log₂ axes`;
+  $('#plot-source-caption').textContent=`${state.locMetric==='logical'?'Fewer units':isSourceSizeMetric(state.locMetric)?'Smaller source':'Fewer lines'} left · faster below · log₂ axes`;
   const allowed=yearKeys(),enabled=effectiveLanguages();
   const active=document.activeElement;
   const focusAttribute=filterControls.contains(active)?['data-language','data-family','data-open-language','data-open-family','data-trait-option','data-benchmark-facet','data-spread','data-benchmark'].find(attribute=>active.hasAttribute(attribute)):null;
@@ -782,9 +790,9 @@ function currentSampleInputs(entries=currentEntries()){
   profiles.set(key,inputs);
   return inputs;
 }
-function selectedPlotDomain(){
-  const metricDomain=metric=>inLanguageView()?languageViewDomain(metric):
-    state.languageFocus?.comparisonProgram?sourceComparisonDomain(metric):chartDomain(axisData(data,metric),{...state,benchmarks:effectiveBenchmarks()});
+function selectedPlotDomain(focusMeans=state.focusMeans){
+  const metricDomain=metric=>inLanguageView()?languageViewDomain(metric,focusMeans):
+    state.languageFocus?.comparisonProgram?sourceComparisonDomain(metric,focusMeans):chartDomain(axisData(data,metric),{...state,focusMeans,benchmarks:effectiveBenchmarks()});
   const domains=sourceMetricKeys.map(metric=>[metric,metricDomain(metric)]),selected=domains.find(([metric])=>metric===state.locMetric)[1];
   // Each source measure has its own denominator and candidates. Use the same
   // time extent across all measures, including any newly selected endpoints.
@@ -799,7 +807,7 @@ function densityField(inputs,domain){
   }
   return densityCache.fields.get(key);
 }
-function currentDensityField(){return densityField(currentSampleInputs(),selectedPlotDomain());}
+function currentDensityField(){return densityField(currentSampleInputs(),state.viewport??selectedPlotDomain());}
 function currentGlobalStatistics(entries=currentEntries()){
   if(!globalStatisticsByEntries.has(entries))globalStatisticsByEntries.set(entries,globalStatistics(entries));
   return globalStatisticsByEntries.get(entries);
@@ -849,6 +857,7 @@ function showHoverDetails(description){
   if(!details.classList.contains('active'))details.classList.add('active');
 }
 function renderChart(){
+  scatterController?.destroy();scatterController=null;
   disposeChartHover?.();disposeChartHover=null;
   // The Rankings tab has no visible scatter plot. Rebuild it when that view
   // is shown again, including any selection changes made while it was hidden.
@@ -880,10 +889,12 @@ function renderChart(){
   const empty=layers.empty;
   $('#empty-state').hidden=!empty;
   $('#empty-state').textContent=single&&!selectedBenchmarks.has(state.focus)?'Include this benchmark and adjust its category filters to show it on the chart.':!selectedBenchmarks.size?'Select a benchmark or clear its category filters.':!state.fast&&!state.small?`Select Fastest or ${fewestName()} to show their samples, medians and density.`:entries.length&&!layers.showSamples&&!layers.showMedians&&!layers.showDensity&&!layers.showGlobal?'Enable Global median & SD, or choose Dim or Highlight for Samples, Medians or Density.':state.languages.size&&!allSelection().languages.size?'No enabled languages match this release-year window. Adjust either handle or choose All years.':`No eligible measured ${metricName()} comparisons. Missing counts are unavailable; enable a language or restore its programs.`;
-  const width=Math.max(290,svg.clientWidth),height=innerWidth<=720?Math.max(330,width*.86):Math.min(690,Math.max(440,width*.59));
-  renderedChartWidth=width;renderedChartMobile=innerWidth<=720;
+  const width=Math.max(290,svg.clientWidth);
+  const height=$('#expanded-chart').open?Math.max(260,$('#chart-wrap').clientHeight):
+    innerWidth<=720?Math.max(330,width*.86):Math.min(690,Math.max(440,width*.59));
+  renderedChartWidth=width;renderedChartHeight=height;renderedChartMobile=innerWidth<=720;
   svg.setAttribute('viewBox',`0 0 ${width} ${height}`);svg.style.aspectRatio=`${width}/${height}`;
-  const margins={left:innerWidth<=720?75:80,right:25,top:30,bottom:72};
+  const margins={left:width<540?82:88,right:25,top:30,bottom:72};
   const w=width-margins.left-margins.right,h=height-margins.top-margins.bottom;
   const visibleKinds=['fast','small'].filter(k=>state[k]);
   const overlayEntries=!layers.showGlobal?[]:languageView?
@@ -897,47 +908,76 @@ function renderChart(){
   if(layers.showMedians&&!single)for(const sigma of [2,1])for(const entry of entries)if(state.ellipses.has(entry.language.key)&&!(languageView&&state.global&&selectedKeys.has(entry.language.key)))for(const kind of visibleKinds){
     const region=(sigma===2?entry.spread2:entry.spread)[kind];if(region)shapes.push({entry,kind,region,sigma});
   }
-  const domainKey=JSON.stringify([state.locMetric,state.view,state.focusMeans,single?state.focus:[...selectedBenchmarks].sort(),languageView?[...selectedKeys].sort():null,state.languageFocus?.comparisonProgram??null]);
-  if(!domains.has(domainKey))domains.set(domainKey,selectedPlotDomain());
-  currentDomain=domains.get(domainKey);
+  const scope=JSON.stringify([state.locMetric,state.view,single?state.focus:[...selectedBenchmarks].sort(),
+    languageView?[...selectedKeys].sort():null,state.languageFocus?.comparisonProgram??null]);
+  const viewportKey=scope+':'+state.focusMeans;
+  if(viewportScope!==null&&viewportScope!==viewportKey)state.viewport=null;
+  viewportScope=viewportKey;
+  const framing=focusMeans=>{
+    const key=scope+':'+focusMeans;
+    if(!domains.has(key))domains.set(key,selectedPlotDomain(focusMeans));
+    return domains.get(key);
+  };
+  const fitted=framing(state.focusMeans),limits=framing(false);
+  state.viewport=clampScatterDomain(state.viewport,limits,fitted);
+  currentDomain=state.viewport??fitted;
+  for(const id of ['zoom-in','zoom-out','zoom-reset'])$('#'+id).disabled=empty;
+  $('#zoom-reset').disabled=empty||!state.viewport;
   svg.dataset.locMetric=state.locMetric;
-  const {xMin:xmin,xMax:xmax,yMin:ymin,yMax:ymax}=currentDomain;
-  for(const [key,value] of Object.entries(currentDomain))svg.dataset[key]=value;
-  const dx=xmax-xmin,dy=ymax-ymin;
-  const X=x=>margins.left+(Math.log2(x)-xmin)/dx*w,Y=y=>margins.top+h-(Math.log2(y)-ymin)/dy*h;
+  const bounds={width,height,...margins,w,h};
+  const coordinates=scatterCoordinates(currentDomain,bounds);
+  const X=x=>coordinates.x(Math.log2(x)),Y=y=>coordinates.y(Math.log2(y));
+  const inFrame=(x,y)=>x>=margins.left&&x<=margins.left+w&&y>=margins.top&&y<=margins.top+h;
   const defs=node('defs',{},svg),clip=node('clipPath',{id:'plot-clip'},defs);
   node('rect',{x:margins.left,y:margins.top,width:w,height:h},clip);
   const baselineClip=node('clipPath',{id:'baseline-clip'},defs);
-  node('rect',{x:X(1),y:margins.top,width:margins.left+w-X(1),height:Y(1)-margins.top},baselineClip);
+  node('rect',{x:X(1),y:margins.top,width:Math.max(0,margins.left+w-X(1)),height:Math.max(0,Y(1)-margins.top)},baselineClip);
+  let heatContent=null;
   $('#density-legend').hidden=!density;
   if(density){
     const field=densityField(sampleInputs,currentDomain);
     const heat=node('g',{class:'density-field','clip-path':'url(#plot-clip)','pointer-events':'none',opacity:layers.densityLayer.opacity,
       'data-layer':'density','data-layer-mode':state.densityMode,'data-density-variants':field.variants,'data-density-runs':field.runs,'data-density-programs':field.programs,'data-density-peak':field.peak},svg);
     renderedDensityLayer=heat;
+    heatContent=node('g',{},heat);
     const stops=[[21,27,33],[30,92,122],[48,176,160],[246,192,78]];
     const color=value=>{
       const scaled=field.peak?Math.sqrt(value/field.peak)*3:0,index=Math.min(2,Math.floor(scaled)),fraction=scaled-index;
       return `rgb(${stops[index].map((v,i)=>Math.round(v+(stops[index+1][i]-v)*fraction)).join(',')})`;
     };
     for(const cell of field.cells)node('rect',{x:margins.left+cell.column*w/field.columns,y:margins.top+h-(cell.row+1)*h/field.rows,
-      width:w/field.columns+.25,height:h/field.rows+.25,fill:color(cell.value),'data-density-cell':`${cell.column}:${cell.row}`},heat);
+      width:w/field.columns+.25,height:h/field.rows+.25,fill:color(cell.value),'data-density-cell':`${cell.column}:${cell.row}`},heatContent);
     $('#density-population').textContent=field.runs?`${field.runs} recorded runs · ${field.programs} measured programs · ${field.variants} variants · equal run weights · smoothing ${summaryNumber(field.bandwidth_x)} × ${summaryNumber(field.bandwidth_y)} log₂ doublings. Relative intensity; dot visibility does not change density.`:'No recorded runs in the current data selection.';
   }
-  for(let exponent=Math.ceil(xmin);exponent<=Math.floor(xmin+dx);exponent++){
-    const value=2**exponent,x=X(value);node('line',{x1:x,x2:x,y1:margins.top,y2:margins.top+h,class:'grid-line'},svg);
-    text(svg,`${summaryNumber(value)}×`,x,margins.top+h+23,{class:'tick','text-anchor':'middle'});
+  const axes=node('g',{'data-layer':'axes','pointer-events':'none'},svg);
+  function updateTicks(domain,interactive=false){
+    axes.replaceChildren();
+    for(const [key,value] of Object.entries(domain))svg.dataset[key]=value;
+    const c=scatterCoordinates(domain,bounds),zoomed=interactive||!!state.viewport;
+    const tick=(axis,min,max,pixels,coordinate)=>{
+      const horizontal=axis==='x';
+      const step=tickStep(max-min,pixels,horizontal?64:30,zoomed);
+      const precision=Math.max(1,Math.ceil(-Math.log10(step))+1);
+      for(let exponent=Math.ceil(min/step)*step;exponent<=max;exponent+=step){
+        const value=2**exponent,at=coordinate(exponent);
+        const label=value>=10000?'2^'+Number(exponent.toFixed(3)):value.toFixed(Number.isInteger(value)?1:precision)+'×';
+        const line=horizontal?{x1:at,x2:at,y1:margins.top,y2:margins.top+h}:
+          {x1:margins.left,x2:margins.left+w,y1:at,y2:at};
+        node('line',{...line,class:'grid-line','data-axis':axis,'data-exponent':exponent},axes);
+        text(axes,label,horizontal?Math.min(at,width-4-label.length*3.6):margins.left-12,
+          horizontal?margins.top+h+23:at+5,{class:'tick','text-anchor':horizontal?'middle':'end'});
+      }
+    };
+    tick('x',domain.xMin,domain.xMax,w,c.x);
+    tick('y',domain.yMin,domain.yMax,h,c.y);
   }
-  for(let exponent=Math.ceil(ymin);exponent<=Math.floor(ymin+dy);exponent++){
-    const value=2**exponent,y=Y(value);node('line',{x1:margins.left,x2:margins.left+w,y1:y,y2:y,class:'grid-line'},svg);
-    text(svg,`${summaryNumber(value)}×`,margins.left-12,y+5,{class:'tick','text-anchor':'end'});
-  }
-  const axisTitle=state.locMetric==='formatted'?'Qualified formatted LOC / fewest qualified LOC · log₂':state.locMetric==='canonical'?'Normalized LOC (retained rules) / fewest retained LOC · log₂':`${metricLabel()} / fewest ${metricUnit()} · log₂`;
+  updateTicks(currentDomain);
+  const axisTitle=width<540?`${metricUnit()} / fewest · log₂`:state.locMetric==='formatted'?'Qualified formatted LOC / fewest qualified LOC · log₂':state.locMetric==='canonical'?'Normalized LOC (retained rules) / fewest retained LOC · log₂':`${metricLabel()} / fewest ${metricUnit()} · log₂`;
   text(svg,axisTitle,margins.left+w/2,height-17,{class:'axis-title','text-anchor':'middle'});
   svg.setAttribute('aria-label',`${metricLabel()} and elapsed time on logarithmic base-2 axes`);
-  text(svg,'Time / fastest median · log₂',0,0,{class:'axis-title','text-anchor':'middle',transform:`translate(${innerWidth<=720?14:19} ${margins.top+h/2}) rotate(-90)`});
+  text(svg,width<540?'Time / fastest · log₂':'Time / fastest median · log₂',0,0,{class:'axis-title','text-anchor':'middle',transform:`translate(14 ${margins.top+h/2}) rotate(-90)`});
   if(empty)return;
-  const plot=node('g',{'clip-path':'url(#plot-clip)'},svg);
+  const plot=node('g',{},node('g',{'clip-path':'url(#plot-clip)'},svg));
   const samplePlot=node('g',{'data-layer':'samples','data-layer-mode':state.sampleMode,opacity:layers.sampleLayer.opacity,style:'--chart-opacity:1'},plot);
   renderedSamplePlot=samplePlot;
   const sampleRecords=new Map();
@@ -1010,7 +1050,7 @@ function renderChart(){
   }
   function queueHover(){if(!hoverDisposed&&hoverFrame===null)hoverFrame=requestAnimationFrame(flushHover);}
   function highlightPointer(event,key,description){
-    if(event.pointerType==='touch')return;
+    if(event.pointerType==='touch'||svg.getAttribute('data-gesturing')!==null)return;
     pendingPointer={resolve:typeof key==='function'?key:()=>({language:key,description}),event:{clientX:event.clientX,clientY:event.clientY}};
     queueHover();
   }
@@ -1072,7 +1112,9 @@ function renderChart(){
     const mark=kind==='small'?node('rect',{...attrs,x:X(point.x)-size,y:Y(point.y)-size,width:size*2,height:size*2},medianPlot):node('circle',{...attrs,cx:X(point.x),cy:Y(point.y),r:size},medianPlot);
     if(!faint)labelObstacles.push({x:X(point.x)-size-2,y:Y(point.y)-size-2,width:size*2+4,height:size*2+4});
     const info={language:entry.language.key,kind,program:program?.key,benchmark:benchmarkKey,aggregate:mean};
-    const hit={x:X(point.x),y:Y(point.y),size,faint,kind,info,description};hitPoints.push(hit);
+    const hit={x:X(point.x),y:Y(point.y),size,faint,kind,info,description};
+    if(inFrame(hit.x,hit.y))hitPoints.push(hit);
+    else mark.setAttribute('tabindex','-1');
     // Dense means can overlap. Pick the closest visible center within that
     // marker layer instead of whichever SVG element happens to be on top.
     mark.addEventListener('click',event=>openPoint(closestMarker(event,hit).info));
@@ -1124,6 +1166,8 @@ function renderChart(){
       'data-chart-language':program.language,'data-program':program.key,'data-timing-run':runNumber,
       'data-run-seconds':elapsed,'data-observation-source':timingOwner(program),tabindex:0,role:'button'})});
     const cached=programNodes.get(runNumber),run=cached.node,x=X(point.x),y=Y(point.y),color=displayColor(entry.language.key);
+    const tabIndex=inFrame(x,y)?0:-1;
+    if(cached.tabIndex!==tabIndex){run.setAttribute('tabindex',tabIndex);cached.tabIndex=tabIndex;}
     if(cached.x!==x){run.setAttribute('cx',x);cached.x=x;}
     if(cached.y!==y){run.setAttribute('cy',y);cached.y=y;}
     if(cached.color!==color){run.setAttribute('fill',color);run.setAttribute('stroke',color);cached.color=color;}
@@ -1153,7 +1197,7 @@ function renderChart(){
       if(seenPrograms.has(program.key)||!(languageView?selectedKeys.has(entry.language.key):entry.language.key===selectedComparison.language))continue;
       seenPrograms.add(program.key);
       const mark=marker(program,entry,state.fast?'fast':'small',{faint:true,program,benchmarkKey:program.benchmark,label:`${shortName(program.language)} · ${program.id} median`});
-      mark.classList.add('overview-program-median');mark.removeAttribute('data-sample');mark.setAttribute('tabindex','0');
+      mark.classList.add('overview-program-median');mark.removeAttribute('data-sample');
     }
   }
   for(const entry of entries){
@@ -1169,7 +1213,7 @@ function renderChart(){
     const mark=node('path',{d:`M${x},${y-size}l${size},${size}l${-size},${size}l${-size},${-size}Z`,
       class:'global-center','data-global-profile':kind,'data-global-statistic':statistic,
       'data-ratio-x':point.x,'data-ratio-y':point.y,'data-median-language':entry?.language.key??null,fill:color,
-      stroke:'#151b21','stroke-width':2,tabindex:0,role:'img','aria-label':description.replaceAll('\n',', ')},globalPlot);
+      stroke:'#151b21','stroke-width':2,tabindex:inFrame(x,y)?0:-1,role:'img','aria-label':description.replaceAll('\n',', ')},globalPlot);
     text(globalPlot,`${entry?`${entry.language.variant_label??chartName(entry.language.key)} · `:''}${kind==='fast'?'Fastest':fewestName()} median`,x+12,y-12,{class:'median-label',fill:color});
     labelObstacles.push({x:x-size-3,y:y-size-3,width:2*size+6,height:2*size+6});
     const hover=event=>highlightPointer(event,entry?.language.key??null,description);
@@ -1209,7 +1253,10 @@ function renderChart(){
       labels.insertBefore(guide,label);
     }
   }
-  if(single)text(svg,`${plotData().benchmarks.find(b=>b.key===state.focus).baseline_loc??'—'} ${metricName()} baseline · ${seconds(benchmark(state.focus).baseline_seconds)} time baseline`,margins.left,16,{class:'chart-symbol-legend'});
+  if(single){
+    const baseline=plotData().benchmarks.find(b=>b.key===state.focus);
+    text(svg,`1× = ${baseline.baseline_loc??'—'} ${metricUnit()} · ${seconds(baseline.baseline_seconds)}`,margins.left,16,{class:'chart-symbol-legend'});
+  }
   else if(shapes.length){
     const counts=shapes.map(s=>s.region.n),min=Math.min(...counts),max=Math.max(...counts);
     text(svg,`${new Set(shapes.map(s=>s.entry.language.key)).size} language spread${new Set(shapes.map(s=>s.entry.language.key)).size===1?'':'s'} · n = ${min===max?min:`${min}–${max}`}`,margins.left,16,{class:'chart-symbol-legend'});
@@ -1220,6 +1267,16 @@ function renderChart(){
     piecesByLanguage.get(item.language).push(item);
   }
   updateHighlight();
+  scatterController=attachScatterControls({svg,domain:currentDomain,fitted,limits,bounds,plotContent:plot,heat:heatContent,updateTicks,
+    onStart(){
+      clearHover();clearHoverDetails();
+    },
+    onCommit(viewport){
+      state.viewport=viewport;
+      renderChart();
+      queueViewLink();
+    }
+  });
 }
 function syncSampleInspector(){
   const inspector=$('#inspector'),preview=sourcePreview();
@@ -1547,6 +1604,7 @@ function reset({rankings=false,render=true}={}){
   const focus=state.languageFocus;
   pauseYears();
   state.benchmarks=new Set(data.benchmarks.map(b=>b.key));state.languages=new Set(data.languages.map(l=>l.key));
+  state.viewport=null;viewportScope=null;
   state.disabled.clear();state.ellipses=new Set(['mech']);state.view=rankings?'rankings':'summary';state.focus='nbody';state.languageFocus=null;
   state.collapsedFamilies.clear();
   state.traits=emptyTraitFilters();
@@ -1645,6 +1703,26 @@ async function start(){
     try{await navigator.clipboard.writeText(location.href);$('#copy-view-status').textContent='Link copied';}
     catch{const input=$('#view-link-fallback');input.hidden=false;input.value=location.href;input.focus();input.select();$('#copy-view-status').textContent='Copy the selected link';}
   };
+  bindZoomButtons(()=>scatterController);
+  const expanded=$('#expanded-chart'),card=$('.chart-card'),expand=$('#expand-chart');
+  expand.onclick=()=>{
+    if(expanded.open){expanded.close();return;}
+    expanded.append(card);
+    expanded.showModal();
+    expand.setAttribute('aria-pressed','true');
+    expand.textContent='Exit expanded view';
+    expand.focus({preventScroll:true});
+    renderChart();
+  };
+  expanded.onclose=()=>{
+    expanded.before(card);
+    expand.setAttribute('aria-pressed','false');
+    expand.textContent='Expand chart';
+    if(!card.hidden){
+      renderChart();
+      expand.focus({preventScroll:true});
+    }
+  };
   initSampleTable();
   $('#all-benchmarks').onclick=()=>selectBenchmarks(data.benchmarks.map(b=>b.key),{clearFilters:true});
   $('#no-benchmarks').onclick=()=>selectBenchmarks([],{clearFilters:true});
@@ -1672,7 +1750,7 @@ async function start(){
   $('#focused-benchmark').onchange=event=>{state.focus=event.target.value;update();};
   for(const [id,key] of [['fast-profile','fast'],['small-profile','small'],['show-global','global']])$('#'+id).onchange=event=>{if(event.target.disabled)return;state[key]=event.target.checked;updatePlot();};
   $('#loc-metric').onchange=event=>setLOCMetric(event.target.value);
-  $('#chart-axes').onchange=event=>{if(!['means','samples'].includes(event.target.value))return;state.focusMeans=event.target.value==='means';updatePlot();};
+  $('#chart-axes').onchange=event=>{if(!['means','samples'].includes(event.target.value))return;state.focusMeans=event.target.value==='means';state.viewport=null;updatePlot();};
   for(const [id,key] of [['show-samples','samples'],['show-medians','medians'],['show-density','density']])$('#'+id).onchange=event=>setLayerModes({[key]:event.target.value});
   document.addEventListener('click',event=>{
     const decade=event.target.closest('[data-release-decade]');if(decade&&!decade.disabled){
@@ -1735,7 +1813,9 @@ async function start(){
     if(element.id==='detail-file'){state.detail.file=Number(element.value);renderInspector();}
   });
   document.addEventListener('keydown',event=>{if(event.key==='Escape'&&$('#inspector').open)closeInspector();});
-  const chartSizeChanged=()=>!sourcePreview()&&!['rankings','data'].includes(state.view)&&(Math.max(290,$('#chart').clientWidth)!==renderedChartWidth||(innerWidth<=720)!==renderedChartMobile);
+  const chartSizeChanged=()=>!sourcePreview()&&!['rankings','data'].includes(state.view)&&
+    (Math.max(290,$('#chart').clientWidth)!==renderedChartWidth||(innerWidth<=720)!==renderedChartMobile||
+      ($('#expanded-chart').open&&Math.max(260,$('#chart-wrap').clientHeight)!==renderedChartHeight));
   new ResizeObserver(()=>{
     if(!chartSizeChanged()||chartResizeFrame!==null)return;
     chartResizeFrame=requestAnimationFrame(()=>{chartResizeFrame=null;if(chartSizeChanged())renderChart();});
