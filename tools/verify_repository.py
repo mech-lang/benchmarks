@@ -13,6 +13,7 @@ import subprocess
 import sys
 
 from qualification.mech_releases import REPORTS as NATIVE_REPORTS
+from qualification.import_futhark import REPORTS as FUTHARK_REPORTS
 
 ROOT = Path(__file__).resolve().parents[1]
 PROGRAM_COLUMNS = ['language', 'benchmark', 'program', 'canonical_loc', 'physical_loc', 'median_seconds',
@@ -229,6 +230,8 @@ def check_model_evidence(root, data, key, program, source_models):
         'regexredux:crystal-regexredux-scan-inline-parallel-v1': 'import_crystal_scan',
         'regexredux:crystal-regexredux-scan-inline-compact-v1': 'import_crystal_scan',
     }
+    if program['language']=='futhark' and program.get('report') in FUTHARK_REPORTS:
+        bound[key]='import_futhark'
     if program['language']=='mech' and program.get('report') in NATIVE_REPORTS:
         bound[key]='import_mech_aot'
     if program['language'] in ('blood','lua-clx'):

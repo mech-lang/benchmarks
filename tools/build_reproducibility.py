@@ -5,6 +5,7 @@ from functools import lru_cache
 import argparse,collections,hashlib,json,re
 from urllib.parse import quote
 from qualification.mech_releases import REPORTS as NATIVE_REPORTS
+from qualification.import_futhark import REPORTS as FUTHARK_REPORTS
 
 ROOT=Path(__file__).resolve().parents[1]
 REPO='https://github.com/mech-lang/benchmarks'
@@ -116,6 +117,10 @@ def build(data, *, catalog_raw=None):
     languages={l['key']:l for l in data['languages']};benchmarks={b['key']:b for b in data['benchmarks']}
     for key,p in catalog.items():
         lang=p['language'];e=p.get('measured_backend',{}).get('evidence',{}) or {}
+        if p['language']=='futhark' and p.get('report') in FUTHARK_REPORTS:
+            from qualification.import_futhark import bound_reproduction
+            records[key]=bound_reproduction(data,p,ROOT)
+            continue
         if p['language']=='mech' and p.get('report') in NATIVE_REPORTS:
             from qualification.import_mech_aot import bound_reproduction
             records[key]=bound_reproduction(data,p,ROOT)

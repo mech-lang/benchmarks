@@ -163,7 +163,7 @@ def transform(before, review, partitions):
                       changed_profiles=changes, baselines=baselines, timing_processes=0)
 
 
-def historical_catalog(root, current):
+def historical_catalog(root, current, *, before_futhark_correction=False):
     """Validate this correction before reconstructing records for older audits."""
     if 'source_accounting' not in current:
         return current
@@ -199,6 +199,9 @@ def historical_catalog(root, current):
         from qualification.import_clojure_nbody import append_catalog
         expected = append_catalog(expected, root)
     if 'futhark_knucleotide_eligibility' in current:
+        if before_futhark_correction:
+            assert report == receipt['transformation'], 'Source-accounting result differs'
+            return expected
         from qualification.apply_futhark_knucleotide_eligibility import append_catalog
         expected = append_catalog(expected, root)
     if 'clojure_compact_audit' in current:
@@ -242,6 +245,11 @@ def historical_catalog(root, current):
             expected, changes = append_catalog(expected, root, release)
             admission = json.loads((root/release.folder/'admission.json').read_bytes())
             assert all(admission[k]==v for k,v in changes.items()), 'Native cohort admission drift'
+    from qualification import import_futhark
+    if import_futhark.PROTOCOL in current['protocol']:
+        expected, keys = import_futhark.append_catalog(expected, root)
+        admission = json.loads((root/import_futhark.PACKET/'admission.json').read_bytes())
+        assert keys == admission['programs'] and admission['revision'] == import_futhark.REVISION
     assert current == expected, 'Current catalog differs from the validated source-accounting transformation'
     assert report == receipt['transformation'], 'Source-accounting result differs'
     return before

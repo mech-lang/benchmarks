@@ -8,6 +8,7 @@ from pathlib import Path
 from audit_owned_implementations import classify
 from build_site import browser_data
 from qualification import apply_futhark_knucleotide_eligibility as correction
+from qualification.import_futhark import PROTOCOL
 from source_accounting import historical_catalog
 
 
@@ -15,25 +16,8 @@ class FutharkEligibilityTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.published = correction.load(correction.ROOT / 'data/benchmarks.json')
-        # This suite also remains useful after the guarded apply. Reconstruct
-        # only the small additive eligibility transition, then require exact
-        # reproduction against the published catalog in a dedicated test.
-        cls.before = copy.deepcopy(cls.published)
-        if correction.MARKER in cls.before:
-            marker = cls.before.pop(correction.MARKER)
-            bench = next(b for b in cls.before['benchmarks'] if b['key'] == 'knucleotide')
-            old_groups = marker['removed_group']
-            # Group order is source evidence too: restore at its saved index.
-            bench['groups'].insert(marker['removed_group_index'], old_groups)
-            for key in correction.KEYS:
-                row = cls.before['program_inventory'].pop(key)
-                for field in ('eligible_for_chart', 'exclusion_reason', 'eligibility_correction'):
-                    row.pop(field)
-                cls.before['programs'][key] = row
-            cls.before['exclusions'] = [e for e in cls.before['exclusions'] if e['key'] not in correction.KEYS]
-            language = next(l for l in cls.before['languages'] if l['key'] == 'futhark')
-            language.clear()
-            language.update(marker['previous_language'])
+        # Later releases can add new programs for the same workload.
+        cls.before = historical_catalog(correction.ROOT, cls.published, before_futhark_correction=True)
         cls.after = correction.append_catalog(cls.before)
 
     def test_exactly_two_profiles_become_ineligible_and_remain_retained(self):
@@ -53,10 +37,11 @@ class FutharkEligibilityTests(unittest.TestCase):
                         and before[key].get('eligible_for_chart') is not False}
         self.assertEqual(new_excluded, set(correction.KEYS))
 
-    def test_all_351_protected_upstream_profiles_and_pool_memberships_unchanged(self):
+    def test_all_protected_upstream_profiles_and_pool_memberships_unchanged(self):
         protected = {key for key, row in correction.catalog(self.before).items()
                      if classify(row)['preserve_upstream_source']}
-        self.assertEqual(len(protected), 351)
+        # Later ownership checks can identify additional protected submissions.
+        self.assertGreaterEqual(len(protected), 351)
         for pool in ('programs', 'program_inventory'):
             for key in protected:
                 self.assertEqual(key in self.before[pool], key in self.after[pool])
@@ -108,7 +93,18 @@ class FutharkEligibilityTests(unittest.TestCase):
         self.assertEqual(historical_catalog(correction.ROOT, self.after),
                          historical_catalog(correction.ROOT, self.before))
         if correction.MARKER in self.published:
-            self.assertEqual(self.after, self.published)
+            self.assertEqual(self.after[correction.MARKER], self.published[correction.MARKER])
+            self.assertEqual(historical_catalog(correction.ROOT, self.published),
+                             historical_catalog(correction.ROOT, self.before))
+            for key in correction.KEYS:
+                self.assertNotIn(key, self.published['programs'])
+                self.assertIs(self.published['program_inventory'][key]['eligible_for_chart'], False)
+        if PROTOCOL in self.published['protocol']:
+            group = next(g for b in self.published['benchmarks'] if b['key'] == 'knucleotide'
+                         for g in b['groups'] if g['language'] == 'futhark')
+            self.assertEqual(group['programs'], ['knucleotide:futhark-1.0.1-knucleotide-8'])
+            self.assertEqual(group['fast'], group['programs'][0])
+            self.assertEqual(group['small'], group['programs'][0])
 
     def test_repeat_application_is_rejected(self):
         with self.assertRaisesRegex(ValueError, 'already applied'):
