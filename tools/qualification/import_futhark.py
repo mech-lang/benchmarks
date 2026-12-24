@@ -15,8 +15,12 @@ from qualification.import_mech_aot import LOGICAL, TIMING, load, REPO
 
 PACKET = Path('experiments/futhark/1.0.1-m3')
 REVISION = '8e3786603f50e3cbd7feefd8dd47564debd61f6f'
-REPORTS = {str(PACKET/name) for name in ('fast.json', 'compact.json', 'knucleotide-full.json')}
+INITIAL_REPORTS = {str(PACKET/name) for name in ('fast.json', 'compact.json', 'knucleotide-full.json')}
+BATCHED_REPORT = str(PACKET / 'knucleotide-batched.json')
+BATCHED_REVISION = '824cd4726718422d35e7efffba8584e848f5e2e6'
+REPORTS = INITIAL_REPORTS | {BATCHED_REPORT}
 PROTOCOL = 'futhark_1_0_1_m3'
+BATCHED_PROTOCOL = 'futhark_1_0_1_batched'
 BOUNDARY = TIMING.replace('Mech AOT', 'Futhark AOT')
 VERSION = 'Futhark 1.0.1'
 
@@ -27,7 +31,8 @@ def require(ok, message):
 
 
 def proof(root, path):
-    return dict(path=str(path), sha256=sha(root/path), url=f'{REPO}/blob/{REVISION}/{path}')
+    revision = BATCHED_REVISION if Path(path).stem == 'knucleotide-batched' else REVISION
+    return dict(path=str(path), sha256=sha(root/path), url=f'{REPO}/blob/{revision}/{path}')
 
 
 def bound_authorship(data, row, root=ROOT):
@@ -41,9 +46,12 @@ def bound_authorship(data, row, root=ROOT):
     paths = [PACKET / 'sources' / (row['profile'] + '.fut')]
     paths.extend(Path(row['file_roles'][digest]['source_path']) for digest in row['files'][1:])
     info['retained_sources'] = [
-        dict(source_sha256=digest, url=proof(root, path)['url'])
+        dict(source_sha256=digest, url=f"{REPO}/blob/{row['retained_source_revision']}/{path}")
         for digest, path in zip(row['files'], paths, strict=True)
     ]
+    if row['report'] == BATCHED_REPORT:
+        info['evidence'].append(str(PACKET / 'knucleotide-optimization.json'))
+        return info
     info['evidence'].append(str(PACKET/'README.md'))
     if parent['files'] != row['files']:
         info['kind'] = 'ai-adapted'
@@ -81,7 +89,7 @@ def bound_reproduction(data, row, root=ROOT):
     return dict(schema='benchmark-reproduction.v1', source_sha256=row['files'], version_label=VERSION,
                 versions=versions, compiler_identity=dict(repository='https://github.com/diku-dk/futhark',
                 revision=doc['compiler_revision'], sha256=doc['compiler_sha256']),
-                source_revision=REVISION, command=row['command'], cwd='$WORK',
+                source_revision=row['retained_source_revision'], command=row['command'], cwd='$WORK',
                 build_commands=[dict(stage='emit',command=build['command'],cwd='$WORK'),
                                 dict(stage='link',command=build['link'],cwd='$WORK')],
                 environment=row['runtime_environment'], parameters=dict(n=FULL[b][0],workers=doc['workers'],backend=build['command'][1]),
@@ -94,7 +102,7 @@ def bound_reproduction(data, row, root=ROOT):
                 replay_verified=False,methodology_url=REPO+'/blob/main/docs/methodology.md')
 
 
-def append_catalog(before, root=ROOT):
+def append_catalog(before, root=ROOT, *, batched=False):
     data=copy.deepcopy(before)
     pool=data['programs']
     selection=load(root/PACKET/'selection.json')
@@ -102,7 +110,8 @@ def append_catalog(before, root=ROOT):
     selection['knucleotide-8.fut']='knucleotide:futhark-knucleotide-optimized'
     benches={b['key']:b for b in data['benchmarks']}
     keys=[]
-    for path in sorted(REPORTS):
+    reports = [BATCHED_REPORT] if batched else sorted(INITIAL_REPORTS)
+    for path in reports:
         report=load(root/path)
         evidence=proof(root,path)
         data['archive_paths'][path]=path
@@ -111,13 +120,20 @@ def append_catalog(before, root=ROOT):
             bench=benches[b]
             sources=[PACKET/'sources'/(profile+'.fut')]
             if b=='knucleotide':
-                require(profile=='knucleotide-8' and build['command'][1]=='c' and report['workers']==1,
-                        'K-nucleotide backend')
-                parent=data['program_inventory'][selection[profile+'.fut']]
-                require(parent['eligible_for_chart'] is False and parent['key'] not in pool, 'Old custom table policy')
-                require(not any(g['language']=='futhark' for g in bench['groups']), 'Duplicate K-nucleotide group')
-                group=dict(language='futhark',label='Futhark',programs=[],formatted_fast=None,formatted_small=None)
-                bench['groups'].append(group)
+                if batched:
+                    require(profile=='knucleotide-batched' and build['command'][1]=='multicore' and report['workers']==8,
+                            'Batched K-nucleotide backend')
+                    group = next(g for g in bench['groups'] if g['language']=='futhark')
+                    parent = pool[group['fast']]
+                    require(parent['profile']=='knucleotide-8', 'Expected original library-based program')
+                else:
+                    require(profile=='knucleotide-8' and build['command'][1]=='c' and report['workers']==1,
+                            'K-nucleotide backend')
+                    parent=data['program_inventory'][selection[profile+'.fut']]
+                    require(parent['eligible_for_chart'] is False and parent['key'] not in pool, 'Old custom table policy')
+                    require(not any(g['language']=='futhark' for g in bench['groups']), 'Duplicate K-nucleotide group')
+                    group=dict(language='futhark',label='Futhark',programs=[],formatted_fast=None,formatted_small=None)
+                    bench['groups'].append(group)
                 sources.extend([PACKET/'stdlib/common.fut',PACKET/'futhark.c'])
                 sources.extend(sorted(file.relative_to(root) for file in (root/PACKET/'lib').rglob('*.fut')))
                 require(len(sources) == 12 and
@@ -159,6 +175,10 @@ def append_catalog(before, root=ROOT):
             identity='futhark-1.0.1-'+profile
             key=b+':'+identity
             require(key not in pool and loc>=bench['baseline_loc'] and elapsed>=bench['baseline_seconds'],key+' baseline')
+            if batched:
+                require(elapsed < parent['seconds'] and digests[1:] == parent['files'][1:],
+                        'Batched program must improve the median with the same support code')
+            single = report['workers'] == 1
             row=dict(key=key,id=identity,receipt_key=identity,profile=profile,benchmark=b,language='futhark',
                      variant='1.0.1',parent_program=parent['key'],loc=loc,canonical_loc=loc,physical_loc=loc,
                      loc_metric='assignment-normalized',files=digests,file_roles=roles,seconds=elapsed,samples=samples,
@@ -166,12 +186,12 @@ def append_catalog(before, root=ROOT):
                      eligible_for_chart=True,source_work_qualified=True,full_workload_qualified=True,
                      required_work_validated=True,formatted_loc=None,formatted_x=None,formatted_loc_complete=False,
                      formatted_loc_status='unavailable',report=path,source_report=path,report_sha256=evidence['sha256'],
-                     retained_source_revision=REVISION,source_url=proof(root,sources[0])['url'],
-                     source_link_label='Exact Futhark source',source_provenance=('Futhark CPU port using DIKU containers and the single-threaded C backend.' if b=='knucleotide' else 'Futhark CPU port with an eight-worker multicore build.'),
+                     retained_source_revision=BATCHED_REVISION if batched else REVISION,source_url=proof(root,sources[0])['url'],
+                     source_link_label='Exact Futhark source',source_provenance=('Futhark CPU port using DIKU containers and the single-threaded C backend.' if single else 'Futhark CPU port with an eight-worker multicore build.'),
                      command=runs[0]['command'],cwd='$WORK',runtime_environment=dict(PATH='/usr/bin:/bin',LC_ALL='C',LANG='C',TZ='UTC'),
                      binary_sha256=build['binary_sha256'],compiler_sha256=report['compiler_sha256'],
                      sample_execution_metadata=runs,timing_boundary=BOUNDARY,
-                     runtime_policy='Futhark C · 1 worker' if b == 'knucleotide' else 'Futhark multicore · 8 workers',
+                     runtime_policy='Futhark C · 1 worker' if single else 'Futhark multicore · 8 workers',
                      timing_summary='Three full processes on Apple M3, AC power, Low Power Mode off.',
                      full_output_validation=dict(all_samples_passed=True,validated_processes=3,evidence=evidence),
                      x=loc/bench['baseline_loc'],y=elapsed/bench['baseline_seconds'])
@@ -180,7 +200,8 @@ def append_catalog(before, root=ROOT):
             pool[key]=data['program_inventory'][key]=row
             group['programs'].append(key)
             keys.append(key)
-    require(len(keys)==17 and {pool[k]['benchmark'] for k in keys}==set(FULL)-{'binarytrees'},'coverage')
+    required = {'knucleotide'} if batched else set(FULL)-{'binarytrees'}
+    require(len(keys)==(1 if batched else 17) and {pool[k]['benchmark'] for k in keys}==required,'coverage')
     for bench in benches.values():
         for group in bench['groups']:
             if group['language']!='futhark':continue
@@ -188,6 +209,12 @@ def append_catalog(before, root=ROOT):
             group['fast']=min(candidates,key=lambda p:(p['seconds'],p['loc'],p['key']))['key']
             group['small']=min(candidates,key=lambda p:(p['loc'],p['seconds'],p['key']))['key']
     lang=next(l for l in data['languages'] if l['key']=='futhark')
+    if batched:
+        lang['coverage_note'] = ('Nine of ten workloads qualify. The fastest Futhark 1.0.1 programs use '
+                                 'eight CPU workers, including K-nucleotide with DIKU containers. '
+                                 'Binary trees requires separate node allocations retained through construction.')
+        data['protocol'][BATCHED_PROTOCOL] = BOUNDARY
+        return data, keys
     lang['unsupported_benchmarks'].remove('knucleotide')
     for field in ('timed_benchmarks','source_benchmarks'):
         lang[field]=[b for b in benches if b!='binarytrees']
@@ -204,10 +231,12 @@ def apply():
     before,languages,_,audit,logical=map(json.loads,originals.values())
     require(logical['catalog_sha256']==hashlib.sha256(originals[paths[0]]).hexdigest(),'stale source qualification')
     subprocess.run([sys.executable,str(ROOT/PACKET/'verify.py')],check=True)
-    data,keys=append_catalog(before)
+    batched = PROTOCOL in before['protocol']
+    data,keys=append_catalog(before, batched=batched)
     meta=languages['languages']['futhark']
     meta['displayed_program_count']=sum(p['language']=='futhark' for p in data['programs'].values())
-    meta['measurement_basis'].extend(proof(ROOT,p) for p in sorted(REPORTS))
+    reports = [BATCHED_REPORT] if batched else sorted(INITIAL_REPORTS)
+    meta['measurement_basis'].extend(proof(ROOT,p) for p in reports)
     from build_reproducibility import build as build_index
     def dump(obj,ascii=True,sort=False):
         return (json.dumps(obj,ensure_ascii=ascii,sort_keys=sort,indent=2,allow_nan=False)+'\n').encode()
@@ -220,7 +249,9 @@ def apply():
                  origin_status=dict(collections.Counter(a['origin_status'] for a in authors)))
     logical['catalog_sha256']=hashlib.sha256(raw).hexdigest()
     outputs=dict(zip(paths,[raw,dump(languages),dump(reproduction,False),dump(audit),dump(logical,False,True)]))
-    outputs[str(PACKET/'admission.json')]=dump(dict(programs=keys,revision=REVISION,samples=3*len(keys)))
+    record = 'batched-admission.json' if batched else 'admission.json'
+    revision = BATCHED_REVISION if batched else REVISION
+    outputs[str(PACKET/record)]=dump(dict(programs=keys,revision=revision,samples=3*len(keys)))
     require(all((ROOT/k).read_bytes()==v for k,v in originals.items()),'catalog changed during import')
     for path,contents in outputs.items():
         (ROOT/path).write_bytes(contents)

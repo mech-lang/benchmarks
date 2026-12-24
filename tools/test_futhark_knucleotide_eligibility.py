@@ -8,7 +8,7 @@ from pathlib import Path
 from audit_owned_implementations import classify
 from build_site import browser_data
 from qualification import apply_futhark_knucleotide_eligibility as correction
-from qualification.import_futhark import PROTOCOL
+from qualification.import_futhark import PROTOCOL, BATCHED_PROTOCOL
 from source_accounting import historical_catalog
 
 
@@ -102,9 +102,12 @@ class FutharkEligibilityTests(unittest.TestCase):
         if PROTOCOL in self.published['protocol']:
             group = next(g for b in self.published['benchmarks'] if b['key'] == 'knucleotide'
                          for g in b['groups'] if g['language'] == 'futhark')
-            self.assertEqual(group['programs'], ['knucleotide:futhark-1.0.1-knucleotide-8'])
-            self.assertEqual(group['fast'], group['programs'][0])
-            self.assertEqual(group['small'], group['programs'][0])
+            approved = ['knucleotide:futhark-1.0.1-knucleotide-8']
+            if BATCHED_PROTOCOL in self.published['protocol']:
+                approved.append('knucleotide:futhark-1.0.1-knucleotide-batched')
+            self.assertEqual(group['programs'], approved)
+            self.assertEqual(group['fast'], approved[-1])
+            self.assertEqual(group['small'], approved[-1])
 
     def test_repeat_application_is_rejected(self):
         with self.assertRaisesRegex(ValueError, 'already applied'):

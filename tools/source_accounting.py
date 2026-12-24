@@ -250,6 +250,10 @@ def historical_catalog(root, current, *, before_futhark_correction=False):
         expected, keys = import_futhark.append_catalog(expected, root)
         admission = json.loads((root/import_futhark.PACKET/'admission.json').read_bytes())
         assert keys == admission['programs'] and admission['revision'] == import_futhark.REVISION
+    if import_futhark.BATCHED_PROTOCOL in current['protocol']:
+        expected, keys = import_futhark.append_catalog(expected, root, batched=True)
+        admission = json.loads((root/import_futhark.PACKET/'batched-admission.json').read_bytes())
+        assert keys == admission['programs'] and admission['revision'] == import_futhark.BATCHED_REVISION
     assert current == expected, 'Current catalog differs from the validated source-accounting transformation'
     assert report == receipt['transformation'], 'Source-accounting result differs'
     return before

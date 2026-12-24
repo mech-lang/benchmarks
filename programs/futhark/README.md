@@ -14,6 +14,7 @@ Recorded source bundles, grouped by workload. Each bundle has exact source hashe
 | fasta | [futhark-fasta-compact](fasta/futhark-fasta-compact/program.json) | 16 | 2.13692 | 3 |
 | fasta | [futhark-fasta-optimized](fasta/futhark-fasta-optimized/program.json) | 18 | 0.98471 | 3 |
 | knucleotide | [futhark-1.0.1-knucleotide-8](knucleotide/futhark-1.0.1-knucleotide-8/program.json) | 70 | 618.444 | 3 |
+| knucleotide | [futhark-1.0.1-knucleotide-batched](knucleotide/futhark-1.0.1-knucleotide-batched/program.json) | 69 | 6.19896 | 3 |
 | knucleotide | [futhark-knucleotide-compact](knucleotide/futhark-knucleotide-compact/program.json) | 37 | 29.0692 | 3 |
 | knucleotide | [futhark-knucleotide-optimized](knucleotide/futhark-knucleotide-optimized/program.json) | 54 | 9.04022 | 3 |
 | mandelbrot | [futhark-1.0.1-mandelbrot](mandelbrot/futhark-1.0.1-mandelbrot/program.json) | 19 | 2.05423 | 3 |

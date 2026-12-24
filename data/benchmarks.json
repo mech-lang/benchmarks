@@ -1054,7 +1054,7 @@
       "key": "futhark",
       "label": "Futhark",
       "color": "#5f021f",
-      "coverage_note": "Nine of ten workloads qualify. Futhark 1.0.1 uses eight CPU workers for eight workloads and the single-threaded C backend with the DIKU containers library for K-nucleotide. Binary trees requires separate node allocations retained through construction.",
+      "coverage_note": "Nine of ten workloads qualify. The fastest Futhark 1.0.1 programs use eight CPU workers, including K-nucleotide with DIKU containers. Binary trees requires separate node allocations retained through construction.",
       "unsupported_benchmarks": [
         "binarytrees"
       ],
@@ -5930,12 +5930,13 @@
           "language": "futhark",
           "label": "Futhark",
           "programs": [
-            "knucleotide:futhark-1.0.1-knucleotide-8"
+            "knucleotide:futhark-1.0.1-knucleotide-8",
+            "knucleotide:futhark-1.0.1-knucleotide-batched"
           ],
           "formatted_fast": null,
           "formatted_small": null,
-          "fast": "knucleotide:futhark-1.0.1-knucleotide-8",
-          "small": "knucleotide:futhark-1.0.1-knucleotide-8"
+          "fast": "knucleotide:futhark-1.0.1-knucleotide-batched",
+          "small": "knucleotide:futhark-1.0.1-knucleotide-batched"
         }
       ],
       "baseline_formatted_loc": 34
@@ -717184,6 +717185,802 @@
           ]
         }
       }
+    },
+    "knucleotide:futhark-1.0.1-knucleotide-batched": {
+      "key": "knucleotide:futhark-1.0.1-knucleotide-batched",
+      "id": "futhark-1.0.1-knucleotide-batched",
+      "receipt_key": "futhark-1.0.1-knucleotide-batched",
+      "profile": "knucleotide-batched",
+      "benchmark": "knucleotide",
+      "language": "futhark",
+      "variant": "1.0.1",
+      "parent_program": "knucleotide:futhark-1.0.1-knucleotide-8",
+      "loc": 69,
+      "canonical_loc": 69,
+      "physical_loc": 69,
+      "loc_metric": "assignment-normalized",
+      "files": [
+        "03570bd42b414c6051e06300696190253447f744746dd224d53f34dbd2224b9e",
+        "56b559f220977ddb2dfe2b6c4b847081fbba71bb181e9aaa5fac58cedbb3342d",
+        "0014598c2062c35c3e0ad2b527e8ce6f359dead2ab2b558bfd9c10b5828ebad9",
+        "9237c033315dbc5975fa0e64a4c2e99ab2227c65278086e4d0f10f5ab8a9e980",
+        "0f817ba9a74b796c9c642cb8a0f7e9249f1f3d7df180e99f5d388204b2eee13c",
+        "0536155afc2b1ce32257902103ff5a900d5afcb606feba733d785511cd65e74c",
+        "e13b3de376b17c9ff02e769fbd35cee29ff8bd89a5d062bf5c7894de67640080",
+        "020f8bd0c73a3f1422fcdea4ca41c635759858b3eb092cb938a6f61463c5221d",
+        "64f7755cd1e1c36b4217df420527c84562198a47edf57c55e8c64a881b3829d3",
+        "d36793709e436317a89345737fbc0a141a9a729adf9f41cda1436a9e587cd179",
+        "522ef9c0b2fc271f5bbaa494378f1f782a2a25b3985cb35fc4697bc970917913",
+        "4d6c375fc9f922ea8c16bc4a854b344006f08aea024bb41a6f53f6a4f5bb791a"
+      ],
+      "file_roles": {
+        "56b559f220977ddb2dfe2b6c4b847081fbba71bb181e9aaa5fac58cedbb3342d": {
+          "name": "common.fut",
+          "path": "experiments/futhark/1.0.1-m3/stdlib/common.fut",
+          "role": "runtime-support",
+          "loc_note": "Reusable support/dependency source; excluded from application LOC. Original source is retained.",
+          "source_path": "experiments/futhark/1.0.1-m3/stdlib/common.fut",
+          "support_category": "authored-general-library",
+          "included_in_application_loc": false
+        },
+        "0014598c2062c35c3e0ad2b527e8ce6f359dead2ab2b558bfd9c10b5828ebad9": {
+          "name": "futhark.c",
+          "path": "experiments/futhark/1.0.1-m3/futhark.c",
+          "role": "runtime-support",
+          "loc_note": "Reusable support/dependency source; excluded from application LOC. Original source is retained.",
+          "source_path": "experiments/futhark/1.0.1-m3/futhark.c",
+          "support_category": "host",
+          "included_in_application_loc": false
+        },
+        "9237c033315dbc5975fa0e64a4c2e99ab2227c65278086e4d0f10f5ab8a9e980": {
+          "role": "runtime-support",
+          "source_path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/array/array.fut",
+          "path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/array/array.fut",
+          "support_category": "third-party-library",
+          "included_in_application_loc": false,
+          "loc_note": "Unmodified DIKU package source, excluded from application LOC."
+        },
+        "0f817ba9a74b796c9c642cb8a0f7e9249f1f3d7df180e99f5d388204b2eee13c": {
+          "role": "runtime-support",
+          "source_path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/core/hash.fut",
+          "path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/core/hash.fut",
+          "support_category": "third-party-library",
+          "included_in_application_loc": false,
+          "loc_note": "Unmodified DIKU package source, excluded from application LOC."
+        },
+        "0536155afc2b1ce32257902103ff5a900d5afcb606feba733d785511cd65e74c": {
+          "role": "runtime-support",
+          "source_path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/core/hashkey.fut",
+          "path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/core/hashkey.fut",
+          "support_category": "third-party-library",
+          "included_in_application_loc": false,
+          "loc_note": "Unmodified DIKU package source, excluded from application LOC."
+        },
+        "e13b3de376b17c9ff02e769fbd35cee29ff8bd89a5d062bf5c7894de67640080": {
+          "role": "runtime-support",
+          "source_path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/core/key.fut",
+          "path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/core/key.fut",
+          "support_category": "third-party-library",
+          "included_in_application_loc": false,
+          "loc_note": "Unmodified DIKU package source, excluded from application LOC."
+        },
+        "020f8bd0c73a3f1422fcdea4ca41c635759858b3eb092cb938a6f61463c5221d": {
+          "role": "runtime-support",
+          "source_path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/core/opt.fut",
+          "path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/core/opt.fut",
+          "support_category": "third-party-library",
+          "included_in_application_loc": false,
+          "loc_note": "Unmodified DIKU package source, excluded from application LOC."
+        },
+        "64f7755cd1e1c36b4217df420527c84562198a47edf57c55e8c64a881b3829d3": {
+          "role": "runtime-support",
+          "source_path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/map/hashmap.fut",
+          "path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/map/hashmap.fut",
+          "support_category": "third-party-library",
+          "included_in_application_loc": false,
+          "loc_note": "Unmodified DIKU package source, excluded from application LOC."
+        },
+        "d36793709e436317a89345737fbc0a141a9a729adf9f41cda1436a9e587cd179": {
+          "role": "runtime-support",
+          "source_path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/map/map.fut",
+          "path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/map/map.fut",
+          "support_category": "third-party-library",
+          "included_in_application_loc": false,
+          "loc_note": "Unmodified DIKU package source, excluded from application LOC."
+        },
+        "522ef9c0b2fc271f5bbaa494378f1f782a2a25b3985cb35fc4697bc970917913": {
+          "role": "runtime-support",
+          "source_path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/segmented/segmented.fut",
+          "path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/segmented/segmented.fut",
+          "support_category": "third-party-library",
+          "included_in_application_loc": false,
+          "loc_note": "Unmodified DIKU package source, excluded from application LOC."
+        },
+        "4d6c375fc9f922ea8c16bc4a854b344006f08aea024bb41a6f53f6a4f5bb791a": {
+          "role": "runtime-support",
+          "source_path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/sorts/radix_sort.fut",
+          "path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/sorts/radix_sort.fut",
+          "support_category": "third-party-library",
+          "included_in_application_loc": false,
+          "loc_note": "Unmodified DIKU package source, excluded from application LOC."
+        }
+      },
+      "seconds": 6.198958958,
+      "samples": [
+        6.178169333,
+        6.297688375,
+        6.198958958
+      ],
+      "timing_sd": 0.06385466269766873,
+      "native_observations": 3,
+      "execution_mode": "aot",
+      "eligible_for_chart": true,
+      "source_work_qualified": true,
+      "full_workload_qualified": true,
+      "required_work_validated": true,
+      "formatted_loc": null,
+      "formatted_x": null,
+      "formatted_loc_complete": false,
+      "formatted_loc_status": "unavailable",
+      "report": "experiments/futhark/1.0.1-m3/knucleotide-batched.json",
+      "source_report": "experiments/futhark/1.0.1-m3/knucleotide-batched.json",
+      "report_sha256": "1db3fb15a6350c70fc83d90d768c272ac8f0d8c6ba4886819f94648216830d24",
+      "retained_source_revision": "824cd4726718422d35e7efffba8584e848f5e2e6",
+      "source_url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/sources/knucleotide-batched.fut",
+      "source_link_label": "Exact Futhark source",
+      "source_provenance": "Futhark CPU port with an eight-worker multicore build.",
+      "command": [
+        "$WORK/build/knucleotide-batched/app"
+      ],
+      "cwd": "$WORK",
+      "runtime_environment": {
+        "PATH": "/usr/bin:/bin",
+        "LC_ALL": "C",
+        "LANG": "C",
+        "TZ": "UTC"
+      },
+      "binary_sha256": "4060e00586bc375219a2aa81dc24a774072b8ae64622f9f12d432f4e4a6acad1",
+      "compiler_sha256": "267ee143f99f62cdbe0f586da803ffb13591143e935dcafbebc664748411c3dd",
+      "sample_execution_metadata": [
+        {
+          "command": [
+            "$WORK/build/knucleotide-batched/app"
+          ],
+          "started_utc": "2026-12-24T15:51:14.946526+00:00",
+          "stdin": "$INPUT/large",
+          "exit_code": 0,
+          "elapsed_seconds": 6.178169333,
+          "user_seconds": 43.815593,
+          "system_seconds": 1.364073,
+          "maximum_rss_bytes": 668057600,
+          "timed_out": false,
+          "finished_utc": "2026-12-24T15:51:21.125210+00:00",
+          "stdout": {
+            "bytes": 259,
+            "sha256": "f8c042fe770dda8f870b967605ea40ca2e353f2bdf92e89a327209dd31d445c7"
+          },
+          "stderr": {
+            "bytes": 0,
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "profile": "knucleotide-batched",
+          "benchmark": "knucleotide",
+          "trial": 1,
+          "binary_sha256": "4060e00586bc375219a2aa81dc24a774072b8ae64622f9f12d432f4e4a6acad1",
+          "valid": true
+        },
+        {
+          "command": [
+            "$WORK/build/knucleotide-batched/app"
+          ],
+          "started_utc": "2026-12-24T15:51:21.242079+00:00",
+          "stdin": "$INPUT/large",
+          "exit_code": 0,
+          "elapsed_seconds": 6.297688375,
+          "user_seconds": 43.608367,
+          "system_seconds": 1.463678,
+          "maximum_rss_bytes": 672694272,
+          "timed_out": false,
+          "finished_utc": "2026-12-24T15:51:27.540199+00:00",
+          "stdout": {
+            "bytes": 259,
+            "sha256": "f8c042fe770dda8f870b967605ea40ca2e353f2bdf92e89a327209dd31d445c7"
+          },
+          "stderr": {
+            "bytes": 0,
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "profile": "knucleotide-batched",
+          "benchmark": "knucleotide",
+          "trial": 2,
+          "binary_sha256": "4060e00586bc375219a2aa81dc24a774072b8ae64622f9f12d432f4e4a6acad1",
+          "valid": true
+        },
+        {
+          "command": [
+            "$WORK/build/knucleotide-batched/app"
+          ],
+          "started_utc": "2026-12-24T15:51:27.657461+00:00",
+          "stdin": "$INPUT/large",
+          "exit_code": 0,
+          "elapsed_seconds": 6.198958958,
+          "user_seconds": 43.753368,
+          "system_seconds": 1.458907,
+          "maximum_rss_bytes": 671170560,
+          "timed_out": false,
+          "finished_utc": "2026-12-24T15:51:33.856821+00:00",
+          "stdout": {
+            "bytes": 259,
+            "sha256": "f8c042fe770dda8f870b967605ea40ca2e353f2bdf92e89a327209dd31d445c7"
+          },
+          "stderr": {
+            "bytes": 0,
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "profile": "knucleotide-batched",
+          "benchmark": "knucleotide",
+          "trial": 3,
+          "binary_sha256": "4060e00586bc375219a2aa81dc24a774072b8ae64622f9f12d432f4e4a6acad1",
+          "valid": true
+        }
+      ],
+      "timing_boundary": "Fresh Futhark AOT executable from process launch through exit, including startup, input, computation, output and shutdown. Offline compilation and verification excluded.",
+      "runtime_policy": "Futhark multicore \u00b7 8 workers",
+      "timing_summary": "Three full processes on Apple M3, AC power, Low Power Mode off.",
+      "full_output_validation": {
+        "all_samples_passed": true,
+        "validated_processes": 3,
+        "evidence": {
+          "path": "experiments/futhark/1.0.1-m3/knucleotide-batched.json",
+          "sha256": "1db3fb15a6350c70fc83d90d768c272ac8f0d8c6ba4886819f94648216830d24",
+          "url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/knucleotide-batched.json"
+        }
+      },
+      "x": 4.0588235294117645,
+      "y": 14.70371028384057,
+      "authorship": {
+        "schema": "benchmark-authorship.v1",
+        "kind": "ai-adapted",
+        "label": "AI adapted \u00b7 Futhark",
+        "source_sha256": [
+          "03570bd42b414c6051e06300696190253447f744746dd224d53f34dbd2224b9e",
+          "56b559f220977ddb2dfe2b6c4b847081fbba71bb181e9aaa5fac58cedbb3342d",
+          "0014598c2062c35c3e0ad2b527e8ce6f359dead2ab2b558bfd9c10b5828ebad9",
+          "9237c033315dbc5975fa0e64a4c2e99ab2227c65278086e4d0f10f5ab8a9e980",
+          "0f817ba9a74b796c9c642cb8a0f7e9249f1f3d7df180e99f5d388204b2eee13c",
+          "0536155afc2b1ce32257902103ff5a900d5afcb606feba733d785511cd65e74c",
+          "e13b3de376b17c9ff02e769fbd35cee29ff8bd89a5d062bf5c7894de67640080",
+          "020f8bd0c73a3f1422fcdea4ca41c635759858b3eb092cb938a6f61463c5221d",
+          "64f7755cd1e1c36b4217df420527c84562198a47edf57c55e8c64a881b3829d3",
+          "d36793709e436317a89345737fbc0a141a9a729adf9f41cda1436a9e587cd179",
+          "522ef9c0b2fc271f5bbaa494378f1f782a2a25b3985cb35fc4697bc970917913",
+          "4d6c375fc9f922ea8c16bc4a854b344006f08aea024bb41a6f53f6a4f5bb791a"
+        ],
+        "origin_status": "unresolved",
+        "origin_gaps": [
+          "Original implementation source not established; a workload description or collection is not an original-source citation."
+        ],
+        "retained_sources": [
+          {
+            "source_sha256": "03570bd42b414c6051e06300696190253447f744746dd224d53f34dbd2224b9e",
+            "url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/sources/knucleotide-batched.fut"
+          },
+          {
+            "source_sha256": "56b559f220977ddb2dfe2b6c4b847081fbba71bb181e9aaa5fac58cedbb3342d",
+            "url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/stdlib/common.fut"
+          },
+          {
+            "source_sha256": "0014598c2062c35c3e0ad2b527e8ce6f359dead2ab2b558bfd9c10b5828ebad9",
+            "url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/futhark.c"
+          },
+          {
+            "source_sha256": "9237c033315dbc5975fa0e64a4c2e99ab2227c65278086e4d0f10f5ab8a9e980",
+            "url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/array/array.fut"
+          },
+          {
+            "source_sha256": "0f817ba9a74b796c9c642cb8a0f7e9249f1f3d7df180e99f5d388204b2eee13c",
+            "url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/core/hash.fut"
+          },
+          {
+            "source_sha256": "0536155afc2b1ce32257902103ff5a900d5afcb606feba733d785511cd65e74c",
+            "url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/core/hashkey.fut"
+          },
+          {
+            "source_sha256": "e13b3de376b17c9ff02e769fbd35cee29ff8bd89a5d062bf5c7894de67640080",
+            "url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/core/key.fut"
+          },
+          {
+            "source_sha256": "020f8bd0c73a3f1422fcdea4ca41c635759858b3eb092cb938a6f61463c5221d",
+            "url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/core/opt.fut"
+          },
+          {
+            "source_sha256": "64f7755cd1e1c36b4217df420527c84562198a47edf57c55e8c64a881b3829d3",
+            "url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/map/hashmap.fut"
+          },
+          {
+            "source_sha256": "d36793709e436317a89345737fbc0a141a9a729adf9f41cda1436a9e587cd179",
+            "url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/map/map.fut"
+          },
+          {
+            "source_sha256": "522ef9c0b2fc271f5bbaa494378f1f782a2a25b3985cb35fc4697bc970917913",
+            "url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/segmented/segmented.fut"
+          },
+          {
+            "source_sha256": "4d6c375fc9f922ea8c16bc4a854b344006f08aea024bb41a6f53f6a4f5bb791a",
+            "url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/sorts/radix_sort.fut"
+          }
+        ],
+        "parent_programs": [
+          "knucleotide:futhark-1.0.1-knucleotide-8"
+        ],
+        "parent_sources": [
+          {
+            "label": "Earlier Futhark implementation",
+            "program_key": "knucleotide:futhark-1.0.1-knucleotide-8",
+            "relationship": "local predecessor",
+            "source_sha256": "104740a7dae38cf2be8cf0f5508c6dfc4f3e5c9b1df97e94b0004af19a8b75d8",
+            "url": "https://github.com/mech-lang/benchmarks/blob/8e3786603f50e3cbd7feefd8dd47564debd61f6f/experiments/futhark/1.0.1-m3/sources/knucleotide-8.fut"
+          }
+        ],
+        "sources": [
+          {
+            "label": "DIKU containers",
+            "url": "https://github.com/diku-dk/containers/blob/f304122c3db7e8f4332b47d32f1208975869f0e1/lib/github.com/diku-dk/containers",
+            "relationship": "library dependency"
+          },
+          {
+            "label": "DIKU segmented",
+            "url": "https://github.com/diku-dk/segmented/blob/c96450f95a1e43e0906366a1dab45cb18220a643/lib/github.com/diku-dk/segmented",
+            "relationship": "library dependency"
+          },
+          {
+            "label": "DIKU sorts",
+            "url": "https://github.com/diku-dk/sorts/blob/b2b6f8803d36650cdc08bcd68432005915bb8e57/lib/github.com/diku-dk/sorts",
+            "relationship": "library dependency"
+          }
+        ],
+        "attribution_notices": [],
+        "ai": {
+          "tool": "OpenAI Codex",
+          "models": [],
+          "status": "unverified",
+          "matched_source_files": [],
+          "total_source_files": 12,
+          "evidence": []
+        },
+        "license": {
+          "status": "unverified",
+          "licenses": [
+            {
+              "id": "ISC",
+              "url": "https://github.com/diku-dk/containers/blob/f304122c3db7e8f4332b47d32f1208975869f0e1/LICENSE",
+              "scope": "containers library",
+              "evidence": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/LICENSE"
+            },
+            {
+              "id": "ISC",
+              "url": "https://github.com/diku-dk/segmented/blob/c96450f95a1e43e0906366a1dab45cb18220a643/LICENSE",
+              "scope": "segmented library",
+              "evidence": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/segmented/LICENSE"
+            },
+            {
+              "id": "ISC",
+              "url": "https://github.com/diku-dk/sorts/blob/b2b6f8803d36650cdc08bcd68432005915bb8e57/LICENSE",
+              "scope": "sorts library",
+              "evidence": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/sorts/LICENSE"
+            }
+          ],
+          "unresolved": [
+            "No license evidence recorded for this source bundle",
+            "Source lineage incomplete; additional upstream terms may apply."
+          ]
+        },
+        "evidence": [
+          "archive/comparisons/additional-languages/20261009-full-suite/snapshots/pre-allocation-audit/source-audit.json",
+          "archive/comparisons/additional-languages/20261009-full-suite/source-audit.json",
+          "experiments/futhark/1.0.1-m3/README.md",
+          "experiments/futhark/1.0.1-m3/dependencies.json",
+          "experiments/futhark/1.0.1-m3/knucleotide-optimization.json"
+        ]
+      },
+      "publication_record": {
+        "key": "knucleotide:futhark-1.0.1-knucleotide-batched",
+        "id": "futhark-1.0.1-knucleotide-batched",
+        "receipt_key": "futhark-1.0.1-knucleotide-batched",
+        "profile": "knucleotide-batched",
+        "benchmark": "knucleotide",
+        "language": "futhark",
+        "variant": "1.0.1",
+        "parent_program": "knucleotide:futhark-1.0.1-knucleotide-8",
+        "loc": 69,
+        "canonical_loc": 69,
+        "physical_loc": 69,
+        "loc_metric": "assignment-normalized",
+        "files": [
+          "03570bd42b414c6051e06300696190253447f744746dd224d53f34dbd2224b9e",
+          "56b559f220977ddb2dfe2b6c4b847081fbba71bb181e9aaa5fac58cedbb3342d",
+          "0014598c2062c35c3e0ad2b527e8ce6f359dead2ab2b558bfd9c10b5828ebad9",
+          "9237c033315dbc5975fa0e64a4c2e99ab2227c65278086e4d0f10f5ab8a9e980",
+          "0f817ba9a74b796c9c642cb8a0f7e9249f1f3d7df180e99f5d388204b2eee13c",
+          "0536155afc2b1ce32257902103ff5a900d5afcb606feba733d785511cd65e74c",
+          "e13b3de376b17c9ff02e769fbd35cee29ff8bd89a5d062bf5c7894de67640080",
+          "020f8bd0c73a3f1422fcdea4ca41c635759858b3eb092cb938a6f61463c5221d",
+          "64f7755cd1e1c36b4217df420527c84562198a47edf57c55e8c64a881b3829d3",
+          "d36793709e436317a89345737fbc0a141a9a729adf9f41cda1436a9e587cd179",
+          "522ef9c0b2fc271f5bbaa494378f1f782a2a25b3985cb35fc4697bc970917913",
+          "4d6c375fc9f922ea8c16bc4a854b344006f08aea024bb41a6f53f6a4f5bb791a"
+        ],
+        "file_roles": {
+          "56b559f220977ddb2dfe2b6c4b847081fbba71bb181e9aaa5fac58cedbb3342d": {
+            "name": "common.fut",
+            "path": "experiments/futhark/1.0.1-m3/stdlib/common.fut",
+            "role": "runtime-support",
+            "loc_note": "Reusable support/dependency source; excluded from application LOC. Original source is retained.",
+            "source_path": "experiments/futhark/1.0.1-m3/stdlib/common.fut",
+            "support_category": "authored-general-library",
+            "included_in_application_loc": false
+          },
+          "0014598c2062c35c3e0ad2b527e8ce6f359dead2ab2b558bfd9c10b5828ebad9": {
+            "name": "futhark.c",
+            "path": "experiments/futhark/1.0.1-m3/futhark.c",
+            "role": "runtime-support",
+            "loc_note": "Reusable support/dependency source; excluded from application LOC. Original source is retained.",
+            "source_path": "experiments/futhark/1.0.1-m3/futhark.c",
+            "support_category": "host",
+            "included_in_application_loc": false
+          },
+          "9237c033315dbc5975fa0e64a4c2e99ab2227c65278086e4d0f10f5ab8a9e980": {
+            "role": "runtime-support",
+            "source_path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/array/array.fut",
+            "path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/array/array.fut",
+            "support_category": "third-party-library",
+            "included_in_application_loc": false,
+            "loc_note": "Unmodified DIKU package source, excluded from application LOC."
+          },
+          "0f817ba9a74b796c9c642cb8a0f7e9249f1f3d7df180e99f5d388204b2eee13c": {
+            "role": "runtime-support",
+            "source_path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/core/hash.fut",
+            "path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/core/hash.fut",
+            "support_category": "third-party-library",
+            "included_in_application_loc": false,
+            "loc_note": "Unmodified DIKU package source, excluded from application LOC."
+          },
+          "0536155afc2b1ce32257902103ff5a900d5afcb606feba733d785511cd65e74c": {
+            "role": "runtime-support",
+            "source_path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/core/hashkey.fut",
+            "path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/core/hashkey.fut",
+            "support_category": "third-party-library",
+            "included_in_application_loc": false,
+            "loc_note": "Unmodified DIKU package source, excluded from application LOC."
+          },
+          "e13b3de376b17c9ff02e769fbd35cee29ff8bd89a5d062bf5c7894de67640080": {
+            "role": "runtime-support",
+            "source_path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/core/key.fut",
+            "path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/core/key.fut",
+            "support_category": "third-party-library",
+            "included_in_application_loc": false,
+            "loc_note": "Unmodified DIKU package source, excluded from application LOC."
+          },
+          "020f8bd0c73a3f1422fcdea4ca41c635759858b3eb092cb938a6f61463c5221d": {
+            "role": "runtime-support",
+            "source_path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/core/opt.fut",
+            "path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/core/opt.fut",
+            "support_category": "third-party-library",
+            "included_in_application_loc": false,
+            "loc_note": "Unmodified DIKU package source, excluded from application LOC."
+          },
+          "64f7755cd1e1c36b4217df420527c84562198a47edf57c55e8c64a881b3829d3": {
+            "role": "runtime-support",
+            "source_path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/map/hashmap.fut",
+            "path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/map/hashmap.fut",
+            "support_category": "third-party-library",
+            "included_in_application_loc": false,
+            "loc_note": "Unmodified DIKU package source, excluded from application LOC."
+          },
+          "d36793709e436317a89345737fbc0a141a9a729adf9f41cda1436a9e587cd179": {
+            "role": "runtime-support",
+            "source_path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/map/map.fut",
+            "path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/map/map.fut",
+            "support_category": "third-party-library",
+            "included_in_application_loc": false,
+            "loc_note": "Unmodified DIKU package source, excluded from application LOC."
+          },
+          "522ef9c0b2fc271f5bbaa494378f1f782a2a25b3985cb35fc4697bc970917913": {
+            "role": "runtime-support",
+            "source_path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/segmented/segmented.fut",
+            "path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/segmented/segmented.fut",
+            "support_category": "third-party-library",
+            "included_in_application_loc": false,
+            "loc_note": "Unmodified DIKU package source, excluded from application LOC."
+          },
+          "4d6c375fc9f922ea8c16bc4a854b344006f08aea024bb41a6f53f6a4f5bb791a": {
+            "role": "runtime-support",
+            "source_path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/sorts/radix_sort.fut",
+            "path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/sorts/radix_sort.fut",
+            "support_category": "third-party-library",
+            "included_in_application_loc": false,
+            "loc_note": "Unmodified DIKU package source, excluded from application LOC."
+          }
+        },
+        "seconds": 6.198958958,
+        "samples": [
+          6.178169333,
+          6.297688375,
+          6.198958958
+        ],
+        "timing_sd": 0.06385466269766873,
+        "native_observations": 3,
+        "execution_mode": "aot",
+        "eligible_for_chart": true,
+        "source_work_qualified": true,
+        "full_workload_qualified": true,
+        "required_work_validated": true,
+        "formatted_loc": null,
+        "formatted_x": null,
+        "formatted_loc_complete": false,
+        "formatted_loc_status": "unavailable",
+        "report": "experiments/futhark/1.0.1-m3/knucleotide-batched.json",
+        "source_report": "experiments/futhark/1.0.1-m3/knucleotide-batched.json",
+        "report_sha256": "1db3fb15a6350c70fc83d90d768c272ac8f0d8c6ba4886819f94648216830d24",
+        "retained_source_revision": "824cd4726718422d35e7efffba8584e848f5e2e6",
+        "source_url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/sources/knucleotide-batched.fut",
+        "source_link_label": "Exact Futhark source",
+        "source_provenance": "Futhark CPU port with an eight-worker multicore build.",
+        "command": [
+          "$WORK/build/knucleotide-batched/app"
+        ],
+        "cwd": "$WORK",
+        "runtime_environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "LANG": "C",
+          "TZ": "UTC"
+        },
+        "binary_sha256": "4060e00586bc375219a2aa81dc24a774072b8ae64622f9f12d432f4e4a6acad1",
+        "compiler_sha256": "267ee143f99f62cdbe0f586da803ffb13591143e935dcafbebc664748411c3dd",
+        "sample_execution_metadata": [
+          {
+            "command": [
+              "$WORK/build/knucleotide-batched/app"
+            ],
+            "started_utc": "2026-12-24T15:51:14.946526+00:00",
+            "stdin": "$INPUT/large",
+            "exit_code": 0,
+            "elapsed_seconds": 6.178169333,
+            "user_seconds": 43.815593,
+            "system_seconds": 1.364073,
+            "maximum_rss_bytes": 668057600,
+            "timed_out": false,
+            "finished_utc": "2026-12-24T15:51:21.125210+00:00",
+            "stdout": {
+              "bytes": 259,
+              "sha256": "f8c042fe770dda8f870b967605ea40ca2e353f2bdf92e89a327209dd31d445c7"
+            },
+            "stderr": {
+              "bytes": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "profile": "knucleotide-batched",
+            "benchmark": "knucleotide",
+            "trial": 1,
+            "binary_sha256": "4060e00586bc375219a2aa81dc24a774072b8ae64622f9f12d432f4e4a6acad1",
+            "valid": true
+          },
+          {
+            "command": [
+              "$WORK/build/knucleotide-batched/app"
+            ],
+            "started_utc": "2026-12-24T15:51:21.242079+00:00",
+            "stdin": "$INPUT/large",
+            "exit_code": 0,
+            "elapsed_seconds": 6.297688375,
+            "user_seconds": 43.608367,
+            "system_seconds": 1.463678,
+            "maximum_rss_bytes": 672694272,
+            "timed_out": false,
+            "finished_utc": "2026-12-24T15:51:27.540199+00:00",
+            "stdout": {
+              "bytes": 259,
+              "sha256": "f8c042fe770dda8f870b967605ea40ca2e353f2bdf92e89a327209dd31d445c7"
+            },
+            "stderr": {
+              "bytes": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "profile": "knucleotide-batched",
+            "benchmark": "knucleotide",
+            "trial": 2,
+            "binary_sha256": "4060e00586bc375219a2aa81dc24a774072b8ae64622f9f12d432f4e4a6acad1",
+            "valid": true
+          },
+          {
+            "command": [
+              "$WORK/build/knucleotide-batched/app"
+            ],
+            "started_utc": "2026-12-24T15:51:27.657461+00:00",
+            "stdin": "$INPUT/large",
+            "exit_code": 0,
+            "elapsed_seconds": 6.198958958,
+            "user_seconds": 43.753368,
+            "system_seconds": 1.458907,
+            "maximum_rss_bytes": 671170560,
+            "timed_out": false,
+            "finished_utc": "2026-12-24T15:51:33.856821+00:00",
+            "stdout": {
+              "bytes": 259,
+              "sha256": "f8c042fe770dda8f870b967605ea40ca2e353f2bdf92e89a327209dd31d445c7"
+            },
+            "stderr": {
+              "bytes": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "profile": "knucleotide-batched",
+            "benchmark": "knucleotide",
+            "trial": 3,
+            "binary_sha256": "4060e00586bc375219a2aa81dc24a774072b8ae64622f9f12d432f4e4a6acad1",
+            "valid": true
+          }
+        ],
+        "timing_boundary": "Fresh Futhark AOT executable from process launch through exit, including startup, input, computation, output and shutdown. Offline compilation and verification excluded.",
+        "runtime_policy": "Futhark multicore \u00b7 8 workers",
+        "timing_summary": "Three full processes on Apple M3, AC power, Low Power Mode off.",
+        "full_output_validation": {
+          "all_samples_passed": true,
+          "validated_processes": 3,
+          "evidence": {
+            "path": "experiments/futhark/1.0.1-m3/knucleotide-batched.json",
+            "sha256": "1db3fb15a6350c70fc83d90d768c272ac8f0d8c6ba4886819f94648216830d24",
+            "url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/knucleotide-batched.json"
+          }
+        },
+        "x": 4.0588235294117645,
+        "y": 14.70371028384057,
+        "authorship": {
+          "schema": "benchmark-authorship.v1",
+          "kind": "ai-adapted",
+          "label": "AI adapted \u00b7 Futhark",
+          "source_sha256": [
+            "03570bd42b414c6051e06300696190253447f744746dd224d53f34dbd2224b9e",
+            "56b559f220977ddb2dfe2b6c4b847081fbba71bb181e9aaa5fac58cedbb3342d",
+            "0014598c2062c35c3e0ad2b527e8ce6f359dead2ab2b558bfd9c10b5828ebad9",
+            "9237c033315dbc5975fa0e64a4c2e99ab2227c65278086e4d0f10f5ab8a9e980",
+            "0f817ba9a74b796c9c642cb8a0f7e9249f1f3d7df180e99f5d388204b2eee13c",
+            "0536155afc2b1ce32257902103ff5a900d5afcb606feba733d785511cd65e74c",
+            "e13b3de376b17c9ff02e769fbd35cee29ff8bd89a5d062bf5c7894de67640080",
+            "020f8bd0c73a3f1422fcdea4ca41c635759858b3eb092cb938a6f61463c5221d",
+            "64f7755cd1e1c36b4217df420527c84562198a47edf57c55e8c64a881b3829d3",
+            "d36793709e436317a89345737fbc0a141a9a729adf9f41cda1436a9e587cd179",
+            "522ef9c0b2fc271f5bbaa494378f1f782a2a25b3985cb35fc4697bc970917913",
+            "4d6c375fc9f922ea8c16bc4a854b344006f08aea024bb41a6f53f6a4f5bb791a"
+          ],
+          "origin_status": "unresolved",
+          "origin_gaps": [
+            "Original implementation source not established; a workload description or collection is not an original-source citation."
+          ],
+          "retained_sources": [
+            {
+              "source_sha256": "03570bd42b414c6051e06300696190253447f744746dd224d53f34dbd2224b9e",
+              "url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/sources/knucleotide-batched.fut"
+            },
+            {
+              "source_sha256": "56b559f220977ddb2dfe2b6c4b847081fbba71bb181e9aaa5fac58cedbb3342d",
+              "url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/stdlib/common.fut"
+            },
+            {
+              "source_sha256": "0014598c2062c35c3e0ad2b527e8ce6f359dead2ab2b558bfd9c10b5828ebad9",
+              "url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/futhark.c"
+            },
+            {
+              "source_sha256": "9237c033315dbc5975fa0e64a4c2e99ab2227c65278086e4d0f10f5ab8a9e980",
+              "url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/array/array.fut"
+            },
+            {
+              "source_sha256": "0f817ba9a74b796c9c642cb8a0f7e9249f1f3d7df180e99f5d388204b2eee13c",
+              "url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/core/hash.fut"
+            },
+            {
+              "source_sha256": "0536155afc2b1ce32257902103ff5a900d5afcb606feba733d785511cd65e74c",
+              "url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/core/hashkey.fut"
+            },
+            {
+              "source_sha256": "e13b3de376b17c9ff02e769fbd35cee29ff8bd89a5d062bf5c7894de67640080",
+              "url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/core/key.fut"
+            },
+            {
+              "source_sha256": "020f8bd0c73a3f1422fcdea4ca41c635759858b3eb092cb938a6f61463c5221d",
+              "url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/core/opt.fut"
+            },
+            {
+              "source_sha256": "64f7755cd1e1c36b4217df420527c84562198a47edf57c55e8c64a881b3829d3",
+              "url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/map/hashmap.fut"
+            },
+            {
+              "source_sha256": "d36793709e436317a89345737fbc0a141a9a729adf9f41cda1436a9e587cd179",
+              "url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/map/map.fut"
+            },
+            {
+              "source_sha256": "522ef9c0b2fc271f5bbaa494378f1f782a2a25b3985cb35fc4697bc970917913",
+              "url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/segmented/segmented.fut"
+            },
+            {
+              "source_sha256": "4d6c375fc9f922ea8c16bc4a854b344006f08aea024bb41a6f53f6a4f5bb791a",
+              "url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/sorts/radix_sort.fut"
+            }
+          ],
+          "parent_programs": [
+            "knucleotide:futhark-1.0.1-knucleotide-8"
+          ],
+          "parent_sources": [
+            {
+              "label": "Earlier Futhark implementation",
+              "program_key": "knucleotide:futhark-1.0.1-knucleotide-8",
+              "relationship": "local predecessor",
+              "source_sha256": "104740a7dae38cf2be8cf0f5508c6dfc4f3e5c9b1df97e94b0004af19a8b75d8",
+              "url": "https://github.com/mech-lang/benchmarks/blob/8e3786603f50e3cbd7feefd8dd47564debd61f6f/experiments/futhark/1.0.1-m3/sources/knucleotide-8.fut"
+            }
+          ],
+          "sources": [
+            {
+              "label": "DIKU containers",
+              "url": "https://github.com/diku-dk/containers/blob/f304122c3db7e8f4332b47d32f1208975869f0e1/lib/github.com/diku-dk/containers",
+              "relationship": "library dependency"
+            },
+            {
+              "label": "DIKU segmented",
+              "url": "https://github.com/diku-dk/segmented/blob/c96450f95a1e43e0906366a1dab45cb18220a643/lib/github.com/diku-dk/segmented",
+              "relationship": "library dependency"
+            },
+            {
+              "label": "DIKU sorts",
+              "url": "https://github.com/diku-dk/sorts/blob/b2b6f8803d36650cdc08bcd68432005915bb8e57/lib/github.com/diku-dk/sorts",
+              "relationship": "library dependency"
+            }
+          ],
+          "attribution_notices": [],
+          "ai": {
+            "tool": "OpenAI Codex",
+            "models": [],
+            "status": "unverified",
+            "matched_source_files": [],
+            "total_source_files": 12,
+            "evidence": []
+          },
+          "license": {
+            "status": "unverified",
+            "licenses": [
+              {
+                "id": "ISC",
+                "url": "https://github.com/diku-dk/containers/blob/f304122c3db7e8f4332b47d32f1208975869f0e1/LICENSE",
+                "scope": "containers library",
+                "evidence": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/LICENSE"
+              },
+              {
+                "id": "ISC",
+                "url": "https://github.com/diku-dk/segmented/blob/c96450f95a1e43e0906366a1dab45cb18220a643/LICENSE",
+                "scope": "segmented library",
+                "evidence": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/segmented/LICENSE"
+              },
+              {
+                "id": "ISC",
+                "url": "https://github.com/diku-dk/sorts/blob/b2b6f8803d36650cdc08bcd68432005915bb8e57/LICENSE",
+                "scope": "sorts library",
+                "evidence": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/sorts/LICENSE"
+              }
+            ],
+            "unresolved": [
+              "No license evidence recorded for this source bundle",
+              "Source lineage incomplete; additional upstream terms may apply."
+            ]
+          },
+          "evidence": [
+            "archive/comparisons/additional-languages/20261009-full-suite/snapshots/pre-allocation-audit/source-audit.json",
+            "archive/comparisons/additional-languages/20261009-full-suite/source-audit.json",
+            "experiments/futhark/1.0.1-m3/README.md",
+            "experiments/futhark/1.0.1-m3/dependencies.json",
+            "experiments/futhark/1.0.1-m3/knucleotide-optimization.json"
+          ]
+        }
+      }
     }
   },
   "files": {
@@ -725099,6 +725896,13 @@
       "path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/sorts/radix_sort.fut",
       "archive_path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/sorts/radix_sort.fut",
       "code": "-- | A non-comparison-based sort that sorts an array in *O(k n)* work\n-- and *O(k log(n))* span, where *k* is the number of bits in each element.\n--\n-- Generally, this is the sorting function we recommend for Futhark\n-- programs, but be careful about negative integers (use\n-- `radix_sort_int`@term) and floating-point numbers (use\n-- `radix_sort_float`@term).  If you need a comparison-based sort,\n-- consider `merge_sort`@term@\"merge_sort\".\n--\n-- ## See Also\n--\n-- * `merge_sort`@term@\"merge_sort\"\n\nlocal\ndef radix_sort_step [n] 't\n                    (xs: [n]t)\n                                  (get_bit: i32 -> t -> i32)\n                                  (digit_n: i32) : [n]t =\n  let num x = i8.i32 <| get_bit (digit_n + 1) x * 2 + get_bit digit_n x\n  let pairwise op (a1, b1, c1, d1) (a2, b2, c2, d2) = (a1 `op` a2, b1 `op` b2, c1 `op` c2, d1 `op` d2)\n  let pairwise' op (a1, b1, c1) (a2, b2, c2) = (a1 `op` a2, b1 `op` b2, c1 `op` c2)\n  let bins = map num xs\n  let flags =\n    bins\n    |> map (\\x -> (x == 0, x == 1, x == 2, x == 3))\n  let flags' =\n    map num xs\n    |> map (\\x ->\n              ( i64.bool (x == 0)\n              , i64.bool (x == 1)\n              , i64.bool (x == 2)\n              ))\n  let offsets =\n    flags\n    |> map (\\(a, b, c, d) -> (i64.bool a, i64.bool b, i64.bool c, i64.bool d))\n    |> scan (pairwise (+)) (0, 0, 0, 0)\n  let (na, nb, nc) = reduce_comm (pairwise' (+)) (0, 0, 0) flags'\n  let f bin (a, b, c, d) =\n    (-1)\n    + a * (i64.bool (bin == 0))\n    + na * (i64.bool (bin > 0))\n    + b * (i64.bool (bin == 1))\n    + nb * (i64.bool (bin > 1))\n    + c * (i64.bool (bin == 2))\n    + nc * (i64.bool (bin > 2))\n    + d * (i64.bool (bin == 3))\n  let is = map2 f bins offsets\n  in scatter (#[scratch] copy xs) is xs\n\n-- | The `num_bits` and `get_bit` arguments can be taken from one of\n-- the numeric modules of module type `integral`@mtype@\"/prelude/math\"\n-- or `float`@mtype@\"/prelude/math\", such as `i32`@term@\"/prelude/math\"\n-- or `f64`@term@\"/prelude/math\".  However, if you know that\n-- the input array only uses lower-order bits (say, if all integers\n-- are less than 100), then you can profitably pass a smaller\n-- `num_bits` value to reduce the number of sequential iterations.\n--\n-- **Warning:** while radix sort can be used with numbers, the bitwise\n-- representation of of both integers and floats means that negative\n-- numbers are sorted as *greater* than non-negative.  Negative floats\n-- are further sorted according to their absolute value.  For example,\n-- radix-sorting `[-2.0, -1.0, 0.0, 1.0, 2.0]` will produce `[0.0,\n-- 1.0, 2.0, -1.0, -2.0]`.  Use `radix_sort_int`@term and\n-- `radix_sort_float`@term in the (likely) cases that this is not what\n-- you want.\ndef radix_sort [n] 't\n               (num_bits: i32)\n               (get_bit: i32 -> t -> i32)\n               (xs: [n]t) : [n]t =\n  let iters = if n == 0 then 0 else (num_bits + 2 - 1) / 2\n  in loop xs for i < iters do radix_sort_step xs get_bit (i * 2)\n\ndef with_indices [n] 'a (xs: [n]a) : [n](a, i64) =\n  zip xs (iota n)\n\nlocal\ndef by_key_wrapper [n] 't sorter key num_bits get_bit (xs: [n]t) : [n]t =\n  map key xs\n  |> with_indices\n  |> sorter num_bits (\\i (k, _) -> get_bit i k)\n  |> map (\\(_, i: i64) -> xs[i])\n\n-- OK because '0<=i<n'.\n\n-- | Like `radix_sort`, but sort based on key function.\ndef radix_sort_by_key [n] 't 'k\n                      (key: t -> k)\n                      (num_bits: i32)\n                      (get_bit: i32 -> k -> i32)\n                      (xs: [n]t) : [n]t =\n  by_key_wrapper radix_sort key num_bits get_bit xs\n\n-- | A thin wrapper around `radix_sort`@term that ensures negative\n-- integers are sorted as expected.  Simply pass the usual `num_bits`\n-- and `get_bit` definitions from e.g. `i32`@term@\"/prelude/math\".\ndef radix_sort_int [n] 't\n                   (num_bits: i32)\n                   (get_bit: i32 -> t -> i32)\n                   (xs: [n]t) : [n]t =\n  let get_bit' i x =\n    -- Flip the most significant bit.\n    let b = get_bit i x\n    in if i == num_bits - 1 then b ^ 1 else b\n  in radix_sort num_bits get_bit' xs\n\n-- | Like `radix_sort_int`, but sort based on key function.\ndef radix_sort_int_by_key [n] 't 'k\n                          (key: t -> k)\n                          (num_bits: i32)\n                          (get_bit: i32 -> k -> i32)\n                          (xs: [n]t) : [n]t =\n  by_key_wrapper radix_sort_int key num_bits get_bit xs\n\n-- | A thin wrapper around `radix_sort`@term that ensures floats are\n-- sorted as expected.  Simply pass the usual `num_bits` and `get_bit`\n-- definitions from `f32`@term@\"/prelude/math\" and\n-- `f64`@term@\"/prelude/math\".\ndef radix_sort_float [n] 't\n                     (num_bits: i32)\n                     (get_bit: i32 -> t -> i32)\n                     (xs: [n]t) : [n]t =\n  let get_bit' i x =\n    -- We flip the bit returned if:\n    --\n    -- 0) the most significant bit is set (this makes more negative\n    --    numbers sort before less negative numbers), or\n    --\n    -- 1) we are asked for the most significant bit (this makes\n    --    negative numbers sort before positive numbers).\n    let b = get_bit i x\n    in if get_bit (num_bits - 1) x == 1 || i == num_bits - 1\n       then b ^ 1\n       else b\n  in radix_sort num_bits get_bit' xs\n\n-- | Like `radix_sort_float`, but sort based on key function.\ndef radix_sort_float_by_key [n] 't 'k\n                            (key: t -> k)\n                            (num_bits: i32)\n                            (get_bit: i32 -> k -> i32)\n                            (xs: [n]t) : [n]t =\n  by_key_wrapper radix_sort_float key num_bits get_bit xs\n"
+    },
+    "03570bd42b414c6051e06300696190253447f744746dd224d53f34dbd2224b9e": {
+      "sha256": "03570bd42b414c6051e06300696190253447f744746dd224d53f34dbd2224b9e",
+      "name": "knucleotide-batched.fut",
+      "path": "experiments/futhark/1.0.1-m3/sources/knucleotide-batched.fut",
+      "archive_path": "experiments/futhark/1.0.1-m3/sources/knucleotide-batched.fut",
+      "code": "import \"../stdlib/common\"\nimport \"../lib/github.com/diku-dk/containers/map/hashmap\"\nimport \"../lib/github.com/diku-dk/containers/core/key\"\nmodule table = mk_linear_hashmap u64key\ntype~ counts = ?[n].table.map [n] i64\n\ndef newline (c:u8) = c == 10 || c == 13\ndef marker (input:[]u8) (i:i64) =\n  let name = \">THREE\"\n  in i+6 <= length input && all (\\j -> input[i+j] == name[j]) (iota 6) &&\n    (i+6 == length input || newline input[i+6] || input[i+6] == 32 || input[i+6] == 9)\n\ndef read_dna (input:[]u8):[]u8 =\n  let first = loop i = 0i64 while i < length input && !((i == 0 || newline input[i-1]) && marker input i) do i+1\n  let start = loop i = first while i < length input && !newline input[i] do i+1\n  let end = loop i = start while i < length input && !(input[i] == 62 && newline input[i-1]) do i+1\n  let raw = input[start:end]\n  let (_,dna,n) = loop (comment,bytes,k) = (false,replicate (length raw) 0u8,0i64) for i < length raw do\n    let c = raw[i]\n    let comment = if newline c then false else comment || (c == 59 && (i == 0 || newline raw[i-1]))\n    in if comment || newline c then (comment,bytes,k)\n       else let code = if upper c == 65 then 0u8 else if upper c == 67 then 1 else if upper c == 71 then 2 else 3\n            in (comment, bytes with [k] = code, k+1)\n  in take n dna\n\ndef encode (text:[]u8):u64 =\n  loop key = 0u64 for c in text do\n    key*4+(if upper c == 65 then 0 else if upper c == 67 then 1 else if upper c == 71 then 2 else 3)\n\ndef decode (width:i64) (key:u64):[]u8 =\n  let symbols = \"ACGT\"\n  in map (\\j -> symbols[i64.u64 ((key >> u64.i64 (2*(width-j-1)))&3)]) (iota width)\n\n#[noinline]\ndef histogram (dna:[]u8) (width:i64) (first:i64) (last:i64):counts =\n  let empty = table.from_array () ([] :> [0](u64,i64))\n  -- Grow a small table with the remaining windows in this range.\n  in #[sequential] loop t = empty for block < 2 do\n    let base = if block == 0 then first else i64.min last (first+16)\n    let n = if block == 0 then i64.min 16 (last-base) else last-base\n    let mask = (1u64 << u64.i64 (2*width))-1\n    let (_,keys) = loop (key,keys) = (0u64,replicate n (0u64,1i64)) for i < n+width-1 do\n      let key = ((key << 2) | u64.u8 dna[base+i]) & mask\n      in (key, if i+1 < width then keys else keys with [i+1-width] = (key,1i64))\n    -- The library looks up each key and adds its count in the table.\n    in table.insert_with () (+) 0i64 t keys\n\ndef counts_for [n] (dna:[]u8) (width:i64) (keys:[n]u64):[n]i64 =\n  let windows = i64.max 0 (length dna-width+1)\n  let chunk = 8192\n  let parts = (windows+chunk-1)/chunk\n  let partials = map (\\part ->\n    let first = part*chunk\n    let last = i64.min windows (first+chunk)\n    let t = histogram dna width first last\n    in map (\\key -> match table.lookup () key t case #some v -> v case #none -> 0i64) keys) (iota parts)\n  in reduce (map2 (+)) (replicate n 0i64) partials\n\ndef frequency (dna:[]u8) (width:i64):[]u8 =\n  let bins = 1i64 << (2*width)\n  let values = copy (counts_for dna width (map u64.i64 (iota bins)))\n  let total = length dna-width+1\n  let (_,text) = loop (values,text) = (values,\"\") for _i < bins do\n    let key = loop best = 0i64 for j < bins do if values[j] > values[best] then j else best\n    let value = values[key]\n    let text = if value <= 0 then text else\n      text ++ decode width (u64.i64 key) ++ \" \" ++ fixed 3 (100*f64.i64 value/f64.i64 total) ++ \"\\n\"\n    in (values with [key] = -1,text)\n  in text ++ \"\\n\"\n\nentry main (_n:i64) (input:[]u8):[]u8 =\n  let dna = read_dna input\n  let text = frequency dna 1 ++ frequency dna 2\n  in loop text = text for i < 5 do\n    let queries = [\"GGT               \",\"GGTA              \",\"GGTATT            \",\"GGTATTTTAATT      \",\"GGTATTTTAATTTATAGT\"]\n    let widths = [3i64,4,6,12,18]\n    let query = take widths[i] queries[i]\n    let hits = (counts_for dna (length query) [encode query])[0]\n    in text ++ decimal hits ++ \"\\t\" ++ query ++ \"\\n\"\n"
     }
   },
   "exclusions": [
@@ -815906,7 +816710,8 @@
     "mech_aot_20261223": "Fresh Mech AOT executable from process launch through exit, including startup, input, computation, output and shutdown. Offline compilation and verification excluded.",
     "mech_aot_20261224": "Fresh Mech AOT executable from process launch through exit, including startup, input, computation, output and shutdown. Offline compilation and verification excluded.",
     "mech_aot_20261224_idiomatic": "Fresh Mech AOT executable from process launch through exit, including startup, input, computation, output and shutdown. Offline compilation and verification excluded.",
-    "futhark_1_0_1_m3": "Fresh Futhark AOT executable from process launch through exit, including startup, input, computation, output and shutdown. Offline compilation and verification excluded."
+    "futhark_1_0_1_m3": "Fresh Futhark AOT executable from process launch through exit, including startup, input, computation, output and shutdown. Offline compilation and verification excluded.",
+    "futhark_1_0_1_batched": "Fresh Futhark AOT executable from process launch through exit, including startup, input, computation, output and shutdown. Offline compilation and verification excluded."
   },
   "futhark_allocation_audit": {
     "status": "unsupported-allocation-model",
@@ -1532217,6 +1533022,802 @@
           ]
         }
       }
+    },
+    "knucleotide:futhark-1.0.1-knucleotide-batched": {
+      "key": "knucleotide:futhark-1.0.1-knucleotide-batched",
+      "id": "futhark-1.0.1-knucleotide-batched",
+      "receipt_key": "futhark-1.0.1-knucleotide-batched",
+      "profile": "knucleotide-batched",
+      "benchmark": "knucleotide",
+      "language": "futhark",
+      "variant": "1.0.1",
+      "parent_program": "knucleotide:futhark-1.0.1-knucleotide-8",
+      "loc": 69,
+      "canonical_loc": 69,
+      "physical_loc": 69,
+      "loc_metric": "assignment-normalized",
+      "files": [
+        "03570bd42b414c6051e06300696190253447f744746dd224d53f34dbd2224b9e",
+        "56b559f220977ddb2dfe2b6c4b847081fbba71bb181e9aaa5fac58cedbb3342d",
+        "0014598c2062c35c3e0ad2b527e8ce6f359dead2ab2b558bfd9c10b5828ebad9",
+        "9237c033315dbc5975fa0e64a4c2e99ab2227c65278086e4d0f10f5ab8a9e980",
+        "0f817ba9a74b796c9c642cb8a0f7e9249f1f3d7df180e99f5d388204b2eee13c",
+        "0536155afc2b1ce32257902103ff5a900d5afcb606feba733d785511cd65e74c",
+        "e13b3de376b17c9ff02e769fbd35cee29ff8bd89a5d062bf5c7894de67640080",
+        "020f8bd0c73a3f1422fcdea4ca41c635759858b3eb092cb938a6f61463c5221d",
+        "64f7755cd1e1c36b4217df420527c84562198a47edf57c55e8c64a881b3829d3",
+        "d36793709e436317a89345737fbc0a141a9a729adf9f41cda1436a9e587cd179",
+        "522ef9c0b2fc271f5bbaa494378f1f782a2a25b3985cb35fc4697bc970917913",
+        "4d6c375fc9f922ea8c16bc4a854b344006f08aea024bb41a6f53f6a4f5bb791a"
+      ],
+      "file_roles": {
+        "56b559f220977ddb2dfe2b6c4b847081fbba71bb181e9aaa5fac58cedbb3342d": {
+          "name": "common.fut",
+          "path": "experiments/futhark/1.0.1-m3/stdlib/common.fut",
+          "role": "runtime-support",
+          "loc_note": "Reusable support/dependency source; excluded from application LOC. Original source is retained.",
+          "source_path": "experiments/futhark/1.0.1-m3/stdlib/common.fut",
+          "support_category": "authored-general-library",
+          "included_in_application_loc": false
+        },
+        "0014598c2062c35c3e0ad2b527e8ce6f359dead2ab2b558bfd9c10b5828ebad9": {
+          "name": "futhark.c",
+          "path": "experiments/futhark/1.0.1-m3/futhark.c",
+          "role": "runtime-support",
+          "loc_note": "Reusable support/dependency source; excluded from application LOC. Original source is retained.",
+          "source_path": "experiments/futhark/1.0.1-m3/futhark.c",
+          "support_category": "host",
+          "included_in_application_loc": false
+        },
+        "9237c033315dbc5975fa0e64a4c2e99ab2227c65278086e4d0f10f5ab8a9e980": {
+          "role": "runtime-support",
+          "source_path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/array/array.fut",
+          "path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/array/array.fut",
+          "support_category": "third-party-library",
+          "included_in_application_loc": false,
+          "loc_note": "Unmodified DIKU package source, excluded from application LOC."
+        },
+        "0f817ba9a74b796c9c642cb8a0f7e9249f1f3d7df180e99f5d388204b2eee13c": {
+          "role": "runtime-support",
+          "source_path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/core/hash.fut",
+          "path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/core/hash.fut",
+          "support_category": "third-party-library",
+          "included_in_application_loc": false,
+          "loc_note": "Unmodified DIKU package source, excluded from application LOC."
+        },
+        "0536155afc2b1ce32257902103ff5a900d5afcb606feba733d785511cd65e74c": {
+          "role": "runtime-support",
+          "source_path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/core/hashkey.fut",
+          "path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/core/hashkey.fut",
+          "support_category": "third-party-library",
+          "included_in_application_loc": false,
+          "loc_note": "Unmodified DIKU package source, excluded from application LOC."
+        },
+        "e13b3de376b17c9ff02e769fbd35cee29ff8bd89a5d062bf5c7894de67640080": {
+          "role": "runtime-support",
+          "source_path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/core/key.fut",
+          "path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/core/key.fut",
+          "support_category": "third-party-library",
+          "included_in_application_loc": false,
+          "loc_note": "Unmodified DIKU package source, excluded from application LOC."
+        },
+        "020f8bd0c73a3f1422fcdea4ca41c635759858b3eb092cb938a6f61463c5221d": {
+          "role": "runtime-support",
+          "source_path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/core/opt.fut",
+          "path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/core/opt.fut",
+          "support_category": "third-party-library",
+          "included_in_application_loc": false,
+          "loc_note": "Unmodified DIKU package source, excluded from application LOC."
+        },
+        "64f7755cd1e1c36b4217df420527c84562198a47edf57c55e8c64a881b3829d3": {
+          "role": "runtime-support",
+          "source_path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/map/hashmap.fut",
+          "path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/map/hashmap.fut",
+          "support_category": "third-party-library",
+          "included_in_application_loc": false,
+          "loc_note": "Unmodified DIKU package source, excluded from application LOC."
+        },
+        "d36793709e436317a89345737fbc0a141a9a729adf9f41cda1436a9e587cd179": {
+          "role": "runtime-support",
+          "source_path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/map/map.fut",
+          "path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/map/map.fut",
+          "support_category": "third-party-library",
+          "included_in_application_loc": false,
+          "loc_note": "Unmodified DIKU package source, excluded from application LOC."
+        },
+        "522ef9c0b2fc271f5bbaa494378f1f782a2a25b3985cb35fc4697bc970917913": {
+          "role": "runtime-support",
+          "source_path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/segmented/segmented.fut",
+          "path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/segmented/segmented.fut",
+          "support_category": "third-party-library",
+          "included_in_application_loc": false,
+          "loc_note": "Unmodified DIKU package source, excluded from application LOC."
+        },
+        "4d6c375fc9f922ea8c16bc4a854b344006f08aea024bb41a6f53f6a4f5bb791a": {
+          "role": "runtime-support",
+          "source_path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/sorts/radix_sort.fut",
+          "path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/sorts/radix_sort.fut",
+          "support_category": "third-party-library",
+          "included_in_application_loc": false,
+          "loc_note": "Unmodified DIKU package source, excluded from application LOC."
+        }
+      },
+      "seconds": 6.198958958,
+      "samples": [
+        6.178169333,
+        6.297688375,
+        6.198958958
+      ],
+      "timing_sd": 0.06385466269766873,
+      "native_observations": 3,
+      "execution_mode": "aot",
+      "eligible_for_chart": true,
+      "source_work_qualified": true,
+      "full_workload_qualified": true,
+      "required_work_validated": true,
+      "formatted_loc": null,
+      "formatted_x": null,
+      "formatted_loc_complete": false,
+      "formatted_loc_status": "unavailable",
+      "report": "experiments/futhark/1.0.1-m3/knucleotide-batched.json",
+      "source_report": "experiments/futhark/1.0.1-m3/knucleotide-batched.json",
+      "report_sha256": "1db3fb15a6350c70fc83d90d768c272ac8f0d8c6ba4886819f94648216830d24",
+      "retained_source_revision": "824cd4726718422d35e7efffba8584e848f5e2e6",
+      "source_url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/sources/knucleotide-batched.fut",
+      "source_link_label": "Exact Futhark source",
+      "source_provenance": "Futhark CPU port with an eight-worker multicore build.",
+      "command": [
+        "$WORK/build/knucleotide-batched/app"
+      ],
+      "cwd": "$WORK",
+      "runtime_environment": {
+        "PATH": "/usr/bin:/bin",
+        "LC_ALL": "C",
+        "LANG": "C",
+        "TZ": "UTC"
+      },
+      "binary_sha256": "4060e00586bc375219a2aa81dc24a774072b8ae64622f9f12d432f4e4a6acad1",
+      "compiler_sha256": "267ee143f99f62cdbe0f586da803ffb13591143e935dcafbebc664748411c3dd",
+      "sample_execution_metadata": [
+        {
+          "command": [
+            "$WORK/build/knucleotide-batched/app"
+          ],
+          "started_utc": "2026-12-24T15:51:14.946526+00:00",
+          "stdin": "$INPUT/large",
+          "exit_code": 0,
+          "elapsed_seconds": 6.178169333,
+          "user_seconds": 43.815593,
+          "system_seconds": 1.364073,
+          "maximum_rss_bytes": 668057600,
+          "timed_out": false,
+          "finished_utc": "2026-12-24T15:51:21.125210+00:00",
+          "stdout": {
+            "bytes": 259,
+            "sha256": "f8c042fe770dda8f870b967605ea40ca2e353f2bdf92e89a327209dd31d445c7"
+          },
+          "stderr": {
+            "bytes": 0,
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "profile": "knucleotide-batched",
+          "benchmark": "knucleotide",
+          "trial": 1,
+          "binary_sha256": "4060e00586bc375219a2aa81dc24a774072b8ae64622f9f12d432f4e4a6acad1",
+          "valid": true
+        },
+        {
+          "command": [
+            "$WORK/build/knucleotide-batched/app"
+          ],
+          "started_utc": "2026-12-24T15:51:21.242079+00:00",
+          "stdin": "$INPUT/large",
+          "exit_code": 0,
+          "elapsed_seconds": 6.297688375,
+          "user_seconds": 43.608367,
+          "system_seconds": 1.463678,
+          "maximum_rss_bytes": 672694272,
+          "timed_out": false,
+          "finished_utc": "2026-12-24T15:51:27.540199+00:00",
+          "stdout": {
+            "bytes": 259,
+            "sha256": "f8c042fe770dda8f870b967605ea40ca2e353f2bdf92e89a327209dd31d445c7"
+          },
+          "stderr": {
+            "bytes": 0,
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "profile": "knucleotide-batched",
+          "benchmark": "knucleotide",
+          "trial": 2,
+          "binary_sha256": "4060e00586bc375219a2aa81dc24a774072b8ae64622f9f12d432f4e4a6acad1",
+          "valid": true
+        },
+        {
+          "command": [
+            "$WORK/build/knucleotide-batched/app"
+          ],
+          "started_utc": "2026-12-24T15:51:27.657461+00:00",
+          "stdin": "$INPUT/large",
+          "exit_code": 0,
+          "elapsed_seconds": 6.198958958,
+          "user_seconds": 43.753368,
+          "system_seconds": 1.458907,
+          "maximum_rss_bytes": 671170560,
+          "timed_out": false,
+          "finished_utc": "2026-12-24T15:51:33.856821+00:00",
+          "stdout": {
+            "bytes": 259,
+            "sha256": "f8c042fe770dda8f870b967605ea40ca2e353f2bdf92e89a327209dd31d445c7"
+          },
+          "stderr": {
+            "bytes": 0,
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "profile": "knucleotide-batched",
+          "benchmark": "knucleotide",
+          "trial": 3,
+          "binary_sha256": "4060e00586bc375219a2aa81dc24a774072b8ae64622f9f12d432f4e4a6acad1",
+          "valid": true
+        }
+      ],
+      "timing_boundary": "Fresh Futhark AOT executable from process launch through exit, including startup, input, computation, output and shutdown. Offline compilation and verification excluded.",
+      "runtime_policy": "Futhark multicore \u00b7 8 workers",
+      "timing_summary": "Three full processes on Apple M3, AC power, Low Power Mode off.",
+      "full_output_validation": {
+        "all_samples_passed": true,
+        "validated_processes": 3,
+        "evidence": {
+          "path": "experiments/futhark/1.0.1-m3/knucleotide-batched.json",
+          "sha256": "1db3fb15a6350c70fc83d90d768c272ac8f0d8c6ba4886819f94648216830d24",
+          "url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/knucleotide-batched.json"
+        }
+      },
+      "x": 4.0588235294117645,
+      "y": 14.70371028384057,
+      "authorship": {
+        "schema": "benchmark-authorship.v1",
+        "kind": "ai-adapted",
+        "label": "AI adapted \u00b7 Futhark",
+        "source_sha256": [
+          "03570bd42b414c6051e06300696190253447f744746dd224d53f34dbd2224b9e",
+          "56b559f220977ddb2dfe2b6c4b847081fbba71bb181e9aaa5fac58cedbb3342d",
+          "0014598c2062c35c3e0ad2b527e8ce6f359dead2ab2b558bfd9c10b5828ebad9",
+          "9237c033315dbc5975fa0e64a4c2e99ab2227c65278086e4d0f10f5ab8a9e980",
+          "0f817ba9a74b796c9c642cb8a0f7e9249f1f3d7df180e99f5d388204b2eee13c",
+          "0536155afc2b1ce32257902103ff5a900d5afcb606feba733d785511cd65e74c",
+          "e13b3de376b17c9ff02e769fbd35cee29ff8bd89a5d062bf5c7894de67640080",
+          "020f8bd0c73a3f1422fcdea4ca41c635759858b3eb092cb938a6f61463c5221d",
+          "64f7755cd1e1c36b4217df420527c84562198a47edf57c55e8c64a881b3829d3",
+          "d36793709e436317a89345737fbc0a141a9a729adf9f41cda1436a9e587cd179",
+          "522ef9c0b2fc271f5bbaa494378f1f782a2a25b3985cb35fc4697bc970917913",
+          "4d6c375fc9f922ea8c16bc4a854b344006f08aea024bb41a6f53f6a4f5bb791a"
+        ],
+        "origin_status": "unresolved",
+        "origin_gaps": [
+          "Original implementation source not established; a workload description or collection is not an original-source citation."
+        ],
+        "retained_sources": [
+          {
+            "source_sha256": "03570bd42b414c6051e06300696190253447f744746dd224d53f34dbd2224b9e",
+            "url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/sources/knucleotide-batched.fut"
+          },
+          {
+            "source_sha256": "56b559f220977ddb2dfe2b6c4b847081fbba71bb181e9aaa5fac58cedbb3342d",
+            "url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/stdlib/common.fut"
+          },
+          {
+            "source_sha256": "0014598c2062c35c3e0ad2b527e8ce6f359dead2ab2b558bfd9c10b5828ebad9",
+            "url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/futhark.c"
+          },
+          {
+            "source_sha256": "9237c033315dbc5975fa0e64a4c2e99ab2227c65278086e4d0f10f5ab8a9e980",
+            "url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/array/array.fut"
+          },
+          {
+            "source_sha256": "0f817ba9a74b796c9c642cb8a0f7e9249f1f3d7df180e99f5d388204b2eee13c",
+            "url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/core/hash.fut"
+          },
+          {
+            "source_sha256": "0536155afc2b1ce32257902103ff5a900d5afcb606feba733d785511cd65e74c",
+            "url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/core/hashkey.fut"
+          },
+          {
+            "source_sha256": "e13b3de376b17c9ff02e769fbd35cee29ff8bd89a5d062bf5c7894de67640080",
+            "url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/core/key.fut"
+          },
+          {
+            "source_sha256": "020f8bd0c73a3f1422fcdea4ca41c635759858b3eb092cb938a6f61463c5221d",
+            "url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/core/opt.fut"
+          },
+          {
+            "source_sha256": "64f7755cd1e1c36b4217df420527c84562198a47edf57c55e8c64a881b3829d3",
+            "url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/map/hashmap.fut"
+          },
+          {
+            "source_sha256": "d36793709e436317a89345737fbc0a141a9a729adf9f41cda1436a9e587cd179",
+            "url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/map/map.fut"
+          },
+          {
+            "source_sha256": "522ef9c0b2fc271f5bbaa494378f1f782a2a25b3985cb35fc4697bc970917913",
+            "url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/segmented/segmented.fut"
+          },
+          {
+            "source_sha256": "4d6c375fc9f922ea8c16bc4a854b344006f08aea024bb41a6f53f6a4f5bb791a",
+            "url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/sorts/radix_sort.fut"
+          }
+        ],
+        "parent_programs": [
+          "knucleotide:futhark-1.0.1-knucleotide-8"
+        ],
+        "parent_sources": [
+          {
+            "label": "Earlier Futhark implementation",
+            "program_key": "knucleotide:futhark-1.0.1-knucleotide-8",
+            "relationship": "local predecessor",
+            "source_sha256": "104740a7dae38cf2be8cf0f5508c6dfc4f3e5c9b1df97e94b0004af19a8b75d8",
+            "url": "https://github.com/mech-lang/benchmarks/blob/8e3786603f50e3cbd7feefd8dd47564debd61f6f/experiments/futhark/1.0.1-m3/sources/knucleotide-8.fut"
+          }
+        ],
+        "sources": [
+          {
+            "label": "DIKU containers",
+            "url": "https://github.com/diku-dk/containers/blob/f304122c3db7e8f4332b47d32f1208975869f0e1/lib/github.com/diku-dk/containers",
+            "relationship": "library dependency"
+          },
+          {
+            "label": "DIKU segmented",
+            "url": "https://github.com/diku-dk/segmented/blob/c96450f95a1e43e0906366a1dab45cb18220a643/lib/github.com/diku-dk/segmented",
+            "relationship": "library dependency"
+          },
+          {
+            "label": "DIKU sorts",
+            "url": "https://github.com/diku-dk/sorts/blob/b2b6f8803d36650cdc08bcd68432005915bb8e57/lib/github.com/diku-dk/sorts",
+            "relationship": "library dependency"
+          }
+        ],
+        "attribution_notices": [],
+        "ai": {
+          "tool": "OpenAI Codex",
+          "models": [],
+          "status": "unverified",
+          "matched_source_files": [],
+          "total_source_files": 12,
+          "evidence": []
+        },
+        "license": {
+          "status": "unverified",
+          "licenses": [
+            {
+              "id": "ISC",
+              "url": "https://github.com/diku-dk/containers/blob/f304122c3db7e8f4332b47d32f1208975869f0e1/LICENSE",
+              "scope": "containers library",
+              "evidence": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/LICENSE"
+            },
+            {
+              "id": "ISC",
+              "url": "https://github.com/diku-dk/segmented/blob/c96450f95a1e43e0906366a1dab45cb18220a643/LICENSE",
+              "scope": "segmented library",
+              "evidence": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/segmented/LICENSE"
+            },
+            {
+              "id": "ISC",
+              "url": "https://github.com/diku-dk/sorts/blob/b2b6f8803d36650cdc08bcd68432005915bb8e57/LICENSE",
+              "scope": "sorts library",
+              "evidence": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/sorts/LICENSE"
+            }
+          ],
+          "unresolved": [
+            "No license evidence recorded for this source bundle",
+            "Source lineage incomplete; additional upstream terms may apply."
+          ]
+        },
+        "evidence": [
+          "archive/comparisons/additional-languages/20261009-full-suite/snapshots/pre-allocation-audit/source-audit.json",
+          "archive/comparisons/additional-languages/20261009-full-suite/source-audit.json",
+          "experiments/futhark/1.0.1-m3/README.md",
+          "experiments/futhark/1.0.1-m3/dependencies.json",
+          "experiments/futhark/1.0.1-m3/knucleotide-optimization.json"
+        ]
+      },
+      "publication_record": {
+        "key": "knucleotide:futhark-1.0.1-knucleotide-batched",
+        "id": "futhark-1.0.1-knucleotide-batched",
+        "receipt_key": "futhark-1.0.1-knucleotide-batched",
+        "profile": "knucleotide-batched",
+        "benchmark": "knucleotide",
+        "language": "futhark",
+        "variant": "1.0.1",
+        "parent_program": "knucleotide:futhark-1.0.1-knucleotide-8",
+        "loc": 69,
+        "canonical_loc": 69,
+        "physical_loc": 69,
+        "loc_metric": "assignment-normalized",
+        "files": [
+          "03570bd42b414c6051e06300696190253447f744746dd224d53f34dbd2224b9e",
+          "56b559f220977ddb2dfe2b6c4b847081fbba71bb181e9aaa5fac58cedbb3342d",
+          "0014598c2062c35c3e0ad2b527e8ce6f359dead2ab2b558bfd9c10b5828ebad9",
+          "9237c033315dbc5975fa0e64a4c2e99ab2227c65278086e4d0f10f5ab8a9e980",
+          "0f817ba9a74b796c9c642cb8a0f7e9249f1f3d7df180e99f5d388204b2eee13c",
+          "0536155afc2b1ce32257902103ff5a900d5afcb606feba733d785511cd65e74c",
+          "e13b3de376b17c9ff02e769fbd35cee29ff8bd89a5d062bf5c7894de67640080",
+          "020f8bd0c73a3f1422fcdea4ca41c635759858b3eb092cb938a6f61463c5221d",
+          "64f7755cd1e1c36b4217df420527c84562198a47edf57c55e8c64a881b3829d3",
+          "d36793709e436317a89345737fbc0a141a9a729adf9f41cda1436a9e587cd179",
+          "522ef9c0b2fc271f5bbaa494378f1f782a2a25b3985cb35fc4697bc970917913",
+          "4d6c375fc9f922ea8c16bc4a854b344006f08aea024bb41a6f53f6a4f5bb791a"
+        ],
+        "file_roles": {
+          "56b559f220977ddb2dfe2b6c4b847081fbba71bb181e9aaa5fac58cedbb3342d": {
+            "name": "common.fut",
+            "path": "experiments/futhark/1.0.1-m3/stdlib/common.fut",
+            "role": "runtime-support",
+            "loc_note": "Reusable support/dependency source; excluded from application LOC. Original source is retained.",
+            "source_path": "experiments/futhark/1.0.1-m3/stdlib/common.fut",
+            "support_category": "authored-general-library",
+            "included_in_application_loc": false
+          },
+          "0014598c2062c35c3e0ad2b527e8ce6f359dead2ab2b558bfd9c10b5828ebad9": {
+            "name": "futhark.c",
+            "path": "experiments/futhark/1.0.1-m3/futhark.c",
+            "role": "runtime-support",
+            "loc_note": "Reusable support/dependency source; excluded from application LOC. Original source is retained.",
+            "source_path": "experiments/futhark/1.0.1-m3/futhark.c",
+            "support_category": "host",
+            "included_in_application_loc": false
+          },
+          "9237c033315dbc5975fa0e64a4c2e99ab2227c65278086e4d0f10f5ab8a9e980": {
+            "role": "runtime-support",
+            "source_path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/array/array.fut",
+            "path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/array/array.fut",
+            "support_category": "third-party-library",
+            "included_in_application_loc": false,
+            "loc_note": "Unmodified DIKU package source, excluded from application LOC."
+          },
+          "0f817ba9a74b796c9c642cb8a0f7e9249f1f3d7df180e99f5d388204b2eee13c": {
+            "role": "runtime-support",
+            "source_path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/core/hash.fut",
+            "path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/core/hash.fut",
+            "support_category": "third-party-library",
+            "included_in_application_loc": false,
+            "loc_note": "Unmodified DIKU package source, excluded from application LOC."
+          },
+          "0536155afc2b1ce32257902103ff5a900d5afcb606feba733d785511cd65e74c": {
+            "role": "runtime-support",
+            "source_path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/core/hashkey.fut",
+            "path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/core/hashkey.fut",
+            "support_category": "third-party-library",
+            "included_in_application_loc": false,
+            "loc_note": "Unmodified DIKU package source, excluded from application LOC."
+          },
+          "e13b3de376b17c9ff02e769fbd35cee29ff8bd89a5d062bf5c7894de67640080": {
+            "role": "runtime-support",
+            "source_path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/core/key.fut",
+            "path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/core/key.fut",
+            "support_category": "third-party-library",
+            "included_in_application_loc": false,
+            "loc_note": "Unmodified DIKU package source, excluded from application LOC."
+          },
+          "020f8bd0c73a3f1422fcdea4ca41c635759858b3eb092cb938a6f61463c5221d": {
+            "role": "runtime-support",
+            "source_path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/core/opt.fut",
+            "path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/core/opt.fut",
+            "support_category": "third-party-library",
+            "included_in_application_loc": false,
+            "loc_note": "Unmodified DIKU package source, excluded from application LOC."
+          },
+          "64f7755cd1e1c36b4217df420527c84562198a47edf57c55e8c64a881b3829d3": {
+            "role": "runtime-support",
+            "source_path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/map/hashmap.fut",
+            "path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/map/hashmap.fut",
+            "support_category": "third-party-library",
+            "included_in_application_loc": false,
+            "loc_note": "Unmodified DIKU package source, excluded from application LOC."
+          },
+          "d36793709e436317a89345737fbc0a141a9a729adf9f41cda1436a9e587cd179": {
+            "role": "runtime-support",
+            "source_path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/map/map.fut",
+            "path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/map/map.fut",
+            "support_category": "third-party-library",
+            "included_in_application_loc": false,
+            "loc_note": "Unmodified DIKU package source, excluded from application LOC."
+          },
+          "522ef9c0b2fc271f5bbaa494378f1f782a2a25b3985cb35fc4697bc970917913": {
+            "role": "runtime-support",
+            "source_path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/segmented/segmented.fut",
+            "path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/segmented/segmented.fut",
+            "support_category": "third-party-library",
+            "included_in_application_loc": false,
+            "loc_note": "Unmodified DIKU package source, excluded from application LOC."
+          },
+          "4d6c375fc9f922ea8c16bc4a854b344006f08aea024bb41a6f53f6a4f5bb791a": {
+            "role": "runtime-support",
+            "source_path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/sorts/radix_sort.fut",
+            "path": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/sorts/radix_sort.fut",
+            "support_category": "third-party-library",
+            "included_in_application_loc": false,
+            "loc_note": "Unmodified DIKU package source, excluded from application LOC."
+          }
+        },
+        "seconds": 6.198958958,
+        "samples": [
+          6.178169333,
+          6.297688375,
+          6.198958958
+        ],
+        "timing_sd": 0.06385466269766873,
+        "native_observations": 3,
+        "execution_mode": "aot",
+        "eligible_for_chart": true,
+        "source_work_qualified": true,
+        "full_workload_qualified": true,
+        "required_work_validated": true,
+        "formatted_loc": null,
+        "formatted_x": null,
+        "formatted_loc_complete": false,
+        "formatted_loc_status": "unavailable",
+        "report": "experiments/futhark/1.0.1-m3/knucleotide-batched.json",
+        "source_report": "experiments/futhark/1.0.1-m3/knucleotide-batched.json",
+        "report_sha256": "1db3fb15a6350c70fc83d90d768c272ac8f0d8c6ba4886819f94648216830d24",
+        "retained_source_revision": "824cd4726718422d35e7efffba8584e848f5e2e6",
+        "source_url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/sources/knucleotide-batched.fut",
+        "source_link_label": "Exact Futhark source",
+        "source_provenance": "Futhark CPU port with an eight-worker multicore build.",
+        "command": [
+          "$WORK/build/knucleotide-batched/app"
+        ],
+        "cwd": "$WORK",
+        "runtime_environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "LANG": "C",
+          "TZ": "UTC"
+        },
+        "binary_sha256": "4060e00586bc375219a2aa81dc24a774072b8ae64622f9f12d432f4e4a6acad1",
+        "compiler_sha256": "267ee143f99f62cdbe0f586da803ffb13591143e935dcafbebc664748411c3dd",
+        "sample_execution_metadata": [
+          {
+            "command": [
+              "$WORK/build/knucleotide-batched/app"
+            ],
+            "started_utc": "2026-12-24T15:51:14.946526+00:00",
+            "stdin": "$INPUT/large",
+            "exit_code": 0,
+            "elapsed_seconds": 6.178169333,
+            "user_seconds": 43.815593,
+            "system_seconds": 1.364073,
+            "maximum_rss_bytes": 668057600,
+            "timed_out": false,
+            "finished_utc": "2026-12-24T15:51:21.125210+00:00",
+            "stdout": {
+              "bytes": 259,
+              "sha256": "f8c042fe770dda8f870b967605ea40ca2e353f2bdf92e89a327209dd31d445c7"
+            },
+            "stderr": {
+              "bytes": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "profile": "knucleotide-batched",
+            "benchmark": "knucleotide",
+            "trial": 1,
+            "binary_sha256": "4060e00586bc375219a2aa81dc24a774072b8ae64622f9f12d432f4e4a6acad1",
+            "valid": true
+          },
+          {
+            "command": [
+              "$WORK/build/knucleotide-batched/app"
+            ],
+            "started_utc": "2026-12-24T15:51:21.242079+00:00",
+            "stdin": "$INPUT/large",
+            "exit_code": 0,
+            "elapsed_seconds": 6.297688375,
+            "user_seconds": 43.608367,
+            "system_seconds": 1.463678,
+            "maximum_rss_bytes": 672694272,
+            "timed_out": false,
+            "finished_utc": "2026-12-24T15:51:27.540199+00:00",
+            "stdout": {
+              "bytes": 259,
+              "sha256": "f8c042fe770dda8f870b967605ea40ca2e353f2bdf92e89a327209dd31d445c7"
+            },
+            "stderr": {
+              "bytes": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "profile": "knucleotide-batched",
+            "benchmark": "knucleotide",
+            "trial": 2,
+            "binary_sha256": "4060e00586bc375219a2aa81dc24a774072b8ae64622f9f12d432f4e4a6acad1",
+            "valid": true
+          },
+          {
+            "command": [
+              "$WORK/build/knucleotide-batched/app"
+            ],
+            "started_utc": "2026-12-24T15:51:27.657461+00:00",
+            "stdin": "$INPUT/large",
+            "exit_code": 0,
+            "elapsed_seconds": 6.198958958,
+            "user_seconds": 43.753368,
+            "system_seconds": 1.458907,
+            "maximum_rss_bytes": 671170560,
+            "timed_out": false,
+            "finished_utc": "2026-12-24T15:51:33.856821+00:00",
+            "stdout": {
+              "bytes": 259,
+              "sha256": "f8c042fe770dda8f870b967605ea40ca2e353f2bdf92e89a327209dd31d445c7"
+            },
+            "stderr": {
+              "bytes": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "profile": "knucleotide-batched",
+            "benchmark": "knucleotide",
+            "trial": 3,
+            "binary_sha256": "4060e00586bc375219a2aa81dc24a774072b8ae64622f9f12d432f4e4a6acad1",
+            "valid": true
+          }
+        ],
+        "timing_boundary": "Fresh Futhark AOT executable from process launch through exit, including startup, input, computation, output and shutdown. Offline compilation and verification excluded.",
+        "runtime_policy": "Futhark multicore \u00b7 8 workers",
+        "timing_summary": "Three full processes on Apple M3, AC power, Low Power Mode off.",
+        "full_output_validation": {
+          "all_samples_passed": true,
+          "validated_processes": 3,
+          "evidence": {
+            "path": "experiments/futhark/1.0.1-m3/knucleotide-batched.json",
+            "sha256": "1db3fb15a6350c70fc83d90d768c272ac8f0d8c6ba4886819f94648216830d24",
+            "url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/knucleotide-batched.json"
+          }
+        },
+        "x": 4.0588235294117645,
+        "y": 14.70371028384057,
+        "authorship": {
+          "schema": "benchmark-authorship.v1",
+          "kind": "ai-adapted",
+          "label": "AI adapted \u00b7 Futhark",
+          "source_sha256": [
+            "03570bd42b414c6051e06300696190253447f744746dd224d53f34dbd2224b9e",
+            "56b559f220977ddb2dfe2b6c4b847081fbba71bb181e9aaa5fac58cedbb3342d",
+            "0014598c2062c35c3e0ad2b527e8ce6f359dead2ab2b558bfd9c10b5828ebad9",
+            "9237c033315dbc5975fa0e64a4c2e99ab2227c65278086e4d0f10f5ab8a9e980",
+            "0f817ba9a74b796c9c642cb8a0f7e9249f1f3d7df180e99f5d388204b2eee13c",
+            "0536155afc2b1ce32257902103ff5a900d5afcb606feba733d785511cd65e74c",
+            "e13b3de376b17c9ff02e769fbd35cee29ff8bd89a5d062bf5c7894de67640080",
+            "020f8bd0c73a3f1422fcdea4ca41c635759858b3eb092cb938a6f61463c5221d",
+            "64f7755cd1e1c36b4217df420527c84562198a47edf57c55e8c64a881b3829d3",
+            "d36793709e436317a89345737fbc0a141a9a729adf9f41cda1436a9e587cd179",
+            "522ef9c0b2fc271f5bbaa494378f1f782a2a25b3985cb35fc4697bc970917913",
+            "4d6c375fc9f922ea8c16bc4a854b344006f08aea024bb41a6f53f6a4f5bb791a"
+          ],
+          "origin_status": "unresolved",
+          "origin_gaps": [
+            "Original implementation source not established; a workload description or collection is not an original-source citation."
+          ],
+          "retained_sources": [
+            {
+              "source_sha256": "03570bd42b414c6051e06300696190253447f744746dd224d53f34dbd2224b9e",
+              "url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/sources/knucleotide-batched.fut"
+            },
+            {
+              "source_sha256": "56b559f220977ddb2dfe2b6c4b847081fbba71bb181e9aaa5fac58cedbb3342d",
+              "url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/stdlib/common.fut"
+            },
+            {
+              "source_sha256": "0014598c2062c35c3e0ad2b527e8ce6f359dead2ab2b558bfd9c10b5828ebad9",
+              "url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/futhark.c"
+            },
+            {
+              "source_sha256": "9237c033315dbc5975fa0e64a4c2e99ab2227c65278086e4d0f10f5ab8a9e980",
+              "url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/array/array.fut"
+            },
+            {
+              "source_sha256": "0f817ba9a74b796c9c642cb8a0f7e9249f1f3d7df180e99f5d388204b2eee13c",
+              "url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/core/hash.fut"
+            },
+            {
+              "source_sha256": "0536155afc2b1ce32257902103ff5a900d5afcb606feba733d785511cd65e74c",
+              "url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/core/hashkey.fut"
+            },
+            {
+              "source_sha256": "e13b3de376b17c9ff02e769fbd35cee29ff8bd89a5d062bf5c7894de67640080",
+              "url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/core/key.fut"
+            },
+            {
+              "source_sha256": "020f8bd0c73a3f1422fcdea4ca41c635759858b3eb092cb938a6f61463c5221d",
+              "url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/core/opt.fut"
+            },
+            {
+              "source_sha256": "64f7755cd1e1c36b4217df420527c84562198a47edf57c55e8c64a881b3829d3",
+              "url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/map/hashmap.fut"
+            },
+            {
+              "source_sha256": "d36793709e436317a89345737fbc0a141a9a729adf9f41cda1436a9e587cd179",
+              "url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/map/map.fut"
+            },
+            {
+              "source_sha256": "522ef9c0b2fc271f5bbaa494378f1f782a2a25b3985cb35fc4697bc970917913",
+              "url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/segmented/segmented.fut"
+            },
+            {
+              "source_sha256": "4d6c375fc9f922ea8c16bc4a854b344006f08aea024bb41a6f53f6a4f5bb791a",
+              "url": "https://github.com/mech-lang/benchmarks/blob/824cd4726718422d35e7efffba8584e848f5e2e6/experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/sorts/radix_sort.fut"
+            }
+          ],
+          "parent_programs": [
+            "knucleotide:futhark-1.0.1-knucleotide-8"
+          ],
+          "parent_sources": [
+            {
+              "label": "Earlier Futhark implementation",
+              "program_key": "knucleotide:futhark-1.0.1-knucleotide-8",
+              "relationship": "local predecessor",
+              "source_sha256": "104740a7dae38cf2be8cf0f5508c6dfc4f3e5c9b1df97e94b0004af19a8b75d8",
+              "url": "https://github.com/mech-lang/benchmarks/blob/8e3786603f50e3cbd7feefd8dd47564debd61f6f/experiments/futhark/1.0.1-m3/sources/knucleotide-8.fut"
+            }
+          ],
+          "sources": [
+            {
+              "label": "DIKU containers",
+              "url": "https://github.com/diku-dk/containers/blob/f304122c3db7e8f4332b47d32f1208975869f0e1/lib/github.com/diku-dk/containers",
+              "relationship": "library dependency"
+            },
+            {
+              "label": "DIKU segmented",
+              "url": "https://github.com/diku-dk/segmented/blob/c96450f95a1e43e0906366a1dab45cb18220a643/lib/github.com/diku-dk/segmented",
+              "relationship": "library dependency"
+            },
+            {
+              "label": "DIKU sorts",
+              "url": "https://github.com/diku-dk/sorts/blob/b2b6f8803d36650cdc08bcd68432005915bb8e57/lib/github.com/diku-dk/sorts",
+              "relationship": "library dependency"
+            }
+          ],
+          "attribution_notices": [],
+          "ai": {
+            "tool": "OpenAI Codex",
+            "models": [],
+            "status": "unverified",
+            "matched_source_files": [],
+            "total_source_files": 12,
+            "evidence": []
+          },
+          "license": {
+            "status": "unverified",
+            "licenses": [
+              {
+                "id": "ISC",
+                "url": "https://github.com/diku-dk/containers/blob/f304122c3db7e8f4332b47d32f1208975869f0e1/LICENSE",
+                "scope": "containers library",
+                "evidence": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/LICENSE"
+              },
+              {
+                "id": "ISC",
+                "url": "https://github.com/diku-dk/segmented/blob/c96450f95a1e43e0906366a1dab45cb18220a643/LICENSE",
+                "scope": "segmented library",
+                "evidence": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/segmented/LICENSE"
+              },
+              {
+                "id": "ISC",
+                "url": "https://github.com/diku-dk/sorts/blob/b2b6f8803d36650cdc08bcd68432005915bb8e57/LICENSE",
+                "scope": "sorts library",
+                "evidence": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/sorts/LICENSE"
+              }
+            ],
+            "unresolved": [
+              "No license evidence recorded for this source bundle",
+              "Source lineage incomplete; additional upstream terms may apply."
+            ]
+          },
+          "evidence": [
+            "archive/comparisons/additional-languages/20261009-full-suite/snapshots/pre-allocation-audit/source-audit.json",
+            "archive/comparisons/additional-languages/20261009-full-suite/source-audit.json",
+            "experiments/futhark/1.0.1-m3/README.md",
+            "experiments/futhark/1.0.1-m3/dependencies.json",
+            "experiments/futhark/1.0.1-m3/knucleotide-optimization.json"
+          ]
+        }
+      }
     }
   },
   "formatted_reference_summary": [
@@ -1536885,7 +1538486,9 @@
     "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/map/hashmap.fut": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/map/hashmap.fut",
     "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/map/map.fut": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/containers/map/map.fut",
     "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/segmented/segmented.fut": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/segmented/segmented.fut",
-    "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/sorts/radix_sort.fut": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/sorts/radix_sort.fut"
+    "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/sorts/radix_sort.fut": "experiments/futhark/1.0.1-m3/lib/github.com/diku-dk/sorts/radix_sort.fut",
+    "experiments/futhark/1.0.1-m3/knucleotide-batched.json": "experiments/futhark/1.0.1-m3/knucleotide-batched.json",
+    "experiments/futhark/1.0.1-m3/sources/knucleotide-batched.fut": "experiments/futhark/1.0.1-m3/sources/knucleotide-batched.fut"
   },
   "repository": {
     "url": "https://github.com/mech-lang/benchmarks",
