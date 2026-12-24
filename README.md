@@ -16,7 +16,7 @@ include the archived timing snapshot and the renderer used for the published vid
 test-file inventories, dependencies, CI observations and repository activity for
 explicit revisions. See the [project metrics guide](suite/project-metrics.md).
 
-The catalog contains 65 execution variants across 55 language families. The rankings cover 64 variants. Source previews include full-input output checks and stay outside the rankings. The suite covers ten workloads: binary trees, fannkuch-redux, FASTA, k-nucleotide, Mandelbrot, N-body, pi digits, regex-redux, reverse complement, and spectral norm. Implementations span interpreted, JIT-compiled, and ahead-of-time compiled execution. Results include individual timing samples, source hashes, output validation, and measurement provenance.
+The catalog contains 65 execution variants across 55 language families. All 65 variants have ranked timing samples. The suite covers ten workloads: binary trees, fannkuch-redux, FASTA, k-nucleotide, Mandelbrot, N-body, pi digits, regex-redux, reverse complement, and spectral norm. Implementations span interpreted, JIT-compiled, and ahead-of-time compiled execution. Results include individual timing samples, source hashes, output validation, and measurement provenance.
 
 ## Explore the results
 
@@ -91,6 +91,13 @@ filters, compatible comparisons, source, contracts and raw fork observations.
 ```sh
 python3 tools/export_catalog.py
 python3 tools/test_export_catalog.py
+# Recreate the three hash-checked BQN pilot inputs in a fresh checkout.
+python3 tools/qualification/bqn_reference_inputs.py
+python3 -m unittest discover -s tools/qualification -p 'test_native_publication.py'
+mkdir -p experiments/bqn/optimization-v1/.build
+for item in experiments/bqn/optimization-v1/reference-inputs/*.fasta.gz; do
+  gzip -dc "$item" > "experiments/bqn/optimization-v1/.build/$(basename "$item" .gz)"
+done
 python3 tools/verify_repository.py
 python3 tools/test_build_site.py
 python3 tools/test_authorship.py

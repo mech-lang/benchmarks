@@ -2,9 +2,9 @@
 
 These native Apple Silicon programs cover all ten Computer Language Benchmarks Game workloads. Each workload has a compact Blood implementation and a separate speed-oriented implementation. Five also include an unmodified program from the language authors. The implementation names describe design goals. The fastest and smallest endpoints are selected by measured median time and normalized application lines respectively.
 
-## Validation
+## Measurements
 
-The [language explorer](https://mech-lang.org/benchmarks/#s=2~5=4&m=blood) lists the implementations and their source. [Full-size output checks](native-v1/preflight.json) and [development runs](native-v1/diagnostics.json) on battery power are excluded from the rankings. Each observation records the program and machine conditions for that run.
+The [language explorer](https://mech-lang.org/benchmarks/#s=2~5=4&m=blood) uses [165 complete processes](m3-v2/full.json) across 30 implementations. All executables were built from the published Blood 0.0.19 release with `BLOOD_CPU=apple-m3`. The [measurement plan](m3-v2/freeze.json) pins the compiler, sources, package manifests, executables and sample counts before timing. Eight samples cover each speed-oriented version and three cover each compact or original version. The earlier [battery checks](native-v1/preflight.json) and [default-target measurements](native-v1/ranked/full.json) are archived separately and excluded from these results.
 
 ## Programs
 
@@ -21,6 +21,16 @@ The [language explorer](https://mech-lang.org/benchmarks/#s=2~5=4&m=blood) lists
 | Regex-redux | — | [Source](source/compact/regexredux.blood) | [Source](source/fast/regexredux.blood) | Parallel separate matchers alongside an ordered chain of five substitutions with reusable buffers |
 | Pi digits | — | [Source](source/compact/pidigits.blood) | [Source](source/fast/pidigits.blood) | GMP-backed integer operations in the sequential spigot, including both extractions |
 
+### Additional speed-oriented implementations
+
+The following suite programs retain their predecessors as independent candidates. Each source links to its own measurements through the explorer.
+
+- [FASTA](m3-v2/source/fast/fasta.blood) assigns consecutive blocks of the random stream to workers and writes completed blocks in order.
+- [Pi digits](m3-v2/source/fast/pidigits.blood) skips impossible output digits before performing both quotient checks.
+- [Fannkuch-redux](m3-v2/source/fast/fannkuchredux.blood) processes six permutations at a time.
+- [Binary trees](m3-v2/source/fast/binarytrees.blood) expands four levels while keeping the arena allocation for each node.
+- [Spectral norm](m3-v2/source/fast/spectralnorm.blood) processes groups of 16 rows.
+
 ## Provenance
 
 The [Anomaly kernel suite](https://github.com/anomalyco/blood-benchmarks/tree/a093f1b164ce82a11b5e2d418816631dace3a19e/benches/clbg-kernels)
@@ -28,16 +38,20 @@ contains five single-threaded benchmark ports. Each original main.blood is retai
 
 The two local N-body variants adapt the [five-body simulation in Blood's compiler repository](https://github.com/anomalyco/blood/blob/1783fd50c4bf9ee34ca4092cb0171060d321eae5/bench/bvr/suite.blood#L979-L1064) under its [MIT license](BLOOD-LICENSE.txt). They accept the step count and print the two energies. The remaining local programs were written with OpenAI Codex from the workload requirements under the [suite license](../../../LICENSE). The exact serving model is unverified.
 
-The regex programs use [Blood's own regex library](https://github.com/anomalyco/blood/tree/2d107f137191b2c89b36998034017627a48fbf34/pkg/regex). Compact pi digits uses Blood BigInt. The other uses GMP 6.3.0 for general integer operations. Only the generic service declarations are excluded from its application LOC. The computation, initialization, cleanup and output count. The [source-size audit](source-counts.json) includes physical lines and all normalization adjustments.
+The regex programs use [Blood's own regex library](https://github.com/anomalyco/blood/tree/2d107f137191b2c89b36998034017627a48fbf34/pkg/regex). Compact pi digits uses Blood BigInt. Both speed-oriented implementations use GMP 6.3.0 for general integer operations. Only the generic service declarations are excluded from application LOC. The computation, initialization, cleanup and output count. The [source-size audit](m3-v2/source-counts.json) includes physical lines and all normalization adjustments.
 
 ## Reproduction
 
-Use the [macOS arm64 release](https://github.com/anomalyco/blood/releases/tag/v0.0.19), preserving its adjacent std-store directory. The [build record](native-v1/toolchain.json) pins the archive and executable hashes, source files, package manifests, library and link details. The runner needs an Apple M3, Apple command line tools, Homebrew GMP, and a local clone of anomalyco/blood containing tag v0.0.19. From the suite root, with the compiler on PATH and the upstream clone in a sibling directory named blood, use the following commands.
+Use the [macOS arm64 release](https://github.com/anomalyco/blood/releases/tag/v0.0.19), preserving its adjacent std-store directory. The [build record](m3-v2/toolchain.json) pins the archive and executable hashes, source files, package manifests, library and link details. The runner needs an Apple M3, Apple command line tools, Homebrew GMP, and a local clone of anomalyco/blood containing tag v0.0.19. From the suite root, with the compiler on PATH and the upstream clone in a sibling directory named blood, use the following commands.
 
 ```sh
-python3 tools/qualification/blood_counts.py --check
-python3 tools/qualification/blood_run.py --compiler "$(command -v blood)" \
-  --upstream ../blood --output .local/blood-0.0.19
+python3 tools/qualification/blood_m3_counts.py --check
+python3 tools/qualification/blood_m3.py --prepare --compiler "$(command -v blood)" \
+  --upstream ../blood --build .local/blood-build --output .local/blood-results
+python3 tools/qualification/blood_m3.py --run \
+  --build .local/blood-build --output .local/blood-results
 ```
 
-The driver acquires the shared timing lock, compiles each program with release optimization level 3, checks [339 bounded outputs](native-v1/bounded.json), and verifies the [two generated FASTA inputs](native-v1/inputs.json) against known byte counts and hashes. Ranked runs require AC power and Low Power Mode off. Each fresh process includes startup, input, computation, output and shutdown. Compilation and validation occur outside this interval. Complete outputs must match the saved byte counts and SHA-256 digests, with the suite's finite 1e-8 absolute tolerance on the two N-body energies. The optional `--prepare-only` step stops before timing. Use `--resume` with the same directory to begin the measurement phase after preparation. A separate `--preflight` checks full outputs once and cannot supply ranked observations.
+The driver takes the shared timing lock and builds each program in a separate directory at release optimization level 3. It checks the target CPU in the compiler's object records, verifies [385 bounded cases](m3-v2/bounded.json) and checks the hashes and sizes of [two generated FASTA inputs](m3-v2/inputs.json). The five originals retain the authors' source bytes. Each additional implementation has a separate program identifier and attribution.
+
+The runner requires AC power with Low Power Mode off and reverses workload order on alternate rounds. Every interval includes process launch, worker setup, input, computation, output and shutdown. Compilation and validation occur outside the interval. Output checks use pinned byte counts and SHA-256 digests, with a finite absolute tolerance of 1e-8 for the two N-body energies.

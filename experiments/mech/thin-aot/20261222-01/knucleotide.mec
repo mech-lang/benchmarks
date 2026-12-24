@@ -1,0 +1,89 @@
++> map
++> number
++> sequence
++> stats
++> text
++> @in := cli/stdin
++> @out := cli/stdout
+
+histogram(s<string>, width<u64>) => (counts<{string:u64}>) :=
+  n := sequence/length(s)
+  words := [
+    s[(i + 1u64)..=(i + width)]
+    | i <- 0u64..=n, width > 0u64, width <= n - i
+  ]
+  counts := map/histogram(words).
+
+frequencies(h<{string:u64}>) => (output<string>) :=
+  keys := h_keys
+  counts := [h{key} | key <- keys]
+  order := counts_sort-indices(:desc)
+  total<f64> := stats/sum(counts)
+  lines := [
+    keys[i] + " " + number/format(100.0 * (counts[i])<f64> / total, 3u64)
+    | i <- order
+  ]
+  output := ((total == 0.0)? | true => "" | * => text/join(lines, "\n") + "\n").
+
+lookup(counts<{string:u64}>, query<string>) => (output<string>) :=
+  count := map/contains-key(counts, query)?
+    | true => counts{query}
+    | false => 0u64.
+  output := count<string> + "\t" + query.
+
+is-header(line<string>) => (found<bool>) :=
+  found := (sequence/length(line)?
+    | 0u64 => false
+    | * => line[1u64] == ">"
+  ).
+
+is-three(line<string>) => (found<bool>) :=
+  found := (sequence/length(line)?
+    | size, size < 6u64 => false
+    | 6u64 => line == ">THREE"
+    | * => (line[1u64..=6u64] == ">THREE")?
+      | false => false
+      | true => line[7u64]?
+        | " " => true
+        | "\t" => true
+        | * => false
+  ).
+
+#RecordBounds(lines<[string]>, count<u64>) => <(u64,u64)>
+  | :Seek(index<u64>)
+  | :Read(first<u64>, index<u64>)
+  | :Done(first<u64>, end<u64>).
+#RecordBounds(lines, count) -> :Seek(1u64)
+  :Seek(index)
+    | index > count -> :Done(1u64, 1u64)
+    | is-three(lines[index]) -> :Read(index + 1u64, index + 1u64)
+    | * -> :Seek(index + 1u64)
+  :Read(first, index)
+    | index > count -> :Done(first, count + 1u64)
+    | is-header(lines[index]) -> :Done(first, index)
+    | * -> :Read(first, index + 1u64)
+  :Done(first, end) => (first, end).
+
+upper(char<string>) => symbol<string> :=
+  symbol := char?
+    | "a" => "A"
+    | "c" => "C"
+    | "g" => "G"
+    | "t" => "T"
+    | * => char.
+
+body-line(s<string>) => <bool> := s_length? | 0u64 => false | * => s[1u64] != ";".
+input-lines := text/lines(text/replace(@in/text, "\r", "\n"))
+bounds := #RecordBounds(input-lines, sequence/length(input-lines))
+record := bounds?
+  | (first, end), first < end => text/join([line | line <- input-lines[first..end], body-line(line)], "")
+  | * => "".
+sequence := text/join([upper(char) | char <- record], "")
+
+@out/line <- frequencies(histogram(sequence, 1u64))
+@out/line <- frequencies(histogram(sequence, 2u64))
+@out/line <- lookup(histogram(sequence, 3u64), "GGT")
+@out/line <- lookup(histogram(sequence, 4u64), "GGTA")
+@out/line <- lookup(histogram(sequence, 6u64), "GGTATT")
+@out/line <- lookup(histogram(sequence, 12u64), "GGTATTTTAATT")
+@out/line <- lookup(histogram(sequence, 18u64), "GGTATTTTAATTTATAGT")

@@ -71,7 +71,7 @@ try{
     assert.deepEqual(await page.locator('#loc-metric option').evaluateAll(nodes=>nodes.map(n=>n.value)),Object.keys(definitions));
     let timeDomain=null;
     for(const metric of Object.keys(definitions)){
-      await page.selectOption('#loc-metric',metric);await settle(page);
+      await selectMetric(page,metric);await settle(page);
       const state=await page.evaluate(()=>({...benchmarkExplorer.getSelection(),fast:benchmarkExplorer.getViewState().fast,small:benchmarkExplorer.getViewState().small})),want=expected(metric,state);
       const observed=await page.evaluate(()=>({summary:benchmarkExplorer.getSummary(),domain:benchmarkExplorer.getDomains(),
         samples:[...document.querySelectorAll('#chart [data-sample]')].map(n=>({id:n.dataset.observationSource+'#'+n.dataset.timingRun,
@@ -102,14 +102,14 @@ try{
       assert.equal(await page.evaluate(()=>benchmarkExplorer.getSelection().locMetric),metric);
       rows.push({width,metric,variants:want.rows.length,samples:want.samples.length,baselines:want.baselines,domain:observed.domain,hover,share_restored:true});
     }
-    await page.selectOption('#loc-metric','bpe');
+    await selectMetric(page,'bpe');
     await page.evaluate(()=>benchmarkExplorer.setLayerModes({samples:'off',medians:'off',density:'highlight'}));await settle(page);
     const density=await page.evaluate(()=>benchmarkExplorer.getDensity());assert.ok(density.runs>0);assert.equal(await page.locator('#chart [data-sample]').count(),0);
     assert.equal(Number(await page.locator('#chart [data-layer="density"]').getAttribute('data-density-runs')),density.runs);
     await page.evaluate(()=>benchmarkExplorer.setLayerModes({samples:'dim',medians:'highlight',density:'off'}));
-    for(const view of ['rankings','mech','benchmark']){await page.click(`[data-view="${view}"]`);await page.selectOption('#loc-metric','bpe');await settle(page);assert.equal(await page.locator('#source-size-note').isVisible(),true);notes.push({width,view,bias_note_visible:true});}
-    for(const view of ['rankings','mech','benchmark']){await page.click(`[data-view="${view}"]`);await page.selectOption('#loc-metric','logical');await settle(page);assert.equal(await page.locator('#qualified-logical-note').isVisible(),true);notes.push({width,view,logical_partial_note_visible:true});}
-    if(width<=720)await page.click('#open-filters');await page.click('[data-open-language="bqn"]');await page.selectOption('#loc-metric','bpe');await settle(page);
+    for(const view of ['rankings','mech','benchmark']){await page.click(`[data-view="${view}"]`);await selectMetric(page,'bpe');await settle(page);assert.equal(await page.locator('#source-size-note').isVisible(),true);notes.push({width,view,bias_note_visible:true});}
+    for(const view of ['rankings','mech','benchmark']){await page.click(`[data-view="${view}"]`);await selectMetric(page,'logical');await settle(page);assert.equal(await page.locator('#qualified-logical-note').isVisible(),true);notes.push({width,view,logical_partial_note_visible:true});}
+    if(width<=720)await page.click('#open-filters');await page.click('[data-open-language="bqn"]');await selectMetric(page,'bpe');await settle(page);
     assert.equal(await page.locator('#source-size-note').isVisible(),true);notes.push({width,view:'language',bias_note_visible:true});
     await page.evaluate(()=>benchmarkExplorer.inspectProgram('regexredux:matlab-case-compact'));await settle(page);
     const details=await page.locator('#inspector-body').textContent();for(const text of ['comments and whitespace','Unicode','Submitted bundle','Excluded support'])assert.ok(details.includes(text));
@@ -129,3 +129,8 @@ try{
     metrics_report_sha256:data.source_metrics.report_sha256,logical_source_units:data.logical_source_units,rows,notes,page_errors:errors,native_benchmark_processes:0},null,2)+'\n');
   console.log(JSON.stringify({status:'PASSED',build:manifest.version,choices:rows.length,note_views:notes.length,profiles:Object.keys(catalog).length,source_files:Object.keys(data.files).length,output}));
 }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
+
+async function selectMetric(page, metric){
+  if(!await page.locator('#loc-metric').isVisible())await page.locator('#settings-toggle').click();
+  await page.selectOption('#loc-metric',metric);
+}

@@ -1,0 +1,11 @@
+scale := 2.0 / width<f64>
+cr := (pixel<[f64]:8,1> * scale - 1.5)'
+ci := row<f64> * scale - 1.0
+~z := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0; 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+~iteration := 0.0
+inside := z[1,:] * z[1,:] + z[2,:] * z[2,:] <= 4.0
+done := iteration >= 50.0 || !(inside[1] || inside[2] || inside[3] || inside[4] || inside[5] || inside[6] || inside[7] || inside[8])
+z = [z[1,:] * z[1,:] - z[2,:] * z[2,:] + cr; (z[1,:] + z[1,:]) * z[2,:] + ci]
+iteration += 1.0
+<+ inside
+<+ done

@@ -1,0 +1,39 @@
+PairNeedsFlip(p<[u8]:16,1>, q<[u8]:16,1>, left<u64>, right<u64>, first<u64>, second<u64>) => <bool> := left != 0 || right != 0
+PairFlip(p<[u8]:16,1>, q<[u8]:16,1>, left<u64>, right<u64>, first<u64>, second<u64>) = (a<[u8]:16,1>, b<[u8]:16,1>, next-left<u64>, next-right<u64>, f<u64>, g<u64>) :=
+  next-left := sequence/get(p, left + 1)
+  next-right := sequence/get(q, right + 1)
+  a := sequence/reverse-prefix(p, left + 1)
+  b := sequence/reverse-prefix(q, right + 1)
+  f := first + control/select(left != 0, 1, 0)
+  g := second + control/select(right != 0, 1, 0).
+NeedsDigit(p<[u8]:16,1>, c<[u8]:16,1>, index<u64>, rank<u64>) => <bool> := rank > 0
+Digit(p<[u8]:16,1>, c<[u8]:16,1>, index<u64>, rank<u64>) = (q<[u8]:16,1>, counts<[u8]:16,1>, remaining<u64>, next<u64>) :=
+  digit := index / number/factorial(rank)
+  q := sequence/rotate-prefix(p, rank + 1, digit)
+  counts := sequence/set(c, rank + 1, digit)
+  remaining := number/mod(index, number/factorial(rank))
+  next := rank - 1.
+NeedsCarry(p<[u8]:16,1>, c<[u8]:16,1>, rank<u64>, finished<bool>) => <bool> := finished == false
+Carry(p<[u8]:16,1>, c<[u8]:16,1>, rank<u64>, finished<bool>) = (q<[u8]:16,1>, counts<[u8]:16,1>, next<u64>, done<bool>) :=
+  digit := sequence/get(c, rank + 1) + 1
+  q := sequence/rotate-prefix(p, rank + 1, 1)
+  counts := sequence/set(c, rank + 1, control/select(digit > rank, 0, digit))
+  next := control/select(digit > rank, rank + 1, rank)
+  done := digit <= rank.
+More(p<[u8]:16,1>, c<[u8]:16,1>, index<u64>, end<u64>, sum<i64>, maximum<u64>) => <bool> := index < end
+Permutation(p<[u8]:16,1>, c<[u8]:16,1>, index<u64>, end<u64>, sum<i64>, maximum<u64>) = (q<[u8]:16,1>, counts<[u8]:16,1>, next<u64>, stop<u64>, checksum<i64>, most<u64>) :=
+  partner := sequence/reverse-prefix(p, 2)
+  (a, b, left, r, up, down) := control/while((p, partner, sequence/get(p, 1), control/select(index + 1 < end, sequence/get(partner, 1), 0), 0, 0), PairNeedsFlip, PairFlip)
+  positive<i64> := up
+  negative<i64> := down
+  checksum := sum + positive - negative
+  most := number/max(maximum, number/max(up, down))
+  next := index + 2
+  stop := end
+  (q, counts, rank, done) := control/while((p, c, 2, next >= end), NeedsCarry, Carry).
+Chunk(start<u64>, end<u64>, n<u64>) = (checksum<i64>, maximum<u64>) :=
+  (p, c, rest, rank) := control/while((sequence/iota-bytes(16), sequence/zero-bytes(16), start, n - 1), NeedsDigit, Digit)
+  (q, counts, index, stop, checksum, maximum) := control/while((p, c, start, end, 0<i64>, 0), More, Permutation).
+n := number/bounded(io/argument-u64(1), 0, 16)
+(checksum, maximum) := parallel/reduce-ranges(0, number/factorial(n), number/max(4096, number/factorial(n) / 1024 * 2), Chunk, number/max(1, n), "sum,max")
+io/write(text/format("{}\nPfannkuchen({}) = {}\n", checksum, n, maximum))

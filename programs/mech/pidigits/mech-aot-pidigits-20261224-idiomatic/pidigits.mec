@@ -1,0 +1,49 @@
+<state> := <{k<u64>, count<u64>, n<u64>, q<bigint>, r<bigint>, t<bigint>, scratch<bigint>}>
+
+-- The stream owns four reusable bigint cells. Only the scratch cell changes during extraction.
+label(count<u64>) => <u64> := io/print("\t:{}\n", count)
+produce(s<state>, digit<u64>) => (next<state>) :=
+  remainder := bigint/subtract-multiple-u64(s.r, s.t, digit)
+  r := bigint/multiply-u64-into(remainder, remainder, 10)
+  q := bigint/multiply-u64-into(s.q, s.q, 10)
+  count := s.count + 1
+  output := io/print("{}", digit)
+  tab := (count % 10 ? | 0 => label(count) | * => 0)
+  next := {k: s.k, count: count, n: s.n, q: q, r: r, t: s.t, scratch: s.scratch}.
+
+consume(s<state>) => (next<state>) :=
+  factor := 2 * s.k + 1
+  numerator := bigint/add-multiple-u64(s.r, s.q, 2)
+  r := bigint/multiply-u64-into(numerator, numerator, factor)
+  q := bigint/multiply-u64-into(s.q, s.q, s.k)
+  t := bigint/multiply-u64-into(s.t, s.t, factor)
+  next := {k: s.k + 1, count: s.count, n: s.n, q: q, r: r, t: t, scratch: s.scratch}.
+
+extract(s<state>) => (next<state>) :=
+  product := bigint/multiply-u64-into(s.scratch, s.q, 3)
+  sum := bigint/add-into(product, product, s.r)
+  first := bigint/floor-u64(sum, s.t)
+  numerator := bigint/add-into(sum, sum, s.q)
+  second := bigint/floor-u64(numerator, s.t)
+  next := (first == second ? | true => produce(s, first) | * => s).
+
+#Digits(initial<state>) => <u64>
+  | :Stream(s<state>)
+  | :Done(count<u64>).
+#Digits(initial) -> :Stream(initial)
+  :Stream(s)
+    | s.count < s.n -> {
+        advanced := consume(s)
+        next := (advanced.q <= advanced.r ? | true => extract(advanced) | * => advanced)
+      } -> :Stream(next)
+    | * -> :Done(s.count)
+  :Done(count) => count.
+
+finish(count<u64>) => (done<u64>) :=
+  column := count % 10
+  spaces := stats/sum([io/print(" ") | i <- column..10])
+  done := label(count).
+
+initial := {k: 1, count: 0, n: io/argument-u64(1), q: bigint/new(1), r: bigint/new(0), t: bigint/new(1), scratch: bigint/new(0)}
+count := #Digits(initial)
+finished := (count % 10 ? | 0 => 0 | * => finish(count))

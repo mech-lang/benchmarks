@@ -163,7 +163,7 @@ def transform(before, review, partitions):
                       changed_profiles=changes, baselines=baselines, timing_processes=0)
 
 
-def historical_catalog(root, current):
+def historical_catalog(root, current, *, before_futhark_correction=False):
     """Validate this correction before reconstructing records for older audits."""
     if 'source_accounting' not in current:
         return current
@@ -199,6 +199,9 @@ def historical_catalog(root, current):
         from qualification.import_clojure_nbody import append_catalog
         expected = append_catalog(expected, root)
     if 'futhark_knucleotide_eligibility' in current:
+        if before_futhark_correction:
+            assert report == receipt['transformation'], 'Source-accounting result differs'
+            return expected
         from qualification.apply_futhark_knucleotide_eligibility import append_catalog
         expected = append_catalog(expected, root)
     if 'clojure_compact_audit' in current:
@@ -224,6 +227,33 @@ def historical_catalog(root, current):
         from qualification.import_mech_revcomp import append_catalog as append_mech_records, reconcile as reconcile_mech_records
         languages = json.loads((root / 'data/languages.json').read_bytes())
         expected, _ = append_mech_records(expected, languages, reconcile_mech_records(root), root)
+    # Replay the native additions in publication order, including denominator
+    # changes. Each step checks its source, output and raw process receipts.
+    languages = {row['key']: row for row in current['languages']}
+    if 'lua-clx' in languages:
+        from qualification.import_clx import apply as append_clx
+        expected = append_clx(root, replay=expected)
+    if 'blood' in languages:
+        from qualification.import_blood import apply as append_blood
+        expected = append_blood(root, ranked=False, replay=expected)
+        if languages['blood']['timed_benchmarks']:
+            expected = append_blood(root, ranked=True, replay=expected, m3='blood_m3' in current['protocol'])
+    from qualification.mech_releases import RELEASES
+    for release in RELEASES:
+        if release.protocol in current['protocol']:
+            from qualification.import_mech_aot import append_catalog
+            expected, changes = append_catalog(expected, root, release)
+            admission = json.loads((root/release.folder/'admission.json').read_bytes())
+            assert all(admission[k]==v for k,v in changes.items()), 'Native cohort admission drift'
+    from qualification import import_futhark
+    if import_futhark.PROTOCOL in current['protocol']:
+        expected, keys = import_futhark.append_catalog(expected, root)
+        admission = json.loads((root/import_futhark.PACKET/'admission.json').read_bytes())
+        assert keys == admission['programs'] and admission['revision'] == import_futhark.REVISION
+    if import_futhark.BATCHED_PROTOCOL in current['protocol']:
+        expected, keys = import_futhark.append_catalog(expected, root, batched=True)
+        admission = json.loads((root/import_futhark.PACKET/'batched-admission.json').read_bytes())
+        assert keys == admission['programs'] and admission['revision'] == import_futhark.BATCHED_REVISION
     assert current == expected, 'Current catalog differs from the validated source-accounting transformation'
     assert report == receipt['transformation'], 'Source-accounting result differs'
     return before

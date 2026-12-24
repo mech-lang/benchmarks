@@ -1,0 +1,107 @@
+namespace program
+
+// Initial denominator and first difference for four adjacent rows.
+@inline
+priv fn first_column(start: u64, transpose: bool) -> (simd<f64, 4>, simd<f64, 4>) {
+    let i = start.to_f64()
+    let r = std.simd.f64x4.from_array([i, i + 1.0, i + 2.0, i + 3.0])
+    let one = std.simd.f64x4.splat(1.0)
+    let denom = r * (r + one) * std.simd.f64x4.splat(0.5) + one
+    let delta = r + one
+    if transpose { delta = delta + one } else { denom = denom + r }
+    (denom, delta)
+}
+
+// The denominator is quadratic in the column index, with second difference one.
+@inline
+priv fn rows(x: [f64], start: u64, transpose: bool) -> simd<f64, 4> {
+    let (denom, delta) = first_column(start, transpose)
+    let one = std.simd.f64x4.splat(1.0)
+    let sum = std.simd.f64x4.splat(0.0)
+    for j in 0..x.len() {
+        sum = sum + std.simd.f64x4.splat(x[j]) / denom
+        denom = denom + delta
+        delta = delta + one
+    }
+    sum
+}
+
+// Four independent four-lane sums share each input load. Preserve the
+// original column order and double-precision division in each lane.
+@inline
+priv fn rows16(x: [f64], start: u64, transpose: bool, mut out: [f64]) {
+    let (a, da) = first_column(start, transpose)
+    let (b, db) = first_column(start + 4, transpose)
+    let (c, dc) = first_column(start + 8, transpose)
+    let (d, dd) = first_column(start + 12, transpose)
+    let one = std.simd.f64x4.splat(1.0)
+    let sa = std.simd.f64x4.splat(0.0)
+    let sb = sa
+    let sc = sa
+    let sd = sa
+    for j in 0..x.len() {
+        let v = std.simd.f64x4.splat(x[j])
+        sa = sa + v / a
+        sb = sb + v / b
+        sc = sc + v / c
+        sd = sd + v / d
+        a = a + da
+        b = b + db
+        c = c + dc
+        d = d + dd
+        da = da + one
+        db = db + one
+        dc = dc + one
+        dd = dd + one
+    }
+    sa.store_slice(mut out, 0)
+    sb.store_slice(mut out, 4)
+    sc.store_slice(mut out, 8)
+    sd.store_slice(mut out, 12)
+}
+
+priv fn multiply(x: [f64], mut y: [f64], transpose: bool) needs { std.tasks.Tasks } {
+    std.tasks.par_for_chunks_mut(mut y, 32, |block: u64, mut output: [f64]| -> () {
+        let offset = block * 32
+        let i = 0u64
+        while i + 16 <= output.len() {
+            rows16(x, offset + i, transpose, mut output[i..i + 16])
+            i += 16
+        }
+        while i + 4 <= output.len() {
+            rows(x, offset + i, transpose).store_slice(mut output, i)
+            i += 4
+        }
+        if i < output.len() {
+            let last = rows(x, offset + i, transpose).to_array()
+            for j in i..output.len() { output[j] = last[j - i] }
+        }
+    })
+}
+
+priv fn multiply_ata(x: [f64], mut y: [f64], mut tmp: [f64]) needs { std.tasks.Tasks } {
+    multiply(x, mut tmp, false)
+    multiply(tmp, mut y, true)
+}
+
+pub fn main() -> u8 needs { std.sys.Host } {
+    let n = (std.sys.Env.arg(0) ?? "").parse_u64() ?? return 2
+    let u = Vec.filled(n, 1.0)
+    let v = Vec.filled(n, 0.0)
+    let tmp = Vec.filled(n, 0.0)
+    provide { std.tasks.PoolTasks } {
+        for _ in 0..10 {
+            multiply_ata(u.view_of(), mut v.view_of_mut(), mut tmp.view_of_mut())
+            multiply_ata(v.view_of(), mut u.view_of_mut(), mut tmp.view_of_mut())
+        }
+    }
+    let uv = 0.0
+    let vv = 0.0
+    for i in 0..n {
+        uv += u[i] * v[i]
+        vv += v[i] * v[i]
+    }
+    let norm = (uv / vv).sqrt()
+    std.sys.Stdio.write_out("${std.text.fmt_f64_fixed(norm, 9)}\n") ?? return 1
+    0
+}

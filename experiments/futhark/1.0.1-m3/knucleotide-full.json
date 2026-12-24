@@ -1,0 +1,285 @@
+{
+  "hardware": "Apple M3",
+  "os": "ProductName:\t\tmacOS\nProductVersion:\t\t27.2.1\nBuildVersion:\t\t26B131",
+  "power": "Now drawing from 'AC Power'",
+  "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10",
+  "compiler": "Futhark 1.0.1.\ngit: HEAD @ d0da31f (Thu Dec 24 10:42:38 2026 +0100) [modified]\nCompiled with GHC 9.10.3.\n\nCopyright (C) DIKU, University of Copenhagen, released under the ISC license.\nThis is free software: you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.",
+  "compiler_sha256": "267ee143f99f62cdbe0f586da803ffb13591143e935dcafbebc664748411c3dd",
+  "compiler_revision": "d0da31fa3fa0bcec430842b47cf7240692ac61c3",
+  "clang": "Homebrew clang version 22.1.8\nTarget: arm64-apple-darwin27.2.0\nThread model: posix\nInstalledDir: /opt/homebrew/Cellar/llvm@22/22.1.8/bin\nConfiguration file: /opt/homebrew/Cellar/llvm@22/22.1.8/etc/clang/arm64-apple-darwin27.cfg",
+  "workers": 1,
+  "trials": 3,
+  "programs": {
+    "knucleotide-8": {
+      "binary_sha256": "505be51cbf7f52a219c434f0982e3b35e607304cc953fb3f4a092003a5079273",
+      "source_sha256": "104740a7dae38cf2be8cf0f5508c6dfc4f3e5c9b1df97e94b0004af19a8b75d8",
+      "generated_c_sha256": "855d752bd25f6e63a822af8608bd1701941b69745be416dcdf57ca8741857fda",
+      "command": [
+        "$WORK/compiler/dist-newstyle/build/aarch64-osx/ghc-9.10.3/futhark-1.0.1/x/futhark/noopt/build/futhark/futhark",
+        "c",
+        "--library",
+        "-o",
+        "$WORK/build/knucleotide-8/program",
+        "$WORK/sources/knucleotide-8.fut"
+      ],
+      "link": [
+        "/opt/homebrew/opt/llvm@22/bin/clang-22",
+        "-O3",
+        "-mcpu=apple-m3",
+        "-ffp-contract=off",
+        "-isysroot",
+        "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk",
+        "-I",
+        "$WORK/build/knucleotide-8",
+        "$WORK/futhark.c",
+        "$WORK/build/knucleotide-8/program.c",
+        "-o",
+        "$WORK/build/knucleotide-8/app",
+        "-lm",
+        "-lpthread"
+      ],
+      "bounded": [
+        {
+          "case": "ties-and-stop",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "9de07a431d2c38e34d24a86542d28efb5badc944dee1abfe1c8830bd0aa82ae7"
+        },
+        {
+          "case": "one-base",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "2f77c6365af9b12e590731f5b7f46f45d295fe12a59487dd0f2cd85ab84b15e4"
+        },
+        {
+          "case": "empty",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "8c9dbdafde27be96f0413a3be0497ccc04c7c54bbfcddf106b1fa39ed7a1682b"
+        },
+        {
+          "case": "missing",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "8c9dbdafde27be96f0413a3be0497ccc04c7c54bbfcddf106b1fa39ed7a1682b"
+        },
+        {
+          "case": "crlf-comment-eof",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "ee9f7a7ec3053c9fbd8dbd27889682be64d2fd6d1e4354295a1395cac916c6ed"
+        },
+        {
+          "case": "embedded-header-comment",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "04324f010a0d6307b059dc1ce2e4cba03d304f9fa9c24f505c672a1e0dc68d19"
+        },
+        {
+          "case": "arbitrary-widths",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "78e220a584e4ea619d9ca9b6feff7354cd4950c018b840ffd5f74287117dd930"
+        },
+        {
+          "case": "header-eof",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "8c9dbdafde27be96f0413a3be0497ccc04c7c54bbfcddf106b1fa39ed7a1682b"
+        },
+        {
+          "case": "empty-input",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "8c9dbdafde27be96f0413a3be0497ccc04c7c54bbfcddf106b1fa39ed7a1682b"
+        },
+        {
+          "case": "exact-token-cr",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "3db337b7afc51bf48b98dc51c90b0f7f442588a31180437e23ce853b0a9a2340"
+        },
+        {
+          "case": "exact-token-controls",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "ee9f7a7ec3053c9fbd8dbd27889682be64d2fd6d1e4354295a1395cac916c6ed"
+        },
+        {
+          "case": "tail",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "440e19750a6674f9e29bd927eb0ae295da65d8c9110964959d0638a52e27a16c"
+        },
+        {
+          "case": "specified-composite-space",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "440e19750a6674f9e29bd927eb0ae295da65d8c9110964959d0638a52e27a16c"
+        },
+        {
+          "case": "specified-composite-tab",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "440e19750a6674f9e29bd927eb0ae295da65d8c9110964959d0638a52e27a16c"
+        }
+      ]
+    }
+  },
+  "runs": [
+    {
+      "command": [
+        "$WORK/build/knucleotide-8/app"
+      ],
+      "started_utc": "2026-12-24T15:10:56.386354+00:00",
+      "stdin": "$INPUT/large",
+      "exit_code": 0,
+      "elapsed_seconds": 619.630913375,
+      "user_seconds": 618.750874,
+      "system_seconds": 0.504074,
+      "maximum_rss_bytes": 639729664,
+      "timed_out": false,
+      "finished_utc": "2026-12-24T15:21:16.021450+00:00",
+      "stdout": {
+        "bytes": 259,
+        "sha256": "f8c042fe770dda8f870b967605ea40ca2e353f2bdf92e89a327209dd31d445c7"
+      },
+      "stderr": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "profile": "knucleotide-8",
+      "benchmark": "knucleotide",
+      "trial": 1,
+      "binary_sha256": "505be51cbf7f52a219c434f0982e3b35e607304cc953fb3f4a092003a5079273",
+      "valid": true
+    },
+    {
+      "command": [
+        "$WORK/build/knucleotide-8/app"
+      ],
+      "started_utc": "2026-12-24T15:21:16.136955+00:00",
+      "stdin": "$INPUT/large",
+      "exit_code": 0,
+      "elapsed_seconds": 614.111458167,
+      "user_seconds": 613.443171,
+      "system_seconds": 0.461837,
+      "maximum_rss_bytes": 639713280,
+      "timed_out": false,
+      "finished_utc": "2026-12-24T15:31:30.247528+00:00",
+      "stdout": {
+        "bytes": 259,
+        "sha256": "f8c042fe770dda8f870b967605ea40ca2e353f2bdf92e89a327209dd31d445c7"
+      },
+      "stderr": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "profile": "knucleotide-8",
+      "benchmark": "knucleotide",
+      "trial": 2,
+      "binary_sha256": "505be51cbf7f52a219c434f0982e3b35e607304cc953fb3f4a092003a5079273",
+      "valid": true
+    },
+    {
+      "command": [
+        "$WORK/build/knucleotide-8/app"
+      ],
+      "started_utc": "2026-12-24T15:31:30.363886+00:00",
+      "stdin": "$INPUT/large",
+      "exit_code": 0,
+      "elapsed_seconds": 618.444411,
+      "user_seconds": 617.666033,
+      "system_seconds": 0.529876,
+      "maximum_rss_bytes": 639729664,
+      "timed_out": false,
+      "finished_utc": "2026-12-24T15:41:48.812219+00:00",
+      "stdout": {
+        "bytes": 259,
+        "sha256": "f8c042fe770dda8f870b967605ea40ca2e353f2bdf92e89a327209dd31d445c7"
+      },
+      "stderr": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "profile": "knucleotide-8",
+      "benchmark": "knucleotide",
+      "trial": 3,
+      "binary_sha256": "505be51cbf7f52a219c434f0982e3b35e607304cc953fb3f4a092003a5079273",
+      "valid": true
+    }
+  ],
+  "inputs": {
+    "large": "3fcf4f78104c8a65ef210fe1d469f4e473456c791225f2f1f9114f4986aa09fa",
+    "regex": "97197f5957a12f8a859ba7edff6d97994daa18afacd77db21fa68c6f2e447e38"
+  },
+  "corpus_sha256": "92767a167dafd97745361221cd5a9fe04a2388ba6be7f591756f6153ab3895f1",
+  "adapter_sha256": "0014598c2062c35c3e0ad2b527e8ce6f359dead2ab2b558bfd9c10b5828ebad9",
+  "source_pins": {
+    "stdlib/regex.fut": "01cd133ce3b060b0bebbcb05f9a56b13d8c45a7b7c0dace51b850e93f24ca66b",
+    "stdlib/bigint-fast.fut": "7b13bc13bd760401d46db9dfb209c5ccb252b403de288dcc7dd3061a1e07708a",
+    "stdlib/common.fut": "56b559f220977ddb2dfe2b6c4b847081fbba71bb181e9aaa5fac58cedbb3342d",
+    "futhark.c": "0014598c2062c35c3e0ad2b527e8ce6f359dead2ab2b558bfd9c10b5828ebad9",
+    "sources/knucleotide-8.fut": "104740a7dae38cf2be8cf0f5508c6dfc4f3e5c9b1df97e94b0004af19a8b75d8",
+    "lib/github.com/diku-dk/cpprandom/shuffle_tests.fut": "cb85cf790a60ecb0bc5839cf838ac99947386e2ff48a8364b3d5bd872aa90d0c",
+    "lib/github.com/diku-dk/cpprandom/random_tests.fut": "a4f3d2e811b8333225875d66b5d0f51aa138affe88eda7b449d8a4050ed51bd0",
+    "lib/github.com/diku-dk/cpprandom/romu.fut": "b90e14876c6b2486489f395e7366435c81c97a7615144ab4cb56a5ad65542cf4",
+    "lib/github.com/diku-dk/cpprandom/shuffle.fut": "8b9489ff15d4db699ccdad52bdcc1a369876c3c26e0392ede308035e60654587",
+    "lib/github.com/diku-dk/cpprandom/random.fut": "7f339db834b36021a6cda365fbd839bbdea721770fc2d732c2eb649f2bdd4960",
+    "lib/github.com/diku-dk/cpprandom/romu_tests.fut": "b99a67dbd2091196b867dceccd1832287872ab6c4bc031a292bd7a5f25b061b5",
+    "lib/github.com/diku-dk/segmented/segmented.fut": "522ef9c0b2fc271f5bbaa494378f1f782a2a25b3985cb35fc4697bc970917913",
+    "lib/github.com/diku-dk/segmented/segmented_tests.fut": "da2e6e94c95cb3cb509e15a5993bf15b2c7eeb218f27d57110f6f8b32c9d6fbd",
+    "lib/github.com/diku-dk/sorts/bitonic_sort_tests.fut": "c7ca186b8822ed7a65dc5d8e66675ae5d32f0550f47d0a824020761b62ad35ee",
+    "lib/github.com/diku-dk/sorts/radix_sort_tests.fut": "887b20d465f3811845e7f48753eb8103df5a69bfeee20ed6abca336ba873c57f",
+    "lib/github.com/diku-dk/sorts/bitonic_sort.fut": "ee29d286e1032bbffa6b7a0c77b62ea10f2e0048764a514e1e9a09be094f713f",
+    "lib/github.com/diku-dk/sorts/bubble_sort.fut": "51f8b211cf223b296ced79eff410a5305df4c61b5558a7e0b5ef73c20f0acd36",
+    "lib/github.com/diku-dk/sorts/merge_sort.fut": "24c28563af22e3dd5579ad6e0fae2cea7e1544206ec683c80f5c0c7e1ad113ff",
+    "lib/github.com/diku-dk/sorts/merge_sort_tests.fut": "0c25739525156e170da8aac5609076b8722804e3f1328a0624792049d8d06ee6",
+    "lib/github.com/diku-dk/sorts/bucket_sort.fut": "00f27dd2930143c7371e14b3eb8b31c9f6c709eecb1ad3d542b2b818cf5aa5bc",
+    "lib/github.com/diku-dk/sorts/quick_sort_test.fut": "6b5c5d8431c7da9938db9f8f66824fdc116b722f8884525f8f22b04428500736",
+    "lib/github.com/diku-dk/sorts/insertion_sort_tests.fut": "302927fdc5891b0056c99a8254df0bf7d83c22b2906a1642ea9c492a7708fe91",
+    "lib/github.com/diku-dk/sorts/quick_sort.fut": "077e095574e23b476bb4abe9e07964b8a955e3890a8158f5a0299fcfc67da479",
+    "lib/github.com/diku-dk/sorts/bubble_sort_tests.fut": "77df4abeee61c973cd1297ddcdf32856e9309a012f691c414a2c7bf427668b38",
+    "lib/github.com/diku-dk/sorts/radix_sort.fut": "4d6c375fc9f922ea8c16bc4a854b344006f08aea024bb41a6f53f6a4f5bb791a",
+    "lib/github.com/diku-dk/sorts/insertion_sort.fut": "0bb38fdf2417254c148e1ddc99bb02e22999ed4c8148018d835a8760e0743fb2",
+    "lib/github.com/diku-dk/sorts/bucket_sort_tests.fut": "36c197df72205bbda1e15272632e383a1a0f14cd474c5d06e2e15833f7acbc66",
+    "lib/github.com/diku-dk/containers/tree/euler_tour.fut": "0a25649f8e6a8aa509b0abfeb2b27df72cd3d485e022ce482f4c774e6761b6e3",
+    "lib/github.com/diku-dk/containers/tree/euler_tour_test.fut": "0c3211b4a05f942c774977ab8943cc3ebcf4c6b1ff5ef3e90cfc3a92c70b301a",
+    "lib/github.com/diku-dk/containers/core/hash.fut": "0f817ba9a74b796c9c642cb8a0f7e9249f1f3d7df180e99f5d388204b2eee13c",
+    "lib/github.com/diku-dk/containers/core/ordkey.fut": "4375515b2646e40948d04436c7dd2c56d87d271da732e5bcaef3c59e56605882",
+    "lib/github.com/diku-dk/containers/core/key.fut": "e13b3de376b17c9ff02e769fbd35cee29ff8bd89a5d062bf5c7894de67640080",
+    "lib/github.com/diku-dk/containers/core/slice.fut": "523b77344c0f9c59853f115499cbc7a94a341ce65d1e27e0e50d15781e2cc36a",
+    "lib/github.com/diku-dk/containers/core/opt_test.fut": "bcac145e7338c5e816119708620c781d09e8fda89380acff5ae1be50bc555af0",
+    "lib/github.com/diku-dk/containers/core/hashkey.fut": "0536155afc2b1ce32257902103ff5a900d5afcb606feba733d785511cd65e74c",
+    "lib/github.com/diku-dk/containers/core/opt.fut": "020f8bd0c73a3f1422fcdea4ca41c635759858b3eb092cb938a6f61463c5221d",
+    "lib/github.com/diku-dk/containers/array/reduction_tree_test.fut": "6b20be03f665780a1f9acdaea84bbe0d8319a3d535c8a0c4004f6bd7fb1b63e6",
+    "lib/github.com/diku-dk/containers/array/array_test.fut": "3a55632222a0061de30984e442cfb368acb05ddc324d88ec67d24a904c67a1f9",
+    "lib/github.com/diku-dk/containers/array/transparent_reduction_tree.fut": "bbff5eb0b6cb4b621d9d955c93e2f4859246f497381540b226960b6a2474567b",
+    "lib/github.com/diku-dk/containers/array/array.fut": "9237c033315dbc5975fa0e64a4c2e99ab2227c65278086e4d0f10f5ab8a9e980",
+    "lib/github.com/diku-dk/containers/array/reduction_tree.fut": "154888f9441caa7df1450953213d982b8534270b3bf033192b2a19ad173e59ce",
+    "lib/github.com/diku-dk/containers/stream/count_min_sketch.fut": "e0c6d56fc4478951e3a5c4b9447d0b17e6c8d3f25ff6bf5aa803388798eabb84",
+    "lib/github.com/diku-dk/containers/stream/hyperloglog.fut": "37841241a46b687cc72c48ee03573d3d55ad7b285e5280c9dc17471b9d3facfb",
+    "lib/github.com/diku-dk/containers/stream/hyperloglog_data.fut": "581284ac9fc1b1936432e8b116ed4c79390763e8e51998234bd4431e050e2dc0",
+    "lib/github.com/diku-dk/containers/stream/bloom_filter.fut": "59623c9a9d2e372c15b5eb14a9bd82737bd1bfbc540ddb338298039c0b88034e",
+    "lib/github.com/diku-dk/containers/map/arraymap.fut": "3f371e3bfdd28a29ce1791d2040c318b9330f7c835981ad3758bbe4e6345f355",
+    "lib/github.com/diku-dk/containers/map/map.fut": "d36793709e436317a89345737fbc0a141a9a729adf9f41cda1436a9e587cd179",
+    "lib/github.com/diku-dk/containers/map/eytzinger.fut": "e650807b45d45cd58dfb8c0b0aa8f40aca1559c13bfcd881efc716d101ddf672",
+    "lib/github.com/diku-dk/containers/map/map_test.fut": "8a85a4b869ce47afdfc04aac84bb663dbb83d00a730ea5ab9fcddfcb116e0bd6",
+    "lib/github.com/diku-dk/containers/map/hashmap.fut": "64f7755cd1e1c36b4217df420527c84562198a47edf57c55e8c64a881b3829d3",
+    "lib/github.com/diku-dk/containers/set/hashset.fut": "ad64e25a6a59565516563abff394d936b80cdedc652ea5c2614b6b5508549ce0",
+    "lib/github.com/diku-dk/containers/set/bitset.fut": "e785766088056ea1e74378e16c37df6f225431da0f7dcdad48fd17484c0d1a33",
+    "lib/github.com/diku-dk/containers/set/unionfind.fut": "638083cca8009ed93dbfb273fd3ee8313f459009282d8d9de63a6c532e48bcf6",
+    "lib/github.com/diku-dk/containers/set/hashset_test.fut": "bb84c237a01756f29bd6535713402e9506d61487964903121fc61a6cbfbf48e3",
+    "lib/github.com/diku-dk/containers/set/setops.fut": "8554cdd404651a04371588a9509b6c0a49bc5a57305bfe753a1b935ff330e598",
+    "lib/github.com/diku-dk/containers/set/set.fut": "9e396d916d06ab4dd6e2cb7e57e37fd594b87dd3879fae80cd14f34983b68c52",
+    "lib/github.com/diku-dk/containers/set/unionfind_test.fut": "20829dabf363a3256e5efec770d51b1f54952162f6e8c14fc2f6ae0538e8f05e",
+    "lib/github.com/diku-dk/containers/set/setops_test.fut": "61c8994af56ae5833b58af79d8a4c61f2d96b1d6ee514bcb4bcabcdc0ebc6af5",
+    "lib/github.com/diku-dk/containers/set/bitset_test.fut": "4fc5938a6451bcd2a0a348dbe50c0924c32a69ca5b95b9ff9892f52f464d2fdb",
+    "lib/github.com/diku-dk/containers/pointer/list_test.fut": "be59694a88c3dd36120fabb39d78c0488dfdd52151b52afaadd214f7a4702aca",
+    "lib/github.com/diku-dk/containers/pointer/list.fut": "191aecf3f832a57a4a9d3702fc162e9f9d66276af9dd593555fac758ab08c351"
+  },
+  "controller_sha256": "3de10db1b876a0cb5ef46e2c97db0f853e6c35b85f32f3d69eeecca2c0e1b0b2",
+  "process_sha256": "04db3480f90bec44edad86d7c1ca734d38ee3d07794e089d8f548cd709a68fd0",
+  "build_sha256": "ff5be633d7071ecb8eb8f71f0ec73136b54973831ddcb3403d285b2ba91083c1",
+  "completed": true
+}

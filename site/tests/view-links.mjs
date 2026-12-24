@@ -107,6 +107,7 @@ try{
   await page.locator('#show-medians').selectOption('off');
   await page.locator('#show-density').selectOption('highlight');
   await page.locator('#show-global').check();
+  if(!await page.locator('#chart-axes').isVisible())await page.locator('#settings-toggle').click();
   await page.locator('#chart-axes').selectOption('samples');
   const hero=await roundtrip(page,'Lean with two active benchmarks and density/global layers');
   assert.ok(new URL(hero).hash.startsWith('#s=2'),'Copy and address bar use compact state');
@@ -132,6 +133,8 @@ try{
   await page.locator('[data-view="summary"]').click();
   await page.locator('#no-languages').click();
   for(const key of ['rust','lean4','mech'])await page.locator(`input[data-language="${key}"]`).check();
+  await page.locator('#language-filter-body .facet-details summary').click();
+  await page.locator('#benchmark-filter-body .facet-details summary').click();
   await page.locator('[data-trait-option="typing:static"]').check();
   await page.locator('[data-benchmark-facet="resource:compute"]').check();
   await page.evaluate(()=>window.benchmarkExplorer.setReleaseWindow(1980,2026));
@@ -171,6 +174,7 @@ try{
   await page.locator('[data-open-language="lean4"]').click();await settle(page);
   await page.goBack();await settle(page);assert.deepEqual(await snapshot(page),slider,'Navigation flushes a pending year-window URL');
   await page.context().grantPermissions(['clipboard-read','clipboard-write']);
+  await page.locator('#share-chart').click();
   await page.locator('#copy-view-link').click();
   await page.waitForFunction(()=>document.querySelector('#copy-view-status').textContent==='Link copied');
   assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),page.url());

@@ -1,0 +1,1910 @@
+{
+  "hardware": "Apple M3",
+  "os": "ProductName:\t\tmacOS\nProductVersion:\t\t27.2.1\nBuildVersion:\t\t26B131",
+  "power": "Now drawing from 'AC Power'",
+  "settings": "Battery Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         2\n womp                 0\n networkoversleep     0\n sleep                1\n lessbright           1\n tcpkeepalive         1\n disksleep            10\nAC Power:\n Sleep On Power Button 1\n lowpowermode         0\n standby              1\n ttyskeepawake        1\n hibernatemode        3\n powernap             1\n hibernatefile        /var/vm/sleepimage\n displaysleep         10\n womp                 1\n networkoversleep     0\n sleep                0\n tcpkeepalive         1\n disksleep            10",
+  "compiler": "Futhark 1.0.1.\ngit: HEAD @ d0da31f (Thu Dec 24 10:42:38 2026 +0100) [modified]\nCompiled with GHC 9.10.3.\n\nCopyright (C) DIKU, University of Copenhagen, released under the ISC license.\nThis is free software: you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.",
+  "compiler_sha256": "267ee143f99f62cdbe0f586da803ffb13591143e935dcafbebc664748411c3dd",
+  "compiler_revision": "d0da31fa3fa0bcec430842b47cf7240692ac61c3",
+  "clang": "Homebrew clang version 22.1.8\nTarget: arm64-apple-darwin27.2.0\nThread model: posix\nInstalledDir: /opt/homebrew/Cellar/llvm@22/22.1.8/bin\nConfiguration file: /opt/homebrew/Cellar/llvm@22/22.1.8/etc/clang/arm64-apple-darwin27.cfg",
+  "workers": 8,
+  "trials": 3,
+  "programs": {
+    "fannkuchredux-optimized": {
+      "binary_sha256": "62c6b66ac64674aca342b5506394096631a2add3e155cfa2c1df527476157513",
+      "source_sha256": "942dd375d3fbea5439ca9422f4c770680a37bb879d6aaeb3f82b18d7aa5acf66",
+      "generated_c_sha256": "845a90f1986de614fd06d8f9864a0eeb2bede340e3541e93bdcb5f31493c91a8",
+      "command": [
+        "$WORK/compiler/dist-newstyle/build/aarch64-osx/ghc-9.10.3/futhark-1.0.1/x/futhark/noopt/build/futhark/futhark",
+        "multicore",
+        "--library",
+        "-o",
+        "$WORK/build/fannkuchredux-optimized/program",
+        "$WORK/sources/fannkuchredux-optimized.fut"
+      ],
+      "link": [
+        "/opt/homebrew/opt/llvm@22/bin/clang-22",
+        "-O3",
+        "-mcpu=apple-m3",
+        "-ffp-contract=off",
+        "-isysroot",
+        "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk",
+        "-I",
+        "$WORK/build/fannkuchredux-optimized",
+        "$WORK/futhark.c",
+        "$WORK/build/fannkuchredux-optimized/program.c",
+        "-o",
+        "$WORK/build/fannkuchredux-optimized/app",
+        "-lm",
+        "-lpthread"
+      ],
+      "bounded": [
+        {
+          "case": "n-1",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "e7f542166d9723160df7a0642f70bd9adc5a2275a5d5684b86420d00d8e5a30a"
+        },
+        {
+          "case": "n-2",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "1056da674bb6ac2820a0d95b58eb146905291edd7019f1f5146db3c67596779a"
+        },
+        {
+          "case": "n-3",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "773fd4dac2ff800cc6f45e905bbdcc6ae1016192af8bd4ab802cd33740e3c6d3"
+        },
+        {
+          "case": "n-4",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "890d8d8d321817f27ab4b2d922865a014c08b4f5064b41eb070ad475c72c0553"
+        },
+        {
+          "case": "n-5",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "e9a8b35247e69dddecaf5a1d4427d747d7690dee1f9366bd0f1a5617ee550578"
+        },
+        {
+          "case": "n-6",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "8b3142d97484900e73159068876753e0072acee75e85f0187265281d089bb0de"
+        },
+        {
+          "case": "n-7",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "2dc0a3cd4a547ba69389f97f3b447bd4d487fe6216c3cacd2f9bf8c908dc127f"
+        },
+        {
+          "case": "n-8",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "66af13d659e1cb5687f27dd8a463a9ce871df7faf2c76f122fe80d1f75ffd3ed"
+        },
+        {
+          "case": "n-0",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "35a317fab9b84a3d07bfd3d1530cb5735d3580f73cd4e4f2d5ab2f535811bde7"
+        }
+      ]
+    },
+    "fasta-optimized": {
+      "binary_sha256": "be20665a423bba769a50d7eee2475ba1590bd5b45a76583e67e27018bb820418",
+      "source_sha256": "18c0a10f25017766f56fd896f92abfde786f95f9ce20390fc6c70a9582162370",
+      "generated_c_sha256": "cfdf832d0a27e95179995971c6b174cd25f150dfd91822ad2c19fd7e365ebfa4",
+      "command": [
+        "$WORK/compiler/dist-newstyle/build/aarch64-osx/ghc-9.10.3/futhark-1.0.1/x/futhark/noopt/build/futhark/futhark",
+        "multicore",
+        "--library",
+        "-o",
+        "$WORK/build/fasta-optimized/program",
+        "$WORK/sources/fasta-optimized.fut"
+      ],
+      "link": [
+        "/opt/homebrew/opt/llvm@22/bin/clang-22",
+        "-O3",
+        "-mcpu=apple-m3",
+        "-ffp-contract=off",
+        "-isysroot",
+        "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk",
+        "-I",
+        "$WORK/build/fasta-optimized",
+        "$WORK/futhark.c",
+        "$WORK/build/fasta-optimized/program.c",
+        "-o",
+        "$WORK/build/fasta-optimized/app",
+        "-lm",
+        "-lpthread"
+      ],
+      "bounded": [
+        {
+          "case": "n-0",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "585adac6f7b1f9bbad88ad6c7256cf6fe5238b9dac6bb56cfc1eb303d4634db1"
+        },
+        {
+          "case": "n-1",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "bc2d94bbf4bc00febcf2923e99da45fae29b0739d79c642c4a63538a58bf124c"
+        },
+        {
+          "case": "n-2",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "6a88bbb8e503afd1f389eff7440feceb134b1f525ccfdd93459a9043c5955ac0"
+        },
+        {
+          "case": "n-29",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "969c687cb04ef79ef68ba80582c6e2a20a5bfab76cdeab0110433ee5a7bd9657"
+        },
+        {
+          "case": "n-30",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "4614e8f02cb5252cebed238fe1744f81bd0c87b828437c1d7aea98086daa0cee"
+        },
+        {
+          "case": "n-31",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "c3011a2455e766d0e4d199164c0c6f41e46fd866586da89f65ba7ff9364a2f7d"
+        },
+        {
+          "case": "n-60",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "d4f1059c3c47b7de5d11ab3d78778ab3141c15555a91bfd6a56f2b9b10fe272b"
+        },
+        {
+          "case": "n-61",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "2cc46407f201985a5d635236e4a016eec338b3b4a6f00149521043ddefe84926"
+        },
+        {
+          "case": "n-287",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "d4cde0829fe7376ffc0a61f248d1d44db166b73a79578b869f97ba1cda4d7037"
+        },
+        {
+          "case": "n-574",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "708ec5a72487245c30630213306bf706585836d0b5db926500ff408b15ef5bc8"
+        },
+        {
+          "case": "n-20000",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "0ce07366d3a3bf8dd9dd7b993c1d6490687a5bea1c7919bce5673d4349b491b7"
+        },
+        {
+          "case": "n-19",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "e75074d982baf30070a839b02eccba7819db23b2bd43b897e7670f0e59cd393d"
+        },
+        {
+          "case": "n-20",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "435fc49ae0cd2a9c08e5dc36ab5cf1f0fb43e86f49c5927c96b8923d583db52a"
+        },
+        {
+          "case": "n-21",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "f6bf15c835fc19ff1cff7e90459667bb7714bb5ea625df5c725ca505d6206819"
+        },
+        {
+          "case": "n-59",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "00f6b60c806a18f105b90887951eb2755b9cffa0200dc7ca6aed10e35f7e7ecf"
+        },
+        {
+          "case": "n-1000",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "62d1e8d0df7938d2aefda9a37887e0389231ea72c099c29a51afb6edca1bdc73"
+        }
+      ]
+    },
+    "mandelbrot-optimized": {
+      "binary_sha256": "536b5b49d7c415024cfef9db54821cdcdcba9348c1f4632d8faa4ed0f0324043",
+      "source_sha256": "d8686de811310758b65d2a13017cda836506ef7466a80796d64931df31b84778",
+      "generated_c_sha256": "cb8cb182ad112d56f4f0942a0fe48e195853f93b7da978e20fa5b5d8dda52403",
+      "command": [
+        "$WORK/compiler/dist-newstyle/build/aarch64-osx/ghc-9.10.3/futhark-1.0.1/x/futhark/noopt/build/futhark/futhark",
+        "multicore",
+        "--library",
+        "-o",
+        "$WORK/build/mandelbrot-optimized/program",
+        "$WORK/sources/mandelbrot-optimized.fut"
+      ],
+      "link": [
+        "/opt/homebrew/opt/llvm@22/bin/clang-22",
+        "-O3",
+        "-mcpu=apple-m3",
+        "-ffp-contract=off",
+        "-isysroot",
+        "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk",
+        "-I",
+        "$WORK/build/mandelbrot-optimized",
+        "$WORK/futhark.c",
+        "$WORK/build/mandelbrot-optimized/program.c",
+        "-o",
+        "$WORK/build/mandelbrot-optimized/app",
+        "-lm",
+        "-lpthread"
+      ],
+      "bounded": [
+        {
+          "case": "n-1",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "a8ed35a163cba662b15fe455af22d5f91668d6eb59ef9a2aa9e19e1658745819"
+        },
+        {
+          "case": "n-2",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "2e4e5f9f953fd314adbaa1326f7020d08d403929fec8e60c1ef777440af987dd"
+        },
+        {
+          "case": "n-3",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "283b41658c4a4006825d9a3a188f42018305cdc5a19247921d2470c56121ee76"
+        },
+        {
+          "case": "n-7",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "5c8c0137a526ae1609eb7fd0b4cf7b2502816f9c8fdebab1346e47923d43c108"
+        },
+        {
+          "case": "n-8",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "5cb3c72ff26073f0dcd32ae46289dcf3ef468694ab383f4b98b1bf33c155f6d3"
+        },
+        {
+          "case": "n-9",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "938f0a0fb19d6e0d884754e89369ae63cf71b840291bc40796692859cec261ce"
+        },
+        {
+          "case": "n-15",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "54a9b8222c44b98bb617334737b4932c611208958df4acaee3f9fa7c90d1ee93"
+        },
+        {
+          "case": "n-16",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "8560a9f45ef36c9d5d15f5024ad4c91a322a4b373d675d163f6cf51f54d5b141"
+        },
+        {
+          "case": "n-17",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "11a01916753a7774492b5b818545d4d6dfaabcd93de1da2c4eb5dd3597fcaf79"
+        },
+        {
+          "case": "n-31",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "b2726bd415c61e7bf15b529c9031b066150fae085d6c780a63e2b05ebce008a1"
+        },
+        {
+          "case": "n-65",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "0a97ee12fbb91ecc31bace13809cefc85f8ec09b66b597f4b1d9a2b76426875c"
+        },
+        {
+          "case": "n-129",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "9285001b8e46c26687a2fd422846eab8601aae328fc69dc3fa8265bcefdd6ba9"
+        },
+        {
+          "case": "n-200",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "97610473750700638fc63d13cfa49d339b67c18e7f26b3f9c9acb61e746472d5"
+        },
+        {
+          "case": "n-64",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "54e0a14da37569cba6fa618c771c2704f6711783326b2b42197fc533c8f1337b"
+        },
+        {
+          "case": "n-0",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "636415170043dd6d03f2099060158760eed57cd15a545377e78359eca4611a38"
+        }
+      ]
+    },
+    "nbody-optimized": {
+      "binary_sha256": "d82876a02eb721c142392adcf13e100f5e5488449fc2d9c8471be02fea0d90cf",
+      "source_sha256": "753c0eb6e2506436f155022591d76b5d247aef6b2124498e8bf489ca4b3f7125",
+      "generated_c_sha256": "26a6de9d8cd9b73f9f778339f3a8ce0e7401ae5723ca7e4ca09e920e52a696e7",
+      "command": [
+        "$WORK/compiler/dist-newstyle/build/aarch64-osx/ghc-9.10.3/futhark-1.0.1/x/futhark/noopt/build/futhark/futhark",
+        "multicore",
+        "--library",
+        "-o",
+        "$WORK/build/nbody-optimized/program",
+        "$WORK/sources/nbody-optimized.fut"
+      ],
+      "link": [
+        "/opt/homebrew/opt/llvm@22/bin/clang-22",
+        "-O3",
+        "-mcpu=apple-m3",
+        "-ffp-contract=off",
+        "-isysroot",
+        "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk",
+        "-I",
+        "$WORK/build/nbody-optimized",
+        "$WORK/futhark.c",
+        "$WORK/build/nbody-optimized/program.c",
+        "-o",
+        "$WORK/build/nbody-optimized/app",
+        "-lm",
+        "-lpthread"
+      ],
+      "bounded": [
+        {
+          "case": "n-0",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "34bc4d4151edc6b41bc68a7fe45586dd7470bf3a202be66a5e760a00f47f4580"
+        },
+        {
+          "case": "n-1",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "d1aaedf80cee1d942f4934b9e887185b58c4c2d6ca5bee063bd50bd21984b8d2"
+        },
+        {
+          "case": "n-2",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "00ec6101b633ed9827e030241c6e423e8e57068a51535ba1802270d77f95fbee"
+        },
+        {
+          "case": "n-10000",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "f4188900db92329603b17d928ada6fdbbf2c21f29c056e0e86df82d010d74648"
+        },
+        {
+          "case": "n-10",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "b185a8e2643eaaa1267075de26dd31ef64eae0949b7d4330bf0f0fdf03cc93c5"
+        },
+        {
+          "case": "n-1000",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "76de83d6d51a74f82828547423f516e7815cfe8cfea6290a2831aa173f806de7"
+        }
+      ]
+    },
+    "pidigits-optimized": {
+      "binary_sha256": "bf3f836998487c563bf3f7f7bb7efad30b1229c21cf2c4a7f333d8c26a6e57ce",
+      "source_sha256": "7f7e0d3aded5ea2d664d76b38bedb99a982183c598ab89458ef730376a4ce7b6",
+      "generated_c_sha256": "24a3867cb2f35312118a2b601279656e510f882c7709a379b1517a041eb23589",
+      "command": [
+        "$WORK/compiler/dist-newstyle/build/aarch64-osx/ghc-9.10.3/futhark-1.0.1/x/futhark/noopt/build/futhark/futhark",
+        "multicore",
+        "--library",
+        "-o",
+        "$WORK/build/pidigits-optimized/program",
+        "$WORK/sources/pidigits-optimized.fut"
+      ],
+      "link": [
+        "/opt/homebrew/opt/llvm@22/bin/clang-22",
+        "-O3",
+        "-mcpu=apple-m3",
+        "-ffp-contract=off",
+        "-isysroot",
+        "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk",
+        "-I",
+        "$WORK/build/pidigits-optimized",
+        "$WORK/futhark.c",
+        "$WORK/build/pidigits-optimized/program.c",
+        "-o",
+        "$WORK/build/pidigits-optimized/app",
+        "-lm",
+        "-lpthread"
+      ],
+      "bounded": [
+        {
+          "case": "n-0",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "case": "n-1",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "596c1871af06291c3271a166e1060607abffd68b8dce42308a009847de2c9f40"
+        },
+        {
+          "case": "n-9",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "3e53fc2b63dd136ac6da30bd2e75569a8c0ebbe57ee829ce3ef14abc97cd5d95"
+        },
+        {
+          "case": "n-10",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "7ea0f183877af01484fe7164276fe2c7cf22e64b513401f44078c86cea239773"
+        },
+        {
+          "case": "n-11",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "3f56cea8613552803edb2a1c3e3fd88c5e38792cbdd6bba5079468c77d83dea0"
+        },
+        {
+          "case": "n-20",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "322d3599b68a2c0d0e5b43db55ced9f209234ff065b1a138e136b25f6d9590fb"
+        },
+        {
+          "case": "n-21",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "a2f931b149a95b5b4b9786b3265674d55d48fbf7d7e5cb859c78ae999e5c4012"
+        },
+        {
+          "case": "n-27",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "ab4264eca722a55e8a6458574e6e607450b978c5f95aedc426ae0615c48cbbba"
+        },
+        {
+          "case": "n-97",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "91fdb144a6af8be158456a5f9fa2ae1e45348d8621d5b679000fe04fc54e4230"
+        },
+        {
+          "case": "n-100",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "c58ccf8f972ea587a5fc489e902b5b04f8d2512f969228136a604b8acfa66111"
+        }
+      ]
+    },
+    "regexredux": {
+      "binary_sha256": "c6bc8301c4b2d3a9c3392e899a14e7cebfdcb5e49000793f2d567ca198fe8a2e",
+      "source_sha256": "a3643da919031ec8e0277afe58d2c7ab77e8aa7c72c3e9761e2de219a6392203",
+      "generated_c_sha256": "5c5d638d3812cb69e505d46455b8e0670d48d0a6ca00eb4784619aed505eb18a",
+      "command": [
+        "$WORK/compiler/dist-newstyle/build/aarch64-osx/ghc-9.10.3/futhark-1.0.1/x/futhark/noopt/build/futhark/futhark",
+        "multicore",
+        "--library",
+        "-o",
+        "$WORK/build/regexredux/program",
+        "$WORK/sources/regexredux.fut"
+      ],
+      "link": [
+        "/opt/homebrew/opt/llvm@22/bin/clang-22",
+        "-O3",
+        "-mcpu=apple-m3",
+        "-ffp-contract=off",
+        "-isysroot",
+        "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk",
+        "-I",
+        "$WORK/build/regexredux",
+        "$WORK/futhark.c",
+        "$WORK/build/regexredux/program.c",
+        "-o",
+        "$WORK/build/regexredux/app",
+        "-lm",
+        "-lpthread"
+      ],
+      "bounded": [
+        {
+          "case": "all-replacements",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "cab36666f9ebc62cafa303203e3f7031a7eabec7e1b44d00429773b72b153b53"
+        },
+        {
+          "case": "records",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "4ec84e9ad994dc5841d07441b18fb0b64da1695742d13e6cf7a48e8066487f52"
+        },
+        {
+          "case": "header-eof",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "9b4606a445208bbf134ef6f4e9731824919ffc90b8b07b18215a1945f38593e2"
+        },
+        {
+          "case": "replacement-boundaries",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "6addd585c9972ffd65697bede209df156f70dfc6eba5eb3dbbb0e588406911a2"
+        },
+        {
+          "case": "empty",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "f081054482d3004e3643f41a3e11674f4c63c7c33fc830773b743138667a7aba"
+        },
+        {
+          "case": "specified-all-count-alternatives",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "925f2d5ed25d3435c89f1b426bcaaa6aa6c83b65b51cfdb1ecb899cdab5dcf5a"
+        },
+        {
+          "case": "specified-overlapping-candidates",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "bf058011a457f0648449e81bab312e66b5748361550a0bcb34300b40b185717f"
+        }
+      ]
+    },
+    "revcomp-optimized": {
+      "binary_sha256": "a27c6c1f19718f877d41e9572f4ad0703e379012cd60c4cea6f9990dad1361b5",
+      "source_sha256": "5e877f422370d7eed3629d2e300d7b12c9ab9d599538cb8b56332f497877fe40",
+      "generated_c_sha256": "4c558667c6cc17cdca782b163af1892906ae33a8527cca78a7bdb8e991d54066",
+      "command": [
+        "$WORK/compiler/dist-newstyle/build/aarch64-osx/ghc-9.10.3/futhark-1.0.1/x/futhark/noopt/build/futhark/futhark",
+        "multicore",
+        "--library",
+        "-o",
+        "$WORK/build/revcomp-optimized/program",
+        "$WORK/sources/revcomp-optimized.fut"
+      ],
+      "link": [
+        "/opt/homebrew/opt/llvm@22/bin/clang-22",
+        "-O3",
+        "-mcpu=apple-m3",
+        "-ffp-contract=off",
+        "-isysroot",
+        "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk",
+        "-I",
+        "$WORK/build/revcomp-optimized",
+        "$WORK/futhark.c",
+        "$WORK/build/revcomp-optimized/program.c",
+        "-o",
+        "$WORK/build/revcomp-optimized/app",
+        "-lm",
+        "-lpthread"
+      ],
+      "bounded": [
+        {
+          "case": "iupac",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "221f3ce31f284b417e4774fb43cb066c5263a52e4ff4a71e8e5cd2b5000db855"
+        },
+        {
+          "case": "comment-crlf-eof",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "b2da7c0f1ffcc8ba81b168b53d499da9d3975a4717ffd3160c5201141557dfb6"
+        },
+        {
+          "case": "tail",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "679848b0544da05322ac1ae80d4db5932c8af9db4c52b3af3e22ac612f29e9c4"
+        },
+        {
+          "case": "empty",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "case": "header-eof",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "54a941417e7d70237d6499a28ff64ea9ac0711a0f6345a74a08c9aa023cad368"
+        },
+        {
+          "case": "preheader-ignored",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "5bc01206261ab71260d1b7855a3a7cb76f0498d8bc2d619137de0ae0415d8e89"
+        },
+        {
+          "case": "specified-record-boundaries-and-cr",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "18eebc8481b2ca2c6a2b5e04e0b8fb4d6118f0e1f7e0d846c2f489f6cc9fe4c5"
+        },
+        {
+          "case": "extended-empty",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "case": "extended-no-header",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "case": "extended-header-eof",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "54490514f777a3f164c9a0e6096871225e57fdb110d145434c3f4d09be95e43e"
+        },
+        {
+          "case": "extended-header-lf",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "a9dfd1954ad6321d723aa0e8944858214c2c10e5e51585505abb7448b3957f42"
+        },
+        {
+          "case": "extended-empty-records",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "6d24f0f675b3ffd474f02b861b632b6741fbabd53d2d8ba90a491cbd06335518"
+        },
+        {
+          "case": "extended-all-iupac",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "bba687065e5be8874b062f3dc34af2902b6131610dee3393fff789ca19e565df"
+        },
+        {
+          "case": "extended-mixed-records",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "10a9bd7bce0a1f73bca205f7b2225ea956d1cbafc1c0836449a4e547536e68b1"
+        },
+        {
+          "case": "extended-binary-header",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "8abc3ad471944cf531634840ff3b74d80ae044f47ae62c95beac67df301d6a97"
+        },
+        {
+          "case": "extended-comments-and-blanks",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "5c781a7b27bf76bd5a8d94e33d480ff63e34e52e324a6356e5bcb556ebde3342"
+        },
+        {
+          "case": "extended-unequal-records",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "565a4551a099fd85217da7d3759192407bc2929cd1ccf14be50d43b8bda53a2a"
+        },
+        {
+          "case": "extended-line-endings-lf",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "6e573ffa6fcf3d2f1b0383cf9ea19e37fe7226a0aecf76e3942e64fe8ea07733"
+        },
+        {
+          "case": "extended-line-endings-cr",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "6e573ffa6fcf3d2f1b0383cf9ea19e37fe7226a0aecf76e3942e64fe8ea07733"
+        },
+        {
+          "case": "extended-line-endings-crlf",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "6e573ffa6fcf3d2f1b0383cf9ea19e37fe7226a0aecf76e3942e64fe8ea07733"
+        },
+        {
+          "case": "extended-single-line-0",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "de7acb403df956a66bf7043ce12fbd7f9a0b902bfbf06b2e169083806755f2ab"
+        },
+        {
+          "case": "extended-single-line-1",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "abc20c04f5083ffdc7bc4e8620833a338cb03e90c33890a63a103bcf10500ee7"
+        },
+        {
+          "case": "extended-single-line-2",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "fd42ea69450aaba9e33a440789b742d2f472906ef29eb779d327f2c734378da4"
+        },
+        {
+          "case": "extended-single-line-59",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "92976b351dbaf52ae79ddd75f1ae705158278a2a6e5a51c304c567310e9dcada"
+        },
+        {
+          "case": "extended-single-line-60",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "3332fc16965878860a4c976dfd87e13267e68c2dbf9c63942fb3ee4a4cd67c19"
+        },
+        {
+          "case": "extended-single-line-61",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "4cc2067715d978221c10b1fa7887f541981fe46bf9ded64deb1b56d03450ee77"
+        },
+        {
+          "case": "extended-single-line-63",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "9aaaaf4456a10299ad6de7126ef17a7f1065e60bde35558e81ca4865a0e60b3c"
+        },
+        {
+          "case": "extended-single-line-64",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "1e7e4b7a796b6550ffe24ab398ca9684c6be1e82cd95a866a1948880626f0163"
+        },
+        {
+          "case": "extended-single-line-65",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "4f418db15fc1911362bab12a8d4a411ee372ceb310dc854d3dc129d5803e797f"
+        },
+        {
+          "case": "extended-single-line-126",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "85299ea4d8ae7dffbf92187f3a4406a0de0d30763e0ad2ec7df96f36fe22fcdf"
+        },
+        {
+          "case": "extended-single-line-127",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "368987581963774943625a9fb719329d137e67792de1a34efa586e4f4bc4cb72"
+        },
+        {
+          "case": "extended-single-line-128",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "e111546341432efd9840a6ffaa3957fc750bcdeef7d17bd2ad60e45fc66c07b5"
+        },
+        {
+          "case": "extended-single-line-129",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "9f01f9bc368e825ac124785877c88898ea85d421a2258bb132e7e61d2910bb9d"
+        },
+        {
+          "case": "extended-single-line-255",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "89c2d44145cb33e665b4bd1d5a5ca181ec62b60548c3c895a321ab1637cdb02e"
+        },
+        {
+          "case": "extended-single-line-256",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "3f20f39579c8c8d07f6d848bbccd4a6fa4ec6f81e1c7ad5ec1548b42ce6f1311"
+        },
+        {
+          "case": "extended-single-line-257",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "d3dffc9926313949094485ebb1900962b606afe4ed17013daa543af74313090b"
+        },
+        {
+          "case": "extended-single-line-1023",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "817f32942f69f60f33da7aabf8cd7eb378553beaba8f0229b24a9ca8b5a5305c"
+        },
+        {
+          "case": "extended-single-line-1024",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "02c9265f7c2ebaff1985e3951af3614dc56914f43a2ee8bf53eed88690b341b4"
+        },
+        {
+          "case": "extended-single-line-1025",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "f84347b3907919d9cd3f95ae7fc7804449b6e4ecf7435b48b9c7c29c7ecd6316"
+        },
+        {
+          "case": "extended-single-line-4095",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "a1f7de40e79f4cf495715c4fc55d27b2049ddad2c09c3c58e3c79b01e045f1e4"
+        },
+        {
+          "case": "extended-single-line-4096",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "d033262d8a922f10de261c59213fe7107d4e9e118b9987c7d54b6ebd8ac8059a"
+        },
+        {
+          "case": "extended-single-line-4097",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "3e5394d2319473b25764aec9851cc732b101b4992c67dd398749b47ccc2ec19b"
+        },
+        {
+          "case": "extended-single-line-65535",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "6a4282cb958c0bae7c20f0ee81e2604cf27231cdfa37e1ecbd64d2d6001fa138"
+        },
+        {
+          "case": "extended-single-line-65536",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "a50cf58e435f253c09280c5a49a98a01fc63748fbed6f165eea0c75bf4624918"
+        },
+        {
+          "case": "extended-single-line-65537",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "06229a2b61ae0ac9d0854b2f66e88daa1da6d46aa0dc4a5f029ee79392c65259"
+        },
+        {
+          "case": "extended-single-line-131073",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "acfeb3450a6901a472ce2d08534ee0be000805d683a73c406a21cc10de577408"
+        },
+        {
+          "case": "extended-wrapped-1",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "bf40f861acffb0c13ba4d0c024a6520796ff8aeb16f26d7b13c576da2f0b12b4"
+        },
+        {
+          "case": "extended-wrapped-7",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "bf40f861acffb0c13ba4d0c024a6520796ff8aeb16f26d7b13c576da2f0b12b4"
+        },
+        {
+          "case": "extended-wrapped-59",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "bf40f861acffb0c13ba4d0c024a6520796ff8aeb16f26d7b13c576da2f0b12b4"
+        },
+        {
+          "case": "extended-wrapped-60",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "bf40f861acffb0c13ba4d0c024a6520796ff8aeb16f26d7b13c576da2f0b12b4"
+        },
+        {
+          "case": "extended-wrapped-61",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "bf40f861acffb0c13ba4d0c024a6520796ff8aeb16f26d7b13c576da2f0b12b4"
+        },
+        {
+          "case": "extended-wrapped-127",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "bf40f861acffb0c13ba4d0c024a6520796ff8aeb16f26d7b13c576da2f0b12b4"
+        },
+        {
+          "case": "extended-long-header",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "871720424cf3e77153932db2cef0993d55ba5ac041d3ba8c56930e1652959754"
+        },
+        {
+          "case": "extended-long-comment",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "cf703267709399b06d181480c01efea0740fff43bd52604fe3d3aee20b1bc676"
+        },
+        {
+          "case": "extended-invalid-space",
+          "passed": true,
+          "exit": 2,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "case": "extended-invalid-tab",
+          "passed": true,
+          "exit": 2,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "case": "extended-invalid-nul",
+          "passed": true,
+          "exit": 2,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "case": "extended-invalid-high-byte",
+          "passed": true,
+          "exit": 2,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "case": "extended-inline-header-marker",
+          "passed": true,
+          "exit": 2,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "case": "extended-inline-comment-marker",
+          "passed": true,
+          "exit": 2,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "case": "extended-invalid-reverse-order",
+          "passed": true,
+          "exit": 2,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ]
+    },
+    "spectralnorm-optimized": {
+      "binary_sha256": "b2e074c9006b760b84496d79ab8f9955a0640006b646dfeb84e6ed2f20e523bc",
+      "source_sha256": "6a6c6cf422da41079e8b10db8dc322409d98def979d9ab2edf594e0d608a2d4d",
+      "generated_c_sha256": "7cc32996b4884f355afdb361580b93cbfe5d117531b33f64762aa69b9267ca3e",
+      "command": [
+        "$WORK/compiler/dist-newstyle/build/aarch64-osx/ghc-9.10.3/futhark-1.0.1/x/futhark/noopt/build/futhark/futhark",
+        "multicore",
+        "--library",
+        "-o",
+        "$WORK/build/spectralnorm-optimized/program",
+        "$WORK/sources/spectralnorm-optimized.fut"
+      ],
+      "link": [
+        "/opt/homebrew/opt/llvm@22/bin/clang-22",
+        "-O3",
+        "-mcpu=apple-m3",
+        "-ffp-contract=off",
+        "-isysroot",
+        "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk",
+        "-I",
+        "$WORK/build/spectralnorm-optimized",
+        "$WORK/futhark.c",
+        "$WORK/build/spectralnorm-optimized/program.c",
+        "-o",
+        "$WORK/build/spectralnorm-optimized/app",
+        "-lm",
+        "-lpthread"
+      ],
+      "bounded": [
+        {
+          "case": "n-1",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "90ef14b959beca18ba75fbb936c693828ea88b6d5735c6a685559ee80601bd59"
+        },
+        {
+          "case": "n-2",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "057ead07dbe9d60e50a916042eccaaa67142c9ba8bf863244bf9bc73ab499a36"
+        },
+        {
+          "case": "n-3",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "5fc9125d807dd627a9f3f0d9e2a45f183d08cbbc200ac5b2f81a2fde90bdff1a"
+        },
+        {
+          "case": "n-5",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "9718ce59aa9b65d76d565495ea85d11576413c0ff63aaef51756f692f1ae6db9"
+        },
+        {
+          "case": "n-9",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "5da74e54c86bbfab8ae988dbfa6f00f292a3361df7fb33011d3e5fe683f42fd4"
+        },
+        {
+          "case": "n-100",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "a95e11fa07f7b196ef488e73f67afbbbc16cf6a2c6de5f8d54ea49821fe604e6"
+        },
+        {
+          "case": "n-10",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "6020d6749f99e095a27284f3a30ced7e1fba6765bc16a72b4623eb915be16250"
+        }
+      ]
+    },
+    "fannkuchredux-buffered": {
+      "binary_sha256": "5c4c8441439cd4d96a0e3df7fbba3754ebd188d544964d08a29a7d68820fe726",
+      "source_sha256": "dbe6e084454564eb090d5ad2e0d522693820b28eeeb5aeffcacaad6837c89fa2",
+      "generated_c_sha256": "a7830ca19e7d3a7a94dfe495a380ec6fe10837063d48d740063751cf0c7ceadd",
+      "command": [
+        "$WORK/compiler/dist-newstyle/build/aarch64-osx/ghc-9.10.3/futhark-1.0.1/x/futhark/noopt/build/futhark/futhark",
+        "multicore",
+        "--library",
+        "-o",
+        "$WORK/build/fannkuchredux-buffered/program",
+        "$WORK/sources/fannkuchredux-buffered.fut"
+      ],
+      "link": [
+        "/opt/homebrew/opt/llvm@22/bin/clang-22",
+        "-O3",
+        "-mcpu=apple-m3",
+        "-ffp-contract=off",
+        "-isysroot",
+        "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk",
+        "-I",
+        "$WORK/build/fannkuchredux-buffered",
+        "$WORK/futhark.c",
+        "$WORK/build/fannkuchredux-buffered/program.c",
+        "-o",
+        "$WORK/build/fannkuchredux-buffered/app",
+        "-lm",
+        "-lpthread"
+      ],
+      "bounded": [
+        {
+          "case": "n-1",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "e7f542166d9723160df7a0642f70bd9adc5a2275a5d5684b86420d00d8e5a30a"
+        },
+        {
+          "case": "n-2",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "1056da674bb6ac2820a0d95b58eb146905291edd7019f1f5146db3c67596779a"
+        },
+        {
+          "case": "n-3",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "773fd4dac2ff800cc6f45e905bbdcc6ae1016192af8bd4ab802cd33740e3c6d3"
+        },
+        {
+          "case": "n-4",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "890d8d8d321817f27ab4b2d922865a014c08b4f5064b41eb070ad475c72c0553"
+        },
+        {
+          "case": "n-5",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "e9a8b35247e69dddecaf5a1d4427d747d7690dee1f9366bd0f1a5617ee550578"
+        },
+        {
+          "case": "n-6",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "8b3142d97484900e73159068876753e0072acee75e85f0187265281d089bb0de"
+        },
+        {
+          "case": "n-7",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "2dc0a3cd4a547ba69389f97f3b447bd4d487fe6216c3cacd2f9bf8c908dc127f"
+        },
+        {
+          "case": "n-8",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "66af13d659e1cb5687f27dd8a463a9ce871df7faf2c76f122fe80d1f75ffd3ed"
+        },
+        {
+          "case": "n-0",
+          "passed": true,
+          "exit": 0,
+          "stdout_sha256": "35a317fab9b84a3d07bfd3d1530cb5735d3580f73cd4e4f2d5ab2f535811bde7"
+        }
+      ]
+    }
+  },
+  "runs": [
+    {
+      "command": [
+        "$WORK/build/fannkuchredux-optimized/app",
+        "12"
+      ],
+      "started_utc": "2026-12-24T14:59:14.819823+00:00",
+      "stdin": "/dev/null",
+      "exit_code": 0,
+      "elapsed_seconds": 6.161946667,
+      "user_seconds": 43.378907,
+      "system_seconds": 2.545532,
+      "maximum_rss_bytes": 1982464,
+      "timed_out": false,
+      "finished_utc": "2026-12-24T14:59:20.982230+00:00",
+      "stdout": {
+        "bytes": 29,
+        "sha256": "4265a65135c506a68d90d6474003fb9030b7ee244a06c046bd89b3932a28ce20"
+      },
+      "stderr": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "profile": "fannkuchredux-optimized",
+      "benchmark": "fannkuchredux",
+      "trial": 1,
+      "binary_sha256": "62c6b66ac64674aca342b5506394096631a2add3e155cfa2c1df527476157513",
+      "valid": true
+    },
+    {
+      "command": [
+        "$WORK/build/fasta-optimized/app",
+        "25000000"
+      ],
+      "started_utc": "2026-12-24T14:59:21.096726+00:00",
+      "stdin": "/dev/null",
+      "exit_code": 0,
+      "elapsed_seconds": 0.993548542,
+      "user_seconds": 2.848366,
+      "system_seconds": 0.162379,
+      "maximum_rss_bytes": 1306542080,
+      "timed_out": false,
+      "finished_utc": "2026-12-24T14:59:22.090812+00:00",
+      "stdout": {
+        "bytes": 254166745,
+        "sha256": "3fcf4f78104c8a65ef210fe1d469f4e473456c791225f2f1f9114f4986aa09fa"
+      },
+      "stderr": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "profile": "fasta-optimized",
+      "benchmark": "fasta",
+      "trial": 1,
+      "binary_sha256": "be20665a423bba769a50d7eee2475ba1590bd5b45a76583e67e27018bb820418",
+      "valid": true
+    },
+    {
+      "command": [
+        "$WORK/build/mandelbrot-optimized/app",
+        "16000"
+      ],
+      "started_utc": "2026-12-24T14:59:22.292271+00:00",
+      "stdin": "/dev/null",
+      "exit_code": 0,
+      "elapsed_seconds": 0.862394792,
+      "user_seconds": 6.581804,
+      "system_seconds": 0.021529,
+      "maximum_rss_bytes": 66174976,
+      "timed_out": false,
+      "finished_utc": "2026-12-24T14:59:23.155363+00:00",
+      "stdout": {
+        "bytes": 32000015,
+        "sha256": "609262469ee6a0262ccd03932e557f745c9e7b997ad17835a02a0232a64807be"
+      },
+      "stderr": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "profile": "mandelbrot-optimized",
+      "benchmark": "mandelbrot",
+      "trial": 1,
+      "binary_sha256": "536b5b49d7c415024cfef9db54821cdcdcba9348c1f4632d8faa4ed0f0324043",
+      "valid": true
+    },
+    {
+      "command": [
+        "$WORK/build/nbody-optimized/app",
+        "50000000"
+      ],
+      "started_utc": "2026-12-24T14:59:23.284384+00:00",
+      "stdin": "/dev/null",
+      "exit_code": 0,
+      "elapsed_seconds": 1.081913666,
+      "user_seconds": 1.064962,
+      "system_seconds": 0.0027519999999999997,
+      "maximum_rss_bytes": 1949696,
+      "timed_out": false,
+      "finished_utc": "2026-12-24T14:59:24.366745+00:00",
+      "stdout": {
+        "bytes": 26,
+        "sha256": "3e6c9ef9d26cfe312a4cd8e1b81b3f671b88fbce84de543e8c23c206a942504d"
+      },
+      "stderr": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "profile": "nbody-optimized",
+      "benchmark": "nbody",
+      "trial": 1,
+      "binary_sha256": "d82876a02eb721c142392adcf13e100f5e5488449fc2d9c8471be02fea0d90cf",
+      "valid": true
+    },
+    {
+      "command": [
+        "$WORK/build/pidigits-optimized/app",
+        "10000"
+      ],
+      "started_utc": "2026-12-24T14:59:24.463518+00:00",
+      "stdin": "/dev/null",
+      "exit_code": 0,
+      "elapsed_seconds": 3.141666208,
+      "user_seconds": 3.127246,
+      "system_seconds": 0.004026,
+      "maximum_rss_bytes": 8536064,
+      "timed_out": false,
+      "finished_utc": "2026-12-24T14:59:27.605555+00:00",
+      "stdout": {
+        "bytes": 16893,
+        "sha256": "bdfa7b6c756d96492f472f97aee9cc139bee954d271eacedfd7ace5d2875f06c"
+      },
+      "stderr": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "profile": "pidigits-optimized",
+      "benchmark": "pidigits",
+      "trial": 1,
+      "binary_sha256": "bf3f836998487c563bf3f7f7bb7efad30b1229c21cf2c4a7f333d8c26a6e57ce",
+      "valid": true
+    },
+    {
+      "command": [
+        "$WORK/build/regexredux/app"
+      ],
+      "started_utc": "2026-12-24T14:59:27.723648+00:00",
+      "stdin": "$INPUT/regex",
+      "exit_code": 0,
+      "elapsed_seconds": 2.6264215,
+      "user_seconds": 5.579432,
+      "system_seconds": 0.291638,
+      "maximum_rss_bytes": 699826176,
+      "timed_out": false,
+      "finished_utc": "2026-12-24T14:59:30.350508+00:00",
+      "stdout": {
+        "bytes": 298,
+        "sha256": "a37e6da1d43b332d5c0f4fc25b76090e9095d4c97c25f1a7186385e87706e4af"
+      },
+      "stderr": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "profile": "regexredux",
+      "benchmark": "regexredux",
+      "trial": 1,
+      "binary_sha256": "c6bc8301c4b2d3a9c3392e899a14e7cebfdcb5e49000793f2d567ca198fe8a2e",
+      "valid": true
+    },
+    {
+      "command": [
+        "$WORK/build/revcomp-optimized/app"
+      ],
+      "started_utc": "2026-12-24T14:59:30.465526+00:00",
+      "stdin": "$INPUT/large",
+      "exit_code": 0,
+      "elapsed_seconds": 0.473701208,
+      "user_seconds": 1.8801539999999999,
+      "system_seconds": 0.416053,
+      "maximum_rss_bytes": 1699168256,
+      "timed_out": false,
+      "finished_utc": "2026-12-24T14:59:30.939664+00:00",
+      "stdout": {
+        "bytes": 254166745,
+        "sha256": "e5730d4fd55c464f276e5c6062c80f46e0a735281de15d8c957e2731a9baf70e"
+      },
+      "stderr": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "profile": "revcomp-optimized",
+      "benchmark": "revcomp",
+      "trial": 1,
+      "binary_sha256": "a27c6c1f19718f877d41e9572f4ad0703e379012cd60c4cea6f9990dad1361b5",
+      "valid": true
+    },
+    {
+      "command": [
+        "$WORK/build/spectralnorm-optimized/app",
+        "5500"
+      ],
+      "started_utc": "2026-12-24T14:59:31.170340+00:00",
+      "stdin": "/dev/null",
+      "exit_code": 0,
+      "elapsed_seconds": 0.128732875,
+      "user_seconds": 0.647505,
+      "system_seconds": 0.131899,
+      "maximum_rss_bytes": 2359296,
+      "timed_out": false,
+      "finished_utc": "2026-12-24T14:59:31.299415+00:00",
+      "stdout": {
+        "bytes": 12,
+        "sha256": "f9d5b5e3eb7657cf1bbba4cc856651864df9cd9fd9a6be9b9bc5fcbb67150deb"
+      },
+      "stderr": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "profile": "spectralnorm-optimized",
+      "benchmark": "spectralnorm",
+      "trial": 1,
+      "binary_sha256": "b2e074c9006b760b84496d79ab8f9955a0640006b646dfeb84e6ed2f20e523bc",
+      "valid": true
+    },
+    {
+      "command": [
+        "$WORK/build/fannkuchredux-buffered/app",
+        "12"
+      ],
+      "started_utc": "2026-12-24T14:59:31.411508+00:00",
+      "stdin": "/dev/null",
+      "exit_code": 0,
+      "elapsed_seconds": 6.004534667,
+      "user_seconds": 37.599281,
+      "system_seconds": 3.902347,
+      "maximum_rss_bytes": 1982464,
+      "timed_out": false,
+      "finished_utc": "2026-12-24T14:59:37.416410+00:00",
+      "stdout": {
+        "bytes": 29,
+        "sha256": "4265a65135c506a68d90d6474003fb9030b7ee244a06c046bd89b3932a28ce20"
+      },
+      "stderr": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "profile": "fannkuchredux-buffered",
+      "benchmark": "fannkuchredux",
+      "trial": 1,
+      "binary_sha256": "5c4c8441439cd4d96a0e3df7fbba3754ebd188d544964d08a29a7d68820fe726",
+      "valid": true
+    },
+    {
+      "command": [
+        "$WORK/build/fannkuchredux-buffered/app",
+        "12"
+      ],
+      "started_utc": "2026-12-24T14:59:37.534383+00:00",
+      "stdin": "/dev/null",
+      "exit_code": 0,
+      "elapsed_seconds": 5.687968792,
+      "user_seconds": 39.283016,
+      "system_seconds": 2.224668,
+      "maximum_rss_bytes": 1998848,
+      "timed_out": false,
+      "finished_utc": "2026-12-24T14:59:43.222751+00:00",
+      "stdout": {
+        "bytes": 29,
+        "sha256": "4265a65135c506a68d90d6474003fb9030b7ee244a06c046bd89b3932a28ce20"
+      },
+      "stderr": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "profile": "fannkuchredux-buffered",
+      "benchmark": "fannkuchredux",
+      "trial": 2,
+      "binary_sha256": "5c4c8441439cd4d96a0e3df7fbba3754ebd188d544964d08a29a7d68820fe726",
+      "valid": true
+    },
+    {
+      "command": [
+        "$WORK/build/spectralnorm-optimized/app",
+        "5500"
+      ],
+      "started_utc": "2026-12-24T14:59:43.336489+00:00",
+      "stdin": "/dev/null",
+      "exit_code": 0,
+      "elapsed_seconds": 0.132705708,
+      "user_seconds": 0.652127,
+      "system_seconds": 0.15167899999999998,
+      "maximum_rss_bytes": 2310144,
+      "timed_out": false,
+      "finished_utc": "2026-12-24T14:59:43.469575+00:00",
+      "stdout": {
+        "bytes": 12,
+        "sha256": "f9d5b5e3eb7657cf1bbba4cc856651864df9cd9fd9a6be9b9bc5fcbb67150deb"
+      },
+      "stderr": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "profile": "spectralnorm-optimized",
+      "benchmark": "spectralnorm",
+      "trial": 2,
+      "binary_sha256": "b2e074c9006b760b84496d79ab8f9955a0640006b646dfeb84e6ed2f20e523bc",
+      "valid": true
+    },
+    {
+      "command": [
+        "$WORK/build/revcomp-optimized/app"
+      ],
+      "started_utc": "2026-12-24T14:59:43.581464+00:00",
+      "stdin": "$INPUT/large",
+      "exit_code": 0,
+      "elapsed_seconds": 0.43856675,
+      "user_seconds": 1.897355,
+      "system_seconds": 0.425323,
+      "maximum_rss_bytes": 1699135488,
+      "timed_out": false,
+      "finished_utc": "2026-12-24T14:59:44.020443+00:00",
+      "stdout": {
+        "bytes": 254166745,
+        "sha256": "e5730d4fd55c464f276e5c6062c80f46e0a735281de15d8c957e2731a9baf70e"
+      },
+      "stderr": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "profile": "revcomp-optimized",
+      "benchmark": "revcomp",
+      "trial": 2,
+      "binary_sha256": "a27c6c1f19718f877d41e9572f4ad0703e379012cd60c4cea6f9990dad1361b5",
+      "valid": true
+    },
+    {
+      "command": [
+        "$WORK/build/regexredux/app"
+      ],
+      "started_utc": "2026-12-24T14:59:44.237922+00:00",
+      "stdin": "$INPUT/regex",
+      "exit_code": 0,
+      "elapsed_seconds": 2.623466417,
+      "user_seconds": 5.609966,
+      "system_seconds": 0.275375,
+      "maximum_rss_bytes": 699858944,
+      "timed_out": false,
+      "finished_utc": "2026-12-24T14:59:46.861798+00:00",
+      "stdout": {
+        "bytes": 298,
+        "sha256": "a37e6da1d43b332d5c0f4fc25b76090e9095d4c97c25f1a7186385e87706e4af"
+      },
+      "stderr": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "profile": "regexredux",
+      "benchmark": "regexredux",
+      "trial": 2,
+      "binary_sha256": "c6bc8301c4b2d3a9c3392e899a14e7cebfdcb5e49000793f2d567ca198fe8a2e",
+      "valid": true
+    },
+    {
+      "command": [
+        "$WORK/build/pidigits-optimized/app",
+        "10000"
+      ],
+      "started_utc": "2026-12-24T14:59:46.975678+00:00",
+      "stdin": "/dev/null",
+      "exit_code": 0,
+      "elapsed_seconds": 3.14990425,
+      "user_seconds": 3.131977,
+      "system_seconds": 0.00398,
+      "maximum_rss_bytes": 8552448,
+      "timed_out": false,
+      "finished_utc": "2026-12-24T14:59:50.125942+00:00",
+      "stdout": {
+        "bytes": 16893,
+        "sha256": "bdfa7b6c756d96492f472f97aee9cc139bee954d271eacedfd7ace5d2875f06c"
+      },
+      "stderr": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "profile": "pidigits-optimized",
+      "benchmark": "pidigits",
+      "trial": 2,
+      "binary_sha256": "bf3f836998487c563bf3f7f7bb7efad30b1229c21cf2c4a7f333d8c26a6e57ce",
+      "valid": true
+    },
+    {
+      "command": [
+        "$WORK/build/nbody-optimized/app",
+        "50000000"
+      ],
+      "started_utc": "2026-12-24T14:59:50.239793+00:00",
+      "stdin": "/dev/null",
+      "exit_code": 0,
+      "elapsed_seconds": 1.089335667,
+      "user_seconds": 1.072895,
+      "system_seconds": 0.002535,
+      "maximum_rss_bytes": 1949696,
+      "timed_out": false,
+      "finished_utc": "2026-12-24T14:59:51.329559+00:00",
+      "stdout": {
+        "bytes": 26,
+        "sha256": "3e6c9ef9d26cfe312a4cd8e1b81b3f671b88fbce84de543e8c23c206a942504d"
+      },
+      "stderr": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "profile": "nbody-optimized",
+      "benchmark": "nbody",
+      "trial": 2,
+      "binary_sha256": "d82876a02eb721c142392adcf13e100f5e5488449fc2d9c8471be02fea0d90cf",
+      "valid": true
+    },
+    {
+      "command": [
+        "$WORK/build/mandelbrot-optimized/app",
+        "16000"
+      ],
+      "started_utc": "2026-12-24T14:59:51.440570+00:00",
+      "stdin": "/dev/null",
+      "exit_code": 0,
+      "elapsed_seconds": 0.871039125,
+      "user_seconds": 6.609852,
+      "system_seconds": 0.019691,
+      "maximum_rss_bytes": 66191360,
+      "timed_out": false,
+      "finished_utc": "2026-12-24T14:59:52.312299+00:00",
+      "stdout": {
+        "bytes": 32000015,
+        "sha256": "609262469ee6a0262ccd03932e557f745c9e7b997ad17835a02a0232a64807be"
+      },
+      "stderr": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "profile": "mandelbrot-optimized",
+      "benchmark": "mandelbrot",
+      "trial": 2,
+      "binary_sha256": "536b5b49d7c415024cfef9db54821cdcdcba9348c1f4632d8faa4ed0f0324043",
+      "valid": true
+    },
+    {
+      "command": [
+        "$WORK/build/fasta-optimized/app",
+        "25000000"
+      ],
+      "started_utc": "2026-12-24T14:59:52.435340+00:00",
+      "stdin": "/dev/null",
+      "exit_code": 0,
+      "elapsed_seconds": 0.987190958,
+      "user_seconds": 2.864667,
+      "system_seconds": 0.181307,
+      "maximum_rss_bytes": 1306558464,
+      "timed_out": false,
+      "finished_utc": "2026-12-24T14:59:53.422955+00:00",
+      "stdout": {
+        "bytes": 254166745,
+        "sha256": "3fcf4f78104c8a65ef210fe1d469f4e473456c791225f2f1f9114f4986aa09fa"
+      },
+      "stderr": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "profile": "fasta-optimized",
+      "benchmark": "fasta",
+      "trial": 2,
+      "binary_sha256": "be20665a423bba769a50d7eee2475ba1590bd5b45a76583e67e27018bb820418",
+      "valid": true
+    },
+    {
+      "command": [
+        "$WORK/build/fannkuchredux-optimized/app",
+        "12"
+      ],
+      "started_utc": "2026-12-24T14:59:53.649993+00:00",
+      "stdin": "/dev/null",
+      "exit_code": 0,
+      "elapsed_seconds": 5.476183375,
+      "user_seconds": 39.644141,
+      "system_seconds": 1.264084,
+      "maximum_rss_bytes": 2031616,
+      "timed_out": false,
+      "finished_utc": "2026-12-24T14:59:59.126552+00:00",
+      "stdout": {
+        "bytes": 29,
+        "sha256": "4265a65135c506a68d90d6474003fb9030b7ee244a06c046bd89b3932a28ce20"
+      },
+      "stderr": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "profile": "fannkuchredux-optimized",
+      "benchmark": "fannkuchredux",
+      "trial": 2,
+      "binary_sha256": "62c6b66ac64674aca342b5506394096631a2add3e155cfa2c1df527476157513",
+      "valid": true
+    },
+    {
+      "command": [
+        "$WORK/build/fannkuchredux-optimized/app",
+        "12"
+      ],
+      "started_utc": "2026-12-24T14:59:59.242044+00:00",
+      "stdin": "/dev/null",
+      "exit_code": 0,
+      "elapsed_seconds": 6.107503458,
+      "user_seconds": 43.243653,
+      "system_seconds": 2.380072,
+      "maximum_rss_bytes": 1998848,
+      "timed_out": false,
+      "finished_utc": "2026-12-24T15:00:05.350019+00:00",
+      "stdout": {
+        "bytes": 29,
+        "sha256": "4265a65135c506a68d90d6474003fb9030b7ee244a06c046bd89b3932a28ce20"
+      },
+      "stderr": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "profile": "fannkuchredux-optimized",
+      "benchmark": "fannkuchredux",
+      "trial": 3,
+      "binary_sha256": "62c6b66ac64674aca342b5506394096631a2add3e155cfa2c1df527476157513",
+      "valid": true
+    },
+    {
+      "command": [
+        "$WORK/build/fasta-optimized/app",
+        "25000000"
+      ],
+      "started_utc": "2026-12-24T15:00:05.465735+00:00",
+      "stdin": "/dev/null",
+      "exit_code": 0,
+      "elapsed_seconds": 0.982285875,
+      "user_seconds": 2.858422,
+      "system_seconds": 0.18293199999999998,
+      "maximum_rss_bytes": 1306558464,
+      "timed_out": false,
+      "finished_utc": "2026-12-24T15:00:06.448448+00:00",
+      "stdout": {
+        "bytes": 254166745,
+        "sha256": "3fcf4f78104c8a65ef210fe1d469f4e473456c791225f2f1f9114f4986aa09fa"
+      },
+      "stderr": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "profile": "fasta-optimized",
+      "benchmark": "fasta",
+      "trial": 3,
+      "binary_sha256": "be20665a423bba769a50d7eee2475ba1590bd5b45a76583e67e27018bb820418",
+      "valid": true
+    },
+    {
+      "command": [
+        "$WORK/build/mandelbrot-optimized/app",
+        "16000"
+      ],
+      "started_utc": "2026-12-24T15:00:06.667681+00:00",
+      "stdin": "/dev/null",
+      "exit_code": 0,
+      "elapsed_seconds": 0.948130375,
+      "user_seconds": 6.550929,
+      "system_seconds": 0.030358999999999997,
+      "maximum_rss_bytes": 66158592,
+      "timed_out": false,
+      "finished_utc": "2026-12-24T15:00:07.616508+00:00",
+      "stdout": {
+        "bytes": 32000015,
+        "sha256": "609262469ee6a0262ccd03932e557f745c9e7b997ad17835a02a0232a64807be"
+      },
+      "stderr": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "profile": "mandelbrot-optimized",
+      "benchmark": "mandelbrot",
+      "trial": 3,
+      "binary_sha256": "536b5b49d7c415024cfef9db54821cdcdcba9348c1f4632d8faa4ed0f0324043",
+      "valid": true
+    },
+    {
+      "command": [
+        "$WORK/build/nbody-optimized/app",
+        "50000000"
+      ],
+      "started_utc": "2026-12-24T15:00:07.743169+00:00",
+      "stdin": "/dev/null",
+      "exit_code": 0,
+      "elapsed_seconds": 1.081452,
+      "user_seconds": 1.064625,
+      "system_seconds": 0.002417,
+      "maximum_rss_bytes": 1966080,
+      "timed_out": false,
+      "finished_utc": "2026-12-24T15:00:08.825108+00:00",
+      "stdout": {
+        "bytes": 26,
+        "sha256": "3e6c9ef9d26cfe312a4cd8e1b81b3f671b88fbce84de543e8c23c206a942504d"
+      },
+      "stderr": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "profile": "nbody-optimized",
+      "benchmark": "nbody",
+      "trial": 3,
+      "binary_sha256": "d82876a02eb721c142392adcf13e100f5e5488449fc2d9c8471be02fea0d90cf",
+      "valid": true
+    },
+    {
+      "command": [
+        "$WORK/build/pidigits-optimized/app",
+        "10000"
+      ],
+      "started_utc": "2026-12-24T15:00:08.940833+00:00",
+      "stdin": "/dev/null",
+      "exit_code": 0,
+      "elapsed_seconds": 3.145522417,
+      "user_seconds": 3.128191,
+      "system_seconds": 0.004084,
+      "maximum_rss_bytes": 8519680,
+      "timed_out": false,
+      "finished_utc": "2026-12-24T15:00:12.086758+00:00",
+      "stdout": {
+        "bytes": 16893,
+        "sha256": "bdfa7b6c756d96492f472f97aee9cc139bee954d271eacedfd7ace5d2875f06c"
+      },
+      "stderr": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "profile": "pidigits-optimized",
+      "benchmark": "pidigits",
+      "trial": 3,
+      "binary_sha256": "bf3f836998487c563bf3f7f7bb7efad30b1229c21cf2c4a7f333d8c26a6e57ce",
+      "valid": true
+    },
+    {
+      "command": [
+        "$WORK/build/regexredux/app"
+      ],
+      "started_utc": "2026-12-24T15:00:12.202186+00:00",
+      "stdin": "$INPUT/regex",
+      "exit_code": 0,
+      "elapsed_seconds": 2.618971625,
+      "user_seconds": 5.593066,
+      "system_seconds": 0.268974,
+      "maximum_rss_bytes": 699858944,
+      "timed_out": false,
+      "finished_utc": "2026-12-24T15:00:14.821545+00:00",
+      "stdout": {
+        "bytes": 298,
+        "sha256": "a37e6da1d43b332d5c0f4fc25b76090e9095d4c97c25f1a7186385e87706e4af"
+      },
+      "stderr": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "profile": "regexredux",
+      "benchmark": "regexredux",
+      "trial": 3,
+      "binary_sha256": "c6bc8301c4b2d3a9c3392e899a14e7cebfdcb5e49000793f2d567ca198fe8a2e",
+      "valid": true
+    },
+    {
+      "command": [
+        "$WORK/build/revcomp-optimized/app"
+      ],
+      "started_utc": "2026-12-24T15:00:14.936301+00:00",
+      "stdin": "$INPUT/large",
+      "exit_code": 0,
+      "elapsed_seconds": 0.4386775,
+      "user_seconds": 1.8839919999999999,
+      "system_seconds": 0.450789,
+      "maximum_rss_bytes": 1699135488,
+      "timed_out": false,
+      "finished_utc": "2026-12-24T15:00:15.375437+00:00",
+      "stdout": {
+        "bytes": 254166745,
+        "sha256": "e5730d4fd55c464f276e5c6062c80f46e0a735281de15d8c957e2731a9baf70e"
+      },
+      "stderr": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "profile": "revcomp-optimized",
+      "benchmark": "revcomp",
+      "trial": 3,
+      "binary_sha256": "a27c6c1f19718f877d41e9572f4ad0703e379012cd60c4cea6f9990dad1361b5",
+      "valid": true
+    },
+    {
+      "command": [
+        "$WORK/build/spectralnorm-optimized/app",
+        "5500"
+      ],
+      "started_utc": "2026-12-24T15:00:15.613177+00:00",
+      "stdin": "/dev/null",
+      "exit_code": 0,
+      "elapsed_seconds": 0.132716666,
+      "user_seconds": 0.650606,
+      "system_seconds": 0.138428,
+      "maximum_rss_bytes": 2326528,
+      "timed_out": false,
+      "finished_utc": "2026-12-24T15:00:15.746265+00:00",
+      "stdout": {
+        "bytes": 12,
+        "sha256": "f9d5b5e3eb7657cf1bbba4cc856651864df9cd9fd9a6be9b9bc5fcbb67150deb"
+      },
+      "stderr": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "profile": "spectralnorm-optimized",
+      "benchmark": "spectralnorm",
+      "trial": 3,
+      "binary_sha256": "b2e074c9006b760b84496d79ab8f9955a0640006b646dfeb84e6ed2f20e523bc",
+      "valid": true
+    },
+    {
+      "command": [
+        "$WORK/build/fannkuchredux-buffered/app",
+        "12"
+      ],
+      "started_utc": "2026-12-24T15:00:15.856993+00:00",
+      "stdin": "/dev/null",
+      "exit_code": 0,
+      "elapsed_seconds": 5.790340792,
+      "user_seconds": 39.109625,
+      "system_seconds": 0.629217,
+      "maximum_rss_bytes": 1966080,
+      "timed_out": false,
+      "finished_utc": "2026-12-24T15:00:21.647672+00:00",
+      "stdout": {
+        "bytes": 29,
+        "sha256": "4265a65135c506a68d90d6474003fb9030b7ee244a06c046bd89b3932a28ce20"
+      },
+      "stderr": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "profile": "fannkuchredux-buffered",
+      "benchmark": "fannkuchredux",
+      "trial": 3,
+      "binary_sha256": "5c4c8441439cd4d96a0e3df7fbba3754ebd188d544964d08a29a7d68820fe726",
+      "valid": true
+    }
+  ],
+  "inputs": {
+    "large": "3fcf4f78104c8a65ef210fe1d469f4e473456c791225f2f1f9114f4986aa09fa",
+    "regex": "97197f5957a12f8a859ba7edff6d97994daa18afacd77db21fa68c6f2e447e38"
+  },
+  "corpus_sha256": "92767a167dafd97745361221cd5a9fe04a2388ba6be7f591756f6153ab3895f1",
+  "adapter_sha256": "0014598c2062c35c3e0ad2b527e8ce6f359dead2ab2b558bfd9c10b5828ebad9",
+  "source_pins": {
+    "stdlib/regex.fut": "01cd133ce3b060b0bebbcb05f9a56b13d8c45a7b7c0dace51b850e93f24ca66b",
+    "stdlib/bigint-fast.fut": "7b13bc13bd760401d46db9dfb209c5ccb252b403de288dcc7dd3061a1e07708a",
+    "stdlib/common.fut": "56b559f220977ddb2dfe2b6c4b847081fbba71bb181e9aaa5fac58cedbb3342d",
+    "futhark.c": "0014598c2062c35c3e0ad2b527e8ce6f359dead2ab2b558bfd9c10b5828ebad9",
+    "sources/fannkuchredux-optimized.fut": "942dd375d3fbea5439ca9422f4c770680a37bb879d6aaeb3f82b18d7aa5acf66",
+    "sources/fasta-optimized.fut": "18c0a10f25017766f56fd896f92abfde786f95f9ce20390fc6c70a9582162370",
+    "sources/mandelbrot-optimized.fut": "d8686de811310758b65d2a13017cda836506ef7466a80796d64931df31b84778",
+    "sources/nbody-optimized.fut": "753c0eb6e2506436f155022591d76b5d247aef6b2124498e8bf489ca4b3f7125",
+    "sources/pidigits-optimized.fut": "7f7e0d3aded5ea2d664d76b38bedb99a982183c598ab89458ef730376a4ce7b6",
+    "sources/regexredux.fut": "a3643da919031ec8e0277afe58d2c7ab77e8aa7c72c3e9761e2de219a6392203",
+    "sources/revcomp-optimized.fut": "5e877f422370d7eed3629d2e300d7b12c9ab9d599538cb8b56332f497877fe40",
+    "sources/spectralnorm-optimized.fut": "6a6c6cf422da41079e8b10db8dc322409d98def979d9ab2edf594e0d608a2d4d",
+    "sources/fannkuchredux-buffered.fut": "dbe6e084454564eb090d5ad2e0d522693820b28eeeb5aeffcacaad6837c89fa2"
+  },
+  "controller_sha256": "3fdbd24b52532d5943c8807dfbaa07f44d850f7dd2867dcc913bf8bc1e763e01",
+  "process_sha256": "04db3480f90bec44edad86d7c1ca734d38ee3d07794e089d8f548cd709a68fd0",
+  "build_sha256": "10a15ade9151264cc3f4b43fa360227dffe1309d996d8d0b54936c9e68c6c836",
+  "completed": true
+}

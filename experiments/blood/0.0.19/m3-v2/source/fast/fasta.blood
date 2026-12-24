@@ -1,0 +1,146 @@
+namespace program
+
+priv const ALU: str = "GGCCGGGCGCGGTGGCTCACGCCTGTAATCCCAGCACTTTGGGAGGCCGAGGCGGGCGGATCACCTGAGGTCAGGAGTTCGAGACCAGCCTGGCCAACATGGTGAAACCCCGTCTCTACTAAAAATACAAAAATTAGCCGGGCGTGGTGGCGCGCGCCTGTAATCCCAGCTACTCGGGAGGCTGAGGCAGGAGAATCGCTTGAACCCGGGAGGCGGAGGTTGCAGTGAGCCGAGATCGCGCCACTGCACTCCAGCCTGGGCGACAGAGCGAGACTCCGTCTCAAAAA"
+
+// After one line per source byte the wrap position repeats.
+priv fn repeat_alu(text: [u8], n: u64) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let cycle = std.bytes.Bytes.with_capacity(text.len() * 61)
+    for i in 0..text.len() {
+        let start = (60 * i) % text.len()
+        let end = start + 60
+        if end <= text.len() {
+            cycle.push_bytes(text[start..end])
+        } else {
+            cycle.push_bytes(text[start..])
+            cycle.push_bytes(text[..end - text.len()])
+        }
+        cycle.push_byte('\n')
+    }
+    let length = n + n / 60
+    for i in 0..(length / cycle.len()) { std.sys.Stdio.write_out(cycle)? }
+    std.sys.Stdio.write_out(cycle.view_range(0, length % cycle.len()))?
+    if n % 60 != 0 { std.sys.Stdio.write_out("\n")? }
+}
+
+// Binary search trees for the two probability distributions.
+@inline(always)
+priv fn choose(x: f64, p: [f64; 15], iub: bool) -> u8 {
+    if !iub {
+        if x < p[1] {
+            if x < p[0] { 'a' } else { 'c' }
+        } else {
+            if x < p[2] { 'g' } else { 't' }
+        }
+    } else if x < p[7] {
+        if x < p[3] {
+            if x < p[1] {
+                if x < p[0] { 'a' } else { 'c' }
+            } else {
+                if x < p[2] { 'g' } else { 't' }
+            }
+        } else if x < p[5] {
+            if x < p[4] { 'B' } else { 'D' }
+        } else {
+            if x < p[6] { 'H' } else { 'K' }
+        }
+    } else if x < p[11] {
+        if x < p[9] {
+            if x < p[8] { 'M' } else { 'N' }
+        } else {
+            if x < p[10] { 'R' } else { 'S' }
+        }
+    } else if x < p[13] {
+        if x < p[12] { 'V' } else { 'W' }
+    } else {
+        'Y'
+    }
+}
+
+@inline(always)
+@overflow(wrap)
+priv fn next_base(mut seed: u32, p: [f64; 15], iub: bool) -> u8 {
+    seed = (seed * 3877 + 29573) % 139968
+    choose(seed.to_f64() / 139968.0, p, iub)
+}
+
+// Compose powers of the affine recurrence to recover each task's initial
+// state. Every base still takes one ordinary LCG step and a floating lookup.
+priv fn state_after(seed: u32, count: u64) -> u32 {
+    let state = seed.to_u64()
+    let left = count
+    let a = 3877u64
+    let c = 29573u64
+    while left != 0 {
+        if left % 2 != 0 { state = (a * state + c) % 139968 }
+        c = ((a + 1) * c) % 139968
+        a = (a * a) % 139968
+        left /= 2
+    }
+    state.to_u32()
+}
+
+priv fn fill_rows(mut dest: [u8], start: u32, p: [f64; 15], iub: bool) {
+    let seed = start
+    for row in 0..(dest.len() / 61) {
+        let start = row * 61
+        let j = 0u64
+        while j < 60 {
+            let a = next_base(mut seed, p, iub)
+            let b = next_base(mut seed, p, iub)
+            let c = next_base(mut seed, p, iub)
+            let d = next_base(mut seed, p, iub)
+            dest[start + j] = a
+            dest[start + j + 1] = b
+            dest[start + j + 2] = c
+            dest[start + j + 3] = d
+            j += 4
+        }
+        dest[start + 60] = '\n'
+    }
+    let tail = dest.len() % 61
+    if tail != 0 {
+        let start = dest.len() - tail
+        for j in 0..(tail - 1) { dest[start + j] = next_base(mut seed, p, iub) }
+        dest[dest.len() - 1] = '\n'
+    }
+}
+
+priv fn random_record(n: u64, weights: [f64], mut seed: u32)
+    needs { std.sys.Stdio, std.tasks.Tasks } fails { std.sys.IoError } {
+    let iub = weights.len() == 15
+    let p: [f64; 15] = [0.0; 15]
+    let total = 0.0
+    for i in 0..weights.len() {
+        total += weights[i]
+        p[i] = total
+    }
+    // Task and buffer boundaries always fall between complete lines.
+    let buffer = Vec.filled<u8>(65536 * 61, 0)
+    let remaining = n
+    while remaining != 0 {
+        let count = if remaining < 65536 * 60 { remaining } else { 65536 * 60 }
+        let size = count + (count + 59) / 60
+        let start = seed
+        std.tasks.par_for_chunks_mut(mut buffer[..size], 512 * 61, |block: u64, mut dest: [u8]| -> () {
+            fill_rows(mut dest, state_after(start, block * 512 * 60), p, iub)
+        })
+        std.sys.Stdio.write_out(buffer[..size])?
+        seed = state_after(start, count)
+        remaining -= count
+    }
+}
+
+pub fn main() needs { std.sys.Host } fails { std.sys.IoError } {
+    let n = (std.sys.Env.arg(0) ?? "").parse_u64() ?? 0
+    let seed = 42u32
+    std.sys.Stdio.write_out(">ONE Homo sapiens alu\n")?
+    repeat_alu(ALU, 2 * n)?
+    std.sys.Stdio.write_out(">TWO IUB ambiguity codes\n")?
+    provide { std.tasks.PoolTasks } {
+        random_record(3 * n,
+            [0.27, 0.12, 0.12, 0.27, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02], mut seed)?
+        std.sys.Stdio.write_out(">THREE Homo sapiens frequency\n")?
+        random_record(5 * n,
+            [0.3029549426680, 0.1979883004921, 0.1975473066391, 0.3015094502008], mut seed)?
+    }
+}

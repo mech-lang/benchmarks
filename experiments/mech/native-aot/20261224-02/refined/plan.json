@@ -1,0 +1,130 @@
+{
+  "baseline_sha256": "7df49996790757cc9448546c63d0a1ab03dab54cb25c224065982f8e5ce24ca2",
+  "first_sha256": "18a2e5b19d00649c1ded5e047f3f8f6c3b2f031f3dde1667915c1b6fee306d54",
+  "controller_sha256": "0cae0524bb1b4e7bfaf482f96400544acefdd9dd181e701f1fbc5d50f3539141",
+  "process_sha256": "04db3480f90bec44edad86d7c1ca734d38ee3d07794e089d8f548cd709a68fd0",
+  "frozen_utc": "2026-12-24T02:25:51.400089+00:00",
+  "trials": 12,
+  "programs": {
+    "binarytrees": {
+      "emit": [
+        "$MECH/target/release/mech-native-source",
+        "$BENCHMARKS/experiments/mech/native-aot/20261224-02/refined/binarytrees.mec",
+        "emit",
+        "$BUILD/binarytrees"
+      ],
+      "link": [
+        "rustc",
+        "--edition=2024",
+        "--crate-name",
+        "application",
+        "-C",
+        "opt-level=3",
+        "-C",
+        "strip=symbols",
+        "-C",
+        "target-cpu=native",
+        "-L",
+        "dependency=$MECH/target/release/deps",
+        "--extern",
+        "mech_gpu=$MECH/target/release/libmech_gpu.rlib",
+        "--extern",
+        "serde_json=$MECH/target/release/deps/libserde_json-4c86f01d3715a8fc.rlib",
+        "-L",
+        "native=/opt/homebrew/opt/gmp/lib",
+        "-C",
+        "link-arg=$BUILD/binarytrees/mech-control.o",
+        "$BUILD/binarytrees/src/main.rs",
+        "-o",
+        "$BUILD/binarytrees/app"
+      ],
+      "environment": {},
+      "binary_sha256": "cfbd89de01578cfd42a2d98174c540d7c6e93f3e21087dc0174426db924613d4",
+      "binary_bytes": 823856,
+      "source_sha256": "a40599e8e12686bbceb1a9ec9c74dcce0fa87c6f7d6c8e775b23a3c7449900cb",
+      "object_sha256": "d654304498a68ac82e38c710d5895ec681550a5abc520facda0045f6c1d74733"
+    },
+    "fannkuchredux": {
+      "emit": [
+        "$MECH/target/release/mech-native-source",
+        "$BENCHMARKS/experiments/mech/native-aot/20261224-02/refined/fannkuchredux.mec",
+        "emit",
+        "$BUILD/fannkuchredux"
+      ],
+      "link": [
+        "rustc",
+        "--edition=2024",
+        "--crate-name",
+        "application",
+        "-C",
+        "opt-level=3",
+        "-C",
+        "strip=symbols",
+        "-C",
+        "target-cpu=native",
+        "-L",
+        "dependency=$MECH/target/release/deps",
+        "--extern",
+        "mech_gpu=$MECH/target/release/libmech_gpu.rlib",
+        "--extern",
+        "serde_json=$MECH/target/release/deps/libserde_json-4c86f01d3715a8fc.rlib",
+        "-L",
+        "native=/opt/homebrew/opt/gmp/lib",
+        "-C",
+        "link-arg=$BUILD/fannkuchredux/mech-control.o",
+        "$BUILD/fannkuchredux/src/main.rs",
+        "-o",
+        "$BUILD/fannkuchredux/app"
+      ],
+      "environment": {},
+      "binary_sha256": "c1400a00a8221e0586638085b2445d3059b25e137b4857264129f452b641784e",
+      "binary_bytes": 568032,
+      "source_sha256": "724ce89ea4eaf02d51d2c020a5f93f5a5e83235556d27130f59fcdf1f8852a5d",
+      "object_sha256": "2f48e348c8ceff38cc1c8f88ab585bda3615c755d0d28217d9dea10e3618d859"
+    },
+    "fasta": {
+      "emit": [
+        "$MECH/target/release/mech-native-source",
+        "$BENCHMARKS/experiments/mech/native-aot/20261224-02/refined/fasta.mec",
+        "emit",
+        "$BUILD/fasta"
+      ],
+      "link": [
+        "rustc",
+        "--edition=2024",
+        "--crate-name",
+        "application",
+        "-C",
+        "opt-level=3",
+        "-C",
+        "strip=symbols",
+        "-C",
+        "target-cpu=native",
+        "-L",
+        "dependency=$MECH/target/release/deps",
+        "--extern",
+        "mech_gpu=$MECH/target/release/libmech_gpu.rlib",
+        "--extern",
+        "serde_json=$MECH/target/release/deps/libserde_json-4c86f01d3715a8fc.rlib",
+        "-L",
+        "native=/opt/homebrew/opt/gmp/lib",
+        "-C",
+        "link-arg=$BUILD/fasta/mech-control.o",
+        "$BUILD/fasta/src/main.rs",
+        "-o",
+        "$BUILD/fasta/app"
+      ],
+      "environment": {
+        "MECH_CONTROL_EXACT_FLOAT_COMPARE": "0"
+      },
+      "binary_sha256": "9694f194156fe1cea282e8b69c1a85c0a3742f840937802529f014c862b6b441",
+      "binary_bytes": 567792,
+      "source_sha256": "ce0c1d3f58ed10dacac4c1117f5b4aff85b0ed87f853b87570d5f7eed1b66f27",
+      "object_sha256": "d2de4b394ee35d8347f32367093509896f95f54ad85fd08122f40e83cc598ac7",
+      "floating_work": {
+        "divisions": 4,
+        "comparisons": 21
+      }
+    }
+  }
+}

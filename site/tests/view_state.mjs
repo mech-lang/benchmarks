@@ -12,6 +12,11 @@ const spec={benchmarks:defaults.benchmarks,languages:defaults.languages,ellipses
 const normalize=view=>({...view,...Object.fromEntries(['benchmarks','languages','ellipses','disabled','collapsedFamilies'].map(k=>[k,[...view[k]].sort()]))});
 const roundtrip=view=>assert.deepEqual(normalize(decodeView(encodeView(view,defaults),defaults,spec)),normalize(view));
 roundtrip(defaults);
+const viewport={xMin:0.125,xMax:3.5,yMin:1.25,yMax:8.875};
+roundtrip({...defaults,viewport});
+for(const zoom of ['1,2,3','1,2,3,Infinity','4,3,1,2','1,2,,4','1,1,1,2']){
+  assert.equal(decodeView('#v=1&zoom='+zoom,defaults,spec).viewport,null);
+}
 for(const locMetric of ['canonical','formatted','logical','bytes','gzip','bpe'])roundtrip({...defaults,locMetric});
 assert.equal(decodeView('#v=1&locMetric=unqualified-logical',defaults,spec).locMetric,'canonical');
 roundtrip({...defaults,benchmarks:[],languages:[],ellipses:[],disabled:['p'],collapsedFamilies:['lean'],
@@ -29,6 +34,6 @@ assert.equal({}.gc,undefined);
 const stale=decodeView('#v=1&inspect=1&detail.program=removed&detail.language=lean4&detail.benchmark=nbody&detail.file=99999',defaults,spec);
 assert.equal(stale.inspectorOpen,true);assert.equal(stale.detail.program,null);assert.equal(stale.detail.file,0);
 assert.equal(decodeView('#v=1&inspect=1&detail.program=p&detail.file=99999',defaults,spec).detail.file,1);
-roundtrip({...defaults,languageTab:{...defaults,view:'language',benchmarks:['nbody'],
+roundtrip({...defaults,languageTab:{...defaults,view:'language',benchmarks:['nbody'],viewport,
   languageFocus:{selectionKey:'lean4',family:false,variant:'lean4',benchmark:'nbody',program:null,comparison:false,comparisonLanguage:null,comparisonProgram:null}}});
 console.log('View links: round trips, empty selections, catalog validation, stale programs and file bounds PASS');
