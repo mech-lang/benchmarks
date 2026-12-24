@@ -1,0 +1,10 @@
+transform(header<string>, data<[u8]>) => (out<string>) :=
+  from := "ACGTUMRWSYKVHDBNacgtumrwsykvhdbn"
+  to := "TGCAAKYWSRMBDHVNTGCAAKYWSRMBDHVN"
+  table := bytes/table(from, to, "error")
+  reversed := sequence/reverse(data)
+  complement := bytes/translate(reversed, table)
+  wrapped := text/wrap(complement, 60, "\n")
+  out := header + "\n" + wrapped.
+
+io/read-commented-records(">", ";") |> records/map(_, transform) |> io/write-each

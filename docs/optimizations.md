@@ -417,3 +417,14 @@ The compiler packs independent bounded counters, shortens byte-selection depende
 Whole-process medians from separate matched trials on one Apple M3, running on AC power. The Binary Trees source change is measured against the original program on the new compiler. All ten full-size programs passed validation under one compiler revision.
 
 [Release measurements and source](../experiments/mech/native-aot/20261224-01/README.md) · [Legality and regression checks](../experiments/mech/native-aot/20261224-01/legality.md) · [Raw stage observations](../experiments/mech/native-aot/20261224-01/stages.json)
+
+### 2026-12-24 — Idiomatic Mech in ten native workloads
+
+Bracket indexing by a sort permutation, state machines, matches and filtered
+comprehensions now reach the native gather, loop and scan implementations.
+K-nucleotide went from 0.428632 s to 0.425748 s (1.0068×). The first rewrite
+of Fannkuch Redux went from 0.683107 s to 0.695360 s (0.9824×). Mandelbrot
+and N-body produced byte-identical executables. Every entry passed its
+bounded cases and matched the full output on each of 12 paired launches.
+
+[All ten programs, compiler changes and paired observations](../experiments/mech/native-aot/20261224-02/README.md)

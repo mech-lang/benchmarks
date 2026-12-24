@@ -25,6 +25,7 @@ COMPACT = {
     'regexredux': 'mech-regex-final-reuse-signed/regexredux.mec',
 }
 VERSIONS = {
+    '20261224-02': ('2c084ec7120d0061a303b68c6abf32f4e1e26269', 0),
     '20261224-01': ('b65a5c4230ac59c4ca4122a96ca37c4176a45390', 0),
     '20261222-02': ('b94b00a55b8b10968c038b6ebf652f9908bfd7cc', 8),
     '20261222-03': ('2b491b163d04b857d6ef79b2f5592b50b6260e5f', 14),

@@ -1,0 +1,25 @@
+histogram(data<[u8]>, width<u64>) => <{u64:u64}> := data |> sequence/packed-windows(_, 2, width) |> map/histogram
+
+frequencies(data<[u8]>, width<u64>) => (output<string>) :=
+  h := histogram(data, width)
+  keys := sequence/decode(map/keys(h), 2, width, "ACGT")
+  counts := map/values(h)
+  order := sequence/sort-indices(counts, "desc", keys, "asc")
+  total := number/to-f64(stats/sum(counts))
+  percentages := 100.0 * number/to-f64(counts[order]) / total
+  lines := text/zip(keys[order], number/format(percentages, 3), " ")
+  output := text/join-terminated(lines, "\n") + "\n".
+
+lookup(data<[u8]>, query<string>) => (output<string>) :=
+  counts := histogram(data, text/length(query))
+  key := sequence/pack(bytes/encode(query, "ACGT", "exact"), 2)
+  output := number/format(map/get(counts, key), 0) + "\t" + query + "\n".
+
+sequence := io/read() |> text/record-by-key(_, ">", "THREE", ";") |> bytes/encode(_, "ACGT", "ignore-ascii-case")
+io/write(frequencies(sequence, 1))
+io/write(frequencies(sequence, 2))
+io/write(lookup(sequence, "GGT"))
+io/write(lookup(sequence, "GGTA"))
+io/write(lookup(sequence, "GGTATT"))
+io/write(lookup(sequence, "GGTATTTTAATT"))
+io/write(lookup(sequence, "GGTATTTTAATTTATAGT"))

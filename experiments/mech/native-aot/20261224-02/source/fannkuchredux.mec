@@ -1,0 +1,119 @@
+<permutation> := <[u8]:16,1>
+
+#Flip(p<permutation>) => <u64>
+  | :Carry(p<permutation>, flips<u64>)
+  | :Done(flips<u64>).
+#Flip(p) -> :Carry(p, 0)
+  :Carry(p, flips)
+    | p[1] != 0 -> :Carry(sequence/reverse-prefix(p, p[1] + 1), flips + 1)
+    | * -> :Done(flips)
+  :Done(flips) => flips.
+
+#Digits(p<permutation>, c<permutation>, index<u64>, rank<u64>) => <(permutation,permutation)>
+  | :Carry(p<permutation>, c<permutation>, index<u64>, rank<u64>)
+  | :Done(p<permutation>, c<permutation>).
+#Digits(p, c, index, rank) -> :Carry(p, c, index, rank)
+  :Carry(p, c, index, rank)
+    | rank > 0 -> {
+        factorial := number/factorial(rank)
+        digit := index / factorial
+        q := sequence/rotate-prefix(p, rank + 1, digit)
+        ~counts := c
+        counts[rank + 1] = digit
+      } -> :Carry(q, counts, index % factorial, rank - 1)
+    | * -> :Done(p, c)
+  :Done(p, c) => (p, c).
+
+#Advance(p<permutation>, c<permutation>, rank<u64>) => <(permutation,permutation)>
+  | :Carry(p<permutation>, c<permutation>, rank<u64>)
+  | :Done(p<permutation>, c<permutation>).
+#Advance(p, c, rank) -> :Carry(p, c, rank)
+  :Carry(p, c, rank)
+    | c[rank + 1] + 1 > rank -> {
+        ~counts := c
+        counts[rank + 1] = 0
+      } -> :Carry(sequence/rotate-prefix(p, rank + 1, 1), counts, rank + 1)
+    | * -> {
+        ~counts := c
+        counts[rank + 1] = c[rank + 1] + 1
+      } -> :Done(sequence/rotate-prefix(p, rank + 1, 1), counts)
+  :Done(p, c) => (p, c).
+
+-- The three rotations and their swaps cover the six orders of the first three bytes.
+-- A lane whose first byte is zero reverses a single byte and contributes no flip.
+#Flips(a<permutation>, b<permutation>, c<permutation>, d<permutation>, e<permutation>, f<permutation>) => <(u64,u64,u64,u64,u64,u64)>
+  | :Run(a<permutation>, b<permutation>, c<permutation>, d<permutation>, e<permutation>, f<permutation>, f1<u64>, f2<u64>, f3<u64>, f4<u64>, f5<u64>, f6<u64>)
+  | :Done(f1<u64>, f2<u64>, f3<u64>, f4<u64>, f5<u64>, f6<u64>).
+#Flips(a, b, c, d, e, f) -> :Run(a, b, c, d, e, f, 0, 0, 0, 0, 0, 0)
+  :Run(a, b, c, d, e, f, f1, f2, f3, f4, f5, f6)
+    | a[1] != 0 || b[1] != 0 || c[1] != 0 || d[1] != 0 || e[1] != 0 || f[1] != 0 -> {
+        q1 := sequence/reverse-prefix(a, a[1] + 1)
+        q2 := sequence/reverse-prefix(b, b[1] + 1)
+        q3 := sequence/reverse-prefix(c, c[1] + 1)
+        q4 := sequence/reverse-prefix(d, d[1] + 1)
+        q5 := sequence/reverse-prefix(e, e[1] + 1)
+        q6 := sequence/reverse-prefix(f, f[1] + 1)
+        g1 := f1 + (a[1] != 0 ? | true => 1 | * => 0)
+        g2 := f2 + (b[1] != 0 ? | true => 1 | * => 0)
+        g3 := f3 + (c[1] != 0 ? | true => 1 | * => 0)
+        g4 := f4 + (d[1] != 0 ? | true => 1 | * => 0)
+        g5 := f5 + (e[1] != 0 ? | true => 1 | * => 0)
+        g6 := f6 + (f[1] != 0 ? | true => 1 | * => 0)
+      } -> :Run(q1, q2, q3, q4, q5, q6, g1, g2, g3, g4, g5, g6)
+    | * -> :Done(f1, f2, f3, f4, f5, f6)
+  :Done(f1, f2, f3, f4, f5, f6) => (f1, f2, f3, f4, f5, f6).
+
+six(p<permutation>, sum<i64>, maximum<u64>) => (checksum<i64>, most<u64>) :=
+  a := sequence/rotate-prefix(p, 3, 1)
+  b := sequence/rotate-prefix(p, 3, 2)
+  (f1, f2, f3, f4, f5, f6) := #Flips(p, a, b, sequence/reverse-prefix(p, 2), sequence/reverse-prefix(a, 2), sequence/reverse-prefix(b, 2))
+  first<i64> := f1
+  second<i64> := f2
+  third<i64> := f3
+  fourth<i64> := f4
+  fifth<i64> := f5
+  sixth<i64> := f6
+  checksum := sum + first - fourth + second - fifth + third - sixth
+  left := number/max(number/max(f1, f2), f3)
+  right := number/max(number/max(f4, f5), f6)
+  most := number/max(maximum, number/max(left, right)).
+
+single(p<permutation>, index<u64>, sum<i64>, maximum<u64>) => (checksum<i64>, most<u64>) :=
+  flips := #Flip(p)
+  amount<i64> := flips
+  checksum := (index % 2 == 0 ? | true => sum + amount | * => sum - amount)
+  most := number/max(maximum, flips).
+
+#Enumerate(p<permutation>, c<permutation>, start<u64>, end<u64>) => <(i64,u64)>
+  | :Run(p<permutation>, c<permutation>, index<u64>, end<u64>, sum<i64>, maximum<u64>)
+  | :Done(checksum<i64>, maximum<u64>).
+#Enumerate(p, c, start, end) -> :Run(p, c, start, end, 0<i64>, 0)
+  :Run(p, c, index, end, sum, maximum)
+    | index + 5 < end -> {
+        (checksum, most) := six(p, sum, maximum)
+        next := index + 6
+        -- Every fourth group carries beyond the fourth digit.
+        ~digits := c
+        digits[4] = (c[4] + 1) % 4
+        rotated := sequence/rotate-prefix(p, 4, 1)
+        (q, counts) := (digits[4] == 0 && next < end ?
+          | true => #Advance(rotated, digits, 4)
+          | * => (rotated, digits))
+      } -> :Run(q, counts, next, end, checksum, most)
+    | index < end -> {
+        (checksum, most) := single(p, index, sum, maximum)
+        next := index + 1
+        (q, counts) := (next < end ? | true => #Advance(p, c, 1) | * => (p, c))
+      } -> :Run(q, counts, next, end, checksum, most)
+    | * -> :Done(sum, maximum)
+  :Done(checksum, maximum) => (checksum, maximum).
+
+chunk(start<u64>, end<u64>, n<u64>) => (checksum<i64>, maximum<u64>) :=
+  (p, c) := #Digits(sequence/iota-bytes(16), sequence/zero-bytes(16), start, n - 1)
+  (checksum, maximum) := #Enumerate(p, c, start, end).
+
+n := number/bounded(io/argument-u64(1), 0, 16)
+total := number/factorial(n)
+grain := number/max(6, total / 64 / 6 * 6)
+(checksum, maximum) := parallel/reduce-ranges(0, total, grain, chunk, number/max(1, n), "sum,max")
+io/write(text/format("{}\nPfannkuchen({}) = {}\n", checksum, n, maximum))

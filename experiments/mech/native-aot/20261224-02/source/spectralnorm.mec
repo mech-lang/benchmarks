@@ -1,0 +1,12 @@
+n := io/argument-u64(1)
+-- Divide each term directly to avoid rounding the reciprocal first.
+denominator(i<u64>, j<u64>) => <f64> := number/to-f64((i + j) * (i + j + 1) / 2 + i + 1)
+apply(x<[f64]>) => <[f64]> := matrix/apply(x, sequence/length(x), denominator, "divide")
+apply-transpose(x<[f64]>) => <[f64]> := matrix/apply-transpose(x, sequence/length(x), denominator, "divide")
+
+step(x<[f64]>) => <[f64]> := x |> apply |> apply-transpose
+seed := [1.0 | i <- 0..n]'
+v := seed |19> step
+u := v |> step
+norm := math/sqrt((u · v) / (v · v))
+io/write(number/format(norm, 9) + "\n")
