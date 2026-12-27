@@ -1,0 +1,116 @@
+-- Return point indices clockwise from the lexicographic minimum.
+p := P<[f64]>
+less(i<u64>, j<u64>) => <bool> :=
+  p[i,1u64] < p[j,1u64] || (p[i,1u64] == p[j,1u64] && p[i,2u64] < p[j,2u64]).
+smaller(i<u64>, j<u64>) => <u64> := (less(i, j)? | true => i | false => j).
+larger(i<u64>, j<u64>) => <u64> := (less(i, j)? | true => j | false => i).
+area(a<u64>, b<u64>, i<u64>) => <f64> :=
+  (p[b,1u64] - p[a,1u64]) * (p[i,2u64] - p[a,2u64]) - (p[b,2u64] - p[a,2u64]) * (p[i,1u64] - p[a,1u64]).
+
+-- Keep the winning area, following PBBS and choosing the last index on ties.
+#Farthest(a<u64>, b<u64>, ids<[u64]:1,_>) => <u64>
+  | :Scan(j<u64>, best<u64>, top<f64>)
+  | :Done(winner<u64>).
+#Farthest(a, b, ids) -> :Scan(1u64, a, 0.0)
+  :Scan(j, best, top)
+    | j <= sequence/length(ids) -> {
+        i := ids[j]
+        d := area(a, b, i)
+        take := d >= top
+        next := (take? | true => i | false => best)
+        high := (take? | true => d | false => top)
+      } -> :Scan(j + 1u64, next, high)
+    | * -> :Done(best)
+  :Done(winner) => winner.
+
+-- Only right edges wait on the stack. Recur immediately into the left
+-- child and carry only candidates already proved above that child's edge.
+push(a<u64>, b<u64>, ids<[u64]:1,_>, tail<[u64]:1,_>) => <[u64]:1,_> :=
+  (sequence/length(ids) == 0u64?
+    | true => [[a, b, 0u64], tail]
+    | false => [[a, b, sequence/length(ids)], [ids, tail]]).
+append(hull<[u64]:1,_>, a<u64>) => <[u64]:1,_> := [hull, [a]].
+
+#Walk(start<u64>, end<u64>, side<[u64]:1,_>) => <[u64]:1,_>
+  | :Edge(a<u64>, b<u64>, ids<[u64]:1,_>, stack<[u64]:1,_>, hull<[u64]:1,_>)
+  | :Pop(stack<[u64]:1,_>, hull<[u64]:1,_>)
+  | :Done(result<[u64]:1,_>).
+#Walk(start, end, side) -> :Edge(start, end, side, [0u64], [0u64])
+  :Edge(a, b, ids, stack, hull)
+    | sequence/length(ids) == 1u64 -> :Pop(stack, append(append(hull, a), ids[1u64]))
+    | sequence/length(ids) > 1u64 -> {
+        pivot := #Farthest(a, b, ids)
+        left := [i | i <- ids, area(a, pivot, i) > 0.0]
+        right := [i | i <- ids, area(pivot, b, i) > 0.0]
+      } -> :Edge(a, pivot, left, push(pivot, b, right, stack), hull)
+    | * -> :Pop(stack, append(hull, a))
+  :Pop(stack, hull)
+    | sequence/length(stack) == 1u64 -> :Done([i | i <- hull, i > 0u64])
+    | stack[3u64] == 0u64 -> {
+        rest := [stack[i] | i <- 4u64..=sequence/length(stack)]
+      } -> :Pop(rest, append(hull, stack[1u64]))
+    | * -> {
+        a := stack[1u64]
+        b := stack[2u64]
+        stop := 3u64 + stack[3u64]
+        ids := [stack[i] | i <- 4u64..=stop]
+        tail := [stack[i] | i <- (stop + 1u64)..=sequence/length(stack)]
+      } -> :Edge(a, b, ids, tail, hull)
+  :Done(result) => result.
+
+joined(x<[u64]:1,_>, y<[u64]:1,_>) => <[u64]:1,_> := [x, y].
+-- A level keeps its pending partition separate while visiting the left child.
+-- Repeat this frame at compile time. The innermost Walk handles arbitrary depth.
+
+#Level(a<u64>, b<u64>, ids<[u64]:1,_>) => <[u64]:1,_>
+  | :Split(len<u64>)
+  | :Visit(l<u64>, r<u64>, todo<[u64]:1,_>, prefix<[u64]:1,_>)
+  | :Join(mid<u64>, part<[u64]:1,_>)
+  | :Done(result<[u64]:1,_>).
+#Level(a, b, ids) -> :Split(sequence/length(ids))
+  :Split(len)
+    | len == 0u64 -> :Done([i | i <- [a], i > 0u64])
+    | len == 1u64 -> :Done([i | i <- [a, ids[1u64]], i > 0u64])
+    | * -> {
+        pivot := #Farthest(a, b, ids)
+        left := [i | i <- ids, area(a, pivot, i) > 0.0]
+      } -> :Visit(a, pivot, left, [0u64])
+  :Visit(l, r, todo, prefix)
+    | * -> {
+        part := #Walk(l, r, todo)
+      } -> :Join(r, joined(prefix, part))
+  :Join(mid, part)
+    | mid == b -> :Done([i | i <- part, i > 0u64])
+    | * -> {
+        right := [i | i <- ids, area(mid, b, i) > 0.0]
+      } -> :Visit(mid, b, right, part)
+  :Done(result) => result.
+
+#Bounds(n<u64>) => <[u64]:1,_>
+  | :Scan(i<u64>, lo<u64>, hi<u64>)
+  | :Done(pair<[u64]:1,_>).
+#Bounds(n) -> :Scan(2u64, 1u64, 1u64)
+  :Scan(i, lo, hi)
+    | i <= n -> :Scan(i + 1u64, smaller(lo, i), larger(hi, i))
+    | * -> :Done([i | i <- [lo, hi], i > 0u64])
+  :Done(pair) => pair.
+
+#Sides(a<u64>, b<u64>, n<u64>) => <[u64]:1,_>
+  | :Visit(l<u64>, r<u64>, prefix<[u64]:1,_>)
+  | :Next(mid<u64>, part<[u64]:1,_>)
+  | :Done(result<[u64]:1,_>).
+#Sides(a, b, n) -> :Visit(a, b, [0u64])
+  :Visit(l, r, prefix)
+    | a == b -> :Done([i | i <- [a], i > 0u64])
+    | * -> {
+        side := [i | i <- 1u64..=n, area(l, r, i) > 0.0]
+        part := #Level(l, r, side)
+      } -> :Next(r, joined(prefix, part))
+  :Next(mid, part)
+    | mid == b -> :Visit(b, a, part)
+    | * -> :Done([i | i <- part, i > 0u64])
+  :Done(result) => result.
+
+n := count<u64>
+pair := #Bounds(n)
+#Sides(pair[1u64], pair[2u64], n)

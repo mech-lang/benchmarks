@@ -8,24 +8,30 @@ implementation cleared a performance threshold on both machines.
 
 ## What ran on the Apple M1
 
-We attempted all 13 full inputs and validated CPU timings for **9 of 13**
-with Mech and Futhark. Mech was faster on seven of those nine. The [raw
-records](results/apple-m1-qualification/README.md) give sample counts,
+The [optimized CPU comparison](results/apple-m1-baselines/comparison.md)
+times **all 13 full inputs** with the authors’ C, Fortran and C++ programs
+and Mech. The [method](results/apple-m1-baselines/README.md) covers the
+NEON port of the Attention kernel, the two divergent fast-math trajectories
+and the additional ordered N-body build. Mech is **1.000×** on each row.
+
+### Separate Futhark comparison
+
+The earlier study validated CPU timings for **9 of 13** with Mech and
+Futhark. Mech was faster on seven of those nine. The [raw records](results/apple-m1-qualification/README.md) give sample counts,
 validation and the limits that stopped the other four.
 
 | Workload | Full inputs timed | Workers per program | Local results with Mech at 1.000× |
 |---|---:|---:|---|
 | N-body | 3/3 | 4 | Futhark 0.710–0.804×. SaC, Accelerate and DaCe also ran all three. |
 | FP32 Attention | 4/4 | 1 | Futhark 0.060–0.096× on the uniform study inputs. |
-| MultiGrid | 2/3 | 1 | Futhark 4.618–4.624× on classes A and B. Class C exceeds local capacity. |
+| MultiGrid | 2/3 | 1 | Futhark 4.618–4.624× on classes A and B. Class C exceeded the original driver limits. |
 | Quickhull | 0/3 | — | The 100-million-point inputs exceeded the checked output limit. We timed smaller controls. |
 
-**No local measurement uses the paper's hand-optimized baselines.**
-The CPU baseline programs are OpenMP C for N-body, NAS Fortran with
-OpenMP for MultiGrid, PBBS for Quickhull and tiled Attention with an
-AMD Zen matrix kernel. The [published baseline columns](appendix.csv)
-come from the study's EPYC and A30. Futhark is one of the languages
-under study. Its C and multicore backends supply our local reference.
+The [published baseline columns](appendix.csv) come from the study’s
+EPYC and A30. Futhark is one of the languages under study. Its C and
+multicore backends supply the reference for the table above. The separate
+M1 baseline run uses the authors’ own initial conditions for N-body and
+MultiGrid. Compare each ratio within its own experiment.
 We have no full GPU timings, so Mech's performance portability is unscored.
 
 The [paper](https://doi.org/10.1016/j.jpdc.2026.105375) argues that
@@ -38,7 +44,8 @@ program reaches at least 80% of both baselines.
 
 ## Results and sources
 
-* [All local N-body scores](results/apple-m1-qualification/nbody-m1.md) use only Apple M1 measurements. Mech is 1.000× in every comparison.
+* [Hand-optimized CPU baselines](results/apple-m1-baselines/comparison.md) give local times, ratios, validation and a [CSV](results/apple-m1-baselines/comparison.csv).
+* [Local N-body language scores](results/apple-m1-qualification/nbody-m1.md) use only Apple M1 measurements. Mech is 1.000× in every comparison.
 * [Local CPU results](results/apple-m1-qualification/mech.md) cover
   full N-body, FP32 Attention and MultiGrid CPU runs and smaller cases
   for all four algorithms. Higher is faster.
@@ -65,8 +72,11 @@ compute-work rejections on the three full N-body datasets.
 
 ## Run the optimized CPU programs
 
-Use [optimized.py](optimized.py) to run the established fast paths in
-sequence. Mech is 1.000× throughout the [M1 report](results/apple-m1-qualification/mech.md).
+Use [baseline_cpu.py](baseline_cpu.py) for the authors’ CPU baselines
+and matched Mech programs. The [reproduction instructions](results/apple-m1-baselines/README.md#reproduction)
+cover both compiler drivers and the pinned CFAL release.
+
+Use [optimized.py](optimized.py) for Mech and Futhark. Mech is 1.000× throughout the [M1 report](results/apple-m1-qualification/mech.md).
 The local Futhark score is Mech seconds divided by Futhark seconds on
 the same problem and worker count.
 
@@ -203,8 +213,9 @@ uses zero initial velocity, signed masses, a step of 0.1 and
 `1 / sqrt(dot(r, r) + 1e-9)` cubed. The position update uses the incoming
 velocity. One step must leave positions unchanged. The second step exposes
 the force. The [archived C CPU program](https://github.com/diku-dk/CFAL-bench/blob/v2026-06-16/nbody-naive/baseline-cpu/nbody.c)
-uses different inputs, softening, step size and velocity ordering. We use
-the Futhark contract throughout. The [symmetric variant](nbody-symmetric.mec)
+uses different inputs, softening, step size and velocity ordering.
+[nbody-openmp.mec](nbody-openmp.mec) follows that C contract for the
+optimized baseline run. The language comparisons use the Futhark contract. The [symmetric variant](nbody-symmetric.mec)
 stores one displacement and inverse-distance cube per unordered pair and
 gathers signed contributions. Its storage grows quadratically. The primary
 source has no global pair table. Actual allocation and fusion remain
@@ -314,8 +325,8 @@ from recalculations.
 
 1. Freeze a source hash and numerical contract per workload. Qualify the
    full sizes, input generators and outputs before recording speed.
-   All 13 inputs have probes. Nine have validated full CPU timings on the M1.
-2. Rerun architecture-specific baselines under the same hardware and power
+   The CPU baseline run covers all 13 sizes. The Futhark run covers nine.
+2. Extend the two-sample M1 baseline runs under the same hardware and power
    conditions as Mech. Record one-core, multicore and GPU results separately.
    Use at least ten samples and check relative standard error below 3%
    before interpreting means. Keep compilation, transfers, peak storage,

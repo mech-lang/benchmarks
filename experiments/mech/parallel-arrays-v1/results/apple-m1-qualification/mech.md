@@ -4,8 +4,8 @@
 
 **Mech = 1.000×** for each row. Higher is faster. Divide Mech seconds
 by the comparison program's seconds. The [run notes](README.md) describe timing and validation.
-Futhark supplies the local cross-language comparison. The paper's hand-optimized
-baselines have no M1 timings in this study. See [full dataset coverage](../../README.md#what-ran-on-the-apple-m1).
+Futhark supplies the reference on this page. See the separate
+[optimized CPU baseline runs](../apple-m1-baselines/comparison.md) and [full dataset coverage](../../README.md#what-ran-on-the-apple-m1).
 
 ## Original Mech programs versus handwritten schedules
 

@@ -13,8 +13,9 @@ The [local CSV](local-ratios.csv) links each ratio to the underlying observation
 The [published CSV](scores.csv) keeps the study's separate portability metric.
 The [coverage table](../../README.md#what-ran-on-the-apple-m1) counts each
 full dataset once, regardless of the number of runs, languages or schedules.
-Futhark provides the local reference. The study's hand-optimized
-CPU and GPU baselines have no local timings.
+Futhark provides the reference for this experiment. The
+[hand-optimized CPU runs](../apple-m1-baselines/comparison.md) use their
+own matched inputs. There are no local GPU timings.
 
 The machine was an eight-core Apple M1 on AC power running macOS 27.2.1.
 The tools were Futhark 0.27.1, rustc 1.96.0-nightly (ec818fda3), and Python
@@ -204,7 +205,8 @@ receives the unmodified cube from the archived generator. The two 256³
 inputs require about 940 MB of live compact payload. Class C has eight times
 as many cells. Its checked call exceeded the output limit and the full
 compact working set including input copies would exceed this M1's 8 GB.
-It remains unscored.
+It remains unscored against Futhark. The [NAS comparison](../apple-m1-baselines/README.md)
+uses a lower-memory Mech stencil.
 
 **Quickhull** uses [a depth-first partition](../../quickhull-partition.mec).
 It retains the winning area in the scan, partitions before queuing children,
@@ -213,7 +215,9 @@ Empty and singleton branches have direct paths. The [compact controls](optimized
 check every one-based hull index against the release on circle, rectangle
 and quadratic inputs. The square, collinear and split examples exercise edge
 conditions. The quadratic case still copies pending candidates and an expanding
-output row. The full 100-million-point inputs remain unscored.
+output row. The full 100-million-point inputs remain unscored against
+Futhark. The [PBBS comparison](../apple-m1-baselines/README.md) uses
+separate frames for large partitions.
 
 The compact calls use experimental standalone objects with a concrete heap.
 They do not establish ordinary checked execution under the same resource
