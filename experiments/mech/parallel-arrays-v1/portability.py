@@ -15,11 +15,11 @@ def datasets(appendix=False):
 
 def ratio(row, language, target):
     baseline = row[f"baseline_{target}"]
-    value = row[f"{language}_{target}"]
+    value = row.get(f"{language}_{target}")
     if not baseline or not value:
         return None
     baseline, value = Decimal(baseline), Decimal(value)
-    if baseline <= 0 or value <= 0:
+    if not baseline.is_finite() or not value.is_finite() or baseline <= 0 or value <= 0:
         return None
     if row["unit"] == "s":
         return baseline / value

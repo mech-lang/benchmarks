@@ -3,7 +3,7 @@
 
 -- Each destination reads the same N by 3 snapshot and owns one output row.
 acceleration(p<[f64]:_,3>, m<[f64]:_,1>, i<u64>) => (a<[f64]>) :=
-  r := p - [p[i,1u64] p[i,2u64] p[i,3u64]]
+  r := p - p[i,:]
   inverse := 1.0 / math/sqrt(stats/sum/column(r * r) + 0.000000001)
   scale := m * (inverse * inverse * inverse)
   a := stats/sum/row(scale * r).

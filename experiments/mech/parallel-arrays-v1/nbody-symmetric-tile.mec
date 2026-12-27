@@ -1,0 +1,25 @@
++> math
++> stats
+
+-- Four rows on each side. A distance contributes to both accumulators.
+~ax := [0.0 0.0 0.0 0.0]
+~ay := [0.0 0.0 0.0 0.0]
+~az := [0.0 0.0 0.0 0.0]
+~bx := [0.0; 0.0; 0.0; 0.0]
+~by := [0.0; 0.0; 0.0; 0.0]
+~bz := [0.0; 0.0; 0.0; 0.0]
+dx := Xb<[f64]:4,1> - Xa<[f64]:1,4>
+dy := Yb<[f64]:4,1> - Ya<[f64]:1,4>
+dz := Zb<[f64]:4,1> - Za<[f64]:1,4>
+r2 := dx * dx + dy * dy + dz * dz + 0.000000001
+inv := 1.0 / (r2 ^ 0.5)
+cube := inv * inv * inv
+wa := Mb<[f64]:4,1> * cube
+wb := Ma<[f64]:1,4> * cube
+ax = stats/sum/row([ax; wa * dx])
+ay = stats/sum/row([ay; wa * dy])
+az = stats/sum/row([az; wa * dz])
+bx = stats/sum/column([bx, wb * (0.0 - dx)])
+by = stats/sum/column([by, wb * (0.0 - dy)])
+bz = stats/sum/column([bz, wb * (0.0 - dz)])
+ax

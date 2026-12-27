@@ -1,11 +1,15 @@
 +> math
 +> stats
 
--- Evaluate one query at a time with a stable single-precision softmax.
-larger(x<f32>, y<f32>) => <f32> := (x > y? | true => x | false => y).
+-- Only the comparison used to select an existing maximum widens.
+-- Every finite FP32 value is exactly representable in FP64.
+larger(x<f64>, y<f64>) => <f64> := (x > y? | true => x | false => y).
 attend(q<[f32]>, kt<[f32]>, v<[f32]>) => (out<[f32]>) :=
   scores := q ** kt
-  peak := sequence/fold(scores, scores[1u64], larger)
+  wide<[f64]> := scores
+  high := sequence/fold(wide, wide[1u64], larger)
+  maximum := [high]
+  peak<[f32]> := maximum
   weights := math/exp(scores - peak)
   out := (weights / stats/sum/column(weights)) ** v.
 

@@ -1,10 +1,21 @@
 # Parallel functional arrays in Mech
 
 Can one Mech program run efficiently on a multicore CPU and a GPU while
-preserving its numerical and reactive semantics? This first experiment
-checks the numerical programs on two CPU execution paths. It also measures
-how often one implementation in the published study cleared the same
-performance threshold on both machines.
+preserving its numerical and reactive semantics? This experiment checks each
+numerical program on the CPU and tests whether the compute backend can lower
+it. The published comparison measures how often a single implementation
+cleared the same threshold on both machines.
+
+* [Mech relative to Futhark](results/apple-m1-qualification/mech.md) covers
+  all three full N-body sizes with four CPU workers and smaller cases for
+  all four algorithms. Higher is faster, with Futhark at 1.000×.
+* [All five published languages](results/apple-m1-qualification/published-relative.md)
+  compares each language with Futhark on the same machine and dataset.
+* [CPU and GPU coverage](results/apple-m1-qualification/scorecard.md) uses the
+  study's separate optimized baselines. Mech has no matched GPU measurement.
+* [Run notes and commands](results/apple-m1-qualification/README.md) document
+  the hand-scheduled SIMD kernels, checked calls, compact native objects,
+  full input attempts and validation failures.
 
 The comparison comes from van Balen et al.,
 [Comparing parallel functional array languages](https://doi.org/10.1016/j.jpdc.2026.105375).
@@ -104,7 +115,7 @@ source has no global pair table. Actual allocation and fusion remain
 compiler questions.
 
 **Attention.** The separate [FP32 program](attention-f32.mec) computes one
-query at a time. It passes in the resident evaluator. The primary online
+query at a time. Its small controls pass on both CPU paths. The primary online
 version tests the rescaling identity on both CPU paths. A GPU Flash
 Attention implementation would also need fast local storage and tiled
 execution. Neither source establishes that result.
@@ -148,8 +159,9 @@ require specifying the reduction tree and floating-point operations.
 
 ### Full N-body inputs
 
-Each call requests 100 billion ordered interactions. These are opt-in
-resource probes. The reference simulation runs only if Mech returns a
+Each call requests 100 billion ordered interactions. The options below
+probe the checked driver. See the [SIMD runs](results/apple-m1-qualification/README.md)
+for the standalone compiler. Here the reference simulation runs only if Mech returns a
 candidate. A short run must never stand in for a full dataset.
 
 | Option | Bodies | Steps |
@@ -205,8 +217,8 @@ from recalculations.
 ## What would establish portability
 
 1. Freeze a source hash and numerical contract per workload. Qualify the
-   full sizes, input generators and outputs before recording speed. Only
-   N-body has a full-size runner here.
+   full sizes, input generators and outputs before recording speed.
+   All 13 inputs have probes. Only N-body has validated full CPU timings.
 2. Rerun architecture-specific baselines under the same hardware and power
    conditions as Mech. Record one-core, multicore and GPU results separately.
    Use at least ten samples and check relative standard error below 3%

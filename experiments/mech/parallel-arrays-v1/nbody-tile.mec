@@ -1,0 +1,9 @@
++> stats
++> math
+
+~total := [0.0 0.0 0.0]
+r := P<[f64]:8,3> - Q<[f64]:1,3>
+inverse := 1.0 / ((stats/sum/column(r * r) + 0.000000001) ^ 0.5)
+scale := M<[f64]:8,1> * (inverse * inverse * inverse)
+total = stats/sum/row([total; scale * r])
+total

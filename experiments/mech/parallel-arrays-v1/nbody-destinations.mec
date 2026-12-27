@@ -1,0 +1,17 @@
++> math
+
+-- Each SIMD lane owns a destination. Source order is preserved in every lane.
+
+~ax := [0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0]
+~ay := [0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0]
+~az := [0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0]
+dx := X<f64> - Qx<[f64]:1,8>
+dy := Y<f64> - Qy<[f64]:1,8>
+dz := Z<f64> - Qz<[f64]:1,8>
+r2 := dx * dx + dy * dy + dz * dz + 0.000000001
+inv := 1.0 / (r2 ^ 0.5)
+scale := M<f64> * (inv * inv * inv)
+ax += scale * dx
+ay += scale * dy
+az += scale * dz
+ax

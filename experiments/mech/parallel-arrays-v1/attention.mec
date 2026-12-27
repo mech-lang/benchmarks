@@ -12,8 +12,8 @@ row(matrix<[f64]>, j<u64>, d<u64>) => <[f64]> := [matrix[j,k] | k <- 1u64..=d].
     | j <= n -> {
         scores := q ** row(k, j, d)'
         high := [(scores[i] > peak[i]? | true => scores[i] | false => peak[i]) | i <- 1u64..=n]'
-        old := [math/exp(peak[i] - high[i]) | i <- 1u64..=n]'
-        weight := [math/exp(scores[i] - high[i]) | i <- 1u64..=n]'
+        old := math/exp(peak - high)
+        weight := math/exp(scores - high)
         den := old * total + weight
         acc := old * weighted + (weight ** row(v, j, d))
       } -> :Tile(j + 1u64, high, den, acc)

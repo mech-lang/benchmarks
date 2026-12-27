@@ -1,0 +1,55 @@
+-- Return point indices clockwise from the lexicographic minimum.
+p := P<[f64]>
+less(i<u64>, j<u64>) => <bool> :=
+  p[i,1u64] < p[j,1u64] || (p[i,1u64] == p[j,1u64] && p[i,2u64] < p[j,2u64]).
+smaller(i<u64>, j<u64>) => <u64> := (less(i, j)? | true => i | false => j).
+larger(i<u64>, j<u64>) => <u64> := (less(i, j)? | true => j | false => i).
+area(a<u64>, b<u64>, i<u64>) => <f64> :=
+  (p[b,1u64] - p[a,1u64]) * (p[i,2u64] - p[a,2u64]) - (p[b,2u64] - p[a,2u64]) * (p[i,1u64] - p[a,1u64]).
+
+-- Choose the lexicographically first farthest point on a supporting line.
+choose(a<u64>, b<u64>, i<u64>, best<u64>) => (winner<u64>) :=
+  d := area(a, b, i)
+  top := area(a, b, best)
+  winner := (d > top || (d == top && less(i, best))? | true => i | false => best).
+
+#Farthest(a<u64>, b<u64>, ids<[u64]:1,_>) => <u64>
+  | :Scan(j<u64>, best<u64>)
+  | :Done(winner<u64>).
+#Farthest(a, b, ids) -> :Scan(1u64, a)
+  :Scan(j, best)
+    | j <= sequence/length(ids) -> :Scan(j + 1u64, choose(a, b, ids[j], best))
+    | * -> :Done(best)
+  :Done(winner) => winner.
+
+-- Each pending edge stores both endpoints, a length and candidate indices.
+push(a<u64>, b<u64>, ids<[u64]:1,_>, tail<[u64]:1,_>) => <[u64]:1,_> :=
+  [[a, b, sequence/length(ids)], [ids, tail]].
+append(hull<[u64]:1,_>, a<u64>) => <[u64]:1,_> := [hull, [a]].
+
+#Hull(todo<[u64]:1,_>) => <[u64]:1,_>
+  | :Pop(stack<[u64]:1,_>, hull<[u64]:1,_>)
+  | :Branch(a<u64>, b<u64>, pivot<u64>, above<[u64]:1,_>, tail<[u64]:1,_>, hull<[u64]:1,_>)
+  | :Done(result<[u64]:1,_>).
+#Hull(todo) -> :Pop(todo, [0u64])
+  :Pop(stack, hull)
+    | sequence/length(stack) > 1u64 -> {
+        a := stack[1u64]
+        b := stack[2u64]
+        stop := 3u64 + stack[3u64]
+        ids := [stack[i] | i <- 4u64..=stop]
+        above := [i | i <- ids, area(a, b, i) > 0.0]
+        tail := [stack[i] | i <- (stop + 1u64)..=sequence/length(stack)]
+        pivot := #Farthest(a, b, above)
+      } -> :Branch(a, b, pivot, above, tail, hull)
+    | * -> :Done([i | i <- hull, i > 0u64])
+  :Branch(a, b, pivot, above, tail, hull)
+    | pivot == a -> :Pop(tail, append(hull, a))
+    | * -> :Pop(push(a, pivot, above, push(pivot, b, above, tail)), hull)
+  :Done(result) => result.
+
+indices := [i | i <- 1u64..=count<u64>]
+lo := sequence/fold(indices, 1u64, smaller)
+hi := sequence/fold(indices, 1u64, larger)
+todo := push(lo, hi, indices, push(hi, lo, indices, [0u64]))
+(hi == lo? | true => [i | i <- indices, i == 1u64] | false => #Hull(todo))

@@ -1,0 +1,24 @@
++> math
+
+-- All queries share a stream of keys and values. Each query maintains a
+-- peak, a normalizer and an unnormalized weighted row.
+row(matrix<[f64]>, j<u64>, d<u64>) => <[f64]> := [matrix[j,k] | k <- 1u64..=d].
+
+#Attend(ones<[f64]:_,1>, q<[f64]>, k<[f64]>, v<[f64]>, n<u64>, d<u64>) => <[f64]>
+  | :Tile(j<u64>, peak<[f64]>, total<[f64]>, weighted<[f64]>)
+  | :Done(result<[f64]>).
+#Attend(ones, q, k, v, n, d) -> :Tile(2u64, q ** row(k, 1u64, d)', ones, ones ** row(v, 1u64, d))
+  :Tile(j, peak, total, weighted)
+    | j <= n -> {
+        scores := q ** row(k, j, d)'
+        high := [(scores[i] > peak[i]? | true => scores[i] | false => peak[i]) | i <- 1u64..=n]'
+        old := [math/exp(peak[i] - high[i]) | i <- 1u64..=n]'
+        weight := [math/exp(scores[i] - high[i]) | i <- 1u64..=n]'
+        den := old * total + weight
+        acc := old * weighted + (weight ** row(v, j, d))
+      } -> :Tile(j + 1u64, high, den, acc)
+    | * -> :Done(weighted / total)
+  :Done(result) => result.
+
+ones := [1.0 | i <- 1u64..=count<u64>]'
+#Attend(ones, Q<[f64]>, K<[f64]>, V<[f64]>, count, width<u64>)
