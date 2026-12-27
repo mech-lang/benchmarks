@@ -27,6 +27,13 @@ updates. Mech sped up by another **1.38–1.46×**. NAS was **1.30×,
 1.39× and 1.81×** as fast as Mech on A, B and C respectively. Peak
 live numeric payload on Class C fell from 3 to 2.5 GiB.
 
+[Reusing partial sums across planes](results/apple-m1-partial-sums/README.md)
+gave another **1.10–1.11×** speedup with bit-identical Mech residuals.
+Running the old compiler, new compiler and NAS in all six orders on A
+and B confirmed the improvement. NAS remained **1.18× and 1.26×** as
+fast on those two grids. The two-call Class C comparison put NAS at
+**1.69×**.
+
 ### Separate Futhark comparison
 
 The earlier study validated CPU timings for **9 of 13** with Mech and

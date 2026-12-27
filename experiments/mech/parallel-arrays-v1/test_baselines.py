@@ -1,5 +1,7 @@
 """The published M1 comparison can be checked without rerunning the workloads."""
 
+import hashlib
+import itertools
 import json
 import math
 import shutil
@@ -10,6 +12,7 @@ from pathlib import Path
 
 from baseline_cpu import framed_source
 from baseline_report import FILES, collect, generate, key, verify
+from multigrid_controls import controls
 from multigrid_report import FOLLOWUP, compare
 from portability import datasets
 from run import ROOT
@@ -77,6 +80,51 @@ class BaselineTests(unittest.TestCase):
         prior = json.loads((FOLLOWUP / FILES["mg"]).read_text())
         for row, old in zip(data["runs"], prior["runs"], strict=True):
             self.assertLess(row["peak_payload_bytes"], old["peak_payload_bytes"])
+
+    def test_multigrid_partial_sums(self):
+        folder = ROOT / "results/apple-m1-partial-sums"
+        data = json.loads((folder / FILES["mg"]).read_text())
+        codegen = json.loads((folder / "codegen.json").read_text())
+        prior = ROOT / "results/apple-m1-periodic"
+        self.assertIn(compare(data, codegen, prior), (folder / "README.md").read_text())
+        maps = codegen["range_run_maps"]
+        self.assertEqual(len({m["header"] for m in maps}), 20)
+        self.assertEqual(
+            sorted((m["shared_expressions"], m["saved_vector_ops"]) for m in maps),
+            [(0, 0)] * 15 + [(1, 6)] * 2 + [(2, 9)] * 3,
+        )
+        for m in maps:
+            self.assertGreater(m["code_bytes"], 0)
+            self.assertGreaterEqual(m["stack_bytes"], m["rolling_scratch_bytes"])
+            self.assertEqual(m["rolling_scratch_bytes"], 65536 if m["shared_expressions"] else 0)
+            if m["shared_expressions"]:
+                self.assertEqual(m["periodic_dimensions"], 3)
+        records = json.loads((folder / "controls.json").read_text())
+        expected = {
+            (n, kind, cycles): hashlib.sha256(buf).hexdigest()
+            for n in (4, 8, 16, 32, 64)
+            for kind, buf in controls(n)
+            for cycles in (1, 2, 4, 7)
+        }
+        for row in records:
+            key = row["n"], row["kind"], row["cycles"]
+            self.assertEqual(row["input_sha256"], expected.pop(key))
+            self.assertTrue(math.isfinite(float.fromhex(row["previous"])))
+            self.assertEqual(row["previous"], row["current"])
+        self.assertFalse(expected)
+        checks = json.loads((folder / "order.json").read_text())
+        for case in ("A", "B"):
+            runs = [r for r in checks if r["dataset"] == case]
+            names = ("previous", "current", "nas")
+            self.assertCountEqual((tuple(r["order"]) for r in runs), itertools.permutations(names))
+            for run in runs:
+                self.assertEqual(list(run["seconds"]), run["order"])
+                self.assertTrue(all(math.isfinite(t) and t > 0 for t in run["seconds"].values()))
+            old, now, nas = (statistics.mean(r["seconds"][k] for r in runs) for k in names)
+            self.assertIn(
+                f"| {case} | {old:.3f} | {now:.3f} | {nas:.3f} | {old/now:.2f}× | {now/nas:.2f}× |",
+                (folder / "README.md").read_text(),
+            )
 
     def test_fast_math_failures_remain_visible(self):
         rows = collect(ARCHIVE)
