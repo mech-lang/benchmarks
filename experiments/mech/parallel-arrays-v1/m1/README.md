@@ -24,7 +24,7 @@ The implementation names here refer to these local CPU variants.
 
 | Implementation | Work timed |
 |---|---|
-| Mech | The strict SIMD destination and integration kernels, including the Rust host's packing, dispatch, joins and result assembly. See the [compiler notes](../results/apple-m1-qualification/README.md). |
+| Mech | The compiler schedules the strict FP64 reduction, position and velocity updates, and packing directly from `nbody.mec`. The timer includes allocation, worker dispatch, synchronization and output assembly. See the [compiler notes](../results/apple-m1-qualification/README.md). |
 | Futhark | The archived main entry compiled with the multicore backend for full calls and the sequential C backend for one worker. |
 | DaCe | The study's CPU graph and optimization passes, with the softening constant and update order changed. Time the generated OpenMP entry with ready positions, masses and velocities. Its shape-dependent allocations use a fresh handle for each size. |
 | SaC | The study's Vect3D and nested reductions using the pthreads target. Match the generator, force expression, time step and update order. Move the start marker after input generation and print every position after the timer. |

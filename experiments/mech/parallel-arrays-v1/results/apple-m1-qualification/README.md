@@ -11,6 +11,10 @@ The original run logs preserve their historical derived fields. The reports
 and CSV files compute the current ratios directly from elapsed time.
 The [local CSV](local-ratios.csv) links each ratio to the underlying observations.
 The [published CSV](scores.csv) keeps the study's separate portability metric.
+The [coverage table](../../README.md#what-ran-on-the-apple-m1) counts each
+full dataset once, regardless of the number of runs, languages or schedules.
+Futhark provides the local reference. The study's hand-optimized
+CPU and GPU baselines have no local timings.
 
 The machine was an eight-core Apple M1 on AC power running macOS 27.2.1.
 The tools were Futhark 0.27.1, rustc 1.96.0-nightly (ec818fda3), and Python
@@ -39,6 +43,20 @@ schedules. Every position is checked against a fresh Futhark multicore run.
 The automatic stream keeps the source fold in order, packs eight
 destinations per tile, and exchanges snapshot buffers at each step.
 Extra lanes in a partial tile can never enter the source fold.
+
+The [separate N-body repeat](array-nbody-recheck.json) tests the schedule
+change on all three full sizes. We regenerated the pinned CFAL inputs and
+ran the manual, automatic, automatic and manual versions in that order,
+with four workers and one cold call per process. Each call must reproduce
+the archived native objects for its schedule and the exact hash of every
+final position from the Futhark reference. These runs compare two Mech
+schedules only. They do not change any cross-language score.
+
+At 1,000 bodies the generated schedule took 8.1% less time in the first
+comparison and 6.2% less in the repeat. At 10,000 and 100,000 bodies the
+lead changed hands. The means differed by less than 1.5% in both rounds.
+With just two calls per schedule in each round, the larger cases show
+similar performance without a clear winner.
 
 The [single-worker FP32 control](array-attention.json) uses a fresh
 Futhark C run on nonuniform data. The [four full inputs](array-attention-full.json)
@@ -72,9 +90,13 @@ The [per-call table](mech.md) gives the original and repeated measurements.
 The [M1 comparison](nbody-m1.md) gives ratios of mean times for each language.
 The original SIMD schedule groups sources. The new schedule groups destinations.
 
-The [short four-worker control](dest-1k-3.json) gave **Futhark 1.107× Mech**
-in strict mode over 35 warm calls of only three steps each. The full-run
-advantage does not extend to every call length. That older manual host created and joined workers
+The short control runs 1,000 bodies for three steps. With four workers,
+Futhark scored [1.032× over 35 warm calls](array-1k-3.json) and
+[0.950× over 350](array-1k-3-repeat.json) against the generated schedule.
+Mech's relative standard error fell from 3.49% to 1.36%. Both batches
+matched all 3,000 reference coordinates. The timings decline within the
+first batch and the ranking changes, so these short calls have no clear
+winner. The [earlier manual host](dest-1k-3.json) created and joined workers
 at each step. The generated schedule keeps a worker team for the call.
 
 The [five-body control](five.json) rebuilds the optimized Benchmark Game
@@ -293,6 +315,7 @@ python3 fused.py --driver "$f" --cfal "$cfal" --schedule auto --threads 1 --samp
 python3 fused.py --driver "$f" --cfal "$cfal" --schedule symmetric --samples 35 --output "$out/symmetric.json"
 python3 multicore.py --driver "$f" --cfal "$cfal" --schedule source --scale 1000 3 --samples 25 --profile strict fast --output "$out/multi-1k-3.json"
 python3 multicore.py --driver "$f" --cfal "$cfal" --schedule auto --scale 1000 3 --samples 35 --output "$out/array-1k-3.json"
+python3 multicore.py --driver "$f" --cfal "$cfal" --schedule auto --scale 1000 3 --samples 350 --output "$out/array-1k-3-repeat.json"
 ```
 
 Full inputs can require gigabytes of disk space and several minutes per
@@ -320,14 +343,23 @@ done
 python3 scorecard.py "$out"
 ```
 
-To repeat the variance check, supply a checkout of benchmarks revision
+To repeat the two schedule comparisons, supply a checkout of benchmarks revision
 `6cf445a5` at `$previous` and its original Mech `9922f7cb21` driver at
-`$old_driver`. The check requires the recorded driver and object hashes.
+`$old_driver`. Both checks verify native objects against the archive.
+The Attention check additionally requires the recorded driver hashes.
+Use a copy of the archived results for report regeneration because the
+comparisons need the matching manual and automatic measurements.
 
 ```sh
+repeat="$(mktemp -d)"
+cp results/apple-m1-qualification/*.json "$repeat/"
 python3 compare_schedules.py --previous "$previous/experiments/mech/parallel-arrays-v1" \
-  --previous-driver "$old_driver" --driver "$f" --results results/apple-m1-qualification \
-  --output "$out/array-recheck.json"
+  --previous-driver "$old_driver" --driver "$f" --results "$repeat" \
+  --output "$repeat/array-recheck.json"
+python3 compare_schedules.py --previous "$previous/experiments/mech/parallel-arrays-v1" \
+  --previous-driver "$old_driver" --driver "$f" --results "$repeat" \
+  --nbody "$cfal" --output "$repeat/array-nbody-recheck.json"
+python3 scorecard.py "$repeat"
 ```
 
 The optional rounding experiment writes a diagnostic and exits nonzero on

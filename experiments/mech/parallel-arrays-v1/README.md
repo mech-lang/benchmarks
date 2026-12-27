@@ -3,8 +3,40 @@
 Can one Mech program run efficiently on a multicore CPU and a GPU while
 preserving its numerical and reactive semantics? This experiment checks each
 numerical program on the CPU and tests whether the compute backend can lower
-it. The published comparison measures how often a single implementation
-cleared the same threshold on both machines.
+it. We use the published measurements to calculate how often the same
+implementation cleared a performance threshold on both machines.
+
+## What ran on the Apple M1
+
+We attempted all 13 full inputs and validated CPU timings for **9 of 13**
+with Mech and Futhark. Mech was faster on seven of those nine. The [raw
+records](results/apple-m1-qualification/README.md) give sample counts,
+validation and the limits that stopped the other four.
+
+| Workload | Full inputs timed | Workers per program | Local results with Mech at 1.000× |
+|---|---:|---:|---|
+| N-body | 3/3 | 4 | Futhark 0.710–0.804×. SaC, Accelerate and DaCe also ran all three. |
+| FP32 Attention | 4/4 | 1 | Futhark 0.060–0.096× on the uniform study inputs. |
+| MultiGrid | 2/3 | 1 | Futhark 4.618–4.624× on classes A and B. Class C exceeds local capacity. |
+| Quickhull | 0/3 | — | The 100-million-point inputs exceeded the checked output limit. We timed smaller controls. |
+
+**No local measurement uses the paper's hand-optimized baselines.**
+The CPU baseline programs are OpenMP C for N-body, NAS Fortran with
+OpenMP for MultiGrid, PBBS for Quickhull and tiled Attention with an
+AMD Zen matrix kernel. The [published baseline columns](appendix.csv)
+come from the study's EPYC and A30. Futhark is one of the languages
+under study. Its C and multicore backends supply our local reference.
+We have no full GPU timings, so Mech's performance portability is unscored.
+
+The [paper](https://doi.org/10.1016/j.jpdc.2026.105375) argues that
+compilers can turn concise, architecture-independent array programs into
+code competitive with hand-tuned implementations. The authors report
+that at least one language matched or beat the baseline in 23 of 36
+comparisons. The winner could change between targets. Our
+[paired test](#paired-cpu-and-gpu-coverage) asks how often one source
+program reaches at least 80% of both baselines.
+
+## Results and sources
 
 * [All local N-body scores](results/apple-m1-qualification/nbody-m1.md) use only Apple M1 measurements. Mech is 1.000× in every comparison.
 * [Local CPU results](results/apple-m1-qualification/mech.md) cover
@@ -40,7 +72,7 @@ the same problem and worker count.
 
 | Workload | Mech compiler path | Scope |
 |---|---|---|
-| N-body | [Original recurrence](nbody.mec) compiled to streamed destination SIMD and a fused update | One-worker control and three full four-worker sizes |
+| N-body | [Original recurrence](nbody.mec) compiled to streamed destination SIMD and a fused update | One- and four-worker controls and three full four-worker sizes |
 | MultiGrid | [Periodic stencils with separable grid transfers](multigrid-periodic.mec) using the compact PolyBench compiler | Small asymmetric grids and full classes A and B |
 | Quickhull | [Partition before pushing](quickhull-partition.mec) using the compact compiler | Exact hull indices on three distributions and geometric edge cases |
 | Attention | [Original FP32 comprehension](attention-f32.mec) compiled to packed products and row loops | Mixed inputs, nonuniform 1,024 × 64 control and four full sizes |
@@ -85,8 +117,11 @@ AOT execution with one final result. The resident and GPU paths are separate.
 
 The old N-body and Attention paths used 26 lines of Mech and 148 lines
 of workload-specific Rust between them. Their 34 lines of original Mech
-now supply both algorithms. The other two optimized programs still use
-their explicit Mech rewrites. Counts exclude comments, blank lines,
+now supply both algorithms. All seven full results matched the previous
+outputs exactly. Across all four programs the application code fell
+from 308 to 168 lines (45.5%). MultiGrid and Quickhull still use explicit
+Mech rewrites, adding 24 lines over the 144-line original set.
+Counts exclude comments, blank lines,
 compiler code and the shared runner. Historical tile inputs live with
 the [M1 evidence](results/apple-m1-qualification/legacy-kernels).
 The source-axis and symmetric alternatives remain separate controls.
@@ -279,7 +314,7 @@ from recalculations.
 
 1. Freeze a source hash and numerical contract per workload. Qualify the
    full sizes, input generators and outputs before recording speed.
-   All 13 inputs have probes. Only N-body has validated full CPU timings.
+   All 13 inputs have probes. Nine have validated full CPU timings on the M1.
 2. Rerun architecture-specific baselines under the same hardware and power
    conditions as Mech. Record one-core, multicore and GPU results separately.
    Use at least ten samples and check relative standard error below 3%

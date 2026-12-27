@@ -7,12 +7,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from nbody_report import collect, same_problem
+from nbody_report import STUDY, collect, same_problem
 from packed import archived_times, resume_full
 from optimized import commands
 from portability import datasets
 from run import ROOT, digest, file_digest
-from scorecard import generate
+from scorecard import generate, trial_samples
 from upstream import PROGRAMS
 
 RUN = ROOT / "results/apple-m1-qualification"
@@ -73,8 +73,12 @@ class ResultTests(unittest.TestCase):
 
     def test_optimized_plan_selects_the_native_paths(self):
         plan = list(commands(Path("mech"), Path("cfal"), Path("out"), True))
-        self.assertEqual([cmd[1].name for cmd in plan[:3]], ["fused.py", "compact.py", "packed.py"])
-        self.assertEqual([cmd[1].name for cmd in plan[3:]],
+        controls = list(commands(Path("mech"), Path("cfal"), Path("out"), False))
+        self.assertEqual(controls, plan[:4])
+        self.assertEqual([cmd[1].name for cmd in controls],
+                         ["fused.py", "multicore.py", "compact.py", "packed.py"])
+        self.assertEqual(controls[1][-7:], ["--threads", "4", "--scale", "1000", "3", "--samples", "35"])
+        self.assertEqual([cmd[1].name for cmd in plan[4:]],
                          ["multicore.py"]*3 + ["packed.py", "grid.py"])
         for cmd in plan:
             if cmd[1].name in ("fused.py", "multicore.py"):
@@ -236,7 +240,7 @@ class ResultTests(unittest.TestCase):
             for row in read(name)["runs"]:
                 self.assertEqual(row["status"], "passed")
                 self.assertEqual("futhark_c_samples_seconds" in row, row["threads"] == 1)
-        for name in ("dest-1k-3", "multi-1k-3"):
+        for name in ("dest-1k-3", "multi-1k-3", "array-1k-3", "array-1k-3-repeat"):
             data = read(name)
             self.assertEqual(data["workers"], 4)
             ref = data["futhark_multicore_samples_seconds"]
@@ -244,6 +248,75 @@ class ResultTests(unittest.TestCase):
                 self.assertEqual(row["status"], "passed")
                 self.assertEqual(len(row["samples_seconds"]), len(ref))
                 self.assertGreater(min(ref + row["samples_seconds"]), 0)
+
+    def test_short_automatic_runs_use_the_full_object_and_the_control_input(self):
+        full, = read("array-1000")["runs"]
+        control, = read("array-control")["runs"]
+        for name, calls in (("array-1k-3", 35), ("array-1k-3-repeat", 350)):
+            data = read(name)
+            row, = data["runs"]
+            self.assertEqual((data["n"], data["steps"], data["schedule"]), (1000, 3, "auto"))
+            self.assertEqual(data["input_sha256"], control["input_sha256"])
+            self.assertEqual(row["output_sha256"], control["output_sha256"])
+            self.assertEqual(row["max_abs_error"], 0)
+            self.assertEqual(len(row["samples_seconds"]), calls)
+            for key in ("objects", "layout", "source_sha256", "host_sha256"):
+                self.assertEqual(row[key], full[key])
+
+    def test_nbody_schedule_repeats_match_both_archives(self):
+        repeat = read("array-nbody-recheck")
+        self.assertEqual([r["n"] for r in repeat["runs"]], list(STUDY))
+        self.assertEqual(repeat["manual_driver_sha256"], read("packed-full")["driver_sha256"])
+        for run in repeat["runs"]:
+            n = run["n"]
+            self.assertEqual(run["steps"], STUDY[n])
+            self.assertEqual(repeat["driver_sha256"], read(f"array-{n}")["driver_sha256"])
+            for prefix in ("array", "repeat"):
+                archive = read(f"{prefix}-{n}")
+                self.assertEqual(archive["input_sha256"], run["input_sha256"])
+                self.assertEqual(archive["reference_output_sha256"], run["output_sha256"])
+            manual, auto = trial_samples(run, 1)
+            self.assertEqual((len(manual), len(auto)), (2, 2))
+
+    def test_reject_unmatched_short_runs(self):
+        with tempfile.TemporaryDirectory() as name:
+            out = Path(name)
+            file = out / "array-1k-3.json"
+            data = read("array-1k-3")
+            for change in (dict(workers=1), dict(steps=100000), dict(schedule="destination"),
+                           dict(reference_output_sha256="wrong"), dict(futhark_multicore_samples_seconds=[1])):
+                with self.subTest(change=change), self.assertRaises(ValueError):
+                    file.write_text(json.dumps(dict(data, **change)))
+                    generate(out)
+            data["runs"][0] = dict(status="failed")
+            file.write_text(json.dumps(data))
+            generate(out)
+            with (out / "local-ratios.csv").open() as result:
+                self.assertEqual(list(csv.DictReader(result)), [])
+
+    def test_reject_a_repeat_against_the_wrong_full_input(self):
+        with tempfile.TemporaryDirectory() as name:
+            out = Path(name)
+            for n in STUDY:
+                for prefix in ("array", "repeat"):
+                    file = f"{prefix}-{n}.json"
+                    shutil.copyfile(RUN / file, out / file)
+            data = read("array-nbody-recheck")
+            first = data["runs"][0]
+            for key in ("input_sha256", "output_sha256", "steps"):
+                with self.subTest(key=key), self.assertRaises(ValueError):
+                    data["runs"][0] = {**first, key: "wrong"}
+                    (out / "array-nbody-recheck.json").write_text(json.dumps(data))
+                    generate(out)
+
+    def test_reject_malformed_order_or_times_in_schedule_comparison(self):
+        trials = [dict(schedule=mode, samples_seconds=[i+1])
+                  for i,mode in enumerate(("manual", "auto", "auto", "manual"))]
+        self.assertEqual(trial_samples(dict(trials=trials), 1), ([1, 4], [2, 3]))
+        for change in (dict(schedule="manual"), dict(samples_seconds=[]), dict(samples_seconds=[-1]),
+                       dict(samples_seconds=[float("nan")])):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                trial_samples(dict(trials=[trials[0], dict(trials[1], **change), *trials[2:]]), 1)
 
     def test_reports_regenerate_without_scoring_a_failed_result(self):
         with tempfile.TemporaryDirectory() as name:
@@ -256,6 +329,9 @@ class ResultTests(unittest.TestCase):
             with (out / "local-ratios.csv").open(newline="") as f:
                 rows = list(csv.DictReader(f))
             self.assertNotIn("multi-100k-fast.json", {r["evidence"] for r in rows})
+            self.assertEqual({r["evidence"]: int(r["samples"]) for r in rows
+                              if r["evidence"].startswith("array-1k-3")},
+                             {"array-1k-3.json": 35, "array-1k-3-repeat.json": 350})
             for row in rows:
                 self.assertEqual(float(row["mech_relative_to_mech"]), 1)
                 self.assertAlmostEqual(float(row["futhark_relative_to_mech"]),

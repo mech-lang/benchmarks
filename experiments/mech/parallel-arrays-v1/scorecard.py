@@ -6,7 +6,8 @@ import statistics
 from decimal import Decimal
 from pathlib import Path
 
-from nbody_report import generate_m1, relative_speed
+from compare_schedules import ORDER, matched_nbody
+from nbody_report import STUDY, generate_m1, relative_speed
 from upstream import PROGRAMS
 from portability import SEPARATE, datasets, ratio, score
 
@@ -14,6 +15,8 @@ NAMES = dict(mech="Mech", accelerate="Accelerate", apl="APL", dace="DaCe",
              futhark="Futhark", sac="SaC")
 TARGETS = ("1c", "cpu", "gpu")
 CUTOFF = Decimal("0.80")
+SHORT_MULTICORE = {"array-1k-3.json": "auto", "array-1k-3-repeat.json": "auto",
+                   "dest-1k-3.json": "destination", "multi-1k-3.json": "source"}
 
 
 def measurements(rows, language):
@@ -71,6 +74,21 @@ def published_raw(rows, directory):
     (directory / "published-relative.md").write_text("\n".join(lines) + "\n")
 
 
+def trial_samples(run, calls):
+    """Return the two schedules separately, after checking each timed batch."""
+    trials = run["trials"]
+    if tuple(t["schedule"] for t in trials) != ORDER:
+        raise ValueError("wrong schedule order")
+    samples = {"manual": [], "auto": []}
+    for t in trials:
+        if len(t["samples_seconds"]) != calls:
+            raise ValueError("wrong trial size")
+        for seconds in t["samples_seconds"]:
+            relative_speed(seconds, 1)
+            samples[t["schedule"]].append(seconds)
+    return samples["manual"], samples["auto"]
+
+
 def schedule_comparison(directory, read):
     """Compare only matched old and new Mech results, separate from other languages."""
     lines = []
@@ -79,21 +97,34 @@ def schedule_comparison(directory, read):
         old, new = statistics.mean(before), statistics.mean(after)
         lines.append(f"| {case} | {len(before)} | {old:.5f} | {new:.5f} | 1.000× | {relative_speed(new,old):.3f}× |")
 
-    for n in (1000, 10000, 100000):
+    for n in STUDY:
         names = [f"{prefix}-{n}.json" for prefix in ("dest","repeat","array-first","array")]
         if not all((directory / name).exists() for name in names):
             continue
         old, repeat, first, new = map(read,names)
         times = []
-        for data in (old,repeat,first,new):
-            row, = data["runs"]
-            if (any(data[key] != new[key] for key in ("input_sha256","system","workers","n","steps"))
-                    or row["status"] != "passed" or row["profile"] != "strict"
-                    or row["output_sha256"] != new["reference_output_sha256"]):
+        for data, mode in ((old, "manual"), (repeat, "manual"), (first, "auto"), (new, "auto")):
+            row = matched_nbody(data, n, new["system"], new["input_sha256"], mode)
+            if row["output_sha256"] != new["reference_output_sha256"]:
                 raise ValueError("inconsistent N-body comparison")
             elapsed, = row["samples_seconds"]
             times.append(elapsed)
         record(f"N-body {n:,}",times[:2],times[2:])
+
+    if (directory / "array-nbody-recheck.json").exists():
+        recheck = read("array-nbody-recheck.json")
+        if ([r["n"] for r in recheck["runs"]] != list(STUDY)
+                or recheck["profile"] != "strict" or recheck["workers"] != 4
+                or recheck["timing"] != "single cold call"):
+            raise ValueError("wrong N-body repeat protocol")
+        for run in recheck["runs"]:
+            n = run["n"]
+            for mode, prefix in (("manual", "repeat"), ("auto", "array")):
+                data = read(f"{prefix}-{n}.json")
+                row = matched_nbody(data, n, recheck["system"], run["input_sha256"], mode)
+                if run["steps"] != STUDY[n] or row["output_sha256"] != run["output_sha256"]:
+                    raise ValueError("unmatched N-body repeat")
+            record(f"[N-body {n:,} repeat](array-nbody-recheck.json)", *trial_samples(run, 1))
 
     if all((directory / name).exists() for name in ("packed-full.json","array-attention-full.json")):
         old, new = read("packed-full.json"), read("array-attention-full.json")
@@ -113,17 +144,15 @@ def schedule_comparison(directory, read):
                 if (recheck["system"] != new["system"] or recheck["workers"] != new["threads"]
                         or recheck["driver_sha256"] != new["driver_sha256"]
                         or recheck["manual_driver_sha256"] != old["driver_sha256"]
-                        or any(trial[k] != target[k] for k in ("input_sha256", "output_sha256"))
-                        or [x["schedule"] for x in trial["trials"]] != ["manual","auto","auto","manual"]):
+                        or any(trial[k] != target[k] for k in ("input_sha256", "output_sha256"))):
                     raise ValueError("unmatched repeat")
                 n, d = target["shape"]
-                record(f"[Attention {n:,} × {d} repeat](array-recheck.json)",
-                       *[[v for t in trial["trials"] if t["schedule"] == mode for v in t["samples_seconds"]]
-                         for mode in ("manual","auto")])
+                record(f"[Attention {n:,} × {d} repeat](array-recheck.json)", *trial_samples(trial, 3))
     if not lines:
         return []
     return ["## Original Mech programs versus handwritten schedules", "",
             "Auto uses the original Mech programs. The old schedules included 148 lines of Rust.",
+            "Repeat rows reverse the order for the second comparison and stay separate from the initial calls.",
             "Seconds are means. Calls are per schedule. The last column divides auto seconds by manual seconds.",
             "A value below 1 means the old schedule was slower. The [run notes](README.md) describe the controls.", "",
             "| Input | Calls | Manual seconds | Auto seconds | Mech auto | Mech manual |",
@@ -146,8 +175,9 @@ def local_relative(directory):
     lines = ["# Mech on Apple M1", "",
              "[All N-body languages on the M1](nbody-m1.md)", "",
              "**Mech = 1.000×** for each row. Higher is faster. Divide Mech seconds",
-             "by Futhark seconds. Click a case for raw observations. The [run notes](README.md)",
-             "describe the compiler paths, numerical checks and remaining limitations.", "",
+             "by the comparison program's seconds. The [run notes](README.md) describe timing and validation.",
+             "Futhark supplies the local cross-language comparison. The paper's hand-optimized",
+             "baselines have no M1 timings in this study. See [full dataset coverage](../../README.md#what-ran-on-the-apple-m1).", "",
              *schedule_comparison(directory,read),
              "## Full N-body programs", "",
              "The five-body row uses median process time over seven runs. Each CFAL row",
@@ -232,12 +262,13 @@ def local_relative(directory):
                                         len(row["samples_seconds"])))
     lines += ["", "## Earlier CPU comparisons and N-body controls", "",
               "Each row compares mean warm times on the same input. The checked and compact",
-              "paths use 15 samples. Source SIMD uses 25. Destination and symmetric SIMD use 35.",
+              "paths use 15 samples. Source SIMD uses 25. Other SIMD controls use 35 unless marked.",
               "Single-worker rows use Futhark C.",
               "Four-worker rows use Futhark multicore. No local row contributes a GPU pair.", "",
               "| Program and input | Mech seconds | Futhark seconds | Mech | Futhark |",
               "|---|---:|---:|---:|---:|"]
-    for file in ("array-control.json", "destinations.json", "dest-1k-3.json", "symmetric.json", "fused.json",
+    for file in ("array-control.json", "array-1k-3.json", "array-1k-3-repeat.json",
+                 "destinations.json", "dest-1k-3.json", "symmetric.json", "fused.json",
                  "multi-1k-3.json", "compact.json", "local.json"):
         if not (directory / file).exists():
             continue
@@ -245,10 +276,24 @@ def local_relative(directory):
         for row in data["runs"]:
             if row["status"] != "passed" or row.get("threads", 1) != 1:
                 continue
-            if file in ("multi-1k-3.json", "dest-1k-3.json"):
-                axis = data.get("schedule", "source").capitalize()
-                label = f"{axis} SIMD {row['profile']}, {data['workers']} workers, {data['n']:,} × {data['steps']}"
-                ref = statistics.mean(data["futhark_multicore_samples_seconds"])
+            if file in SHORT_MULTICORE:
+                axis = data.get("schedule", "source")
+                samples = row["samples_seconds"]
+                times = data["futhark_multicore_samples_seconds"]
+                if (axis != SHORT_MULTICORE[file] or data["workers"] != 4 or data["timing"] != "warm"
+                        or (data["n"], data["steps"]) != (1000, 3) or row["cells"] != 3000
+                        or data["futhark_sha256"] != PROGRAMS["nbody"][1]
+                        or len(samples) != len(times) or len(samples) < 2
+                        or (axis == "auto" and (row["profile"] != "strict"
+                            or row["output_sha256"] != data["reference_output_sha256"]
+                            or row["layout"]["workers"] != data["workers"]))):
+                    raise ValueError(f"unmatched four-worker control in {file}")
+                for actual, expected in zip(samples, times):
+                    relative_speed(actual, expected)
+                label = f"{axis.capitalize()} SIMD {row['profile']}, 4 workers, 1,000 × 3"
+                if file == "array-1k-3-repeat.json":
+                    label += f" ({len(samples)} calls)"
+                ref = statistics.mean(times)
             else:
                 ref = row["futhark_c_mean_seconds"]
                 if file in ("array-control.json", "fused.json", "destinations.json", "symmetric.json"):
@@ -259,12 +304,14 @@ def local_relative(directory):
                     label = f"{mode} {row['program']}, {row['case']}"
                     if row["kernel"] == "attention" and file == "compact.json":
                         label += " (FP64 control)"
-            lines.append(record(label, file, row["mean_seconds"], ref, len(row["samples_seconds"])))
+            lines.append(record(label, file, statistics.mean(row["samples_seconds"]), ref, len(row["samples_seconds"])))
     lines += ["", "See [raw measurements from the study](published-relative.md)",
               "and [CPU/GPU portability against the optimized baselines](scorecard.md)."]
     (directory / "mech.md").write_text("\n".join(lines) + "\n")
     with (directory / "local-ratios.csv").open("w", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=list(detail[0]), lineterminator="\n")
+        fields = ("case", "evidence", "samples", "mech_seconds", "futhark_seconds",
+                  "mech_relative_to_mech", "futhark_relative_to_mech")
+        writer = csv.DictWriter(f, fieldnames=fields, lineterminator="\n")
         writer.writeheader()
         writer.writerows(detail)
 
@@ -274,7 +321,7 @@ def generate(directory):
     rows = datasets(appendix=True)
     published_raw(rows, directory)
     generate_m1(directory)
-    if any((directory / f).exists() for f in ("array-control.json", "array-attention.json",
+    if any((directory / f).exists() for f in (*SHORT_MULTICORE, "array-control.json", "array-attention.json",
                                               "array-attention-full.json", "array-1000.json",
                                               "five.json", "destinations.json", "packed.json",
                                               "optimized-compact.json", "grid-full.json", "packed-full.json")):

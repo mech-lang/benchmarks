@@ -3,12 +3,14 @@
 [All N-body languages on the M1](nbody-m1.md)
 
 **Mech = 1.000×** for each row. Higher is faster. Divide Mech seconds
-by Futhark seconds. Click a case for raw observations. The [run notes](README.md)
-describe the compiler paths, numerical checks and remaining limitations.
+by the comparison program's seconds. The [run notes](README.md) describe timing and validation.
+Futhark supplies the local cross-language comparison. The paper's hand-optimized
+baselines have no M1 timings in this study. See [full dataset coverage](../../README.md#what-ran-on-the-apple-m1).
 
 ## Original Mech programs versus handwritten schedules
 
 Auto uses the original Mech programs. The old schedules included 148 lines of Rust.
+Repeat rows reverse the order for the second comparison and stay separate from the initial calls.
 Seconds are means. Calls are per schedule. The last column divides auto seconds by manual seconds.
 A value below 1 means the old schedule was slower. The [run notes](README.md) describe the controls.
 
@@ -17,6 +19,9 @@ A value below 1 means the old schedule was slower. The [run notes](README.md) de
 | N-body 1,000 | 2 | 35.59397 | 32.69867 | 1.000× | 0.919× |
 | N-body 10,000 | 2 | 28.26239 | 28.56810 | 1.000× | 1.011× |
 | N-body 100,000 | 2 | 28.32372 | 28.74118 | 1.000× | 1.015× |
+| [N-body 1,000 repeat](array-nbody-recheck.json) | 2 | 35.54951 | 33.35638 | 1.000× | 0.938× |
+| [N-body 10,000 repeat](array-nbody-recheck.json) | 2 | 28.57057 | 28.22850 | 1.000× | 0.988× |
+| [N-body 100,000 repeat](array-nbody-recheck.json) | 2 | 28.34015 | 28.22440 | 1.000× | 0.996× |
 | Attention 8,192 × 128 | 2 | 0.77311 | 0.74605 | 1.000× | 0.965× |
 | Attention 16,384 × 64 | 2 | 2.27010 | 2.14257 | 1.000× | 0.944× |
 | Attention 16,384 × 128 | 2 | 3.09117 | 3.17035 | 1.000× | 1.026× |
@@ -91,13 +96,15 @@ See [validation and timing details](README.md#optimized-single-worker-programs).
 ## Earlier CPU comparisons and N-body controls
 
 Each row compares mean warm times on the same input. The checked and compact
-paths use 15 samples. Source SIMD uses 25. Destination and symmetric SIMD use 35.
+paths use 15 samples. Source SIMD uses 25. Other SIMD controls use 35 unless marked.
 Single-worker rows use Futhark C.
 Four-worker rows use Futhark multicore. No local row contributes a GPU pair.
 
 | Program and input | Mech seconds | Futhark seconds | Mech | Futhark |
 |---|---:|---:|---:|---:|
 | [Auto SIMD strict, 1 worker, 1,000 × 3](array-control.json) | 0.00383582 | 0.00443874 | 1.000× | **0.864×** |
+| [Auto SIMD strict, 4 workers, 1,000 × 3](array-1k-3.json) | 0.00150419 | 0.00145706 | 1.000× | **1.032×** |
+| [Auto SIMD strict, 4 workers, 1,000 × 3 (350 calls)](array-1k-3-repeat.json) | 0.00118807 | 0.0012503 | 1.000× | **0.950×** |
 | [Destination SIMD strict, 1 worker, 1,000 × 3](destinations.json) | 0.00377416 | 0.0044154 | 1.000× | **0.855×** |
 | [Destination SIMD fast, 1 worker, 1,000 × 3](destinations.json) | 0.00334173 | 0.0044154 | 1.000× | **0.757×** |
 | [Destination SIMD strict, 4 workers, 1,000 × 3](dest-1k-3.json) | 0.00144432 | 0.00130451 | 1.000× | **1.107×** |

@@ -20,6 +20,8 @@ def commands(mech, cfal, out, full):
 
     yield run("array-control.json", "fused.py", fused, "--schedule", "auto",
               "--threads", "1", "--profile", "strict", "--samples", "35")
+    yield run("array-1k-3.json", "multicore.py", fused, "--schedule", "auto",
+              "--threads", "4", "--scale", "1000", "3", "--samples", "35")
     yield run("optimized-compact.json", "compact.py", compact, "--mech", mech)
     yield run("array-attention.json", "packed.py", fused)
     if full:
