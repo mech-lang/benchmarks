@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Parallel arrays · Full benchmark</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f7f6,#101617);--card:light-dark(#fff,#172022);
+--ink:light-dark(#142d31,#eef5f5);--sub:light-dark(#51646a,#aec2c4);--rule:light-dark(#dce4e3,#304244);
+--accent:light-dark(#006f61,#6ae0c5);--alert:light-dark(#8b4c0d,#f4bf6a);--negative:light-dark(#a53833,#ff968d);
+--tint:color-mix(in srgb,var(--accent) 9%,var(--card));--faint:color-mix(in srgb,var(--ink) 5%,var(--card))}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink)}
+main{max-width:1220px;margin:auto;padding:clamp(14px,4vw,48px)}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(31px,5vw,53px);line-height:1.1;letter-spacing:-.045em;margin:.22em 0}
+h2{font-size:clamp(23px,3vw,30px);letter-spacing:-.035em;line-height:1.2}
+h3{font-size:19px;letter-spacing:-.02em;margin:1em 0 .4em}
+p{max-width:83ch;color:var(--sub)}a{color:var(--accent);text-underline-offset:3px}
+small,.note{font-size:13px;color:var(--sub)}strong{color:var(--ink);font-weight:620}
+.kicker{color:var(--accent);letter-spacing:.12em;text-transform:uppercase;font-weight:650;font-size:12px}
+nav,.heading,.controls{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center}
+nav{padding:17px 0;border-bottom:1px solid var(--rule);font-size:14px}
+nav a{text-decoration:none;font-weight:590}nav a:hover{text-decoration:underline}
+section{margin:34px 0 46px;scroll-margin-top:14px}.heading{justify-content:space-between;margin-bottom:8px}
+.heading p{margin-top:6px}.heading>div{flex:1 1 55%}
+.controls{justify-content:space-between;font-size:13px;margin:12px 0 10px}
+label{display:inline-flex;gap:8px;align-items:center;font-size:14px;flex-wrap:wrap}
+select,button{color:inherit;font:inherit;cursor:pointer}
+select,.close{padding:8px 11px;border-radius:7px;border:1px solid var(--rule);background:var(--card)}
+button{border:none;color:inherit;background:none;padding:0}button:hover{text-decoration:underline;text-underline-offset:3px}
+.scroll{max-width:100%;overflow:auto;border:1px solid var(--rule);border-radius:13px;background:var(--card)}
+table{border-collapse:separate;border-spacing:0;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:9px 12px;white-space:nowrap;border-bottom:1px solid var(--rule)}
+th{font-weight:540}tr:last-child>*{border-bottom:0}
+th:first-child{text-align:left;position:sticky;left:0;background:var(--card);z-index:1}
+thead th,thead th:first-child{background:var(--faint);color:var(--sub);font-size:13px;font-weight:590}
+thead th{position:sticky;top:0;z-index:2}thead th:first-child{z-index:3}
+.group th{padding:8px 12px;color:var(--sub);font-weight:580;font-size:12px;text-transform:uppercase;letter-spacing:.065em}
+.group th:first-child{background:var(--bg);position:static}
+tbody tr:not(.group):hover>*{background-color:var(--faint)}
+td button{width:100%;text-align:right}th button{text-align:left;color:var(--accent)}
+.win{color:var(--accent);font-weight:650}.warn{color:var(--alert);font-weight:620}.loss{color:var(--negative)}.empty{color:var(--sub)}
+.shaded{background:var(--tint)}.bar{display:flex;align-items:center;gap:11px;justify-content:flex-end}
+.plot{width:clamp(115px,15vw,215px);position:relative;background:var(--faint);height:9px;border-radius:2px}
+.fill{height:100%;display:block;background:var(--accent);border-radius:2px}
+.warn .fill{background:var(--alert)}.loss .fill{background:var(--negative)}
+.plot:after{position:absolute;content:"";width:1px;top:-3px;bottom:-3px;background:var(--ink);left:var(--parity)}
+.bar b{min-width:56px;font-weight:620}
+.foot{margin-top:11px;font-size:13px;max-width:102ch}
+.scoring{font-weight:610;color:var(--accent);font-size:14px}
+dialog{background:var(--card);color:var(--ink);border-radius:15px;border:1px solid var(--rule);padding:23px;width:min(92vw,560px)}
+dialog::backdrop{background:#08181a70}dialog h3{margin-top:0}dialog .close{float:right;margin-left:8px}
+dl{font-variant-numeric:tabular-nums;display:grid;grid-template-columns:1fr 1.7fr;gap:8px 16px;font-size:14px}
+dd{margin:0}dt{color:var(--sub)}dd,dialog a{overflow-wrap:anywhere}
+footer{padding:16px 0;border-top:1px solid var(--rule);font-size:13px;color:var(--sub)}
+@media(max-width:760px){th,td{padding:8px 9px}table{font-size:13px}.heading>div{flex-basis:100%}
+.group th{white-space:normal;letter-spacing:.025em}nav{gap:6px 18px}section{margin:25px 0}.plot{width:85px}dl{display:block}dd{margin-bottom:8px}}
+@media print{.scroll{overflow:visible;border:0}main{padding:0}table,thead th{font-size:9px}th,td{padding:4px}section{break-before:page}#m1{break-before:auto}
+select,nav{display:none}tr{break-inside:avoid}.plot{width:60px}*{print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="kicker">Parallel arrays &nbsp; / &nbsp; Performance study</div>
+<h1>Four programs, 13 inputs</h1>
+<p>Mech on an Apple M1 and all 39 configurations from the published study. <strong>Above 1× means faster</strong> than the reference on the same hardware.</p>
+<nav aria-label="Results">
+<a href="#m1">Mech vs native</a><a href="#study">Full paper</a><a href="#languages">Other M1 programs</a>
+<a href="#method">Method &amp; data</a>
+</nav>
+</header>
+<section id="m1">
+<div class="heading"><div><h2>Mech vs native code</h2><p>Apple M1 · 8 GB · CPU only · 27 December 2026</p></div>
+<label>N-body C build <select id="build"><option value="optimized">Fast math</option><option value="strict">Strict</option></select></label>
+</div>
+<div class="controls"><span class="scoring" id="record" aria-live="polite"></span>
+<label>Show <select id="localunit"><option value="seconds">Elapsed seconds</option><option value="value">Study units</option></select></label></div>
+<div class="scroll"><table id="local" aria-label="Mech speedup against the native Apple M1 baselines"></table></div>
+<p class="foot" id="localnote"></p>
+<p class="foot" id="classc"></p>
+<p class="foot">Speedup divides native seconds by Mech seconds. The vertical mark is 1×. “Earlier” uses the same Mech mean and the previous native mean. Select an input to see the samples and validation.</p>
+</section>
+<section id="study">
+<div class="heading"><div><h2>The complete paper</h2>
+<p>AMD EPYC 7313 · 1 core and 32 cores &nbsp; / &nbsp; NVIDIA A30 · GPU</p></div>
+<label>Show <select id="metric"><option value="mean">Mean</option><option value="relative_to_baseline">Speed vs baseline</option>
+<option value="median">Median</option><option value="runs">Timed calls</option><option value="stddev">Standard deviation</option>
+<option value="ci">95% confidence interval</option><option value="peak_mib">Peak memory in MiB</option></select></label></div>
+<div class="controls"><span class="scoring" id="coverage"></span><span id="legend"></span></div>
+<div id="paper"></div>
+<p class="foot">Select any measurement for the complete Appendix A record. A dash indicates a missing value. The paper gives no Quickhull GPU baseline, so those three speed ratios are undefined. Mech has no measurements on these two machines.</p>
+<p class="foot">Section 10.3 reports 23 of 36 matches or wins. Recalculating from the printed Appendix A means gives 21. In the rounded main tables, the 32-core N-body results at 1k and 10k tie the baseline. Both fall just below it in the appendix. The authors describe using unrounded run data for their own comparisons.</p>
+</section>
+<section id="languages">
+<div class="heading"><div><h2>Other M1 programs</h2><p>Elapsed seconds on matched inputs. Lower is faster.</p></div></div>
+<div id="other"></div>
+<p class="foot">Signed-mass N-body has a different time step, softening and integration rule from the C benchmark. Those four-worker results use the earlier Mech build. GNU APL completed a short control only. The other one-worker inputs use the Mech times above. Dashes indicate unavailable full runs. Futhark MultiGrid C reached a 15-minute limit during heavy paging. Quadratic Quickhull hit the free-disk guard. Circle and rectangle completed under memory pressure.</p>
+</section>
+<section id="method">
+<h2>Method &amp; data</h2>
+<h3>What counts as a win?</h3>
+<p>Each local comparison uses matching worker counts. Timing-only rows are excluded from validated wins. The study counts an input once when any of its five languages achieves at least the baseline speed on that platform. It allows different winners for different inputs.</p>
+<h3>How much precision do the times support?</h3>
+<p>Local times are exploratory means. Runs exclude compilation and input transport. One-worker N-body has one observation per build. The paper used up to five warmups and at least ten timed calls, targeting a standard error below 3%. No hardware conversion or extrapolation is used.</p>
+<h3>Sources</h3>
+<p><a href="https://doi.org/10.1016/j.jpdc.2026.105375">van Balen et al., Comparing parallel functional array languages</a> · Tables 5–8 and Appendix A.
+<a href="https://github.com/diku-dk/CFAL-bench/tree/a49156d464b06840331629d88385d4777203b6e0">CFAL benchmark programs</a>.</p>
+<nav aria-label="Downloads">
+<a href="local.csv" download>Mech and native CSV</a><a href="paper.csv" download>Paper CSV</a><a href="languages.csv" download>Other M1 programs CSV</a><a href="README.md">Methods and run records</a>
+</nav>
+</section>
+<footer>All speedups use the same hardware and input on both sides. Values are rounded only for display.</footer>
+</main>
+<dialog id="detail"><form method="dialog"><button type="submit" class="close">Close</button></form><div id="detailtext"></div></dialog>
+<script id="measurements" type="application/json">{{BENCHMARK_DATA}}</script>
+<script>
+"use strict";
+const el = id => document.getElementById(id);
+const data = JSON.parse(el("measurements").textContent);
+const paper = data.paper, local = data.local, languages = data.languages;
+const names = {nbody:"N-body",mg:"MultiGrid",attention:"Attention",quickhull:"Quickhull"};
+const targets = {"1c":"EPYC · 1 core",cpu:"EPYC · 32 cores",gpu:"A30 · GPU"};
+const labels = {baseline:"Baseline",accelerate:"Accelerate",apl:"APL",dace:"DaCe",futhark:"Futhark",sac:"SaC"};
+const number = n => Number(n).toLocaleString("en-US");
+const speed = x => Number(x).toFixed(3)+"×";
+const sec = x => Number(x).toFixed(3);
+const title = r => ({nbody:number(r.n)+" bodies",mg:"Class "+r.dataset,attention:number(r.n)+" × "+r.d,quickhull:r.dataset[0].toUpperCase()+r.dataset.slice(1)})[r.workload];
+const size = r => ({nbody:number(r.steps)+" steps",mg:r.n+"³ · "+r.steps+" cycles",attention:"N × d",quickhull:"100M points"})[r.workload];
+const key = r => names[r.workload]+" · "+title(r);
+const empty = '<td class="empty">—</td>';
+const group = (s,n) => '<tr class="group"><th scope="rowgroup" colspan="'+n+'">'+s+'</th></tr>';
+const head = items => "<thead><tr>"+items.map(s=>'<th scope="col">'+s+'</th>').join("")+"</tr></thead>";
+function showDetail(heading, subtitle, pairs){
+  el("detailtext").innerHTML="<h3>"+heading+"</h3><p>"+subtitle+"</p><dl>"+pairs.map(([k,v])=>"<dt>"+k+"</dt><dd>"+v+"</dd>").join("")+"</dl>";
+  el("detail").showModal();
+}
+function localDetail(r){
+  const values = a => a.map(x=>x.toFixed(5)).join(" · ");
+  showDetail(key(r),size(r)+" · "+r.workers+" worker"+(r.workers===1?"":"s")+" · "+r.baseline+
+    (r.workload==="nbody" ? " ("+r.variant+")":""),[
+    ["Result",r.validation],["Mech seconds",values(r.mech_samples)],["Native seconds",values(r.baseline_samples)],
+    ["Mech speedup",speed(r.mech_relative_to_baseline)],["Earlier native mean",r.earlier_baseline_seconds ? sec(r.earlier_baseline_seconds)+" s":"—"],
+    ["Compiler",r.mech_revision.slice(0,10)],["Evidence",r.evidence.split(" ").map(p=>'<a href="'+p+'">'+p.split("/").pop()+'</a>').join(" · ")]]);
+}
+function drawLocal(){
+  const fast = el("build").value==="optimized", raw = el("localunit").value==="seconds";
+  const chosen = local.filter(r=>r.workload!=="nbody" || r.variant===el("build").value);
+  const single = chosen.filter(r=>r.workers===1), valid = single.filter(r=>r.validation!=="timing only");
+  const max = Math.ceil(Math.max(1,...chosen.map(r=>r.mech_relative_to_baseline))*4)/4;
+  const wins = valid.filter(r=>r.mech_relative_to_baseline>1).length;
+  el("record").textContent="1 worker · "+wins+" validated wins in "+single.length+" inputs"+
+      (valid.length<single.length?" · "+(single.length-valid.length)+" timing only":"");
+  let html = head(["Input","Mech"+(raw?" (s)":""),"Native"+(raw?" (s)":""),"Mech speedup","Earlier","Calls each","Output check"]);
+  let prev = "";
+  for(const workers of [1,4]){
+    for(const r of chosen.filter(r=>r.workers===workers)){
+      const id = workers+r.workload;
+      if(prev!==id){
+        if(prev) html+="</tbody>";
+        prev=id;
+        html+="<tbody>"+group(names[r.workload]+" · "+r.baseline+" · "+workers+" worker"+(workers===1?"":"s")+(raw?"":" · "+r.unit),7);
+      }
+      const x=r.mech_relative_to_baseline;
+      const tint=r.validation==="timing only"?"warn":x>=1?"win":"loss";
+      html+='<tr><th scope="row"><button data-local="'+local.indexOf(r)+'">'+title(r)+'</button></th>'+
+        '<td>'+sec(raw?r.mech_seconds:r.mech_value)+'</td><td>'+sec(raw?r.baseline_seconds:r.baseline_value)+'</td>'+
+        '<td class="'+tint+'"><div class="bar"><span class="plot" style="--parity:'+100/max+'%" aria-hidden="true"><span class="fill" style="width:'+100*x/max+'%"></span></span><b>'+speed(x)+'</b></div></td>'+
+        (r.mech_relative_to_earlier?'<td>'+speed(r.mech_relative_to_earlier)+'</td>':empty)+
+        '<td>'+r.calls+'</td><td class="'+(tint==="warn"?"warn":"")+'">'+r.validation+'</td></tr>';
+    }
+  }
+  el("local").innerHTML=html+"</tbody>";
+  el("localnote").textContent=fast?"Fast C diverges at 1k and 10k bodies. These amber times are excluded from validated wins. At 100k the fast result passes tolerance. Strict C reproduces every Mech coordinate at all sizes.":"All final Mech positions match strict C bit for bit. Changing the C build keeps the Mech measurements fixed.";
+  const c=chosen.find(r=>r.dataset==="C");
+  el("classc").textContent="MultiGrid C is sensitive to the control. NAS ranged from "+sec(Math.min(...c.baseline_samples))+" to "+sec(Math.max(...c.baseline_samples))+" s. The speedup is "+speed(c.mech_relative_to_baseline)+" against this mean and "+speed(c.mech_relative_to_earlier)+" against the earlier mean.";
+}
+function paperDetail(r){
+  const unit = r.unit==="s"?" seconds":" GFLOP/s";
+  showDetail(labels[r.program]+" · "+key(r),targets[r.target]+" · "+size(r),[
+    ["Mean",r.mean+unit],["Median",r.median+unit],["95% interval",r.ci_low+" – "+r.ci_high+unit],
+    ["Standard deviation",r.stddev+unit],["Timed calls",r.runs],["Peak memory",r.peak_mib? r.peak_mib+" MiB":"Unreported"],
+    ["Relative speed",r.relative_to_baseline?speed(r.relative_to_baseline):"No baseline"]]);
+}
+function drawPaper(){
+  const metric=el("metric").value, relative=metric==="relative_to_baseline";
+  const highlight=relative || metric==="mean";
+  const unit=["mean","median","ci","stddev"].includes(metric);
+  let html="", met=0, eligible=0;
+  for(const [target,label] of Object.entries(targets)){
+    const cells=paper.filter(r=>r.target===target), bases=cells.filter(r=>r.program==="baseline");
+    let rows="", passed=0, total=0;
+    for(const b of bases){
+      const points=cells.filter(r=>r.dataset===b.dataset);
+      if(b.mean){
+        total++;
+        if(points.some(r=>r.program!=="baseline" && Number(r.relative_to_baseline)>=1)) passed++;
+      }
+      rows+='<tr><th scope="row">'+key(b)+'</th>'+(unit?'<td class="note">'+(b.unit==="s"?"s ↓":"GFLOP/s ↑")+'</td>':"");
+      for(const r of points){
+        if(!r.mean || (relative && !r.relative_to_baseline) || (metric==="peak_mib" && !r.peak_mib)){
+          rows+=empty;
+          continue;
+        }
+        const value=relative?speed(r.relative_to_baseline):metric==="ci"?r.ci_low+" – "+r.ci_high:r[metric];
+        const win=highlight && r.program!=="baseline" && Number(r.relative_to_baseline)>=1;
+        rows+='<td class="'+(win?"win shaded":"")+'"><button data-paper="'+paper.indexOf(r)+'" aria-label="'+key(r)+' '+labels[r.program]+' '+value+'">'+value+'</button></td>';
+      }
+      rows+="</tr>";
+    }
+    met+=passed;eligible+=total;
+    html+='<h3>'+label+' &nbsp; <small>'+passed+' of '+total+' baselines matched or beaten</small></h3>'+
+      '<div class="scroll"><table aria-label="'+label+'">'+head(["Input",...(unit?["Unit"]:[]),...Object.values(labels)])+'<tbody>'+rows+'</tbody></table></div>';
+  }
+  el("paper").innerHTML=html;
+  el("coverage").textContent=met+" of "+eligible+" baselines matched or beaten · Appendix A means";
+  el("legend").textContent=highlight?"Highlighted cells match or beat the baseline":"— Unreported";
+}
+function drawLanguages(){
+  let html="";
+  for(const workers of [4,1]){
+    const programs=workers===4?["Mech","Accelerate","GNU APL","DaCe","Futhark","SaC"]:["Mech","Futhark","DaCe"];
+    const rows=languages.filter(r=>r.workers===workers);
+    html+="<h3>"+(workers===4?"N-body · signed masses · 4 workers":"NAS, Attention and PBBS inputs · 1 worker")+"</h3>"+
+      '<div class="scroll"><table aria-label="Other Apple M1 programs, '+workers+' workers">'+head(["Input",...programs,...(workers===1?["Futhark check"]:[])])+"<tbody>";
+    for(const m of rows.filter(r=>r.program==="Mech")){
+      const entries=rows.filter(r=>r.dataset===m.dataset);
+      const ref=local.find(r=>r.dataset===m.dataset);
+      html+='<tr><th scope="row">'+key(ref)+'</th>';
+      for(const p of programs){
+        const r=entries.find(e=>e.program===p);
+        html+=r && r.seconds?'<td class="'+(r.relative_to_mech===null?"warn":"")+'">'+sec(r.seconds)+'</td>':empty;
+      }
+      if(workers===1){
+        const f=entries.find(e=>e.program==="Futhark");
+        html+="<td>"+(f.seconds?f.validation:"Incomplete")+"</td>";
+      }
+      html+="</tr>";
+    }
+    html+="</tbody></table></div>";
+  }
+  el("other").innerHTML=html;
+}
+el("localunit").addEventListener("change",drawLocal);
+el("build").addEventListener("change",drawLocal);
+el("metric").addEventListener("change",drawPaper);
+el("local").addEventListener("click",e=>{if(e.target.dataset.local!==undefined)localDetail(local[Number(e.target.dataset.local)])});
+el("paper").addEventListener("click",e=>{if(e.target.dataset.paper!==undefined)paperDetail(paper[Number(e.target.dataset.paper)])});
+drawLocal();
+drawPaper();
+drawLanguages();
+</script>
+</body>
+</html>

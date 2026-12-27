@@ -6,9 +6,24 @@ numerical program on the CPU and tests whether the compute backend can lower
 it. We use the published measurements to calculate how often the same
 implementation cleared a performance threshold on both machines.
 
+## Latest full comparison
+
+[Full chart](results/apple-m1-full/comparison.md) · [Interactive version](results/apple-m1-full/index.html) · [Measurements and method](results/apple-m1-full/README.md)
+
+Mech finished sooner than the optimized native programs on **13 of 13**
+full single-worker inputs on Apple M1. **11 of 13** passed the optimized
+output check. Fast OpenMP C diverged on the two longer N-body trajectories.
+All three Mech simulations matched strict C bit for bit. These timings
+are exploratory. In this chart **1.38× means Mech was 38% faster**.
+MultiGrid C drops to 1.03× when we hold the earlier NAS time fixed.
+
+The paper section covers all 39 configurations on EPYC and A30, including
+36 native baselines and the three Quickhull GPU inputs without baselines.
+Mech remains unmeasured on those machines.
+
 ## What ran on the Apple M1
 
-The [optimized CPU comparison](results/apple-m1-baselines/comparison.md)
+The [original optimized CPU comparison](results/apple-m1-baselines/comparison.md)
 times **all 13 full inputs** with the authors’ C, Fortran and C++ programs
 and Mech. The [method](results/apple-m1-baselines/README.md) covers the
 NEON port of the Attention kernel, the two divergent fast-math trajectories
@@ -73,7 +88,7 @@ still diverged. At every size, the new Mech positions matched both
 the earlier compiler and strict C byte for byte. Both workloads also
 beat the corresponding controls with the earlier C and C++ times held fixed.
 
-### Separate Futhark comparison
+### Earlier Futhark comparison
 
 The earlier study validated CPU timings for **9 of 13** with Mech and
 Futhark. Mech was faster on seven of those nine. The [raw records](results/apple-m1-qualification/README.md) give sample counts,
@@ -384,7 +399,7 @@ from recalculations.
 
 1. Freeze a source hash and numerical contract per workload. Qualify the
    full sizes, input generators and outputs before recording speed.
-   The CPU baseline run covers all 13 sizes. The Futhark run covers nine.
+   The CPU baseline run covers all 13 sizes. The original Futhark run covered nine.
 2. Extend the two-sample M1 baseline runs under the same hardware and power
    conditions as Mech. Record one-core, multicore and GPU results separately.
    Use at least ten samples and check relative standard error below 3%
