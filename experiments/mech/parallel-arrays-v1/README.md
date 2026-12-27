@@ -45,6 +45,11 @@ brought Mech to **1.02×, 1.04× and 0.98×** the NAS time on A, B and C
 in the balanced comparison. All three Mech residuals and 48 additional
 control results matched the previous compiler bit for bit.
 
+[Reusing adjacent array reads](results/apple-m1-overlapping-reads/README.md)
+put Mech at **0.98×, 1.01× and 0.94×** the NAS time on A, B and C
+in the balanced comparison. All three Mech residuals and 48 additional
+control results matched the previous compiler bit for bit.
+
 ### Separate Futhark comparison
 
 The earlier study validated CPU timings for **9 of 13** with Mech and

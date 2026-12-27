@@ -11,7 +11,9 @@ from pathlib import Path
 from run import file_digest
 
 
-def measure(previous, current, *, pair_c=False):
+def measure(previous, current, *, pair_c=False, c_pairs=1):
+    if c_pairs < 1 or (not pair_c and c_pairs != 1):
+        raise ValueError("repeating C requires --pair-c and a positive number of order pairs")
     rows = []
     reports = {
         key: json.loads((root / "grid-mech.json").read_text())
@@ -40,7 +42,8 @@ def measure(previous, current, *, pair_c=False):
         # The largest grid is expensive on a memory-constrained machine.
         # Only the two contenders for parity enter its additional comparison.
         names = ("current", "nas") if case == "C" else ("previous", "current", "nas")
-        for order in itertools.permutations(names):
+        repeats = c_pairs if case == "C" else 1
+        for order in list(itertools.permutations(names)) * repeats:
             times = {}
             for name in order:
                 if name == "nas":
@@ -74,6 +77,9 @@ if __name__ == "__main__":
     parser.add_argument(
         "--pair-c", action="store_true", help="also run current Mech and NAS in both orders on C"
     )
+    parser.add_argument(
+        "--c-pairs", type=int, default=1, help="repeat both run orders this many times with --pair-c"
+    )
     args = parser.parse_args()
-    rows = measure(args.previous.resolve(), args.current.resolve(), pair_c=args.pair_c)
+    rows = measure(args.previous.resolve(), args.current.resolve(), pair_c=args.pair_c, c_pairs=args.c_pairs)
     print(json.dumps(rows, indent=2))

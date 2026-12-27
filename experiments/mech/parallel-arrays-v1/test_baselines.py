@@ -141,8 +141,21 @@ class BaselineTests(unittest.TestCase):
         self.check_grid_controls(folder, pair_c=True)
 
     def test_multigrid_tiled_ranges_match_untiled_results(self):
-        folder = ROOT / "results/apple-m1-tiled-maps"
-        prior = ROOT / "results/apple-m1-row-reuse"
+        self.check_tiled_maps("apple-m1-tiled-maps", "apple-m1-row-reuse")
+
+    def test_multigrid_overlapping_reads_preserve_ordered_tiled_results(self):
+        maps = self.check_tiled_maps("apple-m1-overlapping-reads", "apple-m1-tiled-maps", c_pairs=3)
+        guarded = [m for m in maps if m["overlapping_reads"]]
+        self.assertEqual(len(guarded), 2)
+        for m in guarded:
+            self.assertEqual(m["reads"], 3)
+            self.assertFalse(m.get("windowed"))
+            self.assertFalse(m["paired_expansion"])
+            self.assertIsNone(m["periodic_dimensions"])
+
+    def check_tiled_maps(self, current, previous, *, c_pairs=1):
+        folder = ROOT / "results" / current
+        prior = ROOT / "results" / previous
         data = json.loads((folder / FILES["mg"]).read_text())
         old = json.loads((prior / FILES["mg"]).read_text())
         codegen = json.loads((folder / "codegen.json").read_text())
@@ -173,7 +186,8 @@ class BaselineTests(unittest.TestCase):
                 self.assertEqual(stats["dataset"], row["dataset"])
                 self.assertEqual(stats["result_hex"], row["mech_residual"].hex())
                 self.assertGreater(stats["instructions_retired"], 0)
-        self.check_grid_controls(folder, pair_c=True, sizes=(4, 8, 16, 32, 64, 128))
+        self.check_grid_controls(folder, pair_c=True, c_pairs=c_pairs, sizes=(4, 8, 16, 32, 64, 128))
+        return maps
 
     def test_grid_block_count_checks_bits_partial_tails_and_input_hash(self):
         with tempfile.TemporaryDirectory() as work:
@@ -189,7 +203,7 @@ class BaselineTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 input_blocks(Path(work), dict(runs=[run]))
 
-    def check_grid_controls(self, folder, *, pair_c=False, sizes=(4, 8, 16, 32, 64)):
+    def check_grid_controls(self, folder, *, pair_c=False, c_pairs=1, sizes=(4, 8, 16, 32, 64)):
         records = json.loads((folder / "controls.json").read_text())
         expected = {
             (n, kind, cycles): hashlib.sha256(buf).hexdigest()
@@ -204,11 +218,12 @@ class BaselineTests(unittest.TestCase):
             self.assertEqual(row["previous"], row["current"])
         self.assertFalse(expected)
         checks = json.loads((folder / "order.json").read_text())
-        self.assertEqual(len(checks), 14 if pair_c else 12)
+        self.assertEqual(len(checks), 12 + (2 * c_pairs if pair_c else 0))
         for case in ("ABC" if pair_c else "AB"):
             runs = [r for r in checks if r["dataset"] == case]
             names = ("current", "nas") if case == "C" else ("previous", "current", "nas")
-            self.assertCountEqual((tuple(r["order"]) for r in runs), itertools.permutations(names))
+            expected_orders = list(itertools.permutations(names)) * (c_pairs if case == "C" else 1)
+            self.assertCountEqual((tuple(r["order"]) for r in runs), expected_orders)
             for run in runs:
                 self.assertEqual(list(run["seconds"]), run["order"])
                 self.assertTrue(all(math.isfinite(t) and t > 0 for t in run["seconds"].values()))
