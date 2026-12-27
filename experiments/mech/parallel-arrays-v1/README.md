@@ -14,6 +14,13 @@ and Mech. The [method](results/apple-m1-baselines/README.md) covers the
 NEON port of the Attention kernel, the two divergent fast-math trajectories
 and the additional ordered N-body build. Mech is **1.000×** on each row.
 
+A [MultiGrid compiler follow-up](results/apple-m1-multigrid/README.md)
+reran the same Mech program on the three NAS inputs. Checked SIMD loops
+and reuse of large temporary arrays sped up Mech by **7.11–7.52×**.
+NAS Fortran remained **1.89–2.62×** as fast as Mech. All three final
+residuals matched the previous Mech results exactly. The 13-input report
+keeps the measurements from the earlier compiler.
+
 ### Separate Futhark comparison
 
 The earlier study validated CPU timings for **9 of 13** with Mech and

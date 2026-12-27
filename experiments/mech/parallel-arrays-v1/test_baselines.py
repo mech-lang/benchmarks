@@ -10,6 +10,7 @@ from pathlib import Path
 
 from baseline_cpu import framed_source
 from baseline_report import FILES, collect, generate, key, verify
+from multigrid_report import FOLLOWUP, compare
 from portability import datasets
 from run import ROOT
 
@@ -39,6 +40,27 @@ class BaselineTests(unittest.TestCase):
                 row["baseline_relative_to_mech"],
                 statistics.mean(src["mech"]) / statistics.mean(src[row["variant"]]),
             )
+
+    def test_multigrid_compiler_followup(self):
+        current = json.loads((FOLLOWUP / FILES["mg"]).read_text())
+        codegen = json.loads((FOLLOWUP / "codegen.json").read_text())
+        self.assertIn(compare(current, codegen), (FOLLOWUP / "README.md").read_text())
+        maps = codegen["range_run_maps"]
+        self.assertEqual(len(set(m["header"] for m in maps)), 20)
+        long_maps = [m for m in maps if m["steps"] > 64]
+        self.assertEqual(len(long_maps), 6)
+        self.assertTrue(all(m["reads"] == 22 for m in long_maps))
+        first = current["runs"][0]
+        for field, value in (
+            ("input_sha256", "f" * 64),
+            ("mech_residual", math.nextafter(first["mech_residual"], 0)),
+        ):
+            with self.subTest(field=field):
+                changed = {**current, "runs": [dict(first, **{field: value}), *current["runs"][1:]]}
+                with self.assertRaises(ValueError):
+                    compare(changed, codegen)
+        with self.assertRaises(ValueError):
+            compare(current, dict(codegen, object_sha256="0" * 64))
 
     def test_fast_math_failures_remain_visible(self):
         rows = collect(ARCHIVE)
