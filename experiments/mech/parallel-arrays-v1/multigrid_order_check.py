@@ -11,7 +11,11 @@ from pathlib import Path
 from run import file_digest
 
 
-def measure(previous, current, *, pair_c=False, c_pairs=1):
+def measure(previous, current, *, pair_c=False, c_pairs=1, head_to_head=None, pairs=1):
+    if head_to_head is not None and (head_to_head not in ("A", "B", "C") or pair_c):
+        raise ValueError("select either a single class or the full comparison")
+    if pairs < 1 or (head_to_head is None and pairs != 1):
+        raise ValueError("repeating a single class requires --head-to-head and a positive pair count")
     if c_pairs < 1 or (not pair_c and c_pairs != 1):
         raise ValueError("repeating C requires --pair-c and a positive number of order pairs")
     rows = []
@@ -19,8 +23,9 @@ def measure(previous, current, *, pair_c=False, c_pairs=1):
         key: json.loads((root / "grid-mech.json").read_text())
         for key, root in (("previous", previous), ("current", current))
     }
-    cases = "ABC" if pair_c else "AB"
-    for index, case in enumerate(cases):
+    cases = head_to_head or ("ABC" if pair_c else "AB")
+    for case in cases:
+        index = "ABC".index(case)
         info = reports["current"]["runs"][index]
         if info["dataset"] != case or reports["previous"]["runs"][index]["dataset"] != case:
             raise ValueError(f"unexpected dataset order for {case}")
@@ -39,10 +44,14 @@ def measure(previous, current, *, pair_c=False, c_pairs=1):
                 raise ValueError("unmatched inputs")
             if file_digest(exe) != old["build"]["worker_sha256"]:
                 raise ValueError(f"unexpected {key} worker")
-        # The largest grid is expensive on a memory-constrained machine.
-        # Only the two contenders for parity enter its additional comparison.
-        names = ("current", "nas") if case == "C" else ("previous", "current", "nas")
-        repeats = c_pairs if case == "C" else 1
+        # Keep Class C and single-class comparisons to the two contenders.
+        # The standard A and B runs also evaluate the previous compiler.
+        if head_to_head or case == "C":
+            names = ("current", "nas")
+            repeats = pairs if head_to_head else c_pairs
+        else:
+            names = ("previous", "current", "nas")
+            repeats = 1
         for order in list(itertools.permutations(names)) * repeats:
             times = {}
             for name in order:
@@ -80,6 +89,15 @@ if __name__ == "__main__":
     parser.add_argument(
         "--c-pairs", type=int, default=1, help="repeat both run orders this many times with --pair-c"
     )
+    parser.add_argument(
+        "--head-to-head", choices=list("ABC"), help="compare just current Mech and NAS on one class"
+    )
+    parser.add_argument(
+        "--pairs", type=int, default=1, help="times to run both orders with --head-to-head"
+    )
     args = parser.parse_args()
-    rows = measure(args.previous.resolve(), args.current.resolve(), pair_c=args.pair_c, c_pairs=args.c_pairs)
+    rows = measure(
+        args.previous.resolve(), args.current.resolve(), pair_c=args.pair_c, c_pairs=args.c_pairs,
+        head_to_head=args.head_to_head, pairs=args.pairs,
+    )
     print(json.dumps(rows, indent=2))

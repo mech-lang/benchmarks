@@ -153,6 +153,29 @@ class BaselineTests(unittest.TestCase):
             self.assertFalse(m["paired_expansion"])
             self.assertIsNone(m["periodic_dimensions"])
 
+    def test_multigrid_single_class_comparison_keeps_all_runs(self):
+        folder = ROOT / "results/apple-m1-overlapping-reads"
+        records = json.loads((folder / "class-b.json").read_text())
+        self.assertEqual(len(records), 24)
+        for index, record in enumerate(records):
+            self.assertEqual(record["dataset"], "B")
+            expected = ["nas", "current"] if index % 2 else ["current", "nas"]
+            self.assertEqual(record["order"], expected)
+            self.assertEqual(list(record["seconds"]), expected)
+            self.assertTrue(all(math.isfinite(t) and t > 0 for t in record["seconds"].values()))
+
+    def test_multigrid_single_class_rejects_conflicting_orders(self):
+        from multigrid_order_check import measure
+
+        for options in (
+            dict(head_to_head="B", pair_c=True),
+            dict(head_to_head="B", pairs=0),
+            dict(head_to_head="X"),
+            dict(pairs=2),
+        ):
+            with self.subTest(options=options), self.assertRaises(ValueError):
+                measure(ROOT, ROOT, **options)
+
     def check_tiled_maps(self, current, previous, *, c_pairs=1):
         folder = ROOT / "results" / current
         prior = ROOT / "results" / previous
