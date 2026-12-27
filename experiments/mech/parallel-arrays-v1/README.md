@@ -1,0 +1,214 @@
+# Parallel functional arrays in Mech
+
+Can one Mech program run efficiently on a multicore CPU and a GPU while
+preserving its numerical and reactive semantics? This first experiment
+checks the numerical programs on two CPU execution paths. It also measures
+how often one implementation in the published study cleared the same
+performance threshold on both machines.
+
+The comparison comes from van Balen et al.,
+[Comparing parallel functional array languages](https://doi.org/10.1016/j.jpdc.2026.105375).
+We use the [CFAL-bench release](https://github.com/diku-dk/CFAL-bench/tree/v2026-06-16)
+at `a49156d464b06840331629d88385d4777203b6e0`. The authors archived the
+[programs](https://doi.org/10.5281/zenodo.20715489) and
+[measurements](https://doi.org/10.5281/zenodo.20715635) separately.
+The Mech sources here are new implementations. The benchmark runner supplies
+inputs, collects outputs and checks them independently.
+
+## Reproduce the checks
+
+Use sibling checkouts named `mech` and `benchmarks` on
+`codex/parallel-array-languages`. The compiler branch starts at
+`a000f9ebf9`, immediately before Draft 16. Use the Rust toolchain pinned
+in that checkout and Python 3.10 or later. The small controls require only
+the Python standard library.
+
+From the directory containing both checkouts, run
+
+```sh
+(cd mech && cargo build --locked --release -p mech-gpu --no-default-features \
+  --features canonical-native-program --example polybench_qualification)
+driver="$PWD/mech/target/release/examples/polybench_qualification"
+cd benchmarks/experiments/mech/parallel-arrays-v1
+python3 -m unittest -v
+python3 portability.py
+python3 run.py --driver "$driver" --resident --output /tmp/arrays-resident.json
+python3 run.py --driver "$driver" --samples 10 --output /tmp/arrays-native.json
+```
+
+The four primary files run unchanged on both paths. The default sample count
+is zero, which still runs the native program once. A failed check, unsupported
+lowering, timeout or resource rejection makes the runner return nonzero.
+Inspect each row in the JSON report. Failed rows carry a diagnostic and
+supply no timing samples. The default timeout is 120 seconds per Mech
+process. Use `--timeout` to change it.
+
+### Compare with the archived implementations
+
+For an independent check, install Futhark and a C compiler. From this
+directory, use a clean checkout of the pinned release, including its
+vendored libraries. The helper checks each primary Futhark file's SHA-256
+before compiling it. Set `cfal` to the checkout path if it already exists.
+
+```sh
+cfal=/tmp/CFAL-bench
+git clone --depth 1 --branch v2026-06-16 https://github.com/diku-dk/CFAL-bench.git "$cfal"
+python3 upstream.py "$cfal"
+python3 run.py --driver "$driver" --scale 1000 3 --cfal "$cfal" \
+  --samples 10 --output /tmp/nbody-1000x3.json
+```
+
+The cross-check covers 13 of the 14 small cases. The archived hull
+keeps an interior point on the all-collinear input. That case checks
+Mech's explicit endpoint convention separately. The archived attention
+entry requires 64 columns and groups of 1,024 keys. The adapter embeds the
+small problem in that shape, masks additional keys with scores of −10,000
+and compares only the original rows and columns. This is a correctness
+check only.
+
+### Compare alternative source formulations
+
+```sh
+python3 run.py --driver "$driver" --kernel nbody-symmetric --samples 10
+python3 run.py --driver "$driver" --kernel attention-f32 --resident
+python3 run.py --driver "$driver" --kernel quickhull-recursive --resident
+```
+
+These are separate programs. They never substitute for a failed primary
+program. The runner records the source hash, input hash, output hash,
+element type, resolved shape and largest absolute error on successful runs.
+
+## Numerical contracts
+
+| Program | What it computes | Independent check |
+| --- | --- | --- |
+| [N-body](nbody.mec) | Each destination reduces over all sources in FP64. A step reads a single snapshot of position and velocity. | Python visits each unordered pair once. The optional Futhark check uses the release generators and main entry. |
+| [MultiGrid](multigrid.mec) | FP64 periodic 3D V-cycles. A stack preserves finer residuals down to side two. The output is the root mean square residual. | The archived `mgSAC` entry on asymmetric inputs of side four and eight, with both smoother choices. |
+| [Online attention](attention.mec) | Unscaled softmax of Q times K transposed, multiplied by V. A key at a time updates the running maximum, denominator and weighted output in FP64. | Stable dense Python softmax, including a large change in maximum, and the archived FP32 `main64` entry. |
+| [Quickhull](quickhull.mec) | An explicit stack splits each directed edge at its farthest candidate. It emits one-based point indices clockwise from the lexicographic minimum. | Fixed hulls for a square, a line and an irregular split. The two noncollinear hulls also agree with the archived coordinates. |
+
+**N-body.** The [Futhark program](https://github.com/diku-dk/CFAL-bench/blob/v2026-06-16/nbody-naive/futhark/nbody.fut)
+uses zero initial velocity, signed masses, a step of 0.1 and
+`1 / sqrt(dot(r, r) + 1e-9)` cubed. The position update uses the incoming
+velocity. One step must leave positions unchanged. The second step exposes
+the force. The [archived C CPU program](https://github.com/diku-dk/CFAL-bench/blob/v2026-06-16/nbody-naive/baseline-cpu/nbody.c)
+uses different inputs, softening, step size and velocity ordering. We use
+the Futhark contract throughout. The [symmetric variant](nbody-symmetric.mec)
+stores one displacement and inverse-distance cube per unordered pair and
+gathers signed contributions. Its storage grows quadratically. The primary
+source has no global pair table. Actual allocation and fusion remain
+compiler questions.
+
+**Attention.** The separate [FP32 program](attention-f32.mec) computes one
+query at a time. It passes in the resident evaluator. The primary online
+version tests the rescaling identity on both CPU paths. A GPU Flash
+Attention implementation would also need fast local storage and tiled
+execution. Neither source establishes that result.
+
+**Quickhull.** The [recursive program](quickhull-recursive.mec) expresses the
+two recursive branches directly. Native lowering currently requires scalar
+arguments for this recursion. The explicit stack is a manual transformation
+and provides a control for future automatic flattening.
+
+The runner checks every returned cell. Hull indices and zero- or one-step
+N-body positions require exact equality. Other FP64 results use absolute
+and relative tolerances of 1e−12. FP32 uses 2e−6. Any nonfinite value fails.
+These thresholds govern these checks only. Deterministic warm calls test
+repeatability within an executable. Cross-device reproducibility would
+require specifying the reduction tree and floating-point operations.
+
+## Timing and scope
+
+* `verified-warm` measures checked calls to the Cranelift CPU program.
+  The driver compiles once and performs one untimed call. It checks the
+  final output of every subsequent call outside the timer. Each call starts
+  from the same inputs. The driver reports catalog, frontend and native
+  compilation times separately.
+* With `--cfal` and `--samples`, the runner also saves the archived
+  sequential Futhark C entry times from `-r` and `-t`, converted from
+  microseconds to seconds. Futhark warms up once and returns the last
+  output. The reference runs after a successful Mech call, outside its
+  timing interval. This local reference differs from the published
+  optimized OpenMP and CUDA baselines.
+* `resident-check` activates one instance and publishes one untimed turn
+  with the driver's explicit compute and comparison allowances. A loop of
+  simulation steps inside this turn has **one** publication boundary.
+* On macOS the runner records peak RSS in bytes for the whole driver
+  process, including the compiler, input JSON and validation. On other
+  platforms this field is null. Reported work and transport counters are
+  runtime accounting units. The N-body rate uses the paper's nominal
+  `(19 N² + 12 N) × steps` operation count divided by the mean call time.
+* Physical source lines omit blank lines and Mech line comments. They
+  cover the submitted file including declarations. The paper and the
+  main explorer have their own source counting policies.
+
+### Full N-body inputs
+
+Each call requests 100 billion ordered interactions. These are opt-in
+resource probes. The reference simulation runs only if Mech returns a
+candidate. A short run must never stand in for a full dataset.
+
+| Option | Bodies | Steps |
+| --- | ---: | ---: |
+| `--study-nbody 1k` | 1,000 | 100,000 |
+| `--study-nbody 10k` | 10,000 | 1,000 |
+| `--study-nbody 100k` | 100,000 | 10 |
+
+```sh
+python3 run.py --driver "$driver" --cfal "$cfal" --study-nbody 1k --output /tmp/cfal-1k.json
+```
+
+## Paired CPU and GPU coverage
+
+[study.csv](study.csv) transcribes Tables 5–8. [appendix.csv](appendix.csv)
+holds the more precise means from Appendix A. Both preserve missing cells.
+The columns `1c`, `cpu` and `gpu` refer to one CPU core, 32 CPU cores and the
+GPU. [portability.py](portability.py) scores each language **within a
+dataset** by its weaker target on 32 cores and the GPU. For
+throughput it divides the implementation rate by the baseline rate. For
+time it divides baseline time by implementation time. A dataset qualifies
+if any one eligible implementation clears the threshold on both targets.
+
+| Eligibility | At least 80% | At least 100% | Above 100% |
+| --- | ---: | ---: | ---: |
+| Single source | 2/10 | 1/10 | 1/10 |
+| Separate target programs permitted | 4/10 | 1/10 | 1/10 |
+
+Futhark qualifies on N-body at 10,000 and 100,000 bodies. Allowing
+DaCe's separate CPU and GPU programs adds the two width-128 attention
+datasets. Quickhull has no GPU baseline and stays outside the denominator.
+Both sets of printed figures give the same paired results. These figures
+do not score Mech.
+
+The paper's separate per-target analysis allows the winning language to
+change for each of 36 instances. It includes single-core CPU results.
+Strict threshold comparisons on the printed numbers give the following
+counts.
+
+| Source | At least 100% | Above 80% | Below 50% |
+| --- | ---: | ---: | ---: |
+| Reported in Section 10.3 | 23 | 28 | 2 |
+| Tables 5–8 | 23 | 27 | 2 |
+| Appendix A means | 21 | 27 | 2 |
+
+For example, two apparent 32-core N-body ties in Table 5 resolve to
+198.73 versus 199.40 and 558.51 versus 559.25 GFLOP/s in Appendix A.
+The single-core SaC MultiGrid C ratio is 5.33/6.67, about 79.91%.
+Section 5.4 says the authors used raw measurements. The printed numbers
+alone cannot resolve the discrepancy. Keep the reported counts distinct
+from recalculations.
+
+## What would establish portability
+
+1. Freeze a source hash and numerical contract per workload. Qualify the
+   full sizes, input generators and outputs before recording speed. Only
+   N-body has a full-size runner here.
+2. Rerun architecture-specific baselines under the same hardware and power
+   conditions as Mech. Record one-core, multicore and GPU results separately.
+   Use at least ten samples and check relative standard error below 3%
+   before interpreting means. Keep compilation, transfers, peak storage,
+   source size and all failures visible.
+3. Compare resident execution against a retained implementation with
+   equivalent observations. Vary the input cadence and invalidation scope,
+   expose intermediate states, then inject a failed turn. Check rollback
+   and recovery before timing publication or CPU/GPU coordination.

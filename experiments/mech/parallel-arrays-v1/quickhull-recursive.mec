@@ -1,0 +1,31 @@
+-- Return point indices clockwise from the lexicographic minimum.
+p := P<[f64]>
+less(i<u64>, j<u64>) => <bool> :=
+  p[i,1u64] < p[j,1u64] || (p[i,1u64] == p[j,1u64] && p[i,2u64] < p[j,2u64]).
+smaller(i<u64>, j<u64>) => <u64> := (less(i, j)? | true => i | false => j).
+larger(i<u64>, j<u64>) => <u64> := (less(i, j)? | true => j | false => i).
+area(a<u64>, b<u64>, i<u64>) => <f64> :=
+  (p[b,1u64] - p[a,1u64]) * (p[i,2u64] - p[a,2u64]) - (p[b,2u64] - p[a,2u64]) * (p[i,1u64] - p[a,1u64]).
+
+-- Choose the lexicographically first farthest point on a supporting line.
+choose(a<u64>, b<u64>, i<u64>, best<u64>) => (winner<u64>) :=
+  d := area(a, b, i)
+  top := area(a, b, best)
+  winner := (d > top || (d == top && less(i, best))? | true => i | false => best).
+farthest(a<u64>, b<u64>, ids<[u64]:1,_>, j<u64>, best<u64>) => (winner<u64>) :=
+  winner := (j > sequence/length(ids)?
+    | true => best
+    | false => farthest(a, b, ids, j + 1u64, choose(a, b, ids[j], best))).
+
+row(x<[u64]:1,_>) => <[u64]:1,_> := [i | i <- x, i > 0u64].
+edge(a<u64>, b<u64>, ids<[u64]:1,_>) => (points<[u64]:1,_>) :=
+  above := [i | i <- ids, area(a, b, i) > 0.0]
+  pivot := farthest(a, b, above, 1u64, a)
+  points := (pivot == a?
+    | true => row([a])
+    | false => [edge(a, pivot, above), edge(pivot, b, above)]).
+
+indices := 1u64..=count<u64>
+lo := sequence/fold(indices, 1u64, smaller)
+hi := sequence/fold(indices, 1u64, larger)
+(hi == lo? | true => row([lo]) | false => [edge(lo, hi, indices), edge(hi, lo, indices)])

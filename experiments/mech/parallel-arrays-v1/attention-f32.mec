@@ -1,0 +1,15 @@
++> math
++> stats
+
+-- Evaluate one query at a time with a stable single-precision softmax.
+larger(x<f32>, y<f32>) => <f32> := (x > y? | true => x | false => y).
+attend(q<[f32]>, kt<[f32]>, v<[f32]>) => (out<[f32]>) :=
+  scores := q ** kt
+  peak := sequence/fold(scores, scores[1u64], larger)
+  weights := math/exp(scores - peak)
+  out := (weights / stats/sum/column(weights)) ** v.
+
+queries := Q<[f32]>
+kt := K<[f32]>'
+values := V<[f32]>
+[attend(queries[i,:], kt, values)' | i <- 1u64..=count<u64>]'
