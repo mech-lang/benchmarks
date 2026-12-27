@@ -6,11 +6,12 @@ numerical program on the CPU and tests whether the compute backend can lower
 it. The published comparison measures how often a single implementation
 cleared the same threshold on both machines.
 
-* [Mech relative to Futhark](results/apple-m1-qualification/mech.md) covers
-  all three full N-body sizes with four CPU workers and smaller cases for
-  all four algorithms. Higher is faster, with Futhark at 1.000×.
+* [All local N-body scores](results/apple-m1-qualification/nbody-m1.md) use only Apple M1 measurements. Mech is 1.000× in every comparison.
+* [Local CPU results](results/apple-m1-qualification/mech.md) cover
+  full N-body, FP32 Attention and MultiGrid CPU runs and smaller cases
+  for all four algorithms. Higher is faster.
 * [All five published languages](results/apple-m1-qualification/published-relative.md)
-  compares each language with Futhark on the same machine and dataset.
+  list the paper’s throughput and time measurements in their original units.
 * [CPU and GPU coverage](results/apple-m1-qualification/scorecard.md) uses the
   study's separate optimized baselines. Mech has no matched GPU measurement.
 * [Run notes and commands](results/apple-m1-qualification/README.md) document
@@ -29,6 +30,39 @@ inputs, collects outputs and checks them independently.
 The [first Apple M1 run](results/apple-m1-2026-12-26/README.md) records
 14 matched resident and native outputs, a timed N-body pilot and the
 compute-work rejections on the three full N-body datasets.
+
+## Run the optimized CPU programs
+
+Use [optimized.py](optimized.py) to run the established fast paths in
+sequence. Mech is 1.000× throughout the [M1 report](results/apple-m1-qualification/mech.md).
+The local Futhark score is Mech seconds divided by Futhark seconds on
+the same problem and worker count.
+
+| Workload | Mech compiler path | Scope |
+|---|---|---|
+| N-body | [Destination SIMD](nbody-destinations.mec) and [integration](nbody-step.mec) using the fused FP64 stream entry | One-worker control and three full four-worker sizes |
+| MultiGrid | [Periodic stencils with separable grid transfers](multigrid-periodic.mec) using the compact PolyBench compiler | Small asymmetric grids and full classes A and B |
+| Quickhull | [Partition before pushing](quickhull-partition.mec) using the compact compiler | Exact hull indices on three distributions and geometric edge cases |
+| Attention | [FP32 products](attention-tiles/product.mec), [selection](attention-tiles/peak.mec), [exponentiation](attention-tiles/weight.mec), [sum](attention-tiles/sum.mec) and [normalization](attention-tiles/normalize.mec) | Mixed inputs, nonuniform 1,024 × 64 control and four full sizes |
+
+From the directory containing the two worktrees and the pinned CFAL checkout,
+use a fresh results directory.
+
+```sh
+mech="$PWD/mech"
+cfal="$PWD/CFAL-bench"
+out="$(mktemp -d)"
+(cd "$mech" && cargo build --locked --release -p mech-gpu --no-default-features \
+  --features canonical-native-program --example polybench_qualification --example fused_qualification)
+cd benchmarks/experiments/mech/parallel-arrays-v1
+python3 optimized.py --mech "$mech" --cfal "$cfal" --output "$out"
+```
+
+Add `--full` to run the full inputs listed above after the controls.
+The [run notes](results/apple-m1-qualification/README.md) describe the
+memory limits on the remaining inputs, the original checked paths and
+the role of the CPU scheduling hosts. [Other N-body implementations](m1/README.md)
+have separate build dependencies.
 
 ## Reproduce the checks
 

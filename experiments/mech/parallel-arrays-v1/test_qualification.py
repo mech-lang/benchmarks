@@ -8,20 +8,19 @@ from pathlib import Path
 from local import score
 from portability import datasets
 from qualify import check_uniform_attention, fingerprint, unpack
-from scorecard import measurements, totals, vs_futhark
+from scorecard import measurements, totals, relative_speed
 
 
 class QualificationTests(unittest.TestCase):
-    def test_published_ratios_use_same_target_and_invert_runtime(self):
-        rows = datasets(appendix=True)
-        circle = next(r for r in rows if r["dataset"] == "circle")
-        self.assertFalse(circle["baseline_gpu"])
-        self.assertEqual(vs_futhark(circle, "accelerate", "gpu"), Decimal("0.06") / Decimal("0.65"))
-        self.assertEqual(vs_futhark(circle, "futhark", "gpu"), 1)
-        self.assertIsNone(vs_futhark(circle, "dace", "gpu"))
-        large = next(r for r in rows if r["dataset"] == "100k")
-        self.assertEqual(vs_futhark(large, "sac", "cpu"),
-                         Decimal(large["sac_cpu"]) / Decimal(large["futhark_cpu"]))
+    def test_mech_is_always_the_unit_of_speed(self):
+        self.assertEqual(relative_speed(3, 3), 1)
+        self.assertEqual(relative_speed(2, 4), 0.5)
+        self.assertEqual(relative_speed(4, 2), 2)
+        for value in (0, -1, float("nan"), float("inf")):
+            with self.assertRaises(ValueError):
+                relative_speed(value, 1)
+            with self.assertRaises(ValueError):
+                relative_speed(1, value)
 
     def test_missing_is_unscored_and_never_a_measured_zero(self):
         rows = datasets(appendix=True)
@@ -49,9 +48,9 @@ class QualificationTests(unittest.TestCase):
 
     def test_local_speed_is_inverse_time_and_requires_correctness(self):
         bad = dict(status="failed", error="unsupported")
-        self.assertNotIn("mech_relative_speed", score(bad, [0.002, 0.003]))
+        self.assertNotIn("futhark_relative_to_mech", score(bad, [0.002, 0.003]))
         data = dict(status="passed", samples_seconds=[0.01, 0.03], mean_seconds=0.02)
-        self.assertAlmostEqual(score(data.copy(), [0.005, 0.015])["mech_relative_speed"], 0.5)
+        self.assertAlmostEqual(score(data.copy(), [0.005, 0.015])["futhark_relative_to_mech"], 2.0)
         for times in [[0.001], [0, 0.001], [float("nan"), 0.001]]:
             with self.assertRaises(ValueError):
                 score(data.copy(), times)

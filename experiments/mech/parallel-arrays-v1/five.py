@@ -73,8 +73,8 @@ def main():
                     times[lang].append(elapsed)
         report["samples_seconds"] = times
         report["median_seconds"] = {k: statistics.median(t) for k, t in times.items()}
-        report["mech_relative_speed"] = statistics.median(times["futhark"]) / statistics.median(times["mech"])
-        print(report["median_seconds"], report["mech_relative_speed"])
+        report["futhark_relative_to_mech"] = statistics.median(times["mech"]) / statistics.median(times["futhark"])
+        print(report["median_seconds"], report["futhark_relative_to_mech"])
         args.output.write_text(json.dumps(report, indent=2) + "\n")
 
 

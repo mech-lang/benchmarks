@@ -71,7 +71,7 @@ def score(row, times):
         row["futhark_c_samples_seconds"] = times
         row["futhark_c_mean_seconds"] = statistics.mean(times)
         row["futhark_c_relative_standard_error"] = relative_error(times)
-        row["mech_relative_speed"] = statistics.mean(times) / row["mean_seconds"]
+        row["futhark_relative_to_mech"] = row["mean_seconds"] / statistics.mean(times)
     return row
 
 
@@ -111,7 +111,7 @@ def main():
                 row["futhark_source_sha256"] = PROGRAMS[kernel][1]
                 report["runs"].append(score(row, row.get("futhark_c_samples_seconds", [])
                                             if kernel == "nbody" else times))
-                print(kernel, case.name, row["status"], row.get("mech_relative_speed", row.get("error")),
+                print(kernel, case.name, row["status"], row.get("futhark_relative_to_mech", row.get("error")),
                       flush=True)
                 args.output.write_text(json.dumps(report, indent=2) + "\n")
     if any(r["status"] != "passed" for r in report["runs"]):

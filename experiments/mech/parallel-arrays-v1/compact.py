@@ -11,6 +11,7 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
+from cases import smoke_cases
 from qualify import POINTS, point_generator
 from local import mg, hull, attention, relative_error, score
 from run import ROOT, digest, file_digest
@@ -108,25 +109,30 @@ def main():
     if args.samples < 2 or not __debug__:
         parser.error("need at least two samples and Python assertions enabled")
     report = dict(started_utc=datetime.now(timezone.utc).isoformat(), system=platform.platform(),
-                  driver_sha256=file_digest(args.driver), runs=[])
+                  driver_sha256=file_digest(args.driver), checks=[], runs=[])
     api = runpy.run_path(str(args.mech.resolve() / "scripts/qualify-polybench-compact-call.py"))
     with tempfile.TemporaryDirectory() as directory:
         tmp = Path(directory)
-        for program in args.programs or ("nbody-cells", "nbody-reduction", "multigrid",
-                                         "quickhull-compact", "attention-scalar-exp"):
+        for program in args.programs or ("multigrid-periodic", "quickhull-partition"):
+            if program in ("multigrid-periodic", "quickhull-partition"):
+                for case in smoke_cases():
+                    if case.kernel == program.split("-")[0]:
+                        row = compact(api, args.driver, program, case, 2, tmp / ("check-"+program+case.name))
+                        report["checks"].append(row)
+                        print("checked", program, case.name, flush=True)
             if program.startswith("nbody"):
                 exe = compile_reference(args.cfal, "nbody", tmp)
                 case = study_nbody(exe, *args.nbody)
                 case.expected, times = nbody_result(exe, case.inputs, args.samples)
                 cases = [(case, times)]
-            elif program == "multigrid":
-                cases = [mg(compile_reference(args.cfal, program, tmp), args.samples)]
+            elif program in ("multigrid", "multigrid-periodic"):
+                cases = [mg(compile_reference(args.cfal, "multigrid", tmp), args.samples)]
             elif program == "attention-scalar-exp":
                 exe, wide_hash = fp64_attention(args.cfal, tmp)
                 case, times = attention(exe, args.samples)
                 case.inputs["width"] = {"u64": case.inputs["Q"]["shape"][1]}
                 cases = [(case, times)]
-            elif program == "quickhull-compact":
+            elif program in ("quickhull-compact", "quickhull-partition"):
                 exe = compile_reference(args.cfal, "quickhull", tmp)
                 generator = point_generator(args.cfal, tmp)
                 cases = [hull(exe, args.samples, generator, name) for name in POINTS]
@@ -141,7 +147,7 @@ def main():
                     row["futhark_source_sha256"] = wide_hash
                 score(row, times)
                 report["runs"].append(row)
-                print(program, case.name, row["mean_seconds"], row["mech_relative_speed"], flush=True)
+                print(program, case.name, row["mean_seconds"], row["futhark_relative_to_mech"], flush=True)
                 args.output.write_text(json.dumps(report, indent=2) + "\n")
 
 

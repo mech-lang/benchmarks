@@ -2,11 +2,12 @@
 import argparse
 import csv
 import json
-import math
 import statistics
 from decimal import Decimal
 from pathlib import Path
 
+from nbody_report import generate_m1, relative_speed
+from upstream import PROGRAMS
 from portability import SEPARATE, datasets, ratio, score
 
 NAMES = dict(mech="Mech", accelerate="Accelerate", apl="APL", dace="DaCe",
@@ -52,27 +53,21 @@ def table(names, cells, key, lines):
         lines.append(f"| {NAMES[name]} | {n}/10 | " + " | ".join(map(str, counts)) + " |")
 
 
-def vs_futhark(row, lang, target):
-    # Even where the study has no conventional baseline (GPU Quickhull),
-    # two published times on the same machine can still be compared.
-    return ratio({**row, f"baseline_{target}": row[f"futhark_{target}"]}, lang, target)
-
-
-def published_relative(rows, directory):
-    lines = ["# Published speeds relative to Futhark", "",
-             "Futhark = 1.000× on each dataset and machine. Higher is faster.",
-             "A dash means the paper gives no measurement. Mech has a separate",
-             "[Apple M1 comparison](mech.md). The figures here use the [Appendix A",
-             "means](../../appendix.csv) from the [paper](https://doi.org/10.1016/j.jpdc.2026.105375)."]
+def published_raw(rows, directory):
+    lines = ["# Published measurements", "",
+             "These are the paper's original units for the EPYC CPU and A30 GPU.",
+             "There is no Mech run on those machines. [Local M1 speeds](nbody-m1.md)",
+             "use only measurements from this computer, with Mech at 1.000×.",
+             "A dash means the paper gives no measurement. See [Appendix A](../../appendix.csv)",
+             "of the [paper](https://doi.org/10.1016/j.jpdc.2026.105375)."]
     for target, title in zip(TARGETS, ("One CPU core", "32 CPU cores", "A30 GPU")):
         lines += ["", "## " + title, "",
-                  "| Dataset | " + " | ".join(list(NAMES.values())[1:]) + " |",
-                  "|---|" + "---:|" * (len(NAMES)-1)]
+                  "| Dataset | Unit | " + " | ".join(list(NAMES.values())[1:]) + " |",
+                  "|---|---|" + "---:|" * (len(NAMES)-1)]
         for r in rows:
-            values = [vs_futhark(r, lang, target) for lang in NAMES if lang != "mech"]
+            values = [r[f"{lang}_{target}"] or "—" for lang in NAMES if lang != "mech"]
             label = r["workload"] + " " + r["dataset"]
-            lines.append(f"| {label} | " + " | ".join(
-                f"{v:.3f}×" if v is not None else "—" for v in values) + " |")
+            lines.append(f"| {label} | {r['unit']} | " + " | ".join(values) + " |")
     (directory / "published-relative.md").write_text("\n".join(lines) + "\n")
 
 
@@ -81,17 +76,18 @@ def local_relative(directory):
         return json.loads((directory / name).read_text())
 
     def record(label, file, mech, ref, samples):
-        if any(not math.isfinite(t) or t <= 0 for t in (mech, ref)):
-            raise ValueError("invalid timing")
+        speed = relative_speed(mech, ref)
         detail.append(dict(case=label, evidence=file, samples=samples, mech_seconds=mech,
-                           futhark_seconds=ref, mech_relative_speed=ref/mech))
-        speed = format(ref/mech, ".3f" if ref/mech >= 1 else ".4g")
-        return f"| [{label}]({file}) | {mech:.6g} | {ref:.6g} | **{speed}×** |"
+                           futhark_seconds=ref, mech_relative_to_mech=1.0,
+                           futhark_relative_to_mech=speed))
+        display = format(speed, ".3f" if speed >= 0.1 else ".4g")
+        return f"| [{label}]({file}) | {mech:.6g} | {ref:.6g} | 1.000× | **{display}×** |"
 
     detail = []
     lines = ["# Mech on Apple M1", "",
-             "**Futhark = 1.000×** for each row. Higher is faster. Divide Futhark seconds",
-             "by Mech seconds. Click a case for raw observations. The [run notes](README.md)",
+             "[All N-body languages on the M1](nbody-m1.md)", "",
+             "**Mech = 1.000×** for each row. Higher is faster. Divide Mech seconds",
+             "by Futhark seconds. Click a case for raw observations. The [run notes](README.md)",
              "describe the compiler paths, numerical checks and remaining limitations.", "",
              "## Full N-body programs", "",
              "The five-body row uses median process time over seven runs. Each CFAL row",
@@ -99,8 +95,8 @@ def local_relative(directory):
              "use the rebuilt compiler and reverse the order of the three datasets.",
              "Mech generates the arithmetic. A Rust host schedules the tiles. We checked",
              "every final position against Futhark and excluded failed calls from timing.", "",
-             "| Case | Mech seconds | Futhark seconds | Mech speed |",
-             "|---|---:|---:|---:|"]
+             "| Case | Mech seconds | Futhark seconds | Mech | Futhark |",
+             "|---|---:|---:|---:|---:|"]
     if (directory / "five.json").exists():
         t = read("five.json")["median_seconds"]
         lines.append(record("Benchmark Game, 5 × 50,000,000", "five.json", t["mech"], t["futhark"], 7))
@@ -119,25 +115,67 @@ def local_relative(directory):
             if name.startswith("repeat-"):
                 label += " (repeat)"
             if row["status"] != "passed":
-                lines.append(f"| [{label}]({file}) | — | — | failed validation |")
+                lines.append(f"| [{label}]({file}) | — | — | — | failed validation |")
             else:
                 lines.append(record(label, file, row["mean_seconds"],
                                     statistics.mean(data["futhark_multicore_samples_seconds"]),
                                     len(row["samples_seconds"])))
-    lines += ["", "## Smaller CPU comparisons", "",
+    if any((directory / file).exists() for file in ("packed.json", "packed-full.json",
+                                                   "optimized-compact.json", "grid-full.json")):
+        lines += ["", "## Optimized single-worker CPU programs", "",
+                  "All rows use FP32 for Attention and FP64 for MultiGrid and point coordinates.",
+                  "Mech emits the arithmetic. The Attention host schedules register tiles and",
+                  "row kernels. The compact programs include their own control flow.",
+                  "Each score divides mean Mech seconds by mean Futhark C seconds.",
+                  "The small grid uses mgSAC. The full grids use the study’s mgNAS entry.",
+                  "See [validation and timing details](README.md#optimized-single-worker-programs)."]
+        for title, files in (("Full inputs", ("packed-full.json", "grid-full.json")),
+                             ("Smaller controls", ("packed.json", "optimized-compact.json"))):
+            if not any((directory / file).exists() for file in files):
+                continue
+            lines += ["", "### " + title, "",
+                      "| Program and input | Mech seconds | Futhark seconds | Mech | Futhark |",
+                      "|---|---:|---:|---:|---:|"]
+            for file in files:
+                if not (directory / file).exists():
+                    continue
+                data = read(file)
+                for row in data["runs"]:
+                    if row["status"] != "passed":
+                        continue
+                    if (data.get("threads",1) != 1 or row["futhark_source_sha256"] != PROGRAMS[row["kernel"]][1]
+                            or len(row["samples_seconds"]) != len(row["futhark_c_samples_seconds"])
+                            or len(row["samples_seconds"]) < 2):
+                        raise ValueError("unmatched optimized samples")
+                    paired = zip(row["samples_seconds"], row["futhark_c_samples_seconds"])
+                    for actual, expected in paired:
+                        relative_speed(actual, expected)
+                    if row["kernel"] == "attention":
+                        n, d = row["shape"]
+                        label = f"Attention {n:,} × {d}, FP32"
+                    elif row["kernel"] == "multigrid":
+                        n, steps = row["case"].split("x")
+                        label = f"MultiGrid {row.get('dataset','')} {n}³ × {steps}".replace("  ", " ")
+                    else:
+                        distribution, n = row["case"].split("-")
+                        label = f"Quickhull {distribution}, {int(n):,} points"
+                    lines.append(record(label, file, statistics.mean(row["samples_seconds"]),
+                                        statistics.mean(row["futhark_c_samples_seconds"]),
+                                        len(row["samples_seconds"])))
+    lines += ["", "## Earlier CPU comparisons and N-body controls", "",
               "Each row compares mean warm times on the same input. The checked and compact",
               "paths use 15 samples. Source SIMD uses 25. Destination and symmetric SIMD use 35.",
               "Single-worker rows use Futhark C.",
               "Four-worker rows use Futhark multicore. No local row contributes a GPU pair.", "",
-              "| Program and input | Mech seconds | Futhark seconds | Mech speed |",
-              "|---|---:|---:|---:|"]
+              "| Program and input | Mech seconds | Futhark seconds | Mech | Futhark |",
+              "|---|---:|---:|---:|---:|"]
     for file in ("destinations.json", "dest-1k-3.json", "symmetric.json", "fused.json",
                  "multi-1k-3.json", "compact.json", "local.json"):
         if not (directory / file).exists():
             continue
         data = read(file)
         for row in data["runs"]:
-            if row["status"] != "passed" or "mech_relative_speed" not in row:
+            if row["status"] != "passed" or row.get("threads", 1) != 1:
                 continue
             if file in ("multi-1k-3.json", "dest-1k-3.json"):
                 axis = data.get("schedule", "source").capitalize()
@@ -154,7 +192,7 @@ def local_relative(directory):
                     if row["kernel"] == "attention" and file == "compact.json":
                         label += " (FP64 control)"
             lines.append(record(label, file, row["mean_seconds"], ref, len(row["samples_seconds"])))
-    lines += ["", "See [all five published languages relative to Futhark](published-relative.md)",
+    lines += ["", "See [raw measurements from the study](published-relative.md)",
               "and [CPU/GPU portability against the optimized baselines](scorecard.md)."]
     (directory / "mech.md").write_text("\n".join(lines) + "\n")
     with (directory / "local-ratios.csv").open("w", newline="") as f:
@@ -166,8 +204,10 @@ def local_relative(directory):
 def generate(directory):
     directory.mkdir(parents=True, exist_ok=True)
     rows = datasets(appendix=True)
-    published_relative(rows, directory)
-    if (directory / "five.json").exists():
+    published_raw(rows, directory)
+    generate_m1(directory)
+    if any((directory / f).exists() for f in ("five.json", "destinations.json", "packed.json",
+                                              "optimized-compact.json", "grid-full.json", "packed-full.json")):
         local_relative(directory)
     if len(rows) != 13 or sum(bool(row["baseline_gpu"]) for row in rows) != 10:
         raise ValueError("unexpected study grid")
@@ -179,8 +219,8 @@ def generate(directory):
             writer.writerows(cases)
     lines = [
         "# Single-source performance portability", "",
-        "See [Mech relative to Futhark](mech.md) and [the five published languages](published-relative.md)",
-        "for comparisons with Futhark set to 1.000×.", "",
+        "See [local N-body comparisons](nbody-m1.md) and [all local runs](mech.md)",
+        "for comparisons with Mech set to 1.000×.", "",
         "For each dataset, take the lower of the 32-core and GPU speeds relative to their",
         "respective optimized baselines. Both must clear the cutoff with the same source.",
         "The ten opportunities are three N-body, three MultiGrid and four attention cases.",

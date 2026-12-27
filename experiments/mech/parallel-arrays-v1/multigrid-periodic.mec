@@ -1,0 +1,90 @@
++> stats
++> math
+
+-- Flatten a periodic cube with the last coordinate varying fastest.
+-- Sum the two neighbors along one axis without crossing a row or plane.
+pair(grid<[f64]:1,_>, span<u64>, stride<u64>, i<u64>) => (total<f64>) :=
+  lane := i % span
+  prev := (lane < stride? | true => i + span - stride | false => i - stride)
+  next := (lane + stride >= span? | true => i + stride - span | false => i + stride)
+  total := grid[prev + 1u64] + grid[next + 1u64].
+neighbors(grid<[f64]:1,_>, n<u64>, stride<u64>) => (out<[f64]:1,_>) :=
+  span := n * stride
+  out := [pair(grid, span, stride, i) | i <- 0u64..(n * n * n)].
+
+-- Restriction and interpolation have separable weights. Shrink each
+-- axis immediately on the way down, expand it only when needed on the way up.
+shrink-cell(g<[f64]:1,_>, span<u64>, stride<u64>, i<u64>) => (out<f64>) :=
+  index := i + (1u64 + i / stride) * stride
+  out := g[index + 1u64] + 0.5 * pair(g, span, stride, index).
+shrink(g<[f64]:1,_>, n<u64>, stride<u64>) => (out<[f64]:1,_>) :=
+  span := n * stride
+  out := [shrink-cell(g, span, stride, i) | i <- 0u64..(sequence/length(g) / 2u64)].
+restrict-grid(r<[f64]:1,_>, n<u64>) => (coarse<[f64]:1,_>) :=
+  h := n / 2u64
+  coarse := 0.5 * shrink(shrink(shrink(r, n, 1u64), n, h), n, h * h).
+
+grow-cell(g<[f64]:1,_>, span<u64>, stride<u64>, i<u64>) => (out<f64>) :=
+  j := (i / (2u64 * stride)) * stride + i % stride
+  prev := (j % span < stride? | true => j + span - stride | false => j - stride)
+  out := ((i / stride) % 2u64 == 1u64? | true => g[j + 1u64] | false => 0.5 * (g[prev + 1u64] + g[j + 1u64])).
+grow(g<[f64]:1,_>, h<u64>, stride<u64>) => (out<[f64]:1,_>) :=
+  span := h * stride
+  out := [grow-cell(g, span, stride, i) | i <- 0u64..(sequence/length(g) * 2u64)].
+interpolate(a<[f64]:1,_>, n<u64>) => (out<[f64]:1,_>) :=
+  h := n / 2u64
+  out := grow(grow(grow(a, h, 1u64), h, n), h, n * n).
+
+-- The residual has no face term. Smoothing has no corner term.
+residual(b<[f64]:1,_>, g<[f64]:1,_>, n<u64>) => (out<[f64]:1,_>) :=
+  x := neighbors(g, n, 1u64)
+  xy := neighbors(x, n, n)
+  planar := x + neighbors(g, n, n)
+  edges := xy + neighbors(planar, n, n * n)
+  corners := neighbors(xy, n, n * n)
+  out := b - ((0.0 - 8.0 / 3.0) * g + (1.0 / 6.0) * edges + (1.0 / 12.0) * corners).
+smooth-grid(g<[f64]:1,_>, n<u64>, w<[f64]:1,_>) => (out<[f64]:1,_>) :=
+  x := neighbors(g, n, 1u64)
+  planar := x + neighbors(g, n, n)
+  faces := planar + neighbors(g, n, n * n)
+  edges := neighbors(x, n, n) + neighbors(planar, n, n * n)
+  out := w[1u64] * g + w[2u64] * faces + w[3u64] * edges.
+correct(r<[f64]:1,_>, z<[f64]:1,_>, n<u64>, s<[f64]:1,_>) => <[f64]:1,_> :=
+  z + smooth-grid(residual(r, z, n), n, s).
+
+-- Keep the finer residuals on a stack while descending to side two.
+-- A trailing zero keeps the stack a nonempty row on the last pop.
+push(r<[f64]:1,_>, stack<[f64]:1,_>) => <[f64]:1,_> := [r, stack].
+
+#Solve(b<[f64]:1,_>, n<u64>, s<[f64]:1,_>, steps<u64>) => <[f64]:1,_>
+  | :Next(u<[f64]:1,_>, r<[f64]:1,_>, left<u64>)
+  | :Down(r<[f64]:1,_>, m<u64>, stack<[f64]:1,_>, u<[f64]:1,_>, left<u64>)
+  | :Up(z<[f64]:1,_>, h<u64>, stack<[f64]:1,_>, u<[f64]:1,_>, left<u64>)
+  | :Done(result<[f64]:1,_>).
+#Solve(b, n, s, steps) -> :Next(0.0 * b, b, steps)
+  :Next(u, r, left)
+    | left > 0u64 -> :Down(r, n, [0.0], u, left)
+    | * -> :Done(r)
+  :Down(r, m, stack, u, left)
+    | m > 2u64 -> :Down(restrict-grid(r, m), m / 2u64, push(r, stack), u, left)
+    | * -> :Up(smooth-grid(r, 2u64, s), 2u64, stack, u, left)
+  :Up(z, h, stack, u, left)
+    | h < n -> {
+        m := h * 2u64
+        len := m * m * m
+        fine := [stack[i] | i <- 1u64..=len]
+        rest := [stack[i] | i <- (len + 1u64)..=sequence/length(stack)]
+        correction := correct(fine, interpolate(z, m), m, s)
+      } -> :Up(correction, m, rest, u, left)
+    | * -> {
+        next := u + z
+      } -> :Next(next, residual(b, next, n), left - 1u64)
+  :Done(result) => result.
+
+rhs := B<[f64]:1,_>
+side := size<u64>
+smooth := (iterations<u64> == 4u64?
+  | true => [(0.0 - 3.0 / 8.0), (1.0 / 32.0), (0.0 - 1.0 / 64.0)]
+  | false => [(0.0 - 3.0 / 17.0), (1.0 / 33.0), (0.0 - 1.0 / 61.0)])
+r := #Solve(rhs, side, smooth, iterations)
+math/sqrt(stats/sum/column(r * r)[1u64] / (side * side * side)<f64>)

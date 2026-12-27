@@ -1,7 +1,7 @@
 # Single-source performance portability
 
-See [Mech relative to Futhark](mech.md) and [the five published languages](published-relative.md)
-for comparisons with Futhark set to 1.000×.
+See [local N-body comparisons](nbody-m1.md) and [all local runs](mech.md)
+for comparisons with Mech set to 1.000×.
 
 For each dataset, take the lower of the 32-core and GPU speeds relative to their
 respective optimized baselines. Both must clear the cutoff with the same source.

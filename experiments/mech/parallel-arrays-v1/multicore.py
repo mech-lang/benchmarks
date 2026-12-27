@@ -24,7 +24,7 @@ def main():
     parser.add_argument("--scale", nargs=2, type=int, required=True)
     parser.add_argument("--profile", nargs="+", choices=("strict", "fast"), default=["strict"])
     parser.add_argument("--samples", type=int, default=0, help="zero for one cold observation")
-    parser.add_argument("--schedule", choices=["source", "destination"], default="source")
+    parser.add_argument("--schedule", choices=["source", "destination"], default="destination")
     args = parser.parse_args()
     n, steps = args.scale
     if n < 8 or n % 8 or steps < 0 or args.samples < 0 or not 1 <= args.threads <= n//8:
@@ -67,13 +67,13 @@ def main():
                 row.update(status="passed", cells=len(case.expected), max_abs_error=error,
                            output_sha256=digest(json.dumps(result["values"]).encode()),
                            samples_seconds=samples, mean_seconds=statistics.mean(samples),
-                           mech_relative_speed=statistics.mean(times)/statistics.mean(samples))
+                           futhark_relative_to_mech=statistics.mean(samples)/statistics.mean(times))
                 if len(samples) > 1:
                     row.update(relative_standard_error=relative_error(samples),
                                futhark_relative_standard_error=relative_error(times))
             except ValueError as exc:
                 row.update(status="failed", error=str(exc))
-            print(profile, row.get("mean_seconds"), row.get("mech_relative_speed"), row.get("error"), flush=True)
+            print(profile, row.get("mean_seconds"), row.get("futhark_relative_to_mech"), row.get("error"), flush=True)
             report["runs"].append(row)
             args.output.write_text(json.dumps(report, indent=2) + "\n")
     if any(row["status"] != "passed" for row in report["runs"]):

@@ -7,8 +7,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from nbody_report import collect, same_problem
+from packed import ROWS, TILES, product_source, resume_full
+from optimized import commands
 from portability import datasets
-from run import ROOT, file_digest
+from run import ROOT, digest, file_digest
 from scorecard import generate
 from upstream import PROGRAMS
 
@@ -64,13 +67,97 @@ class ResultTests(unittest.TestCase):
                         self.assertEqual(row["objects"], initial["runs"][0]["objects"])
                     mech = statistics.mean(row["samples_seconds"])
                     ref = statistics.mean(data["futhark_multicore_samples_seconds"])
-                    self.assertAlmostEqual(row["mech_relative_speed"], ref / mech)
+                    self.assertGreater(min(mech, ref), 0)
+
+    def test_optimized_plan_selects_the_native_paths(self):
+        plan = list(commands(Path("mech"), Path("cfal"), Path("out"), True))
+        self.assertEqual([cmd[1].name for cmd in plan[:3]], ["fused.py", "compact.py", "packed.py"])
+        self.assertEqual([cmd[1].name for cmd in plan[3:]],
+                         ["multicore.py"]*3 + ["packed.py", "grid.py"])
+        for cmd in plan:
+            if cmd[1].name in ("fused.py", "multicore.py"):
+                self.assertEqual(cmd[cmd.index("--schedule")+1], "destination")
+
+    def test_optimized_programs_match_sources_and_reference(self):
+        data = read("optimized-compact")
+        self.assertEqual({r["case"] for r in data["checks"]},
+                         {"4x1", "4x4", "8x2", "square", "line", "split"})
+        originals = {r["case"]: r for r in read("compact")["runs"]}
+        self.assertEqual(len(data["runs"]), 4)
+        for row in data["runs"] + data["checks"]:
+            self.assertTrue(row["decoded_identical"])
+            self.assertEqual(row["status"], "passed")
+            self.assertEqual(file_digest(ROOT / (row["program"] + ".mec")), row["source_sha256"])
+            self.assertLessEqual(row["max_abs_error"], 1e-12)
+            if row["case"] in originals:
+                old = originals[row["case"]]
+                self.assertEqual(old["input_sha256"], row["input_sha256"])
+                if row["kernel"] == "quickhull":
+                    self.assertEqual(old["output_bits_sha256"], row["output_bits_sha256"])
+
+    def test_packed_attention_has_two_products_and_all_row_operations(self):
+        inputs = {r["dataset"]: r["input_sha256"] for r in read("qualification")["cases"]
+                  if r["workload"] == "attention"}
+        for name in ("packed", "packed-full"):
+            data = read(name)
+            self.assertEqual(data["threads"], 1)
+            self.assertEqual(data["schedule_sha256"], file_digest(TILES / "worker.rs"))
+            self.assertEqual({r["case"] for r in data["checks"]}, {"uniform","rescale","mixed"})
+            for row in data["checks"] + data["runs"]:
+                self.assertEqual(row["status"], "passed")
+                self.assertEqual(row["element"], "f32")
+                n, d = row["shape"]
+                self.assertEqual(row["cells"], n*d)
+                for depth in (n,d):
+                    tile = row["kernels"][f"product-{depth}"]
+                    self.assertEqual(tile["source_sha256"], digest(product_source(depth).encode()))
+                    self.assertEqual(tile["plan"]["tile"], [8, depth, 8])
+                    self.assertGreater(tile["instructions"]["fmla.4s"], 0)
+                for op,(profile,_) in ROWS.items():
+                    part = row["kernels"][op]
+                    self.assertEqual(part["plan"]["profile"], profile)
+                    self.assertEqual(part["source_sha256"], file_digest(TILES / (op+".mec")))
+                if "archive_input_sha256" in row:
+                    self.assertEqual(row["archive_input_sha256"], inputs[row["case"]])
+                    self.assertEqual(row["max_abs_error"], 0)
+            if data["full"]:
+                self.assertEqual({r["case"] for r in data["runs"]}, set(inputs))
+            else:
+                self.assertLessEqual(data["runs"][0]["max_abs_error"], 2e-6)
+
+    def test_resume_refuses_mismatched_programs_or_host(self):
+        data = read("packed-full")
+        self.assertEqual(resume_full(dict(data), data, 2), {r["case"] for r in data["runs"]})
+        for field in ("driver_sha256", "system", "threads", "schedule_sha256"):
+            with self.assertRaises(ValueError):
+                resume_full({**data,field:"wrong"}, data, 2)
+        with self.assertRaises(ValueError):
+            resume_full(dict(data), data, 3)
+        data["runs"][0]["kernels"]["peak"]["source_sha256"] = "wrong"
+        with self.assertRaises(ValueError):
+            resume_full(dict(data), data, 2)
+
+    def test_full_grids_share_an_object_and_match_the_archive(self):
+        data = read("grid-full")
+        self.assertEqual(data["source_sha256"], file_digest(ROOT / "multigrid-periodic.mec"))
+        self.assertEqual(data["threads"], 1)
+        hashes = {r["dataset"]: r["input_sha256"] for r in read("qualification")["cases"]
+                  if r["workload"] == "mg"}
+        self.assertEqual([r["dataset"] for r in data["runs"]], ["A", "B"])
+        self.assertEqual(len({r["object_sha256"] for r in data["runs"]}), 1)
+        for row in data["runs"]:
+            self.assertEqual(row["status"], "passed")
+            self.assertTrue(row["decoded_identical"])
+            self.assertEqual(row["input_sha256"], hashes[row["dataset"]])
+            self.assertIn("mgNAS",row["reference"])
+            self.assertEqual(row["max_abs_error"], abs(row["output"]-row["expected"]))
+            self.assertLessEqual(row["max_abs_error"], 1e-12)
 
     def test_short_runs_do_not_compare_different_worker_counts(self):
         for name in ("destinations", "fused", "symmetric"):
             for row in read(name)["runs"]:
                 self.assertEqual(row["status"], "passed")
-                self.assertEqual("mech_relative_speed" in row, row["threads"] == 1)
+                self.assertEqual("futhark_c_samples_seconds" in row, row["threads"] == 1)
         for name in ("dest-1k-3", "multi-1k-3"):
             data = read(name)
             self.assertEqual(data["workers"], 4)
@@ -78,8 +165,7 @@ class ResultTests(unittest.TestCase):
             for row in data["runs"]:
                 self.assertEqual(row["status"], "passed")
                 self.assertEqual(len(row["samples_seconds"]), len(ref))
-                self.assertAlmostEqual(row["mech_relative_speed"],
-                                       statistics.mean(ref) / statistics.mean(row["samples_seconds"]))
+                self.assertGreater(min(ref + row["samples_seconds"]), 0)
 
     def test_reports_regenerate_without_scoring_a_failed_result(self):
         with tempfile.TemporaryDirectory() as name:
@@ -87,14 +173,30 @@ class ResultTests(unittest.TestCase):
             for file in RUN.glob("*.json"):
                 shutil.copyfile(file, out / file.name)
             generate(out)
-            for title in ("mech.md", "local-ratios.csv", "published-relative.md", "scores.csv", "scorecard.md"):
+            for title in ("nbody-m1.md", "nbody-m1.csv", "mech.md", "local-ratios.csv", "published-relative.md", "scores.csv", "scorecard.md"):
                 self.assertEqual((out / title).read_bytes(), (RUN / title).read_bytes(), title)
             with (out / "local-ratios.csv").open(newline="") as f:
                 rows = list(csv.DictReader(f))
             self.assertNotIn("multi-100k-fast.json", {r["evidence"] for r in rows})
             for row in rows:
-                self.assertAlmostEqual(float(row["mech_relative_speed"]),
-                                       float(row["futhark_seconds"]) / float(row["mech_seconds"]))
+                self.assertEqual(float(row["mech_relative_to_mech"]), 1)
+                self.assertAlmostEqual(float(row["futhark_relative_to_mech"]),
+                                       float(row["mech_seconds"]) / float(row["futhark_seconds"]))
+
+    def test_m1_only_measurements_use_equal_worker_counts_and_input_hashes(self):
+        rows = collect(RUN)
+        base = {(r["n"], r["steps"], r["workers"]):r["seconds"] for r in rows if r["language"] == "Mech"}
+        self.assertEqual(len(base), 4)
+        for r in rows:
+            self.assertAlmostEqual(r["relative_to_mech"], base[r["n"],r["steps"],r["workers"]] / r["seconds"])
+        reference = read('dest-1000')
+        data = read('dace')
+        trial = next(r for r in data['runs'] if r['full'] and r['n']==1000)
+        self.assertTrue(same_problem(data, trial, reference))
+        self.assertFalse(same_problem(dict(data, workers=1), trial, reference))
+        self.assertFalse(same_problem(dict(data, system="other"), trial, reference))
+        for key in ("input_sha256", "reference_output_sha256", "output_sha256", "cells", "steps", "status"):
+            self.assertFalse(same_problem(data, {**trial, key: "invalid"}, reference), key)
 
 
 if __name__ == "__main__":

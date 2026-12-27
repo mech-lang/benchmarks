@@ -85,7 +85,7 @@ def main():
     parser.add_argument("--timeout", type=int, default=120)
     parser.add_argument("--threads", type=int, nargs="+", default=[1])
     parser.add_argument("--profile", choices=["strict", "fast"], nargs="+", default=["strict", "fast"])
-    parser.add_argument("--schedule", choices=["source", "destination", "symmetric"], default="source")
+    parser.add_argument("--schedule", choices=["source", "destination", "symmetric"], default="destination")
     args = parser.parse_args()
     if args.schedule == "symmetric" and args.threads != [1]:
         parser.error("the symmetric traversal updates both endpoints and requires one worker")
@@ -119,7 +119,7 @@ def main():
                     row.update(status="failed", error=str(exc))
                 report["runs"].append(row)
                 print(profile, threads, row.get("error", row.get("mean_seconds")),
-                      row.get("mech_relative_speed"), flush=True)
+                      row.get("futhark_relative_to_mech"), flush=True)
                 args.output.write_text(json.dumps(report, indent=2) + "\n")
     if any(r["status"] != "passed" for r in report["runs"]):
         raise SystemExit(1)
