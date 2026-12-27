@@ -57,6 +57,13 @@ compression varied across C runs. Across 30 comparisons on B,
 Mech's median time was **0.990×** the NAS median. All three residuals
 and 48 additional cases matched the previous compiler bit for bit.
 
+[Keeping FP32 rows packed between products](results/apple-m1-packed-rows/README.md)
+brought Mech to **0.937×, 0.919×, 0.883× and 0.906×** the tiled C time
+on the four Attention inputs in study order. With mixed inputs at the same
+sizes, Mech took **0.888–0.936×** the C time. Both Mech builds
+returned identical bits for every output. The comparison rotates the
+two Mech executables and C through each starting position.
+
 ### Separate Futhark comparison
 
 The earlier study validated CPU timings for **9 of 13** with Mech and

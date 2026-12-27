@@ -1,0 +1,1032 @@
+{
+  "previous_driver_sha256": "5658cf3e3fbd12396d5171a1f5bd3da927db3a28554a87893919de3938ce32c6",
+  "current_driver_sha256": "bf020bf9597577fada2bbf45ce9d1763d9ee61390009e956773b398671e89a72",
+  "executable_sha256": "7b0ca9d30ea5285c9bfbe61f44200bfb4347ecbfdc631af27c56f57c84d10ffd",
+  "workers": 1,
+  "runs": [
+    {
+      "n": 16384,
+      "d": 64,
+      "builds": {
+        "previous": {
+          "host_sha256": "00b3fef82270f9915c03cd73b972d2025902a7809974641cca6605005724a90d",
+          "worker_sha256": "fa5a92925a8deaab9a1ff3330ff616e019c993531c52acead74d7dd6267a1ff9",
+          "layout": {
+            "element": "f32",
+            "input_bytes": 12582920,
+            "inputs": [
+              {
+                "element": "f32",
+                "name": "Q",
+                "offset": 0,
+                "shape": [
+                  16384,
+                  64
+                ]
+              },
+              {
+                "element": "f32",
+                "name": "K",
+                "offset": 4194304,
+                "shape": [
+                  16384,
+                  64
+                ]
+              },
+              {
+                "element": "f32",
+                "name": "V",
+                "offset": 8388608,
+                "shape": [
+                  16384,
+                  64
+                ]
+              },
+              {
+                "element": "u64",
+                "name": "count",
+                "offset": 12582912,
+                "shape": []
+              }
+            ],
+            "output_bytes": 4194304,
+            "output_shape": [
+              16384,
+              64
+            ],
+            "schedule": "row-products",
+            "scratch_bytes": 13631744,
+            "workers": 1
+          }
+        },
+        "current": {
+          "host_sha256": "00b3fef82270f9915c03cd73b972d2025902a7809974641cca6605005724a90d",
+          "worker_sha256": "d9a6794b1cb9bf42f68ac4e6b8692acff67716b18c3617cdbb6c390f995c7a39",
+          "layout": {
+            "element": "f32",
+            "input_bytes": 12582920,
+            "inputs": [
+              {
+                "element": "f32",
+                "name": "Q",
+                "offset": 0,
+                "shape": [
+                  16384,
+                  64
+                ]
+              },
+              {
+                "element": "f32",
+                "name": "K",
+                "offset": 4194304,
+                "shape": [
+                  16384,
+                  64
+                ]
+              },
+              {
+                "element": "f32",
+                "name": "V",
+                "offset": 8388608,
+                "shape": [
+                  16384,
+                  64
+                ]
+              },
+              {
+                "element": "u64",
+                "name": "count",
+                "offset": 12582912,
+                "shape": []
+              }
+            ],
+            "output_bytes": 4194304,
+            "output_shape": [
+              16384,
+              64
+            ],
+            "schedule": "row-products",
+            "scratch_bytes": 13107456,
+            "workers": 1
+          }
+        }
+      },
+      "uniform": {
+        "input_sha256": "7ce0ffd942046e8bac1f3445cb712b65665c26278b4884ff49918c5e16a9da29",
+        "output_sha256": {
+          "previous": "e678838a4ec435fcfc028f3b3de044af1e44847e3b5d6e73ea19e21788531e2d",
+          "current": "e678838a4ec435fcfc028f3b3de044af1e44847e3b5d6e73ea19e21788531e2d",
+          "neon": "8c9b0c556c490c5c28519f44b3e4a3cf75c15fa978741a00caf2bb1b5d46a2b6"
+        },
+        "max_abs_error": 5.960464477539062e-07,
+        "calls": [
+          {
+            "order": [
+              "previous",
+              "current",
+              "neon"
+            ],
+            "seconds": {
+              "previous": [
+                2.152619792,
+                2.128823417
+              ],
+              "current": [
+                1.278439,
+                1.274457583
+              ],
+              "neon": [
+                1.361391,
+                1.362061
+              ]
+            }
+          },
+          {
+            "order": [
+              "current",
+              "neon",
+              "previous"
+            ],
+            "seconds": {
+              "current": [
+                1.281928958,
+                1.279965959
+              ],
+              "neon": [
+                1.367492,
+                1.361456
+              ],
+              "previous": [
+                2.118464833,
+                2.118281584
+              ]
+            }
+          },
+          {
+            "order": [
+              "neon",
+              "previous",
+              "current"
+            ],
+            "seconds": {
+              "neon": [
+                1.362998,
+                1.363369
+              ],
+              "previous": [
+                2.123106292,
+                2.122470166
+              ],
+              "current": [
+                1.272127875,
+                1.2769460000000001
+              ]
+            }
+          }
+        ]
+      },
+      "mixed": {
+        "input_sha256": "b7608f9e3562d321f33b1e4f07feb011839d55dbf33a5797ca0f90ea1e0e2e9f",
+        "output_sha256": {
+          "neon": "8b88987b6be1e64527b6ccdd3546efdd3a60599a713459b26a6bb742ec2c5d34",
+          "current": "d847191ced41ba0f39cef3173dbd2f5a1da4f162e79b381112ad77f924f544dd",
+          "previous": "d847191ced41ba0f39cef3173dbd2f5a1da4f162e79b381112ad77f924f544dd"
+        },
+        "max_abs_error": 4.516914486885071e-08,
+        "calls": [
+          {
+            "order": [
+              "neon",
+              "current",
+              "previous"
+            ],
+            "seconds": {
+              "neon": [
+                1.361574,
+                1.36146
+              ],
+              "current": [
+                1.284551333,
+                1.289808958
+              ],
+              "previous": [
+                2.129213958,
+                2.121577625
+              ]
+            }
+          },
+          {
+            "order": [
+              "current",
+              "previous",
+              "neon"
+            ],
+            "seconds": {
+              "current": [
+                1.271118958,
+                1.268056333
+              ],
+              "previous": [
+                2.143911583,
+                2.1465748749999998
+              ],
+              "neon": [
+                1.36652,
+                1.36246
+              ]
+            }
+          },
+          {
+            "order": [
+              "previous",
+              "neon",
+              "current"
+            ],
+            "seconds": {
+              "previous": [
+                2.110244583,
+                2.10939775
+              ],
+              "neon": [
+                1.371769,
+                1.387823
+              ],
+              "current": [
+                1.286265583,
+                1.2872158329999999
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "n": 32768,
+      "d": 64,
+      "builds": {
+        "previous": {
+          "host_sha256": "00b3fef82270f9915c03cd73b972d2025902a7809974641cca6605005724a90d",
+          "worker_sha256": "e99ec03dc2f1c18724282807a2066c7f3d0379be6424fb5bf4674eb951e79fc7",
+          "layout": {
+            "element": "f32",
+            "input_bytes": 25165832,
+            "inputs": [
+              {
+                "element": "f32",
+                "name": "Q",
+                "offset": 0,
+                "shape": [
+                  32768,
+                  64
+                ]
+              },
+              {
+                "element": "f32",
+                "name": "K",
+                "offset": 8388608,
+                "shape": [
+                  32768,
+                  64
+                ]
+              },
+              {
+                "element": "f32",
+                "name": "V",
+                "offset": 16777216,
+                "shape": [
+                  32768,
+                  64
+                ]
+              },
+              {
+                "element": "u64",
+                "name": "count",
+                "offset": 25165824,
+                "shape": []
+              }
+            ],
+            "output_bytes": 8388608,
+            "output_shape": [
+              32768,
+              64
+            ],
+            "schedule": "row-products",
+            "scratch_bytes": 27263232,
+            "workers": 1
+          }
+        },
+        "current": {
+          "host_sha256": "00b3fef82270f9915c03cd73b972d2025902a7809974641cca6605005724a90d",
+          "worker_sha256": "bf044e415ca2bc5a6f2ef5fbef03b5d5606242e22d2c8c390bc5819e1adc38d5",
+          "layout": {
+            "element": "f32",
+            "input_bytes": 25165832,
+            "inputs": [
+              {
+                "element": "f32",
+                "name": "Q",
+                "offset": 0,
+                "shape": [
+                  32768,
+                  64
+                ]
+              },
+              {
+                "element": "f32",
+                "name": "K",
+                "offset": 8388608,
+                "shape": [
+                  32768,
+                  64
+                ]
+              },
+              {
+                "element": "f32",
+                "name": "V",
+                "offset": 16777216,
+                "shape": [
+                  32768,
+                  64
+                ]
+              },
+              {
+                "element": "u64",
+                "name": "count",
+                "offset": 25165824,
+                "shape": []
+              }
+            ],
+            "output_bytes": 8388608,
+            "output_shape": [
+              32768,
+              64
+            ],
+            "schedule": "row-products",
+            "scratch_bytes": 26214656,
+            "workers": 1
+          }
+        }
+      },
+      "uniform": {
+        "input_sha256": "e17a8864d129f37cf10b38a2f3a0e66af3d3c3eb8e4c228e29b34013446445b6",
+        "output_sha256": {
+          "previous": "4be7bcbd01cf5a8292bb2fd42fac611ab4f1a0edbe1e8158baa5f15308a79a15",
+          "current": "4be7bcbd01cf5a8292bb2fd42fac611ab4f1a0edbe1e8158baa5f15308a79a15",
+          "neon": "77a8f3b2df97e37f55b771893c3d7a4d138ca8f38ac388afcca37d4b819327e2"
+        },
+        "max_abs_error": 6.556510925292969e-07,
+        "calls": [
+          {
+            "order": [
+              "previous",
+              "current",
+              "neon"
+            ],
+            "seconds": {
+              "previous": [
+                8.49679975,
+                8.505793375
+              ],
+              "current": [
+                5.106031083,
+                5.103370542
+              ],
+              "neon": [
+                5.542617,
+                5.549664
+              ]
+            }
+          },
+          {
+            "order": [
+              "current",
+              "neon",
+              "previous"
+            ],
+            "seconds": {
+              "current": [
+                5.084515667,
+                5.096420708
+              ],
+              "neon": [
+                5.595423,
+                5.593781
+              ],
+              "previous": [
+                8.478155834,
+                8.478372291
+              ]
+            }
+          },
+          {
+            "order": [
+              "neon",
+              "previous",
+              "current"
+            ],
+            "seconds": {
+              "neon": [
+                5.522946,
+                5.535608
+              ],
+              "previous": [
+                8.492820166,
+                8.901498375
+              ],
+              "current": [
+                5.159749792,
+                5.103383625
+              ]
+            }
+          }
+        ]
+      },
+      "mixed": {
+        "input_sha256": "002c74db671635ab2396f59cac7b60ed8cff4349c9b6fee22cb1af16d46e3806",
+        "output_sha256": {
+          "neon": "b28922454d750451226154cee1d6a55d4344c9a47348be60aa0e0f5d6992c550",
+          "current": "1c9fee9e370d415fd1b01b5c2a59707bef482f9043ae2d8d89b71b90b153ec0b",
+          "previous": "1c9fee9e370d415fd1b01b5c2a59707bef482f9043ae2d8d89b71b90b153ec0b"
+        },
+        "max_abs_error": 6.123445928096771e-08,
+        "calls": [
+          {
+            "order": [
+              "neon",
+              "current",
+              "previous"
+            ],
+            "seconds": {
+              "neon": [
+                5.559976,
+                5.557681
+              ],
+              "current": [
+                5.124870833,
+                5.12404525
+              ],
+              "previous": [
+                8.513916459,
+                8.518049542
+              ]
+            }
+          },
+          {
+            "order": [
+              "current",
+              "previous",
+              "neon"
+            ],
+            "seconds": {
+              "current": [
+                5.109973333,
+                5.117482916
+              ],
+              "previous": [
+                8.491008209,
+                8.50216375
+              ],
+              "neon": [
+                5.562947,
+                5.555015
+              ]
+            }
+          },
+          {
+            "order": [
+              "previous",
+              "neon",
+              "current"
+            ],
+            "seconds": {
+              "previous": [
+                8.483171542000001,
+                8.484699333
+              ],
+              "neon": [
+                5.52771,
+                5.565994
+              ],
+              "current": [
+                5.109812875,
+                5.10417525
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "n": 16384,
+      "d": 128,
+      "builds": {
+        "previous": {
+          "host_sha256": "00b3fef82270f9915c03cd73b972d2025902a7809974641cca6605005724a90d",
+          "worker_sha256": "9b026412470230188a2d7010564eeae7aac6cd9b8271be2f8162aca07bd1d7e2",
+          "layout": {
+            "element": "f32",
+            "input_bytes": 25165832,
+            "inputs": [
+              {
+                "element": "f32",
+                "name": "Q",
+                "offset": 0,
+                "shape": [
+                  16384,
+                  128
+                ]
+              },
+              {
+                "element": "f32",
+                "name": "K",
+                "offset": 8388608,
+                "shape": [
+                  16384,
+                  128
+                ]
+              },
+              {
+                "element": "f32",
+                "name": "V",
+                "offset": 16777216,
+                "shape": [
+                  16384,
+                  128
+                ]
+              },
+              {
+                "element": "u64",
+                "name": "count",
+                "offset": 25165824,
+                "shape": []
+              }
+            ],
+            "output_bytes": 8388608,
+            "output_shape": [
+              16384,
+              128
+            ],
+            "schedule": "row-products",
+            "scratch_bytes": 26214656,
+            "workers": 1
+          }
+        },
+        "current": {
+          "host_sha256": "00b3fef82270f9915c03cd73b972d2025902a7809974641cca6605005724a90d",
+          "worker_sha256": "1e8575b2f90c2ed2e45c9fd8a1da89481ffc2f9325a6b55772080d3db53aa001",
+          "layout": {
+            "element": "f32",
+            "input_bytes": 25165832,
+            "inputs": [
+              {
+                "element": "f32",
+                "name": "Q",
+                "offset": 0,
+                "shape": [
+                  16384,
+                  128
+                ]
+              },
+              {
+                "element": "f32",
+                "name": "K",
+                "offset": 8388608,
+                "shape": [
+                  16384,
+                  128
+                ]
+              },
+              {
+                "element": "f32",
+                "name": "V",
+                "offset": 16777216,
+                "shape": [
+                  16384,
+                  128
+                ]
+              },
+              {
+                "element": "u64",
+                "name": "count",
+                "offset": 25165824,
+                "shape": []
+              }
+            ],
+            "output_bytes": 8388608,
+            "output_shape": [
+              16384,
+              128
+            ],
+            "schedule": "row-products",
+            "scratch_bytes": 25690368,
+            "workers": 1
+          }
+        }
+      },
+      "uniform": {
+        "input_sha256": "e17a8864d129f37cf10b38a2f3a0e66af3d3c3eb8e4c228e29b34013446445b6",
+        "output_sha256": {
+          "previous": "4be7bcbd01cf5a8292bb2fd42fac611ab4f1a0edbe1e8158baa5f15308a79a15",
+          "current": "4be7bcbd01cf5a8292bb2fd42fac611ab4f1a0edbe1e8158baa5f15308a79a15",
+          "neon": "fe5845905a32c5eba74bc1a82071beeacbc53d4442878d9dcc24ff848c486874"
+        },
+        "max_abs_error": 5.960464477539062e-07,
+        "calls": [
+          {
+            "order": [
+              "previous",
+              "current",
+              "neon"
+            ],
+            "seconds": {
+              "previous": [
+                2.967283792,
+                2.958571792
+              ],
+              "current": [
+                1.983113667,
+                1.977105
+              ],
+              "neon": [
+                2.242685,
+                2.250902
+              ]
+            }
+          },
+          {
+            "order": [
+              "current",
+              "neon",
+              "previous"
+            ],
+            "seconds": {
+              "current": [
+                1.9864333749999998,
+                1.981713583
+              ],
+              "neon": [
+                2.257094,
+                2.241065
+              ],
+              "previous": [
+                2.954322209,
+                2.966893209
+              ]
+            }
+          },
+          {
+            "order": [
+              "neon",
+              "previous",
+              "current"
+            ],
+            "seconds": {
+              "neon": [
+                2.251121,
+                2.242653
+              ],
+              "previous": [
+                2.956822833,
+                2.9553738750000003
+              ],
+              "current": [
+                1.9907340420000001,
+                1.9858475
+              ]
+            }
+          }
+        ]
+      },
+      "mixed": {
+        "input_sha256": "002c74db671635ab2396f59cac7b60ed8cff4349c9b6fee22cb1af16d46e3806",
+        "output_sha256": {
+          "neon": "e99f895d9e893aaf8ba223b2ee93f841120a276b5b5c79755f7d61b0d9445fbc",
+          "current": "6fb49a45595a6ab5107452be44f0bc4415e9a20a2175eb301cc4b66e83e7d28d",
+          "previous": "6fb49a45595a6ab5107452be44f0bc4415e9a20a2175eb301cc4b66e83e7d28d"
+        },
+        "max_abs_error": 6.51925802230835e-08,
+        "calls": [
+          {
+            "order": [
+              "neon",
+              "current",
+              "previous"
+            ],
+            "seconds": {
+              "neon": [
+                2.248092,
+                2.252403
+              ],
+              "current": [
+                1.9987847909999998,
+                1.992114291
+              ],
+              "previous": [
+                2.949264875,
+                2.967812333
+              ]
+            }
+          },
+          {
+            "order": [
+              "current",
+              "previous",
+              "neon"
+            ],
+            "seconds": {
+              "current": [
+                1.9971669589999999,
+                1.9984395830000001
+              ],
+              "previous": [
+                2.944643125,
+                2.9498655
+              ],
+              "neon": [
+                2.24912,
+                2.246159
+              ]
+            }
+          },
+          {
+            "order": [
+              "previous",
+              "neon",
+              "current"
+            ],
+            "seconds": {
+              "previous": [
+                2.955911458,
+                2.954637667
+              ],
+              "neon": [
+                2.262586,
+                2.25178
+              ],
+              "current": [
+                2.0055545,
+                2.004393917
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "n": 8192,
+      "d": 128,
+      "builds": {
+        "previous": {
+          "host_sha256": "00b3fef82270f9915c03cd73b972d2025902a7809974641cca6605005724a90d",
+          "worker_sha256": "11e34862a14fc0044332729df87c5c5f36c7c4c3d85a51aed218ce9dfff4c0c2",
+          "layout": {
+            "element": "f32",
+            "input_bytes": 12582920,
+            "inputs": [
+              {
+                "element": "f32",
+                "name": "Q",
+                "offset": 0,
+                "shape": [
+                  8192,
+                  128
+                ]
+              },
+              {
+                "element": "f32",
+                "name": "K",
+                "offset": 4194304,
+                "shape": [
+                  8192,
+                  128
+                ]
+              },
+              {
+                "element": "f32",
+                "name": "V",
+                "offset": 8388608,
+                "shape": [
+                  8192,
+                  128
+                ]
+              },
+              {
+                "element": "u64",
+                "name": "count",
+                "offset": 12582912,
+                "shape": []
+              }
+            ],
+            "output_bytes": 4194304,
+            "output_shape": [
+              8192,
+              128
+            ],
+            "schedule": "row-products",
+            "scratch_bytes": 13107456,
+            "workers": 1
+          }
+        },
+        "current": {
+          "host_sha256": "00b3fef82270f9915c03cd73b972d2025902a7809974641cca6605005724a90d",
+          "worker_sha256": "244ce80c33b278537a272d79a832f1e57e9f4b37bf0cbc6f7371306c256594cb",
+          "layout": {
+            "element": "f32",
+            "input_bytes": 12582920,
+            "inputs": [
+              {
+                "element": "f32",
+                "name": "Q",
+                "offset": 0,
+                "shape": [
+                  8192,
+                  128
+                ]
+              },
+              {
+                "element": "f32",
+                "name": "K",
+                "offset": 4194304,
+                "shape": [
+                  8192,
+                  128
+                ]
+              },
+              {
+                "element": "f32",
+                "name": "V",
+                "offset": 8388608,
+                "shape": [
+                  8192,
+                  128
+                ]
+              },
+              {
+                "element": "u64",
+                "name": "count",
+                "offset": 12582912,
+                "shape": []
+              }
+            ],
+            "output_bytes": 4194304,
+            "output_shape": [
+              8192,
+              128
+            ],
+            "schedule": "row-products",
+            "scratch_bytes": 12845312,
+            "workers": 1
+          }
+        }
+      },
+      "uniform": {
+        "input_sha256": "7ce0ffd942046e8bac1f3445cb712b65665c26278b4884ff49918c5e16a9da29",
+        "output_sha256": {
+          "previous": "e678838a4ec435fcfc028f3b3de044af1e44847e3b5d6e73ea19e21788531e2d",
+          "current": "e678838a4ec435fcfc028f3b3de044af1e44847e3b5d6e73ea19e21788531e2d",
+          "neon": "8810e572c6adc6f68ce5c6eb18e7e96c432d384daafe069cde01a80aef548894"
+        },
+        "max_abs_error": 1.7881393432617188e-07,
+        "calls": [
+          {
+            "order": [
+              "previous",
+              "current",
+              "neon"
+            ],
+            "seconds": {
+              "previous": [
+                0.740768625,
+                0.73950225
+              ],
+              "current": [
+                0.495371792,
+                0.49442025
+              ],
+              "neon": [
+                0.549342,
+                0.548658
+              ]
+            }
+          },
+          {
+            "order": [
+              "current",
+              "neon",
+              "previous"
+            ],
+            "seconds": {
+              "current": [
+                0.497110333,
+                0.497432834
+              ],
+              "neon": [
+                0.546865,
+                0.54791
+              ],
+              "previous": [
+                0.739863375,
+                0.7402535
+              ]
+            }
+          },
+          {
+            "order": [
+              "neon",
+              "previous",
+              "current"
+            ],
+            "seconds": {
+              "neon": [
+                0.546974,
+                0.548068
+              ],
+              "previous": [
+                0.745082958,
+                0.740450875
+              ],
+              "current": [
+                0.497079791,
+                0.495955542
+              ]
+            }
+          }
+        ]
+      },
+      "mixed": {
+        "input_sha256": "b7608f9e3562d321f33b1e4f07feb011839d55dbf33a5797ca0f90ea1e0e2e9f",
+        "output_sha256": {
+          "neon": "cbcb8af6bf4008922ab0b058be6446dd966d768edcc477b5369f766aa0da8c9d",
+          "current": "e42e29cfd3fee0b14eba08c98b946635b1abe4018381ac7ac3441482c41d173c",
+          "previous": "e42e29cfd3fee0b14eba08c98b946635b1abe4018381ac7ac3441482c41d173c"
+        },
+        "max_abs_error": 4.563480615615845e-08,
+        "calls": [
+          {
+            "order": [
+              "neon",
+              "current",
+              "previous"
+            ],
+            "seconds": {
+              "neon": [
+                0.547028,
+                0.54662
+              ],
+              "current": [
+                0.49799,
+                0.497913125
+              ],
+              "previous": [
+                0.74457175,
+                0.742571417
+              ]
+            }
+          },
+          {
+            "order": [
+              "current",
+              "previous",
+              "neon"
+            ],
+            "seconds": {
+              "current": [
+                0.494375625,
+                0.491482583
+              ],
+              "previous": [
+                0.7421705,
+                0.740745875
+              ],
+              "neon": [
+                0.552827,
+                0.556759
+              ]
+            }
+          },
+          {
+            "order": [
+              "previous",
+              "neon",
+              "current"
+            ],
+            "seconds": {
+              "previous": [
+                0.742012792,
+                0.741528167
+              ],
+              "neon": [
+                0.548356,
+                0.546946
+              ],
+              "current": [
+                0.504229791,
+                0.495548958
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
