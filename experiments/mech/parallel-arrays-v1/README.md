@@ -15,6 +15,10 @@ at `a49156d464b06840331629d88385d4777203b6e0`. The authors archived the
 The Mech sources here are new implementations. The benchmark runner supplies
 inputs, collects outputs and checks them independently.
 
+The [first Apple M1 run](results/apple-m1-2026-12-26/README.md) records
+14 matched resident and native outputs, a timed N-body pilot and the
+compute-work rejections on the three full N-body datasets.
+
 ## Reproduce the checks
 
 Use sibling checkouts named `mech` and `benchmarks` on
