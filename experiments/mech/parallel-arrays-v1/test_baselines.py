@@ -140,6 +140,41 @@ class BaselineTests(unittest.TestCase):
                     self.assertGreater(record[field], 0)
         self.check_grid_controls(folder, pair_c=True)
 
+    def test_multigrid_tiled_ranges_match_untiled_results(self):
+        folder = ROOT / "results/apple-m1-tiled-maps"
+        prior = ROOT / "results/apple-m1-row-reuse"
+        data = json.loads((folder / FILES["mg"]).read_text())
+        old = json.loads((prior / FILES["mg"]).read_text())
+        codegen = json.loads((folder / "codegen.json").read_text())
+        self.assertIn(compare(data, codegen, prior), (folder / "README.md").read_text())
+        maps = codegen["range_run_maps"]
+        ordinary = {m["header"]: m for m in maps if not m.get("windowed")}
+        tiled = [m for m in maps if m.get("windowed")]
+        self.assertEqual(len(ordinary), 20)
+        self.assertEqual(len(tiled), 3)
+        self.assertEqual([m["reuse"] for m in tiled], [False, True, False])
+        self.assertEqual(len({m["header"] for m in tiled}), 3)
+        for m in tiled:
+            self.assertEqual(m["periodic_dimensions"], 3)
+            for key in ("steps", "reads", "shared_expressions", "saved_vector_ops",
+                        "pointwise", "reuse", "repeated_input", "rolling_scratch_bytes"):
+                self.assertEqual(m[key], ordinary[m["header"]][key])
+        paired = [m for m in maps if m["paired_expansion"]]
+        self.assertEqual(len(paired), 6)
+        self.assertEqual(sum(m["pointwise"] for m in paired), 1)
+        self.assertEqual((folder / "blocks.json").read_bytes(), (prior / "blocks.json").read_bytes())
+        for row, previous in zip(data["runs"], old["runs"], strict=True):
+            self.assertEqual(row["mech_residual"].hex(), previous["mech_residual"].hex())
+            self.assertEqual(row["peak_payload_bytes"], previous["peak_payload_bytes"])
+        counters = json.loads((folder / "diagnostics.json").read_text())
+        for name, report in (("previous", old), ("current", data)):
+            self.assertEqual(counters[name]["revision"], report["mech_revision"])
+            for stats, row in zip(counters[name]["runs"], report["runs"][1:], strict=True):
+                self.assertEqual(stats["dataset"], row["dataset"])
+                self.assertEqual(stats["result_hex"], row["mech_residual"].hex())
+                self.assertGreater(stats["instructions_retired"], 0)
+        self.check_grid_controls(folder, pair_c=True, sizes=(4, 8, 16, 32, 64, 128))
+
     def test_grid_block_count_checks_bits_partial_tails_and_input_hash(self):
         with tempfile.TemporaryDirectory() as work:
             path = Path(work) / "multigrid" / "example"
@@ -154,11 +189,11 @@ class BaselineTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 input_blocks(Path(work), dict(runs=[run]))
 
-    def check_grid_controls(self, folder, *, pair_c=False):
+    def check_grid_controls(self, folder, *, pair_c=False, sizes=(4, 8, 16, 32, 64)):
         records = json.loads((folder / "controls.json").read_text())
         expected = {
             (n, kind, cycles): hashlib.sha256(buf).hexdigest()
-            for n in (4, 8, 16, 32, 64)
+            for n in sizes
             for kind, buf in controls(n)
             for cycles in (1, 2, 4, 7)
         }

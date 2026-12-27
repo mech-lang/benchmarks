@@ -30,9 +30,10 @@ def evaluate(exe, n, cycles, data):
     return result.hex()
 
 
-def compare_workers(previous, current):
+def compare_workers(previous, current, *, include_128=False):
     rows = []
-    for n in (4, 8, 16, 32, 64):
+    sizes = (4, 8, 16, 32, 64, 128) if include_128 else (4, 8, 16, 32, 64)
+    for n in sizes:
         for kind, data in controls(n):
             digest = hashlib.sha256(data).hexdigest()
             for cycles in (1, 2, 4, 7):
@@ -50,5 +51,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("previous", type=Path)
     parser.add_argument("current", type=Path)
+    parser.add_argument("--include-128", action="store_true", help="also cross multiple plane tiles")
     args = parser.parse_args()
-    print(json.dumps(compare_workers(args.previous.resolve(), args.current.resolve()), indent=2))
+    rows = compare_workers(args.previous.resolve(), args.current.resolve(), include_128=args.include_128)
+    print(json.dumps(rows, indent=2))
