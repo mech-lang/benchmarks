@@ -50,6 +50,13 @@ put Mech at **0.98×, 1.01× and 0.94×** the NAS time on A, B and C
 in the balanced comparison. All three Mech residuals and 48 additional
 control results matched the previous compiler bit for bit.
 
+[Fusing adjacent expansions](results/apple-m1-fused-expansions/README.md)
+put Mech at **0.97×, 0.99× and 0.88×** the NAS time on A, B and C
+when both compiler versions and NAS ran in all six orders. Memory
+compression varied across C runs. Across 30 comparisons on B,
+Mech's median time was **0.990×** the NAS median. All three residuals
+and 48 additional cases matched the previous compiler bit for bit.
+
 ### Separate Futhark comparison
 
 The earlier study validated CPU timings for **9 of 13** with Mech and

@@ -153,16 +153,149 @@ class BaselineTests(unittest.TestCase):
             self.assertFalse(m["paired_expansion"])
             self.assertIsNone(m["periodic_dimensions"])
 
+    def test_multigrid_fused_expansions_keep_the_ordinary_fallbacks(self):
+        maps = self.check_tiled_maps("apple-m1-fused-expansions", "apple-m1-overlapping-reads", c_pairs=3)
+        chains = [m for m in maps if "expansion_chain" in m]
+        self.assertEqual(len(chains), 1)
+        first, second = chains[0]["expansion_chain"]
+        self.assertEqual(first, chains[0]["header"])
+        self.assertTrue(chains[0]["paired_expansion"])
+        self.assertFalse(chains[0]["pointwise"])
+        (following,) = [m for m in maps if m["header"] == second]
+        self.assertTrue(following["paired_expansion"])
+        self.assertTrue(following["pointwise"])
+        self.assertFalse(following["reuse"])
+        self.assertEqual(sum(m["overlapping_reads"] for m in maps), 2)
+
+    def test_multigrid_memory_observations_follow_class_c_order(self):
+        folder = ROOT / "results/apple-m1-fused-expansions"
+        order = json.loads((folder / "order.json").read_text())
+        observations = json.loads((folder / "memory.json").read_text())
+        self.assertEqual(observations["page_size"], 16 * 1024)
+        expected = [
+            ("mech" if key == "current" else key, row["seconds"][key])
+            for row in order if row["dataset"] == "C"
+            for key in row["order"]
+        ]
+        runs = observations["runs"]
+        self.assertEqual([(r["worker"], r["solver_seconds"]) for r in runs], expected)
+        for run in runs:
+            self.assertGreaterEqual(run["samples"], 2)
+            self.assertGreater(run["observed_seconds"], 0)
+            self.assertGreater(run["peak_sampled_resident_kib"], 0)
+            for key in ("compressed_pages", "decompressed_pages", "swapped_in", "swapped_out"):
+                self.assertGreaterEqual(run[key], 0)
+
     def test_multigrid_single_class_comparison_keeps_all_runs(self):
-        folder = ROOT / "results/apple-m1-overlapping-reads"
-        records = json.loads((folder / "class-b.json").read_text())
-        self.assertEqual(len(records), 24)
-        for index, record in enumerate(records):
-            self.assertEqual(record["dataset"], "B")
-            expected = ["nas", "current"] if index % 2 else ["current", "nas"]
-            self.assertEqual(record["order"], expected)
-            self.assertEqual(list(record["seconds"]), expected)
-            self.assertTrue(all(math.isfinite(t) and t > 0 for t in record["seconds"].values()))
+        for name in ("apple-m1-overlapping-reads", "apple-m1-fused-expansions"):
+            folder = ROOT / "results" / name
+            records = json.loads((folder / "class-b.json").read_text())
+            self.assertEqual(len(records), 24)
+            for index, record in enumerate(records):
+                self.assertEqual(record["dataset"], "B")
+                expected = ["nas", "current"] if index % 2 else ["current", "nas"]
+                self.assertEqual(record["order"], expected)
+                self.assertEqual(list(record["seconds"]), expected)
+                self.assertTrue(all(math.isfinite(t) and t > 0 for t in record["seconds"].values()))
+            standard = json.loads((folder / "order.json").read_text())
+            combined = [row["seconds"] for row in standard + records if row["dataset"] == "B"]
+            self.assertEqual(len(combined), 30)
+            mech, nas = ([row[key] for row in combined] for key in ("current", "nas"))
+            table = "| All balanced B runs | 30 |"
+            for stat in (statistics.mean, statistics.median):
+                left, right = stat(mech), stat(nas)
+                table += f" {left:.4f} | {right:.4f} | {left / right:.4f}× |"
+            self.assertIn(table, (folder / "README.md").read_text())
+
+    def test_multigrid_direct_comparison_uses_one_nas_time_per_class(self):
+        folder = ROOT / "results/apple-m1-fused-expansions"
+        prior = ROOT / "results/apple-m1-overlapping-reads"
+        report = (folder / "README.md").read_text()
+        old, now = (json.loads((p / FILES["mg"]).read_text()) for p in (prior, folder))
+        for a, b in zip(old["runs"], now["runs"], strict=True):
+            self.assertEqual(a["executable_sha256"], b["executable_sha256"])
+        earlier, recent = (json.loads((p / "order.json").read_text()) for p in (prior, folder))
+        extra = json.loads((folder / "class-c.json").read_text())
+        names = ("previous", "current", "nas")
+        self.assertEqual([tuple(r["order"]) for r in extra], list(itertools.permutations(names)))
+        for r in extra:
+            self.assertEqual(r["dataset"], "C")
+            self.assertEqual(list(r["seconds"]), r["order"])
+            self.assertEqual(list(r["vm_pages"]), r["order"])
+            self.assertEqual(r["page_size"], 16384)
+            for name in names:
+                self.assertTrue(math.isfinite(r["seconds"][name]) and r["seconds"][name] > 0)
+                for field in ("Compressions", "Decompressions", "Swapins", "Swapouts"):
+                    self.assertGreaterEqual(r["vm_pages"][name][field], 0)
+        for case in "ABC":
+            old_mech, old_nas, new_mech, new_nas = (
+                statistics.mean(r["seconds"][k] for r in rows if r["dataset"] == case)
+                for rows in (earlier, recent) for k in ("current", "nas")
+            )
+            self.assertIn(
+                f"| {case} | {old_mech:.3f} | {new_mech:.3f} | {old_nas:.3f} | {new_nas:.3f} | "
+                f"{old_mech/old_nas:.3f}× | {new_mech/old_nas:.3f}× | {new_mech/new_nas:.3f}× |",
+                report,
+            )
+            group = extra if case == "C" else recent
+            times = [r["seconds"] for r in group if r["dataset"] == case]
+            self.assertEqual(len(times), 6)
+            previous, current, nas = (statistics.mean(t[k] for t in times) for k in names)
+            faster = sum(t["current"] < t["previous"] for t in times)
+            self.assertIn(
+                f"| {case} | {previous:.3f} | {current:.3f} | {nas:.3f} | {current/previous-1:+.2%} | "
+                f"{faster}/6 | {previous/nas:.3f}× | {current/nas:.3f}× |",
+                report,
+            )
+
+    def test_multigrid_counts_pages_around_each_of_three_processes(self):
+        from unittest.mock import patch
+        from multigrid_order_check import measure, vm_counters
+
+        events = []
+        counter = itertools.count()
+
+        def run(args, **kwargs):
+            if args == ["vm_stat"]:
+                events.append("snapshot")
+                n = next(counter)
+                return f"Compressions: {n}.\nDecompressions: {2*n}.\nSwapins: 10.\nSwapouts: 0.\n"
+            if args[0].name == "mg.C.x":
+                events.append("nas")
+                return "VERIFICATION SUCCESSFUL\nCFAL_TIME 1 0.25\n"
+            events.append(args[0].parents[2].name)
+            return b"MECH 2 0.25 100"
+
+        with tempfile.TemporaryDirectory() as work:
+            previous, current = (Path(work) / name for name in ("previous", "current"))
+            digest = hashlib.sha256(b"").hexdigest()
+            row = dict(
+                dataset="C", n=512, steps=20, input_sha256=digest, executable_sha256=digest,
+                build=dict(worker_sha256=digest), optimized_residual=0.25, mech_residual=0.25,
+            )
+            for root in (previous, current):
+                case = root / "multigrid/C"
+                case.mkdir(parents=True)
+                (case / "worker").touch()
+                (case / "rhs.bin").touch()
+                (root / "grid-mech.json").write_text(json.dumps(dict(runs=[{}, {}, row])))
+            nas = current / "multigrid/fortran/bin/mg.C.x"
+            nas.parent.mkdir(parents=True)
+            nas.touch()
+            with (
+                patch("multigrid_order_check.subprocess.check_output", side_effect=run),
+                patch("multigrid_order_check.os.sysconf", create=True, return_value=16384),
+            ):
+                result = measure(previous, current, three_way="C", vm_stat=True)
+        orders = list(itertools.permutations(("previous", "current", "nas")))
+        self.assertEqual([r["order"] for r in result], orders)
+        self.assertEqual(events, [e for order in orders for k in order for e in ("snapshot", k, "snapshot")])
+        for r in result:
+            for pages in r["vm_pages"].values():
+                self.assertEqual(pages, dict(Compressions=1, Decompressions=2, Swapins=0, Swapouts=0))
+        with patch("multigrid_order_check.subprocess.check_output", return_value="Swapins: 0.\n"):
+            with self.assertRaisesRegex(ValueError, "missing vm_stat"):
+                vm_counters()
 
     def test_multigrid_single_class_rejects_conflicting_orders(self):
         from multigrid_order_check import measure
@@ -171,6 +304,10 @@ class BaselineTests(unittest.TestCase):
             dict(head_to_head="B", pair_c=True),
             dict(head_to_head="B", pairs=0),
             dict(head_to_head="X"),
+            dict(head_to_head="A", three_way="B"),
+            dict(three_way="B", pair_c=True),
+            dict(three_way="C", pairs=2),
+            dict(three_way="X"),
             dict(pairs=2),
         ):
             with self.subTest(options=options), self.assertRaises(ValueError):
