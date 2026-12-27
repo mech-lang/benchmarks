@@ -8,6 +8,13 @@ OpenMP C program diverged at 1,000 and 10,000 bodies. All Mech N-body
 outputs matched strict C bit for bit. Keep the fast and strict C results
 separate. Switching C builds reuses the same Mech samples.
 
+Mech finished ahead in **41 of 42** checked comparisons with the four
+other languages we could time. SaC was faster at quadratic Quickhull.
+The two hulls match on all corners and differ on points along straight
+edges. The [Quickhull breakdown](#quickhull-results) separates the
+compiler change from the source rewrite. Three further attempts stopped
+before returning results. These M1 timings are exploratory.
+
 ## Reading the chart
 
 Here the native program is 1×. Mech speedup equals mean native seconds
@@ -90,18 +97,103 @@ the ordinary driver limits or GPU execution.
   kernel is the study's tiled C implementation ported to NEON. A warmup
   preceded each pair of calls. The [reverse order](recheck.json) supplied
   two more calls each. The maximum allowed absolute error is 2e−6.
-* [Quickhull](../apple-m1-ordered-scans/quickhull.json) uses the preceding
-  runs on three sets of 100 million points. Two calls per side after a
-  warmup in each order give four samples each. Every vertex index matched
-  PBBS in order. The timed Mech revision was `925ab18964`. Re-emitting
-  the same program at `b9f8a2cb95`, the revision used for N-body, Attention
-  and MultiGrid, produced an identical object with SHA-256
-  `615dfdd2ce61343cbf6f92353629e4f5d51c2e87a5f06a9868b494c3a64eb368`.
+* [Quickhull](quickhull-fused.json) runs on three sets of 100 million
+  points. Each pair ran in both orders, once per order in fresh processes.
+  A warmup preceded two timed calls per side in each process. Both builds
+  of the Mech object, from source and from the decoded artifact, had to
+  match. Each measured index sequence matched PBBS byte for byte. See
+  [the three Mech versions](#quickhull-results) below. The current
+  Quickhull revision is `a0dc72678a`. N-body, MultiGrid and Attention
+  retain their measured revision `b9f8a2cb95`.
 
 The reported rates follow the study's nominal operation counts. For
 N-body use `(19 n² + 12 n) t`, for MultiGrid use `58 t n³` and for
 Attention use `N² (4 d + 5)`. These count the specified work even
 when the compiler removes duplicate arithmetic.
+
+## Quickhull results
+
+The [previous Mech build](../apple-m1-ordered-scans/quickhull.json)
+at `925ab18964` used the [framed source](../../quickhull-framed.mec).
+Revision `5c080ddaec` [reran it unchanged](quickhull.json). That
+compiler derived the key columns from the comparisons and avoided work
+on interior rows and groups with no better candidate. It proved the
+range once on contiguous scans and prefetched indirect rows. Every
+actual indirect read still checks its index.
+
+The [new source](../../quickhull-fused.mec) scores both child edges
+while visiting each candidate. Each filter retains the original order.
+The same loop tracks the best score and index for each child, keeping
+the last maximum on ties. Previously one scan found the winner and two
+more filtered the children. The new compiler lowers those independent
+updates together. Both programs expand sixteen frames and use a
+dynamic stack for deeper calls. Each output starts with capacity
+`floor(n/2) + floor(n/8) + 4`. This is a tuning choice. Either list can
+grow if more points pass its filter.
+
+| Input | Earlier Mech | Compiler only | New source and compiler | Gain from combined scan | PBBS | SaC |
+|---|---:|---:|---:|---:|---:|---:|
+| Circle | 1.841 | 1.168 | 0.906 | 1.29× | 2.419 | 1.998 |
+| Rectangle | 1.286 | 0.690 | 0.671 | 1.03× | 1.773 | 1.655 |
+| Quadratic | 22.695 | 17.609 | 8.272 | 2.13× | 25.330 | 6.314† |
+
+All entries are mean seconds per call. The compiler and rewrite columns
+each use four measured Mech calls. The gain compares the two most recent
+Mech means directly. The interactive chart's earlier column divides the
+PBBS mean from the unchanged source run by the current Mech mean.
+Changes in the PBBS time cannot affect the gain above. The SaC timings
+come from separate runs. The [first controls](scan-controls.json) and
+[combined scan controls](fused-controls.json) each include 65 small
+hulls with ties, duplicates, lines, grids and curves, plus 66 position
+arrays. They matched the earlier outputs byte for byte.
+
+On quadratic, peak live array payload went from 2.25 GiB to 2.80 GiB.
+The two pending lists use extra space. Both builds also read a separate
+1.49 GiB FP64 point matrix. Across all six fresh process windows per
+program, the system recorded 0.000 GiB of swapouts during Mech and
+0.465 GiB during PBBS. This includes input loading and checks. The
+counters cover all applications.
+
+† SaC was 1.31× faster on the quadratic input. The [corner check](sac-quickhull-geometry.json)
+found the same ordered corners with different intermediate points along
+straight edges. See [SaC Quickhull](#other-m1-language-runs) below.
+
+## Compiler assumptions
+
+The review covered these CPU paths. They specialize loops and
+expressions. None of these decisions depends on the benchmark name,
+a hash of its source, an expected output or a table of input answers.
+The standalone array compiler supports a limited set of pure programs.
+Unsupported graphs may fail compilation. These are measurements of the
+specified CPU paths, with no implication for arbitrary Mech programs.
+
+* **Quickhull.** The compiler derives the arithmetic and comparison
+  operators from the loop. For combined scans it checks the effects of
+  every combination of up to four comparisons. Writing into unused
+  array space requires a unique owner and sufficient capacity. Growth,
+  shared buffers and failed guards go through the ordinary path.
+  Independent tests include filtering offers while finding a minimum,
+  reordering ranking keys and changing a tie branch to prevent fusion.
+* **N-body.** The timed compiler had a hand-written inverse-distance
+  pattern. It guarded equal weights and bounded coordinates. Revision
+  `a2a1cb61c3` removed the formula and its hand-written arithmetic.
+  It derives the sign change under exchanging rows and bounds each
+  instruction for finite values, nonzero divisors and safe square roots.
+  Every snapshot still checks the weights and coordinates. The ordered
+  stream handles failed guards. The generated array, reduction and update
+  objects matched all 18 archived objects at the three sizes and both
+  worker counts. Tests also cover a linear field, a four-column cubic
+  field, unequal weights and invalid domains.
+* **Attention.** The array path checks the data flow through two matrix
+  products with an intervening selection, transform and ordered sum.
+  Full tiles can reuse a packed panel. Tail rows use a scalar schedule.
+  All full input matrices are ones. Smaller nonuniform Mech, C and DaCe
+  checks provide more evidence about the arithmetic. A full uniform
+  input alone cannot test the response to varied scores.
+* **MultiGrid.** Tiling across three periodic maps requires compatible
+  buffers and a proved neighborhood for every changing input. The tile
+  schedule has bounds and parity checks on the side length. It does
+  not identify NAS inputs by the positions or values of their sources.
 
 ## What happened to memory on Class C
 
@@ -165,6 +257,129 @@ Python with inputs and output storage ready. OpenMP and OpenBLAS each use
 one thread. The build selects the Homebrew 64-bit integer OpenBLAS ABI for
 matrix multiplication and transpose. The computation graph is unchanged.
 
+### Additional one-worker timings
+
+The [runner](../../m1_additional.py) uses the same M1 and the archived
+Mech means, with one CPU worker for each language. The runs were sequential
+and took place at different times. Only the Quickhull repeats below
+alternate the launch order for the additional language programs.
+The CSV gives both directions. Divide program seconds by Mech
+seconds to obtain `mech_speedup`. The inverse is `relative_to_mech`.
+The dagger identifies the geometric comparison. Missing runs have no estimated time.
+
+[Source preparation](../../prepare_additional.py) reads the pinned
+CFAL commit. It writes separate build files and leaves the checkout
+untouched. All full Attention tests here use FP32 matrices of ones. Those
+data check the output shape and normalization but do little to test the
+softmax on realistic scores. A full run must return one at every position.
+The runner reconstructs the hash from this check. For MultiGrid we require
+agreement with the verified NAS residual within 1e−8 relative.
+
+* [DaCe MultiGrid](dace-mg.json) ran all three classes once each. The
+  [driver](../../m1/dace_mg.py) uses the released CPU graphs and the
+  sequence of residual, norm and V-cycle calls from the release. The
+  CPU adapter removes the CuPy import and two GPU barriers. The timer
+  covers the calls from Python, including the initial and final norm.
+  Compilation, loading the six graphs, copying the input and filling
+  its periodic halo precede the timer. Class C took 45.37 s. The system
+  compressed 96.3 GiB of pages over the life of that process, with no
+  swapouts. The Class C ratio includes the effects of memory pressure.
+* [Accelerate Attention](accelerate-attention.json) runs the release's
+  `Flash_custom` module. The [native LLVM driver](../../m1/Other.hs)
+  forces a 256-row warmup before a single full call at each size.
+  [Accelerate MultiGrid](accelerate-mg.json) uses the same driver with
+  a one-cycle warmup before the full run from zero. We first ran
+  [the original mirrored boundary](accelerate-mg-mirror.json). Its
+  residuals differed from NAS on A and B. Changing only `mirror` to
+  `wrap` implements NAS periodic boundaries and both residuals pass.
+  Only the periodic runs count in the table.
+* [SaC Attention](sac-attention.json) uses two fresh calls per size.
+  We replaced the block-dependent Q initializer with ones to match the
+  other full tests. K and V were already ones. The product and softmax
+  code are unchanged. A fold counts unequal elements after the timer.
+* [SaC MultiGrid](sac-mg.json) reconstructs the twenty nonzero entries
+  from each hash-checked NAS input. The SaC program samples even indices
+  for restriction and shifts the initial grid periodically by one cell.
+  We retain this convention from `Input.sac` and time only the original
+  MG call. The released `-maxwlur 27` configuration exhausted a 64 MiB
+  stack during modulo partitioning. With a larger stack the compiler
+  reached our 1 GiB swapout limit. The timed build keeps `-maxwlur 27`
+  and adds `-maxwlmp 1`, which limits modulo partitioning. This can
+  materially slow a periodic stencil. A and B each completed one cold
+  call. The Class C program reached the same swapout limit during its
+  first attempt and received no time or ratio. A separate
+  [Class A check](sac-mg-check.json) took
+  10.157 s with the same binary.
+* [SaC Quickhull](sac-quickhull.json) uses the [point runner](../../m1_sac_hull.py).
+  It regenerates the three 100-million-point PBBS files, checks them
+  against the original hashes and uses the release's `points2sac.c`.
+  Each input is read from a temporary file before a single timed call.
+  The program writes every coordinate after the timer. We compare the
+  full sequence of FP64 pairs against the original points at the saved
+  PBBS indices. The recursive release function writes the pivot to
+  `hull[lcount]`, losing its starting offset. On a square with four
+  interior points, it returned four entries including two zero pairs.
+  We changed that write to `hull[hull_count + lcount]`, preserving the
+  search and partition code. The [uncorrected circle control](sac-quickhull-original.json)
+  got the count right but failed the coordinate check, so it has no ratio.
+
+The corrected SaC code returned the exact ordered points for circle
+and rectangle. Its first circle time was 1.756 s, faster than the earlier
+Mech mean of 1.841 s. We [repeated both comparisons](sac-quickhull-recheck.json)
+in both launch orders using that Mech executable. Each repeat used a new
+process. Mech warmed up once in each process as in the original test.
+SaC read the input before the timer and used it once. Each of these two
+SaC cells includes all three observed times. The repeated Mech calls
+provide a check on the earlier timings and are kept separate. The
+current chart uses the combined Mech loop for all three inputs.
+
+| Input | SaC first call | SaC repeats | Mech repeats before optimization |
+|---|---:|---:|---:|
+| Circle | 1.756 s | 2.283, 1.954 s | 1.839, 1.824 s |
+| Rectangle | 1.374 s | 1.909, 1.684 s | 1.271, 1.260 s |
+
+The first quadratic call took 6.055 s. The [two fresh processes](sac-quickhull-quadratic-recheck.json)
+using the same executable took 6.655 s and 6.233 s. The chart uses all three
+times for a mean of 6.314 s. Each returned the same 548,152 vertices.
+PBBS and Mech agreed on 548,157. Both the FP64 expression used to compute
+orientation and the treatment of tied pivots differ between the programs.
+A count mismatch alone does not imply a different geometric hull.
+The [geometry checks](sac-quickhull-geometry.json) reproduced the exact
+hash of the timed SaC coordinate buffer. We then removed only vertices
+strictly between their two neighbors on a straight segment, using integer
+cross products and dot products. Both programs retained the same 547,348
+corners in the same order. The original lists included 804 and 809 extra
+edge samples respectively. The dagger marks this weaker comparison.
+The 41 other scored language comparisons keep their original checks.
+
+A separate diagnostic run of the same binary took 6.619 s. That
+diagnostic session overlapped compiler and test activity. For the next
+check we changed the orientation expression
+to use the first endpoint as the origin. This gave the same coordinate
+hash as before. Also replacing the strict maximum test with an inclusive
+one gave 548,080 points and the same corners. SaC partitions from both
+ends in blocks and changes the order of ties. Its last maximum therefore
+need not be the last in input order. These diagnostics do not enter the
+timing averages. SaC still avoids indirect reads by rearranging the point
+array itself. Mech keeps stable indices into immutable rows.
+
+The new runners check for less than 4 GiB free disk space, more than
+1 GiB of new system swapouts, or 600 s of process wall time. We lowered
+the swapout limit to 256 MiB for the [largest Accelerate Attention
+run](accelerate-attention-large.json) because the published peak was
+8,239 MiB. It passed in 95.650 s with no new swapouts. The system
+compressed 26.3 GiB of pages during this run. The process limits
+include startup and I/O. The `compressed_gib` and `swapout_gib` columns
+sum page activity across the recorded process windows, including warmup
+where applicable. Empty fields mean unavailable counters. Like all other
+VM deltas here they cover the whole system and may count pages repeatedly.
+
+The released DaCe Quickhull folder contains a NumPy program. Appendix A
+has no DaCe Quickhull numbers. We have no Dyalog installation for the APL
+column. The published one-core Accelerate memory peaks for MultiGrid C
+and the three Quickhull inputs are 14,745 and 13,001–16,958 MiB. We left
+these cases out on the 8 GB M1.
+
 ## Regenerating the tables
 
 From the experiment directory, the saved records are sufficient to build
@@ -192,7 +407,8 @@ reference check needs the ordered PBBS vertex files from the native setup.
 The repeat runner checks the executable and input hashes before timing.
 Use `$work` for new results, `$ordered` for the four-worker build folder
 and `$earlier` for the original native build folder. Run commands in order
-so the programs never compete for CPU time.
+so the programs never compete for CPU time. Use the timed Mech
+revision `b9f8a2cb95` for the commands below except where indicated.
 
 ```sh
 for kernel in multigrid grid-mech attention
@@ -216,4 +432,118 @@ export CXX=/opt/homebrew/opt/llvm/bin/clang++
 export SDKROOT="$(xcrun --show-sdk-path)"
 export CMAKE_PREFIX_PATH=/opt/homebrew/opt/llvm:/opt/homebrew/opt/libomp
 python m1_dace_attention.py --work "$work" --mech "$mech" --cfal "$cfal" --blas /opt/homebrew/opt/openblas64
+```
+
+### Quickhull runs
+
+Build the following examples in each Mech checkout. Here `$scans` is
+the `5c080ddaec` checkout and `$combined` is `a0dc72678a`. The old
+driver is the fused qualification example at `97b4da4b4f`. Use the
+`925ab18964` worker from the ordered comparison. The input directories
+under `$earlier/quickhull` must contain the original `points.bin` files.
+
+```sh
+for tree in "$scans" "$combined"
+do
+  (cd "$tree" && cargo build --locked --release -p mech-gpu --no-default-features \
+    --features canonical-native-program --example polybench_qualification --example fused_qualification)
+done
+python3 hull_order_check.py --mech "$scans" --work "$work" --inputs "$earlier/quickhull" --pbbs "$earlier/quickhull/hull"
+python3 scan_controls.py --old-hull "$ordered/quickhull/worker" --hull "$work/quickhull/worker" \
+  --old-driver "$previous_driver" --driver "$scans/target/release/examples/fused_qualification" --output "$work/scan-controls.json"
+python3 hull_order_check.py --fused --mech "$combined" --work "$work" --inputs "$earlier/quickhull" --pbbs "$earlier/quickhull/hull"
+python3 scan_controls.py --check-pairs --old-hull "$work/quickhull/worker" --hull "$work/quickhull-fused/worker" \
+  --old-driver "$previous_driver" --driver "$combined/target/release/examples/fused_qualification" --output "$work/fused-controls.json"
+```
+
+### Additional language runs
+
+Use absolute paths for `$work`, `$mech`, `$cfal` and `$earlier`.
+The [M1 setup](../../m1/README.md#build-and-run) describes the LLVM,
+SaC and Accelerate versions and the local linker flags. Run this from
+the experiment directory with those toolchains available. The preparation
+step reads the generated NAS files in `$work/multigrid`.
+
+```sh
+build="$work/other"
+grid="$work/multigrid"
+python3 prepare_additional.py --cfal "$cfal" --inputs "$grid" --build "$build"
+```
+
+Use the DaCe Python environment and the exports from the preceding
+section. The C++ compilation may take several minutes.
+
+```sh
+export OMP_NUM_THREADS=1 OMP_DYNAMIC=FALSE OPENBLAS_NUM_THREADS=1
+export VECLIB_MAXIMUM_THREADS=1 MKL_NUM_THREADS=1 DACE_CONFIG="$build/dace.conf"
+python m1/dace_mg.py "$build"
+python -u m1_additional.py --mech "$mech" --work "$work" --kernel dace-mg \
+  --binary "$(command -v python)" --source "$build/mg_dace.py" --inputs "$grid" --cases A B C
+```
+
+For SaC set `SAC_COMPILER` to the release compiler in the strict C
+configuration. The generator writes a separate source per grid, selected
+by the class at run time. The original and corrected hull programs have
+the same input format. Allow about 3 GB for temporary point files in
+addition to the 4 GiB free-space guard.
+
+```sh
+(
+  cd "$build" || exit 1
+  ulimit -s 65520
+  "$SAC_COMPILER" matched.sac -o flash
+  for name in A B C
+  do
+    "$SAC_COMPILER" -D "CLASS_${name}=1" -maxwlur 27 -maxwlmp 1 "grid-$name.sac" -o "grid-$name"
+  done
+  "$SAC_COMPILER" hull.sac -o hull
+  "$SAC_COMPILER" hull-original.sac -o hull-original
+)
+python3 -u m1_additional.py --mech "$mech" --work "$work" --kernel sac-attention \
+  --binary "$build/flash" --source "$build/matched.sac" --samples 2 \
+  --cases 16384-64 32768-64 16384-128 8192-128
+python3 -u m1_additional.py --mech "$mech" --work "$work" --kernel sac-mg \
+  --binary "$build/grid-A" --source "$build/grid-A.sac" --cases A B C
+python3 -u m1_sac_hull.py --mech "$mech" --work "$work" --cfal "$cfal" \
+  --pbbs "$earlier/quickhull" --binary "$build/hull" --source "$build/hull.sac"
+python3 -u m1_sac_hull.py --mech "$mech" --work "$work" --cfal "$cfal" --original \
+  --pbbs "$earlier/quickhull" --binary "$build/hull-original" --source "$build/hull-original.sac"
+python3 -u m1_sac_hull.py --mech "$mech" --work "$work" --cfal "$cfal" \
+  --pbbs "$earlier/quickhull" --binary "$build/hull" --source "$build/hull.sac" \
+  --recheck-with "$ordered/quickhull/worker"
+```
+
+To obtain the two quadratic repeats, run the corrected SaC hull command
+again with `--geometry` and the same work folder. This writes a separate
+`sac-quickhull-quadratic-recheck.json`. The report compares both sets of
+hashes with the first check in `sac-quickhull-geometry.json`.
+
+For Accelerate, `$pkgdb` is the GHC package database in the populated
+Cabal store. Use the [GHC setup](../../m1/README.md#accelerate-and-apl)
+for this host. The example builds both variants, retaining the control
+under its own name. The smaller Attention runs used the first executable.
+The only change in the second build is in the separate MG module.
+
+```sh
+(
+  cd "$build" || exit 1
+  mv MG.hs MG-wrap.hs
+  for mode in mirror wrap
+  do
+    cp "MG-$mode.hs" MG.hs
+    ghc -O1 -threaded -rtsopts -package-db "$pkgdb" -hide-all-packages \
+      -package base -package deepseq -package bytestring -package accelerate \
+      -package accelerate-llvm-native Main.hs -o "accel-$mode"
+  done
+)
+python3 -u m1_additional.py --mech "$mech" --work "$work/mirror" --kernel accelerate-mg \
+  --binary "$build/accel-mirror" --source "$build/MG-mirror.hs" --inputs "$grid" --cases A B
+cp "$work/mirror/accelerate-mg.json" "$work/accelerate-mg-mirror.json"
+python3 -u m1_additional.py --mech "$mech" --work "$work" --kernel accelerate-attention \
+  --binary "$build/accel-mirror" --source "$build/Flash_custom.hs" --cases 16384-64 16384-128 8192-128
+python3 -u m1_additional.py --mech "$mech" --work "$work" --kernel accelerate-mg \
+  --binary "$build/accel-wrap" --source "$build/MG.hs" --inputs "$grid" --cases A B
+python3 -u m1_additional.py --mech "$mech" --work "$work/large" --kernel accelerate-attention \
+  --binary "$build/accel-wrap" --source "$build/Flash_custom.hs" --cases 32768-64 --swap-limit-mib 256
+cp "$work/large/accelerate-attention.json" "$work/accelerate-attention-large.json"
 ```

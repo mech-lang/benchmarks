@@ -651,10 +651,10 @@ def frame_template():
     return (ROOT / "quickhull-framed.mec").read_text().rstrip() + "\n\n"
 
 
-def framed_source(levels):
+def framed_source(levels, template=None):
     # Expand only the traversal frame. Every level calls its child at one
     # source site. The dynamic stack at the bottom has no fixed depth limit.
-    s = frame_template()
+    s = frame_template() if template is None else template.rstrip() + "\n\n"
     pre, rest = s.split("#Level(a<u64>", 1)
     block, tail = rest.split("#Bounds(n<u64>", 1)
     frame = "#Level(a<u64>" + block
@@ -666,11 +666,11 @@ def framed_source(levels):
     return pre + "#Bounds(n<u64>" + tail.replace("#Level", child)
 
 
-def hull_worker(args, tmp, points, n, levels):
+def hull_worker(args, tmp, points, n, levels, *, template=None):
     if not 1 <= levels <= 26:
         raise ValueError("expected between one and 26 inlined frames")
     source = tmp / "frames.mec"
-    source.write_text(framed_source(levels))
+    source.write_text(framed_source(levels, template))
     config = dict(P=dict(file=str(points), packed_le="u32", shape=[n, 2]), count=dict(u64=n))
     return link_worker(args, tmp, "hull_worker.rs", source, config, check_hull_layout)
 

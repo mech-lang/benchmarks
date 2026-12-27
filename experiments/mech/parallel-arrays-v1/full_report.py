@@ -17,7 +17,9 @@ PRIOR = FULL.parent / "apple-m1-baselines"
 ORDERED = scan_report.ARCHIVE
 OTHER = FULL.parent / "apple-m1-qualification"
 INPUTS = {r["dataset"]: r for r in datasets(True)}
-HULL_OBJECT = "615dfdd2ce61343cbf6f92353629e4f5d51c2e87a5f06a9868b494c3a64eb368"
+OLD_HULL_OBJECT = "615dfdd2ce61343cbf6f92353629e4f5d51c2e87a5f06a9868b494c3a64eb368"
+HULL_OBJECT = "fb0361bf606004b2dfb48e9c1b33d9fad197f74eb126e610abd0a3a25dd6769f"
+FUSED_OBJECT = "05724dff99e8f9f1e241a05b19161391c34416f611e9c64a204fdfc117c8aec0"
 
 
 def load(path):
@@ -129,32 +131,205 @@ def grid_attention_rows(directory, body):
             yield comparison(name, data, m, b, check, filename + " recheck.json", fixed=mean(old["optimized"]))
 
 
-def hull_rows(body):
-    hull = load(ORDERED / "quickhull.json")
-    matching(hull, body, 1, revision=False)
-    scan_report.hull_table(hull)
-    require(hull["build"]["object_sha256"] == HULL_OBJECT, "changed Quickhull object")
+def hull_samples(hull, dataset, program):
+    return [t for row in hull["runs"] if row["dataset"] == dataset
+            for call in row["calls"] if call["program"] == program for t in call["seconds"]]
+
+
+def hull_rows(directory, body):
+    prior = load(ORDERED / "quickhull.json")
+    hull = load(directory / "quickhull.json")
+    for report, expected in [(prior, OLD_HULL_OBJECT), (hull, HULL_OBJECT)]:
+        matching(report, body, 1, revision=False)
+        scan_report.hull_table(report)
+        require(report["build"]["object_sha256"] == expected, "changed Quickhull object")
+    require(hull["scans"] == prior["scans"] and hull["mech_revision"].startswith("5c080ddaec"),
+            "unexpected scan set or compiler revision")
+    fused = load(directory / "quickhull-fused.json")
+    matching(fused, body, 1, revision=False)
+    scan_report.hull_table(fused, fused=True)
+    require(fused["build"]["object_sha256"] == FUSED_OBJECT and fused["mech_revision"].startswith("a0dc72678a")
+            and fused["scans"] == {"stable-filter": 3, "indexed-extremum": 2,
+                                   "lexicographic-extrema": 1, "indexed-batch": fused["levels"]},
+            "unexpected fused Quickhull build")
+    archive = load(ORDERED / "controls.json")
+    for before, after, path in [(prior, hull, "scan-controls.json"), (hull, fused, "fused-controls.json")]:
+        controls = load(directory / path)
+        require(controls["executables"]["hull"] == after["build"]["worker_sha256"]
+                and controls["executables"]["old_hull"] == before["build"]["worker_sha256"]
+                and all(controls[k] == archive[k] for k in ("quickhull", "nbody")),
+                "changed Quickhull controls")
+    builds = load(directory / "fused-controls.json")["paired_objects"]
+    expected = [dict(n=r["n"], workers=data["workers"],
+                     hashes={k: v["object_sha256"] for k, v in r["objects"].items()})
+                for data in (load(directory / "nbody-1c.json"), body) for r in data["runs"]]
+    require(builds == expected, "different paired code")
     for ref in load(PRIOR / "hull-mech.json")["runs"]:
-        times = {"mech": [], "pbbs": []}
-        for row in hull["runs"]:
-            if row["dataset"] == ref["dataset"]:
-                for call in row["calls"]:
-                    times[call["program"]].extend(call["seconds"])
-        yield comparison(ref["dataset"], hull, times["mech"], times["pbbs"], "exact indices",
-                         "../apple-m1-ordered-scans/quickhull.json", fixed=mean(ref["optimized"]))
+        name = ref["dataset"]
+        peaks = {call["peak_bytes"] for row in fused["runs"] if row["dataset"] == name
+                 for call in row["calls"] if call["program"] == "mech"}
+        require(len(peaks) == 1, "inconsistent peak payload")
+        yield comparison(name, fused, hull_samples(fused, name, "mech"), hull_samples(fused, name, "pbbs"),
+                         "exact indices", "quickhull-fused.json fused-controls.json quickhull.json scan-controls.json",
+                         fixed=mean(hull_samples(hull, name, "pbbs")))
 
 
 def local_rows(directory=FULL):
     body = load(ORDERED / "nbody.json")
     matching(body, body, 4)
     scan_report.body_table(body)
-    result = [*nbody_rows(directory, body), *grid_attention_rows(directory, body), *hull_rows(body)]
+    result = [*nbody_rows(directory, body), *grid_attention_rows(directory, body), *hull_rows(directory, body)]
     expected = {(name, 1, "optimized") for name in INPUTS}
     expected.update((name, w, v) for name, ds in INPUTS.items() if ds["workload"] == "nbody"
                     for w in (1, 4) for v in ("strict", "optimized"))
     require(len(result) == len(expected) and
             {(r["dataset"], r["workers"], r["variant"]) for r in result} == expected, "incomplete local results")
     return result
+
+
+ADDITIONAL = {
+    "sac-attention": ("SaC", ["16384-64", "32768-64", "16384-128", "8192-128"]),
+    "sac-mg": ("SaC", ["A", "B", "C"]),
+    "sac-quickhull": ("SaC", ["circle", "rectangle", "quadratic"]),
+    "dace-mg": ("DaCe", ["A", "B", "C"]),
+    "accelerate-attention": ("Accelerate", ["16384-64", "16384-128", "8192-128"]),
+    "accelerate-attention-large": ("Accelerate", ["32768-64"]),
+    "accelerate-mg": ("Accelerate", ["A", "B"]),
+}
+
+
+def paging(calls):
+    """System activity including startup, input loading and result checks."""
+    def gib(key):
+        return sum(c["vm_pages"][key] * c["page_size"] for c in calls) / 2**30
+    return dict(compressed_gib=gib("Compressions"), swapout_gib=gib("Swapouts"))
+
+
+def additional_check(kernel, record, reference):
+    if "error" in record:
+        require("seconds" not in record, "interrupted call has a time")
+        return record["error"]
+    checked_time(record["seconds"])
+    if kernel == "attention":
+        require(record["errors"] == 0 and record["output_sha256"] == reference["output_sha256"],
+                "attention output differs")
+        return "exact"
+    if kernel == "mg":
+        passed = math.isclose(record["residual"], reference["optimized_residual"], rel_tol=1e-8)
+        require(math.isfinite(record["residual"]) and passed == record["matched"], "incorrect grid validation")
+        return "residual" if passed else "timing only"
+    require(record["pbbs_sha256"] == reference["optimized_sha256"]
+            and record["pbbs_count"] == reference["optimized_count"], "different PBBS output")
+    passed = (record["expected_sha256"] == record["output_sha256"] and record["pbbs_count"] == record["count"])
+    require(record["matched"] == passed, "incorrect hull validation")
+    return "exact coordinates" if passed else "timing only"
+
+
+def hull_repeats(directory, first):
+    """Verify both launch orders. Keep the primary Mech means fixed across languages."""
+    data = load(directory / "sac-quickhull-recheck.json")
+    archive = load(ORDERED / "quickhull.json")
+    matching(data, first, 1)
+    require(data["worker_sha256"] == archive["build"]["worker_sha256"]
+            and data["worker_revision"] == archive["mech_revision"]
+            and data["kernel"] == "sac-quickhull-recheck"
+            and all(data[k] == first[k] for k in ("source_sha256", "executable_sha256", "converter_sha256")),
+            "different Quickhull control")
+    result = {}
+    for row, original in zip(data["runs"], first["runs"][:2], strict=True):
+        require(row["order"] == ["sac", "mech", "mech", "sac"]
+                and len(row["calls"]) == len(row["mech_checks"]) == 2
+                and all(row[k] == original[k] for k in ("dataset", "input_sha256", "n")),
+                "invalid Quickhull repeats")
+        expected = original["calls"][0]
+        for check in row["mech_checks"]:
+            require(check["program"] == "mech" and checked_time(check["warmup"]) > 0
+                    and len(check["seconds"]) == 1 and checked_time(check["seconds"][0]) > 0
+                    and check["ordered_sha256"] == expected["pbbs_sha256"], "changed Mech hull")
+        require(all(c["expected_sha256"] == expected["expected_sha256"] and c["matched"]
+                    for c in row["calls"]), "changed SaC hull")
+        result[row["dataset"]] = row["calls"]
+    return result
+
+
+def quadratic_repeats(directory, data, row):
+    geometry = load(directory / "sac-quickhull-geometry.json")
+    first, origin, ties = geometry["checks"]
+    require(all(geometry[k] == row[k] for k in ("dataset", "input_sha256", "n"))
+            and all(first[k] == data[k] for k in ("source_sha256", "executable_sha256"))
+            and all(first[k] == row["calls"][0][k] for k in (
+                "count", "pbbs_count", "pbbs_sha256", "output_sha256", "expected_sha256", "matched"))
+            and first["output_sha256"] == origin["output_sha256"]
+            and [c["count"] for c in (first, origin, ties)] == [548152, 548152, 548080],
+            "unmatched SaC geometry check")
+    for check in geometry["checks"]:
+        require(check["same_corners"] and check["corners"] == check["pbbs_corners"] == 547348
+                and check["corners_sha256"] == check["pbbs_corners_sha256"] == first["pbbs_corners_sha256"]
+                and check["pbbs_sha256"] == first["pbbs_sha256"]
+                and check["expected_sha256"] == first["expected_sha256"], "changed hull corners")
+
+    repeat = load(directory / "sac-quickhull-quadratic-recheck.json")
+    matching(repeat, data, 1, revision=False)
+    require(repeat["kernel"] == "sac-quickhull-quadratic-recheck" and
+            all(repeat[k] == data[k] for k in ("source_sha256", "executable_sha256", "converter_sha256")),
+            "different quadratic program")
+    repeated, = repeat["runs"]
+    require(all(repeated[k] == row[k] for k in ("dataset", "input_sha256", "n"))
+            and repeated["order"] == ["sac", "sac"] and len(repeated["calls"]) == 2,
+            "different quadratic inputs or sample count")
+    for call in repeated["calls"]:
+        require(all(call[k] == first[k] for k in (
+            "count", "pbbs_count", "pbbs_sha256", "expected_sha256", "output_sha256", "matched",
+            "same_corners", "corners", "pbbs_corners", "corners_sha256", "pbbs_corners_sha256")),
+            "different quadratic recheck output")
+    return repeated["calls"]
+
+
+def additional_rows(local, directory):
+    attention = load(directory / "attention.json")
+    references = {}
+    for kernel, report in (("attention", attention), ("mg", load(directory / "grid-mech.json")),
+                           ("quickhull", load(PRIOR / "hull-mech.json"))):
+        for r in report["runs"]:
+            references[baseline.key(kernel, r)] = r
+    elapsed = {r["dataset"]: r["mech_seconds"] for r in local if r["workload"] != "nbody"}
+    for stem, (program, cases) in ADDITIONAL.items():
+        filename = stem + ".json"
+        data = load(directory / filename)
+        matching(data, attention, 1)
+        if program == "Accelerate":
+            require(data["driver_sha256"] == file_digest(ROOT / "m1/Other.hs"), "different Accelerate driver")
+        repeats = hull_repeats(directory, data) if stem == "sac-quickhull" else {}
+        kernel = stem.split("-")[1]
+        require(data["kernel"] == stem.removesuffix("-large") and [r["dataset"] for r in data["runs"]] == cases,
+                f"incorrect inputs for {stem}")
+        for row in data["runs"]:
+            name = row["dataset"]
+            ref = references[name]
+            require(INPUTS[name]["workload"] == kernel and row["n"] == ref["n"]
+                    and row["input_sha256"] == ref["input_sha256"], f"different {stem} input")
+            if stem == "dace-mg":
+                require(row["driver_sha256"] == file_digest(ROOT / "m1/dace_mg.py")
+                        and len(row["graphs"]) == 6, "changed DaCe graph driver")
+            calls = row["calls"]
+            require(len(calls) == (2 if stem == "sac-attention" else 1), "unexpected sample count")
+            evidence = filename
+            if name in repeats:
+                calls = calls + repeats[name]
+                evidence += " sac-quickhull-recheck.json"
+            checks = {additional_check(kernel, call, ref) for call in calls}
+            require(len(checks) == 1, "inconsistent validation")
+            check, = checks
+            if stem == "sac-quickhull" and name == "quadratic":
+                require(check == "timing only", "expected distinct edge samples")
+                calls = calls + quadratic_repeats(directory, data, row)
+                check = "same corners"
+                evidence += " sac-quickhull-geometry.json sac-quickhull-quadratic-recheck.json"
+            times = [call["seconds"] for call in calls if "seconds" in call]
+            seconds = mean(times) if times else None
+            score = elapsed[name] / seconds if seconds and check != "timing only" else None
+            yield dict(dataset=name, profile="native inputs", workers=1, program=program, seconds=seconds,
+                       calls=len(times), validation=check, relative_to_mech=score, evidence=evidence, **paging(calls))
 
 
 def language_rows(local, directory=FULL):
@@ -221,6 +396,8 @@ def language_rows(local, directory=FULL):
         score = record["mech_seconds"] / seconds if seconds and validation != "timing only" else None
         rows.append(dict(dataset=name, profile="native inputs", workers=1, program="Futhark", seconds=seconds,
                          calls=len(samples), validation=validation, relative_to_mech=score, evidence=evidence))
+        if "vm_pages" in run:
+            rows[-1].update(paging([run]))
     require(not refs, "missing local input")
     dace = load(directory / "dace-attention.json")
     matching(dace, base, 1)
@@ -237,8 +414,14 @@ def language_rows(local, directory=FULL):
         elapsed = mean(map(checked_time, run["seconds"]))
         rows.append(dict(dataset=name, profile="native inputs", workers=1, program="DaCe", seconds=elapsed,
                          calls=2, validation="exact", relative_to_mech=mt / elapsed, evidence="dace-attention.json"))
+    rows.extend(additional_rows(local, directory))
+    for row in rows:
+        row.setdefault("compressed_gib", None)
+        row.setdefault("swapout_gib", None)
+        ratio = row["relative_to_mech"]
+        row["mech_speedup"] = 1 / ratio if ratio is not None else None
+    require(len({(r["dataset"], r["program"], r["workers"]) for r in rows}) == len(rows), "duplicate result")
     return rows
-
 
 
 def markdown(local, paper, languages):
@@ -299,10 +482,13 @@ def markdown(local, paper, languages):
     lines += ["", "## Other Apple M1 programs", "",
               "These times are in seconds. The four-worker signed-mass runs use the "
               "[earlier M1 language tests](../apple-m1-qualification/nbody-m1.md). "
-              "They use different initial conditions and integration rules from the OpenMP C rows above."]
+              "They use different initial conditions and integration rules from the OpenMP C rows above. "
+              "A dash marks an unavailable comparison. Stopped runs have no score. "
+              "See [checks and adaptations](README.md#other-m1-language-runs) and "
+              "[sample counts and speedups](languages.csv)."]
     for workers in [4, 1]:
         table = [r for r in languages if r["workers"] == workers]
-        programs = list(dict.fromkeys(r["program"] for r in table))
+        programs = ["Mech", "Accelerate", "DaCe", "Futhark", "SaC"]
         lines += ["", "### " + ("Four workers, signed masses" if workers == 4 else "One worker, native inputs"),
                   "", "| Input | " + " | ".join(programs) + " |", "|---|" + "---:|" * len(programs)]
         for name in dict.fromkeys(r["dataset"] for r in table):
@@ -311,12 +497,17 @@ def markdown(local, paper, languages):
                 matches = [r for r in table if r["dataset"] == name and r["program"] == program]
                 if matches and matches[0]["seconds"]:
                     r, = matches
-                    cells.append(f"{r['seconds']:.4f}" + ("†" if r["validation"] == "timing only" else ""))
+                    cells.append(f"{r['seconds']:.4f}" + ("†" if r["validation"] == "same corners" else ""))
                 else:
-                    cells.append("—")
+                    cells.append("Stopped" if matches else "—")
             lines.append("| " + " | ".join(cells) + " |")
-    if any(r["validation"] == "timing only" for r in languages):
-        lines += ["", "† Timing only. The final output differs from the control."]
+    lines += ["", "Accelerate MultiGrid uses periodic boundaries. SaC Quickhull includes a correction "
+              "to the output index. The full Attention inputs are uniform. Most added times are single calls. "
+              "SaC MultiGrid limits modulo partitioning to fit the compiler in memory. "
+              "Class C and the two completed Futhark hulls are sensitive to memory pressure."]
+    lines += ["", "† SaC and PBBS agree on all 547,348 ordered corners. SaC retains 804 additional "
+              "points on straight edges and PBBS retains 809. The elapsed times compare the same "
+              "geometric hull with different boundary samples."]
     return "\n".join(lines) + "\n"
 
 

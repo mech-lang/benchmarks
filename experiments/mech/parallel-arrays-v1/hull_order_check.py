@@ -2,12 +2,14 @@
 
 import argparse
 import json
+import os
 import subprocess
 import tempfile
 from collections import Counter
 from pathlib import Path
 
 from baseline_cpu import checked_time, hull_worker, metadata, run_c, save
+from multigrid_order_check import vm_counters
 from run import ROOT, file_digest
 
 BASELINE = ROOT / "results/apple-m1-baselines/hull-mech.json"
@@ -45,8 +47,9 @@ def main():
     for name in ("mech", "work", "inputs", "pbbs"):
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--samples", type=int, default=2)
+    parser.add_argument("--fused", action="store_true", help="use the combined stable filters and ordered maxima")
     args = parser.parse_args()
-    args.kernel = "quickhull"
+    args.kernel = "quickhull-fused" if args.fused else "quickhull"
     for key in ("mech", "work", "inputs", "pbbs"):
         setattr(args, key, getattr(args, key).resolve())
     args.work.mkdir(parents=True, exist_ok=True)
@@ -57,11 +60,14 @@ def main():
     for row in old["runs"]:
         if file_digest(args.inputs / row["dataset"] / "points.bin") != row["input_sha256"]:
             raise ValueError("different point input")
-    tmp = args.work / "quickhull"
+    tmp = args.work / args.kernel
     tmp.mkdir(exist_ok=True)
+    template = ROOT / "quickhull-fused.mec" if args.fused else ROOT / "quickhull-framed.mec"
     worker, build = hull_worker(args, tmp, args.inputs / "circle/points.bin",
-                                old["runs"][0]["n"], old["levels"])
-    if any(build[k] != old["build"][k] for k in ("source_sha256", "host_sha256")):
+                                old["runs"][0]["n"], old["levels"], template=template.read_text())
+    data.update(template_sha256=file_digest(template), levels=old["levels"])
+    if (build["host_sha256"] != old["build"]["host_sha256"]
+            or (not args.fused and build["source_sha256"] != old["build"]["source_sha256"])):
         raise ValueError("different Mech program or host")
     meta = json.loads((tmp / "entry.metadata.json").read_text())
     scans = Counter(s["kind"] for s in meta["indexed_scans"])
@@ -73,7 +79,11 @@ def main():
             calls = []
             for kind in order:
                 with tempfile.TemporaryDirectory(dir=tmp) as folder:
+                    before = vm_counters()
                     call = measure(args, worker, row, Path(folder), kind)
+                    after = vm_counters()
+                    call.update(page_size=os.sysconf("SC_PAGE_SIZE"),
+                                vm_pages={k: after[k] - before[k] for k in before})
                 print(row["dataset"], kind, call["seconds"], flush=True)
                 calls.append(call)
             data["runs"].append(dict(dataset=row["dataset"], n=row["n"],

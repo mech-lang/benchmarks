@@ -30,14 +30,50 @@ def compare_hull(points, indices, data):
     if (not data.startswith(header) or columns != 2 or count <= 0 or
             len(coords) < count * 16 or coords[count * 16:] not in (b"", b"\n")):
         raise ValueError("invalid hull dimensions or binary output")
-    coords = coords[:count * 16]
+    return compare_coordinates(points, indices, coords[:count * 16])
+
+
+def corners(coords):
+    """Drop only points strictly between their neighbors on an integer segment."""
+    points = []
+    for x, y in struct.iter_unpack("<dd", coords):
+        if not (x.is_integer() and y.is_integer() and 0 <= x < 2**32 and 0 <= y < 2**32):
+            raise ValueError("expected unsigned integer coordinates")
+        points.append((int(x), int(y)))
+    result = bytearray()
+    for i, (x, y) in enumerate(points):
+        ax, ay = points[i - 1]
+        bx, by = points[(i + 1) % len(points)]
+        u, v = x - ax, y - ay
+        w, z = bx - x, by - y
+        cross = u * z - v * w
+        if cross > 0 or (cross == 0 and u * w + v * z <= 0):
+            raise ValueError("reversed turn, duplicate vertex or backtracking")
+        if cross < 0:
+            result += struct.pack("<II", x, y)
+    if len(result) < 24:
+        raise ValueError("expected at least three corners")
+    return bytes(result)
+
+
+def compare_coordinates(points, indices, coords, *, check_corners=False):
+    """Compare ordered little-endian FP64 pairs to the vertices returned by PBBS."""
+    if not coords or len(coords) % 16:
+        raise ValueError("incomplete vertex sequence")
+    count = len(coords) // 16
     expected = bytearray(4 * len(indices))
     with points.open("rb") as src, mmap.mmap(src.fileno(), 0, access=mmap.ACCESS_READ) as buf:
         for j, (i,) in enumerate(struct.iter_unpack("<I", indices)):
             struct.pack_into("<dd", expected, j * 16, *struct.unpack_from("<II", buf, i * 8))
+    extra = {}
+    if check_corners:
+        observed, reference = corners(coords), corners(expected)
+        extra.update(corners=len(observed) // 8, pbbs_corners=len(reference) // 8,
+                     corners_sha256=digest(observed), pbbs_corners_sha256=digest(reference),
+                     same_corners=observed == reference)
     return dict(count=count, pbbs_count=len(indices) // 4, pbbs_sha256=digest(indices),
                 output_sha256=digest(coords), expected_sha256=digest(expected),
-                matched=coords == expected)
+                matched=coords == expected, **extra)
 
 
 def timed_call(exe, points, row, tmp):

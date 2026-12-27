@@ -20,9 +20,9 @@
 | Attention 32,768 × 64 | Tiled C (NEON) | 5.1022 | 5.5369 | **1.085×** | 1.098× | 4 | within tolerance |
 | Attention 16,384 × 128 | Tiled C (NEON) | 1.9965 | 2.2504 | **1.127×** | 1.137× | 4 | within tolerance |
 | Attention 8,192 × 128 | Tiled C (NEON) | 0.4980 | 0.5477 | **1.100×** | 1.100× | 4 | within tolerance |
-| Quickhull circle | PBBS C++ | 1.8409 | 2.3473 | **1.275×** | 1.511× | 4 | exact indices |
-| Quickhull rectangle | PBBS C++ | 1.2856 | 1.5122 | **1.176×** | 1.462× | 4 | exact indices |
-| Quickhull quadratic | PBBS C++ | 22.6948 | 26.0026 | **1.146×** | 1.126× | 4 | exact indices |
+| Quickhull circle | PBBS C++ | 0.9056 | 2.4193 | **2.672×** | 2.364× | 4 | exact indices |
+| Quickhull rectangle | PBBS C++ | 0.6711 | 1.7727 | **2.642×** | 2.149× | 4 | exact indices |
+| Quickhull quadratic | PBBS C++ | 8.2717 | 25.3297 | **3.062×** | 3.073× | 4 | exact indices |
 
 ### Four workers
 
@@ -108,27 +108,31 @@ These are the [Appendix A means](https://doi.org/10.1016/j.jpdc.2026.105375). Hi
 
 ## Other Apple M1 programs
 
-These times are in seconds. The four-worker signed-mass runs use the [earlier M1 language tests](../apple-m1-qualification/nbody-m1.md). They use different initial conditions and integration rules from the OpenMP C rows above.
+These times are in seconds. The four-worker signed-mass runs use the [earlier M1 language tests](../apple-m1-qualification/nbody-m1.md). They use different initial conditions and integration rules from the OpenMP C rows above. A dash marks an unavailable comparison. Stopped runs have no score. See [checks and adaptations](README.md#other-m1-language-runs) and [sample counts and speedups](languages.csv).
 
 ### Four workers, signed masses
 
-| Input | Mech | Futhark | DaCe | SaC | Accelerate |
+| Input | Mech | Accelerate | DaCe | Futhark | SaC |
 |---|---:|---:|---:|---:|---:|
-| N-body 1k | 32.6987 | 40.6649 | 99.5463 | 40.2685 | 44.0845 |
-| N-body 10k | 28.5681 | 40.2212 | 94.4380 | 38.5201 | 37.4111 |
-| N-body 100k | 28.7412 | 39.8053 | 609.6014 | 38.8276 | 36.9474 |
+| N-body 1k | 32.6987 | 44.0845 | 99.5463 | 40.6649 | 40.2685 |
+| N-body 10k | 28.5681 | 37.4111 | 94.4380 | 40.2212 | 38.5201 |
+| N-body 100k | 28.7412 | 36.9474 | 609.6014 | 39.8053 | 38.8276 |
 
 ### One worker, native inputs
 
-| Input | Mech | Futhark | DaCe |
-|---|---:|---:|---:|
-| MultiGrid A | 0.3610 | 1.1400 | — |
-| MultiGrid B | 1.6161 | 5.1833 | — |
-| MultiGrid C | 15.6634 | — | — |
-| Attention 16,384 × 64 | 1.2803 | 22.3551 | 1.6131 |
-| Attention 32,768 × 64 | 5.1022 | 94.9298 | 6.5205 |
-| Attention 16,384 × 128 | 1.9965 | 52.7194 | 2.4052 |
-| Attention 8,192 × 128 | 0.4980 | 11.9199 | 0.5985 |
-| Quickhull circle | 1.8409 | 51.4840 | — |
-| Quickhull rectangle | 1.2856 | 46.6610 | — |
-| Quickhull quadratic | 22.6948 | — | — |
+| Input | Mech | Accelerate | DaCe | Futhark | SaC |
+|---|---:|---:|---:|---:|---:|
+| MultiGrid A | 0.3610 | 2.3503 | 0.7467 | 1.1400 | 10.1701 |
+| MultiGrid B | 1.6161 | 10.7925 | 3.0132 | 5.1833 | 48.6623 |
+| MultiGrid C | 15.6634 | — | 45.3702 | Stopped | Stopped |
+| Attention 16,384 × 64 | 1.2803 | 22.1954 | 1.6131 | 22.3551 | 21.9396 |
+| Attention 32,768 × 64 | 5.1022 | 95.6503 | 6.5205 | 94.9298 | 89.1855 |
+| Attention 16,384 × 128 | 1.9965 | 49.8073 | 2.4052 | 52.7194 | 48.6771 |
+| Attention 8,192 × 128 | 0.4980 | 11.9125 | 0.5985 | 11.9199 | 11.9321 |
+| Quickhull circle | 0.9056 | — | — | 51.4840 | 1.9976 |
+| Quickhull rectangle | 0.6711 | — | — | 46.6610 | 1.6555 |
+| Quickhull quadratic | 8.2717 | — | — | Stopped | 6.3140† |
+
+Accelerate MultiGrid uses periodic boundaries. SaC Quickhull includes a correction to the output index. The full Attention inputs are uniform. Most added times are single calls. SaC MultiGrid limits modulo partitioning to fit the compiler in memory. Class C and the two completed Futhark hulls are sensitive to memory pressure.
+
+† SaC and PBBS agree on all 547,348 ordered corners. SaC retains 804 additional points on straight edges and PBBS retains 809. The elapsed times compare the same geometric hull with different boundary samples.

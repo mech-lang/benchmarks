@@ -85,15 +85,40 @@ def compare_bodies(tmp, previous, current):
                 yield dict(n=n, workers=workers, kind=kind, input_sha256=sha, positions_sha256=digest(data))
 
 
+def verify_pair_objects(driver, tmp):
+    """Re-emit all three objects for each archived unit-weight configuration."""
+    verified = []
+    for archive in ("apple-m1-full/nbody-1c", "apple-m1-ordered-scans/nbody"):
+        record = json.loads((ROOT / "results" / (archive + ".json")).read_text())
+        workers = record["workers"]
+        source = ROOT / "nbody-openmp.mec"
+        if file_digest(source) != record["mech_source_sha256"]:
+            raise ValueError("different source")
+        for row in record["runs"]:
+            n = row["n"]
+            with tempfile.TemporaryDirectory(dir=tmp) as path:
+                folder = Path(path)
+                shapes = json.dumps(dict(P=[n, 3], M=[n, 1]))
+                meta = json.loads(subprocess.check_output([driver, source, folder, "array", shapes, str(workers)]))
+                hashes = {k: file_digest(folder / (k + ".o")) for k in meta["objects"]}
+                if hashes != {k: v["object_sha256"] for k, v in row["objects"].items()}:
+                    raise ValueError(f"different code for {n} rows and {workers} workers")
+                verified.append(dict(n=n, workers=workers, hashes=hashes))
+    return verified
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("old-hull", "hull", "old-driver", "driver", "output"):
         parser.add_argument("--" + name, type=Path, required=True)
+    parser.add_argument("--check-pairs", action="store_true", help="check all previously timed paired objects")
     args = parser.parse_args()
-    hashes = {k: file_digest(path) for k, path in vars(args).items() if k != "output"}
+    hashes = {k: file_digest(path) for k, path in vars(args).items() if k not in ("output", "check_pairs")}
     with tempfile.TemporaryDirectory() as work:
         hulls = list(hull_cases(work, args.old_hull.resolve(), args.hull.resolve()))
         bodies = list(compare_bodies(work, args.old_driver.resolve(), args.driver.resolve()))
         record = dict(executables=hashes, quickhull=hulls, nbody=bodies)
+        if args.check_pairs:
+            record["paired_objects"] = verify_pair_objects(args.driver.resolve(), work)
         args.output.write_text(json.dumps(record, indent=2) + "\n")
         print(len(hulls), "hulls and", len(bodies), "position arrays matched byte for byte")

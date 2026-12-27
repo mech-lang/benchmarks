@@ -9,7 +9,8 @@ from unittest.mock import patch
 
 import full_report as report
 import paper_results
-from m1_references import compare_hull
+from m1_references import compare_hull, corners
+from m1_sac_hull import parse_output
 from portability import datasets, per_target
 
 
@@ -56,6 +57,23 @@ class PublishedTests(unittest.TestCase):
             self.assertFalse(compare_hull(points, struct.pack("<II", 0, 2), pairs)["matched"])
             with self.assertRaises(ValueError):
                 compare_hull(points, struct.pack("<II", 2, 0), pairs[:-1])
+            log = "Found 2 elemens on the hull\nelapsed 3.14 s\n"
+            indices = struct.pack("<II", 2, 0)
+            self.assertTrue(parse_output(points, indices, b"7 3\n4 9\n", log)["matched"])
+            self.assertFalse(parse_output(points, indices, b"4 9\n7 3\n", log)["matched"])
+            with self.assertRaises(ValueError):
+                parse_output(points, indices, b"7 3\n4", log)
+
+
+    def test_collinear_edge_samples(self):
+        def pairs(*values):
+            return struct.pack(f"<{len(values)}d", *values)
+        expected = corners(pairs(0, 0, 0, 3, 4, 3, 4, 0))
+        self.assertEqual(corners(pairs(0, 0, 0, 1, 0, 3, 4, 3, 4, 0, 2, 0)), expected)
+        for bad in [(0, 0, 0, 2, 0, 1, 4, 3, 4, 0), (0, 0, 0, 1.5, 4, 3, 4, 0),
+                    (0, 0, 0, 3, 0, 3, 4, 0), (0, 0, 4, 0, 4, 3, 0, 3)]:
+            with self.assertRaises(ValueError):
+                corners(pairs(*bad))
 
 
 class LocalTests(unittest.TestCase):
@@ -95,9 +113,15 @@ class LocalTests(unittest.TestCase):
 
     def test_keep_language_inputs_separate(self):
         rows = report.language_rows(report.local_rows())
-        self.assertEqual(len(rows), 39)
-        self.assertEqual(sum(r['program'] == 'DaCe' and r['workers'] == 1 for r in rows), 4)
-        self.assertEqual({r['dataset'] for r in rows if not r['calls']}, {'C', 'quadratic'})
+        self.assertEqual(len(rows), 58)
+        self.assertEqual(sum(r['program'] == 'DaCe' and r['workers'] == 1 for r in rows), 7)
+        self.assertEqual({(r["program"], r["dataset"]) for r in rows if not r["calls"]},
+                         {("Futhark", "C"), ("SaC", "C"), ("Futhark", "quadratic")})
+        self.assertEqual([(r["program"], r["dataset"]) for r in rows if r["validation"] == "same corners"],
+                         [("SaC", "quadratic")])
+        self.assertEqual(sum(r["program"] != "Mech" and r["mech_speedup"] is not None for r in rows), 42)
+        self.assertEqual([r["calls"] for r in rows if r["program"] == "SaC"
+                          and report.INPUTS[r["dataset"]]["workload"] == "quickhull"], [3, 3, 3])
         for r in rows:
             if r["profile"] == "signed masses":
                 self.assertEqual(r["workers"], 4)
@@ -107,6 +131,47 @@ class LocalTests(unittest.TestCase):
                 self.assertNotEqual(report.INPUTS[r["dataset"]]["workload"], "nbody")
             if r["validation"] == "timing only" or not r["calls"]:
                 self.assertIsNone(r["relative_to_mech"])
+                self.assertIsNone(r["mech_speedup"])
+            else:
+                self.assertAlmostEqual(r["relative_to_mech"] * r["mech_speedup"], 1)
+
+    def test_additional_measurements(self):
+        rows = report.local_rows()
+        additional = list(report.additional_rows(rows, report.FULL))
+        self.assertEqual(len(additional), 19)
+        times = {r["dataset"]: r["mech_seconds"] for r in rows if r["workload"] != "nbody"}
+        for item in additional:
+            if item["relative_to_mech"] is not None:
+                self.assertAlmostEqual(item["relative_to_mech"], times[item["dataset"]] / item["seconds"])
+
+    def test_detect_incorrect_additional_results(self):
+        read = report.load
+        local = report.local_rows()
+        for file, field, value in [("sac-attention.json", "errors", 1),
+                                   ("dace-mg.json", "residual", 0.5),
+                                   ("sac-quickhull.json", "pbbs_sha256", ""),
+                                   ("sac-quickhull-quadratic-recheck.json", "corners_sha256", "")]:
+            def changed(path):
+                data = read(path)
+                if path.name == file:
+                    data["runs"][0]["calls"][0][field] = value
+                return data
+            with self.subTest(file=file), patch.object(report, "load", changed), self.assertRaises(ValueError):
+                list(report.additional_rows(local, report.FULL))
+
+    def test_reject_changed_scan_evidence(self):
+        read = report.load
+        for file in ("scan-controls.json", "fused-controls.json", "sac-quickhull-geometry.json"):
+            def changed(path):
+                data = read(path)
+                if path.name == file:
+                    if "checks" in data:
+                        data["checks"][0]["corners_sha256"] = "0" * 64
+                    else:
+                        data["executables"]["hull"] = "0" * 64
+                return data
+            with self.subTest(file=file), patch.object(report, "load", changed), self.assertRaises(ValueError):
+                report.language_rows(report.local_rows())
 
     def test_rebuild(self):
         with tempfile.TemporaryDirectory() as folder:

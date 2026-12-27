@@ -17,6 +17,19 @@ All three Mech simulations matched strict C bit for bit. These timings
 are exploratory. In this chart **1.38× means Mech was 38% faster**.
 MultiGrid C drops to 1.03× when we hold the earlier NAS time fixed.
 
+The [combined Quickhull scan](results/apple-m1-full/README.md#quickhull-results)
+cut the mean time for 100 million quadratic points from 17.61 s to
+8.27 s. Every index matched PBBS in order. Peak live array payload
+rose from 2.25 GiB to 2.80 GiB. See [compiler assumptions](results/apple-m1-full/README.md#compiler-assumptions)
+for the limits of these CPU optimizations.
+
+Mech finished ahead on 41 of 42 [checked comparisons](results/apple-m1-full/README.md#other-m1-language-runs)
+with Accelerate, DaCe, Futhark and SaC. Signed-mass N-body uses four
+workers and the other tests use one. Three attempts stopped under
+memory pressure. SaC averaged 6.314 s on quadratic Quickhull, 1.31× faster
+than Mech. Both programs returned the same 547,348 corners. SaC kept
+804 other points on straight edges and Mech kept 809.
+
 The paper section covers all 39 configurations on EPYC and A30, including
 36 native baselines and the three Quickhull GPU inputs without baselines.
 Mech remains unmeasured on those machines.

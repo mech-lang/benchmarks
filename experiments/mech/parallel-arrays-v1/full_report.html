@@ -93,14 +93,21 @@ select,nav{display:none}tr{break-inside:avoid}.plot{width:60px}*{print-color-adj
 <p class="foot">Section 10.3 reports 23 of 36 matches or wins. Recalculating from the printed Appendix A means gives 21. In the rounded main tables, the 32-core N-body results at 1k and 10k tie the baseline. Both fall just below it in the appendix. The authors describe using unrounded run data for their own comparisons.</p>
 </section>
 <section id="languages">
-<div class="heading"><div><h2>Other M1 programs</h2><p>Elapsed seconds on matched inputs. Lower is faster.</p></div></div>
+<div class="heading"><div><h2>Other M1 programs</h2><p id="otherCaption" aria-live="polite"></p></div>
+<label>Show <select id="otherunit"><option value="seconds">Elapsed seconds</option><option value="relative">Mech speedup</option></select></label></div>
+<p class="scoring" id="otherRecord"></p>
 <div id="other"></div>
-<p class="foot">Signed-mass N-body has a different time step, softening and integration rule from the C benchmark. Those four-worker results use the earlier Mech build. GNU APL completed a short control only. The other one-worker inputs use the Mech times above. Dashes indicate unavailable full runs. Futhark MultiGrid C reached a 15-minute limit during heavy paging. Quadratic Quickhull hit the free-disk guard. Circle and rectangle completed under memory pressure.</p>
+<p class="foot">Select a result for sample counts, checks, memory activity and source data. A dash means no full comparison was attempted. Stopped attempts have no score. Most new language times are single calls.</p>
+<p class="foot">† SaC was faster on quadratic Quickhull. All 547,348 corners matched in order. SaC kept 804 intermediate points along straight edges and PBBS kept 809. <a href="README.md#quickhull-results">Compare the source versions and output checks</a>.</p>
+<p class="foot">Signed-mass N-body uses the earlier Mech build and a different time step, softening and integration rule from the C benchmark. GNU APL completed a short control only. Attention uses uniform inputs. Accelerate MultiGrid uses NAS periodic boundaries. SaC Quickhull includes a correction to the vertex index. The SaC grid build limits modulo partitioning to fit the compiler in memory. <a href="README.md#other-m1-language-runs">See adaptations and controls</a>.</p>
+<p class="foot">Memory pressure affects Class C and both completed Futhark hulls. SaC MultiGrid C reached the 1 GiB swapout limit. Futhark MultiGrid C reached a 15-minute limit during heavy paging. Futhark quadratic Quickhull hit the free-disk guard.</p>
 </section>
 <section id="method">
 <h2>Method &amp; data</h2>
 <h3>What counts as a win?</h3>
 <p>Each local comparison uses matching worker counts. Timing-only rows are excluded from validated wins. The study counts an input once when any of its five languages achieves at least the baseline speed on that platform. It allows different winners for different inputs.</p>
+<h3>Which compiler optimizations ran?</h3>
+<p>The Mech programs use experimental CPU schedules. The combined Quickhull loop collects candidates and chooses both pivots in one pass. N-body shares work only where exchanging rows negates the computed term. <a href="README.md#compiler-assumptions">Read the checks and limits</a>.</p>
 <h3>How much precision do the times support?</h3>
 <p>Local times are exploratory means. Runs exclude compilation and input transport. One-worker N-body has one observation per build. The paper used up to five warmups and at least ten timed calls, targeting a standard error below 3%. No hardware conversion or extrapolation is used.</p>
 <h3>Sources</h3>
@@ -216,24 +223,40 @@ function drawPaper(){
   el("coverage").textContent=met+" of "+eligible+" baselines matched or beaten · Appendix A means";
   el("legend").textContent=highlight?"Highlighted cells match or beat the baseline":"— Unreported";
 }
+function languageDetail(r){
+  const ref=local.find(t=>t.dataset===r.dataset);
+  const links=r.evidence.split(" ").map(p=>'<a href="'+p+'">'+p.split("/").pop()+'</a>').join(" · ");
+  const vm=r.compressed_gib==null?[]:[
+    ["System compression",r.compressed_gib.toFixed(3)+" GiB"],
+    ["System swapouts",r.swapout_gib.toFixed(3)+" GiB"],
+    ["Scope","All applications during the process, including setup. Page counts include repeated activity."]];
+  showDetail(r.program+" · "+key(ref), r.workers+" worker"+(r.workers===1?"":"s")+" · "+r.profile,[
+    ["Output check", r.validation],["Calls",r.calls],["Mean time",r.seconds?sec(r.seconds)+" s":"—"],
+    ["Mech speedup",r.mech_speedup?speed(r.mech_speedup):"—"],...vm,["Evidence",links]]);
+}
 function drawLanguages(){
+  const relative=el("otherunit").value==="relative";
+  el("otherCaption").textContent=relative?"Above 1× means Mech was faster than the program in that column.":"Elapsed seconds on matched inputs. Lower is faster.";
+  const valid=languages.filter(r=>r.program!=="Mech"&&r.mech_speedup);
+  const wins=valid.filter(r=>r.mech_speedup>1);
+  el("otherRecord").textContent="Mech was faster in "+wins.length+" of "+valid.length+" checked comparisons across both worker counts, including one match on corners only.";
   let html="";
   for(const workers of [4,1]){
-    const programs=workers===4?["Mech","Accelerate","GNU APL","DaCe","Futhark","SaC"]:["Mech","Futhark","DaCe"];
+    const programs=["Mech","Accelerate","DaCe","Futhark","SaC"];
     const rows=languages.filter(r=>r.workers===workers);
     html+="<h3>"+(workers===4?"N-body · signed masses · 4 workers":"NAS, Attention and PBBS inputs · 1 worker")+"</h3>"+
-      '<div class="scroll"><table aria-label="Other Apple M1 programs, '+workers+' workers">'+head(["Input",...programs,...(workers===1?["Futhark check"]:[])])+"<tbody>";
+      '<div class="scroll"><table aria-label="Other Apple M1 programs, '+workers+' workers">'+head(["Input",...programs])+"<tbody>";
     for(const m of rows.filter(r=>r.program==="Mech")){
       const entries=rows.filter(r=>r.dataset===m.dataset);
       const ref=local.find(r=>r.dataset===m.dataset);
       html+='<tr><th scope="row">'+key(ref)+'</th>';
       for(const p of programs){
         const r=entries.find(e=>e.program===p);
-        html+=r && r.seconds?'<td class="'+(r.relative_to_mech===null?"warn":"")+'">'+sec(r.seconds)+'</td>':empty;
-      }
-      if(workers===1){
-        const f=entries.find(e=>e.program==="Futhark");
-        html+="<td>"+(f.seconds?f.validation:"Incomplete")+"</td>";
+        if(!r){html+=empty;continue}
+        const rate=r.mech_speedup;
+        const value=!r.seconds?"Stopped":!rate?"Unscored":(relative?speed(rate):sec(r.seconds))+(r.validation==="same corners"?"†":"");
+        const tint=!rate?"warn":relative&&p!=="Mech"?(rate>=1?"win shaded":"loss"):"";
+        html+='<td class="'+tint+'"><button data-lang="'+languages.indexOf(r)+'" aria-label="'+key(ref)+' '+p+' '+value+'">'+value+'</button></td>';
       }
       html+="</tr>";
     }
@@ -241,6 +264,8 @@ function drawLanguages(){
   }
   el("other").innerHTML=html;
 }
+el("otherunit").addEventListener("change",drawLanguages);
+el("other").addEventListener("click",e=>{if(e.target.dataset.lang!==undefined)languageDetail(languages[Number(e.target.dataset.lang)])});
 el("localunit").addEventListener("change",drawLocal);
 el("build").addEventListener("change",drawLocal);
 el("metric").addEventListener("change",drawPaper);
