@@ -33,8 +33,8 @@ def schedule(work):
     return shared
 
 
-def compare(current, codegen):
-    previous = read(ORIGINAL / FILES["mg"])
+def compare(current, codegen, baseline=ORIGINAL):
+    previous = read(baseline / FILES["mg"])
     conditions = (
         "kernel", "cpu", "system", "power", "workers", "cfal",
         "source_sha256", "flags", "fortran", "gcc",
@@ -74,12 +74,15 @@ def compare(current, codegen):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", nargs="?", type=Path, default=FOLLOWUP)
+    parser.add_argument(
+        "--baseline", type=Path, default=ORIGINAL, help="directory with the previous grid-mech.json"
+    )
     args = parser.parse_args()
     directory = args.directory
     archive = directory / "codegen.json"
     fresh = (directory / "multigrid").is_dir()
     codegen = schedule(directory) if fresh else read(archive)
-    table = compare(read(directory / FILES["mg"]), codegen)
+    table = compare(read(directory / FILES["mg"]), codegen, args.baseline)
     if fresh:
         archive.write_text(json.dumps(codegen, indent=2) + "\n")
     print(table, end="")

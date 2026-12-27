@@ -62,6 +62,22 @@ class BaselineTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             compare(current, dict(codegen, object_sha256="0" * 64))
 
+    def test_multigrid_periodic_compiler_followup(self):
+        folder = ROOT / "results/apple-m1-periodic"
+        data = json.loads((folder / FILES["mg"]).read_text())
+        codegen = json.loads((folder / "codegen.json").read_text())
+        self.assertIn(compare(data, codegen, FOLLOWUP), (folder / "README.md").read_text())
+        maps = codegen["range_run_maps"]
+        self.assertEqual(len({m["header"] for m in maps}), 20)
+        self.assertEqual(sum(m["periodic_dimensions"] == 3 for m in maps), 5)
+        self.assertEqual(sum(m["pointwise"] for m in maps), 3)
+        (loan,) = [m for m in maps if m["reuse"]]
+        self.assertTrue(loan["pointwise"])
+        self.assertEqual(loan["periodic_dimensions"], 3)
+        prior = json.loads((FOLLOWUP / FILES["mg"]).read_text())
+        for row, old in zip(data["runs"], prior["runs"], strict=True):
+            self.assertLess(row["peak_payload_bytes"], old["peak_payload_bytes"])
+
     def test_fast_math_failures_remain_visible(self):
         rows = collect(ARCHIVE)
         self.assertEqual(

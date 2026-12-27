@@ -21,6 +21,12 @@ NAS Fortran remained **1.89–2.62×** as fast as Mech. All three final
 residuals matched the previous Mech results exactly. The 13-input report
 keeps the measurements from the earlier compiler.
 
+In the [next MultiGrid run](results/apple-m1-periodic/README.md), the
+compiler recognized periodic array accesses and fused three elementwise
+updates. Mech sped up by another **1.38–1.46×**. NAS was **1.30×,
+1.39× and 1.81×** as fast as Mech on A, B and C respectively. Peak
+live numeric payload on Class C fell from 3 to 2.5 GiB.
+
 ### Separate Futhark comparison
 
 The earlier study validated CPU timings for **9 of 13** with Mech and
