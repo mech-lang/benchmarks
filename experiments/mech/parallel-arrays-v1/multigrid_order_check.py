@@ -1,8 +1,9 @@
-"""Counterbalance worker order for the two smaller NAS MultiGrid classes."""
+"""Counterbalance worker order for NAS MultiGrid using fresh processes."""
 
 import argparse
 import itertools
 import json
+import math
 import os
 import subprocess
 from pathlib import Path
@@ -10,14 +11,17 @@ from pathlib import Path
 from run import file_digest
 
 
-def measure(previous, current):
+def measure(previous, current, *, pair_c=False):
     rows = []
     reports = {
         key: json.loads((root / "grid-mech.json").read_text())
         for key, root in (("previous", previous), ("current", current))
     }
-    for index, case in enumerate(("A", "B")):
+    cases = "ABC" if pair_c else "AB"
+    for index, case in enumerate(cases):
         info = reports["current"]["runs"][index]
+        if info["dataset"] != case or reports["previous"]["runs"][index]["dataset"] != case:
+            raise ValueError(f"unexpected dataset order for {case}")
         folder = current / "multigrid" / case
         rhs = folder / "rhs.bin"
         nas = current / "multigrid" / "fortran" / "bin" / f"mg.{case}.x"
@@ -33,7 +37,10 @@ def measure(previous, current):
                 raise ValueError("unmatched inputs")
             if file_digest(exe) != old["build"]["worker_sha256"]:
                 raise ValueError(f"unexpected {key} worker")
-        for order in itertools.permutations(("previous", "current", "nas")):
+        # The largest grid is expensive on a memory-constrained machine.
+        # Only the two contenders for parity enter its additional comparison.
+        names = ("current", "nas") if case == "C" else ("previous", "current", "nas")
+        for order in itertools.permutations(names):
             times = {}
             for name in order:
                 if name == "nas":
@@ -54,6 +61,8 @@ def measure(previous, current):
                     if float(residual).hex() != info["mech_residual"].hex():
                         raise ValueError(f"changed residual for {case}")
                 times[name] = float(seconds)
+                if not math.isfinite(times[name]) or times[name] <= 0:
+                    raise ValueError(f"invalid {name} time on {case}")
             rows.append(dict(dataset=case, order=order, seconds=times))
     return rows
 
@@ -62,5 +71,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("previous", type=Path)
     parser.add_argument("current", type=Path)
+    parser.add_argument(
+        "--pair-c", action="store_true", help="also run current Mech and NAS in both orders on C"
+    )
     args = parser.parse_args()
-    print(json.dumps(measure(args.previous.resolve(), args.current.resolve()), indent=2))
+    rows = measure(args.previous.resolve(), args.current.resolve(), pair_c=args.pair_c)
+    print(json.dumps(rows, indent=2))

@@ -34,6 +34,12 @@ and B confirmed the improvement. NAS remained **1.18× and 1.26×** as
 fast on those two grids. The two-call Class C comparison put NAS at
 **1.69×**.
 
+[Input block and row reuse](results/apple-m1-row-reuse/README.md)
+reduced Class C from **27.34 to 17.99 seconds** in the standard two-call
+comparison. With fresh processes and balanced run orders, Mech took
+**1.10×, 1.14× and 1.17×** the NAS time on A, B and C. The three final
+Mech residuals matched the previous compiler bit for bit.
+
 ### Separate Futhark comparison
 
 The earlier study validated CPU timings for **9 of 13** with Mech and

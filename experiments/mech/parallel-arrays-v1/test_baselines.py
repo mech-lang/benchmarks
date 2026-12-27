@@ -13,7 +13,7 @@ from pathlib import Path
 from baseline_cpu import framed_source
 from baseline_report import FILES, collect, generate, key, verify
 from multigrid_controls import controls
-from multigrid_report import FOLLOWUP, compare
+from multigrid_report import FOLLOWUP, compare, input_blocks
 from portability import datasets
 from run import ROOT
 
@@ -99,6 +99,62 @@ class BaselineTests(unittest.TestCase):
             self.assertEqual(m["rolling_scratch_bytes"], 65536 if m["shared_expressions"] else 0)
             if m["shared_expressions"]:
                 self.assertEqual(m["periodic_dimensions"], 3)
+        self.check_grid_controls(folder)
+
+    def test_multigrid_block_and_row_reuse(self):
+        folder = ROOT / "results/apple-m1-row-reuse"
+        data = json.loads((folder / FILES["mg"]).read_text())
+        codegen = json.loads((folder / "codegen.json").read_text())
+        prior = ROOT / "results/apple-m1-partial-sums"
+        self.assertIn(compare(data, codegen, prior), (folder / "README.md").read_text())
+        maps = codegen["range_run_maps"]
+        shared = [m for m in maps if m["repeated_input"] is not None]
+        self.assertEqual(len(shared), 2)
+        for m in shared:
+            self.assertEqual(m["periodic_dimensions"], 3)
+            self.assertEqual(m["shared_expressions"], 2)
+        views = codegen["internal_row_views"]
+        self.assertEqual(len(views["prepend_sites"]), 1)
+        self.assertCountEqual(
+            views["slice_headers"], [m["header"] for m in maps if m["steps"] == 1]
+        )
+        self.assertEqual(len(views["slice_headers"]), 2)
+        self.assertGreaterEqual(codegen["stack_bytes"], 8200)
+        old = json.loads((prior / FILES["mg"]).read_text())
+        for row, previous in zip(data["runs"], old["runs"], strict=True):
+            self.assertEqual(row["peak_payload_bytes"], previous["peak_payload_bytes"])
+            self.assertEqual(row["mech_residual"].hex(), previous["mech_residual"].hex())
+        blocks = json.loads((folder / "blocks.json").read_text())
+        for record, row in zip(blocks, data["runs"], strict=True):
+            self.assertEqual(record["dataset"], row["dataset"])
+            self.assertEqual(record["block_bytes"], 128 * 1024)
+            self.assertEqual(record["total"] * record["block_bytes"], row["n"] ** 3 * 8)
+            self.assertEqual(record["repeated"], record["total"] - 21)
+        counters = json.loads((folder / "diagnostics.json").read_text())
+        for key, run in (("previous", old), ("current", data)):
+            self.assertEqual(counters[key]["revision"], run["mech_revision"])
+            for record, row in zip(counters[key]["runs"], run["runs"][1:], strict=True):
+                self.assertEqual(record["dataset"], row["dataset"])
+                self.assertEqual(record["result_hex"], row["mech_residual"].hex())
+                for field in ("page_reclaims", "instructions_retired", "solver_s"):
+                    self.assertGreater(record[field], 0)
+        self.check_grid_controls(folder, pair_c=True)
+
+    def test_grid_block_count_checks_bits_partial_tails_and_input_hash(self):
+        with tempfile.TemporaryDirectory() as work:
+            path = Path(work) / "multigrid" / "example"
+            path.mkdir(parents=True)
+            block = bytes(128 * 1024)
+            data = block * 2 + block[:-1] + b"\x80" + block[:37]
+            (path / "rhs.bin").write_bytes(data)
+            run = dict(dataset="example", input_sha256=hashlib.sha256(data).hexdigest())
+            rows = input_blocks(Path(work), dict(runs=[run]))
+            self.assertEqual((rows[0]["total"], rows[0]["repeated"]), (3, 1))
+            run["input_sha256"] = ""
+            with self.assertRaises(ValueError):
+                input_blocks(Path(work), dict(runs=[run]))
+
+    def check_grid_controls(self, folder, *, pair_c=False):
         records = json.loads((folder / "controls.json").read_text())
         expected = {
             (n, kind, cycles): hashlib.sha256(buf).hexdigest()
@@ -113,18 +169,22 @@ class BaselineTests(unittest.TestCase):
             self.assertEqual(row["previous"], row["current"])
         self.assertFalse(expected)
         checks = json.loads((folder / "order.json").read_text())
-        for case in ("A", "B"):
+        self.assertEqual(len(checks), 14 if pair_c else 12)
+        for case in ("ABC" if pair_c else "AB"):
             runs = [r for r in checks if r["dataset"] == case]
-            names = ("previous", "current", "nas")
+            names = ("current", "nas") if case == "C" else ("previous", "current", "nas")
             self.assertCountEqual((tuple(r["order"]) for r in runs), itertools.permutations(names))
             for run in runs:
                 self.assertEqual(list(run["seconds"]), run["order"])
                 self.assertTrue(all(math.isfinite(t) and t > 0 for t in run["seconds"].values()))
-            old, now, nas = (statistics.mean(r["seconds"][k] for r in runs) for k in names)
-            self.assertIn(
-                f"| {case} | {old:.3f} | {now:.3f} | {nas:.3f} | {old/now:.2f}× | {now/nas:.2f}× |",
-                (folder / "README.md").read_text(),
-            )
+            means = {k: statistics.mean(r["seconds"][k] for r in runs) for k in names}
+            now, nas = means["current"], means["nas"]
+            if case == "C":
+                row = f"| C | — | {now:.3f} | {nas:.3f} | — | {now/nas:.2f}× |"
+            else:
+                old = means["previous"]
+                row = f"| {case} | {old:.3f} | {now:.3f} | {nas:.3f} | {old/now:.2f}× | {now/nas:.2f}× |"
+            self.assertIn(row, (folder / "README.md").read_text())
 
     def test_fast_math_failures_remain_visible(self):
         rows = collect(ARCHIVE)

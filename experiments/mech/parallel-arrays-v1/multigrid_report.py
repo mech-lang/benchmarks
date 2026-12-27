@@ -1,6 +1,7 @@
 """Compare matched NAS runs with the archived MultiGrid compiler baseline."""
 
 import argparse
+import hashlib
 import json
 import math
 import statistics
@@ -25,12 +26,37 @@ def schedule(work):
         for stem in ("entry", "decoded"):
             meta = read(folder / f"{stem}.metadata.json")
             record = {k: meta[k] for k in ("object_sha256", "code_bytes", "range_run_maps")}
+            if "internal_row_views" in meta:
+                record["internal_row_views"] = meta["internal_row_views"]
+                record["stack_bytes"] = meta["stack_bytes"]
             if file_digest(folder / f"{stem}.o") != record["object_sha256"]:
                 raise ValueError("object does not match the compiler report")
             if shared is not None and record != shared:
                 raise ValueError("different compact objects or schedules")
             shared = record
     return shared
+
+
+def input_blocks(work, current):
+    """Independently count the complete blocks eligible for row reuse."""
+    size = 128 * 1024
+    rows = []
+    for run in current["runs"]:
+        case = run["dataset"]
+        digest = hashlib.sha256()
+        with (work / "multigrid" / case / "rhs.bin").open("rb") as stream:
+            prefix = stream.read(size)
+            digest.update(prefix)
+            matched = 0
+            total = int(len(prefix) == size)
+            while block := stream.read(size):
+                digest.update(block)
+                total += len(block) == size
+                matched += block == prefix
+        if digest.hexdigest() != run["input_sha256"]:
+            raise ValueError(f"unexpected input in class {case}")
+        rows.append(dict(dataset=case, block_bytes=size, total=total, repeated=matched))
+    return rows
 
 
 def compare(current, codegen, baseline=ORIGINAL):
@@ -53,6 +79,9 @@ def compare(current, codegen, baseline=ORIGINAL):
         for k in ("dataset", "n", "steps", "input_sha256", "mech_residual"):
             if old[k] != new[k]:
                 raise ValueError(f"changed {k} in class {old['dataset']}")
+        for key in ("source_sha256", "host_sha256"):
+            if key in old["build"] and old["build"][key] != new["build"][key]:
+                raise ValueError(f"changed Mech {key} in class {old['dataset']}")
         if new["build"]["object_sha256"] != codegen["object_sha256"]:
             raise ValueError("schedule for a different object")
         for report, row in ((previous, old), (current, new)):
@@ -82,7 +111,11 @@ if __name__ == "__main__":
     archive = directory / "codegen.json"
     fresh = (directory / "multigrid").is_dir()
     codegen = schedule(directory) if fresh else read(archive)
-    table = compare(read(directory / FILES["mg"]), codegen, args.baseline)
+    data = read(directory / FILES["mg"])
+    table = compare(data, codegen, args.baseline)
+    if fresh and any(m.get("repeated_input") is not None for m in codegen["range_run_maps"]):
+        blocks = input_blocks(directory, data)
+        (directory / "blocks.json").write_text(json.dumps(blocks, indent=2) + "\n")
     if fresh:
         archive.write_text(json.dumps(codegen, indent=2) + "\n")
     print(table, end="")
