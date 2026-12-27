@@ -64,6 +64,15 @@ sizes, Mech took **0.888–0.936×** the C time. Both Mech builds
 returned identical bits for every output. The comparison rotates the
 two Mech executables and C through each starting position.
 
+[Quickhull and N-body with ordered scans](results/apple-m1-ordered-scans/README.md)
+brought Quickhull to **0.784×, 0.850× and 0.873×** the PBBS C++ time
+on circle, rectangle and quadratic. Each ordered hull matched exactly.
+N-body took **0.880×, 0.913× and 0.898×** the fast OpenMP C time at
+1,000, 10,000 and 100,000 bodies. The two longer fast-math trajectories
+still diverged. At every size, the new Mech positions matched both
+the earlier compiler and strict C byte for byte. Both workloads also
+beat the corresponding controls with the earlier C and C++ times held fixed.
+
 ### Separate Futhark comparison
 
 The earlier study validated CPU timings for **9 of 13** with Mech and
