@@ -1,0 +1,189 @@
+{
+  "schedule": "auto",
+  "started_utc": "2026-12-27T03:26:37.226426+00:00",
+  "system": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+  "reference": "CFAL Futhark C",
+  "driver_sha256": "5658cf3e3fbd12396d5171a1f5bd3da927db3a28554a87893919de3938ce32c6",
+  "runs": [
+    {
+      "kernel": "nbody",
+      "case": "1000x3",
+      "profile": "strict",
+      "threads": 1,
+      "input_sha256": "6a004d2c26b9872c8d7d707c5c494c7e53bb830192f3f3aa80ab95ab5a0f1463",
+      "program": "nbody",
+      "source_sha256": "b3e71c872c0789ec4c5ab3ab7c2ef93ac10c215fab20457dbc9cd3a3643f67c8",
+      "worker_sha256": "1086098de27eaf86409867fcfc79d279f9f37e0c188739eb6f3258282ff2e59d",
+      "host_sha256": "00b3fef82270f9915c03cd73b972d2025902a7809974641cca6605005724a90d",
+      "compile_seconds": 0.03795570810325444,
+      "link_seconds": 0.1936589169781655,
+      "layout": {
+        "element": "f64",
+        "input_bytes": 32024,
+        "inputs": [
+          {
+            "element": "f64",
+            "name": "P",
+            "offset": 0,
+            "shape": [
+              1000,
+              3
+            ]
+          },
+          {
+            "element": "f64",
+            "name": "M",
+            "offset": 24000,
+            "shape": [
+              1000,
+              1
+            ]
+          },
+          {
+            "element": "f64",
+            "name": "delta",
+            "offset": 32000,
+            "shape": []
+          },
+          {
+            "element": "u64",
+            "name": "count",
+            "offset": 32008,
+            "shape": []
+          },
+          {
+            "element": "u64",
+            "name": "iterations",
+            "offset": 32016,
+            "shape": []
+          }
+        ],
+        "output_bytes": 24000,
+        "output_shape": [
+          1000,
+          3
+        ],
+        "schedule": "stream-reduce",
+        "scratch_bytes": 88000,
+        "workers": 1
+      },
+      "objects": {
+        "array": {
+          "object_sha256": "83d56eb661f55244d0ae3a2d0ad92b4044b64e82f3481733e6f0aa0b5305c084",
+          "instructions": {
+            "fsqrt.2d": 0,
+            "fdiv.2d": 0,
+            "fmla.2d": 0,
+            "fmadd": 0,
+            "fmla.4s": 0
+          }
+        },
+        "reduce": {
+          "object_sha256": "5e4244e0248f41f5f545577b036694023abac3d0c444a082747ce93eab30dedd",
+          "instructions": {
+            "fsqrt.2d": 4,
+            "fdiv.2d": 4,
+            "fmla.2d": 0,
+            "fmadd": 0,
+            "fmla.4s": 0
+          }
+        },
+        "update": {
+          "object_sha256": "f0fa180b832f9ed7dc32cfdcaae29d2089e93febf30e7012af8b563cd0a90fa0",
+          "instructions": {
+            "fsqrt.2d": 0,
+            "fdiv.2d": 0,
+            "fmla.2d": 0,
+            "fmadd": 0,
+            "fmla.4s": 0
+          }
+        }
+      },
+      "mode": "array-aot",
+      "status": "passed",
+      "max_abs_error": 0.0,
+      "cells": 3000,
+      "output_sha256": "adfc12082771be342871e510bb95ff643a77b8fe41a69032e9fafab2e8012f90",
+      "samples_seconds": [
+        0.008164583,
+        0.007048667,
+        0.00636375,
+        0.005804459,
+        0.00543375,
+        0.005018791,
+        0.00452175,
+        0.00421375,
+        0.004132208,
+        0.003849208,
+        0.003617542,
+        0.003387875,
+        0.003287125,
+        0.003269958,
+        0.003216875,
+        0.003159875,
+        0.003166,
+        0.003135833,
+        0.003132917,
+        0.003130417,
+        0.003136583,
+        0.003132875,
+        0.003131083,
+        0.003136375,
+        0.003132375,
+        0.003132584,
+        0.003138541,
+        0.003133041,
+        0.003127667,
+        0.00313125,
+        0.003129792,
+        0.00314275,
+        0.003207708,
+        0.003195583,
+        0.003190084
+      ],
+      "mean_seconds": 0.0038358178285714285,
+      "relative_standard_error": 0.05592278495750084,
+      "median_seconds": 0.003190084,
+      "futhark_c_samples_seconds": [
+        0.00597,
+        0.005716,
+        0.005225,
+        0.004845,
+        0.004494,
+        0.004334,
+        0.004288,
+        0.004315,
+        0.004305,
+        0.004294,
+        0.004291,
+        0.004293,
+        0.004291,
+        0.004304,
+        0.004317,
+        0.004305,
+        0.004297,
+        0.004291,
+        0.004293,
+        0.004298,
+        0.004295,
+        0.004303,
+        0.004302,
+        0.004296,
+        0.004291,
+        0.00429,
+        0.004291,
+        0.004291,
+        0.004297,
+        0.004289,
+        0.004294,
+        0.004296,
+        0.00429,
+        0.00446,
+        0.004305
+      ],
+      "futhark_c_mean_seconds": 0.004438742857142857,
+      "futhark_c_relative_standard_error": 0.015090366058255901,
+      "futhark_relative_to_mech": 0.8641676150261335
+    }
+  ]
+}

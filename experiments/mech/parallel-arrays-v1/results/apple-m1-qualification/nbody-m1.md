@@ -11,19 +11,19 @@ A dash means no validated full run in this configuration.
 
 | Implementation | 1,000 × 100,000 | 10,000 × 1,000 | 100,000 × 10 |
 |---|---:|---:|---:|
-| Mech | [1.000×](dest-1000.json) | [1.000×](dest-10000.json) | [1.000×](dest-100000.json) |
-| Futhark | [0.847×](dest-1000.json) | [0.700×](dest-10000.json) | [0.706×](dest-100000.json) |
-| DaCe | [0.358×](dace.json) | [0.299×](dace.json) | [0.046×](dace.json) |
-| SaC | [0.884×](sac.json) | [0.734×](sac.json) | [0.729×](sac.json) |
-| Accelerate | [0.807×](accelerate.json) | [0.755×](accelerate.json) | [0.767×](accelerate.json) |
+| Mech | [1.000×](array-1000.json) | [1.000×](array-10000.json) | [1.000×](array-100000.json) |
+| Futhark | [0.804×](array-1000.json) | [0.710×](array-10000.json) | [0.722×](array-100000.json) |
+| DaCe | [0.328×](dace.json) | [0.303×](dace.json) | [0.047×](dace.json) |
+| SaC | [0.812×](sac.json) | [0.742×](sac.json) | [0.740×](sac.json) |
+| Accelerate | [0.742×](accelerate.json) | [0.764×](accelerate.json) | [0.778×](accelerate.json) |
 | GNU APL | — | — | — |
 
 ## Elapsed seconds
 
 | Implementation | 1,000 × 100,000 | 10,000 × 1,000 | 100,000 × 10 |
 |---|---:|---:|---:|
-| Mech | [35.594](dest-1000.json) | [28.262](dest-10000.json) | [28.324](dest-100000.json) |
-| Futhark | [42.000](dest-1000.json) | [40.361](dest-10000.json) | [40.146](dest-100000.json) |
+| Mech | [32.699](array-1000.json) | [28.568](array-10000.json) | [28.741](array-100000.json) |
+| Futhark | [40.665](array-1000.json) | [40.221](array-10000.json) | [39.805](array-100000.json) |
 | DaCe | [99.546](dace.json) | [94.438](dace.json) | [609.601](dace.json) |
 | SaC | [40.268](sac.json) | [38.520](sac.json) | [38.828](sac.json) |
 | Accelerate | [44.085](accelerate.json) | [37.411](accelerate.json) | [36.947](accelerate.json) |
@@ -33,8 +33,8 @@ A dash means no validated full run in this configuration.
 
 | Implementation | 1,000 × 100,000 | 10,000 × 1,000 | 100,000 × 10 |
 |---|---:|---:|---:|
-| Mech | [53.41](dest-1000.json) | [67.23](dest-10000.json) | [67.08](dest-100000.json) |
-| Futhark | [45.27](dest-1000.json) | [47.08](dest-10000.json) | [47.33](dest-100000.json) |
+| Mech | [58.14](array-1000.json) | [66.51](array-10000.json) | [66.11](array-100000.json) |
+| Futhark | [46.75](array-1000.json) | [47.24](array-10000.json) | [47.73](array-100000.json) |
 | DaCe | [19.10](dace.json) | [20.12](dace.json) | [3.12](dace.json) |
 | SaC | [47.21](sac.json) | [49.33](sac.json) | [48.93](sac.json) |
 | Accelerate | [43.13](accelerate.json) | [50.79](accelerate.json) | [51.42](accelerate.json) |
@@ -56,9 +56,9 @@ Each ratio uses mean elapsed times from this section only.
 
 | Implementation | Calls | Mean ms | Speed relative to Mech |
 |---|---:|---:|---:|
-| [Mech](destinations.json) | 35 | 3.774 | 1.0000× |
-| [Futhark](destinations.json) | 35 | 4.415 | 0.8548× |
-| [DaCe](dace-control.json) | 7 | 11.219 | 0.3364× |
-| [SaC](sac-control.json) | 7 | 4.336 | 0.8704× |
-| [Accelerate](accelerate-control.json) | 7 | 4.224 | 0.8934× |
-| [GNU APL](apl-control.json) | 7 | 486.420 | 0.0078× |
+| [Mech](array-control.json) | 35 | 3.836 | 1.0000× |
+| [Futhark](array-control.json) | 35 | 4.439 | 0.8642× |
+| [DaCe](dace-control.json) | 7 | 11.219 | 0.3419× |
+| [SaC](sac-control.json) | 7 | 4.336 | 0.8846× |
+| [Accelerate](accelerate-control.json) | 7 | 4.224 | 0.9080× |
+| [GNU APL](apl-control.json) | 7 | 486.420 | 0.0079× |

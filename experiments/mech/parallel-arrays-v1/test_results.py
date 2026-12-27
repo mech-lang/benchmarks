@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 from nbody_report import collect, same_problem
-from packed import ROWS, TILES, product_source, resume_full
+from packed import archived_times, resume_full
 from optimized import commands
 from portability import datasets
 from run import ROOT, digest, file_digest
@@ -16,6 +16,7 @@ from scorecard import generate
 from upstream import PROGRAMS
 
 RUN = ROOT / "results/apple-m1-qualification"
+LEGACY = RUN / "legacy-kernels"
 
 
 def read(name):
@@ -60,7 +61,8 @@ class ResultTests(unittest.TestCase):
                     self.assertEqual(row["max_abs_error"], 0)
                     self.assertEqual(row["output_sha256"], data["reference_output_sha256"])
                     for program, obj in row["objects"].items():
-                        self.assertEqual(obj["source_sha256"], file_digest(ROOT / (program + ".mec")))
+                        directory = LEGACY if program == "nbody-destinations" else ROOT
+                        self.assertEqual(obj["source_sha256"], file_digest(directory / (program + ".mec")))
                     if not name.startswith("multi-"):
                         self.assertEqual(data["schedule"], "destination")
                         self.assertEqual(set(row["objects"]), {"nbody-destinations", "nbody-step"})
@@ -76,7 +78,7 @@ class ResultTests(unittest.TestCase):
                          ["multicore.py"]*3 + ["packed.py", "grid.py"])
         for cmd in plan:
             if cmd[1].name in ("fused.py", "multicore.py"):
-                self.assertEqual(cmd[cmd.index("--schedule")+1], "destination")
+                self.assertEqual(cmd[cmd.index("--schedule")+1], "auto")
 
     def test_optimized_programs_match_sources_and_reference(self):
         data = read("optimized-compact")
@@ -101,7 +103,8 @@ class ResultTests(unittest.TestCase):
         for name in ("packed", "packed-full"):
             data = read(name)
             self.assertEqual(data["threads"], 1)
-            self.assertEqual(data["schedule_sha256"], file_digest(TILES / "worker.rs"))
+            self.assertEqual(data["schedule_sha256"],
+                             "7138497bd6da0657f8ec86210b4972b5887b15de4cca6e084991cb6dc20dcd01")
             self.assertEqual({r["case"] for r in data["checks"]}, {"uniform","rescale","mixed"})
             for row in data["checks"] + data["runs"]:
                 self.assertEqual(row["status"], "passed")
@@ -110,13 +113,16 @@ class ResultTests(unittest.TestCase):
                 self.assertEqual(row["cells"], n*d)
                 for depth in (n,d):
                     tile = row["kernels"][f"product-{depth}"]
-                    self.assertEqual(tile["source_sha256"], digest(product_source(depth).encode()))
+                    source = (LEGACY / "product.mec").read_text().replace(
+                        ":8,64>", f":8,{depth}>").replace(":64,8>", f":{depth},8>")
+                    self.assertEqual(tile["source_sha256"], digest(source.encode()))
                     self.assertEqual(tile["plan"]["tile"], [8, depth, 8])
                     self.assertGreater(tile["instructions"]["fmla.4s"], 0)
-                for op,(profile,_) in ROWS.items():
+                for op in ("peak", "weight", "sum", "normalize"):
+                    profile = "fold" if op in ("peak", "sum") else "map"
                     part = row["kernels"][op]
                     self.assertEqual(part["plan"]["profile"], profile)
-                    self.assertEqual(part["source_sha256"], file_digest(TILES / (op+".mec")))
+                    self.assertEqual(part["source_sha256"], file_digest(LEGACY / (op+".mec")))
                 if "archive_input_sha256" in row:
                     self.assertEqual(row["archive_input_sha256"], inputs[row["case"]])
                     self.assertEqual(row["max_abs_error"], 0)
@@ -126,16 +132,88 @@ class ResultTests(unittest.TestCase):
                 self.assertLessEqual(data["runs"][0]["max_abs_error"], 2e-6)
 
     def test_resume_refuses_mismatched_programs_or_host(self):
-        data = read("packed-full")
+        data = read("array-attention-full")
         self.assertEqual(resume_full(dict(data), data, 2), {r["case"] for r in data["runs"]})
-        for field in ("driver_sha256", "system", "threads", "schedule_sha256"):
+        for field in ("driver_sha256", "system", "threads", "source_sha256", "reference_archive_sha256"):
             with self.assertRaises(ValueError):
                 resume_full({**data,field:"wrong"}, data, 2)
         with self.assertRaises(ValueError):
             resume_full(dict(data), data, 3)
-        data["runs"][0]["kernels"]["peak"]["source_sha256"] = "wrong"
+        data["runs"][0]["source_sha256"] = "wrong"
         with self.assertRaises(ValueError):
             resume_full(dict(data), data, 2)
+
+    def test_original_sources_and_generated_schedules(self):
+        hosts = set()
+        for n in (1000, 10000, 100000):
+            run, old = read(f"array-{n}"), read(f"dest-{n}")
+            row, = run["runs"]
+            first, = read(f"array-first-{n}")["runs"]
+            self.assertEqual(first["output_sha256"], row["output_sha256"])
+            self.assertEqual(first["objects"], row["objects"])
+            self.assertEqual((run["schedule"], run["workers"]), ("auto", 4))
+            for key in ("n", "steps", "system", "input_sha256", "reference_output_sha256"):
+                self.assertEqual(run[key], old[key])
+            self.assertEqual(row["output_sha256"], old["reference_output_sha256"])
+            self.assertEqual(row["source_sha256"], file_digest(ROOT/"nbody.mec"))
+            self.assertEqual(row["layout"]["schedule"], "stream-reduce")
+            self.assertEqual(row["layout"]["scratch_bytes"], n*11*8)
+            self.assertEqual(set(row["objects"]), {"array", "reduce", "update"})
+            instructions = row["objects"]["reduce"]["instructions"]
+            self.assertGreater(instructions["fsqrt.2d"], 0)
+            self.assertEqual(instructions["fmla.2d"], 0)
+            self.assertEqual(row["max_abs_error"], 0)
+            hosts.add(row["host_sha256"])
+        for suffix in ("", "-full"):
+            current, old = read("array-attention"+suffix), read("packed"+suffix)
+            if suffix:
+                self.assertEqual(current["reference_archive_sha256"], file_digest(RUN/"packed-full.json"))
+            baseline = {r["case"]: r for r in old["checks"]+old["runs"]}
+            for row in current["checks"]+current["runs"]:
+                self.assertEqual(row["status"], "passed")
+                self.assertEqual(row["source_sha256"], file_digest(ROOT/"attention-f32.mec"))
+                self.assertEqual(row["layout"]["schedule"], "row-products")
+                self.assertEqual(row["layout"]["workers"], 1)
+                self.assertEqual(row["layout"]["output_shape"], row["shape"])
+                self.assertTrue({"array","mech_select","mech_total","mech_post","mech_transform"}
+                                <= row["objects"].keys())
+                for k in row["shape"]:
+                    obj = row["objects"][f"mech_product_8_{k}_8"]
+                    self.assertGreater(obj["instructions"]["fmla.4s"], 0)
+                for key in ("input_sha256", "output_sha256"):
+                    self.assertEqual(row[key], baseline[row["case"]][key])
+                if "archive_input_sha256" in row:
+                    self.assertEqual(row["archive_input_sha256"], baseline[row["case"]]["archive_input_sha256"])
+                    self.assertEqual(row["futhark_c_samples_seconds"], baseline[row["case"]]["futhark_c_samples_seconds"])
+                hosts.add(row["host_sha256"])
+        self.assertEqual(len(hosts), 1)
+
+    def test_repeat_includes_all_variable_cases_and_both_orders(self):
+        from local import relative_error
+        old = {r["case"]: r for r in read("packed-full")["runs"]}
+        current = read("array-attention-full")
+        cases = {r["case"] for r in current["runs"]
+                 if any(relative_error(row["samples_seconds"]) > .03 for row in (old[r["case"]], r))}
+        recheck = read("array-recheck")
+        self.assertEqual({r["case"] for r in recheck["runs"]}, cases)
+        for row in recheck["runs"]:
+            self.assertEqual([t["schedule"] for t in row["trials"]], ["manual","auto","auto","manual"])
+            self.assertEqual(row["output_sha256"], old[row["case"]]["output_sha256"])
+            for trial in row["trials"]:
+                self.assertEqual(len(trial["samples_seconds"]), 3)
+                self.assertGreater(min(trial["samples_seconds"]), 0)
+
+    def test_reject_mismatched_reference(self):
+        from unittest.mock import patch
+        old = read("packed-full")
+        row = read("array-attention-full")["runs"][0]
+        with patch("packed.platform.platform", return_value=old["system"]):
+            self.assertEqual(archived_times(old, row, 2), row["futhark_c_samples_seconds"])
+            for field in ("input_sha256", "output_sha256", "archive_input_sha256", "shape"):
+                with self.assertRaises(ValueError):
+                    archived_times(old, dict(row, **{field: "wrong"}), 2)
+            with self.assertRaises(ValueError):
+                archived_times(dict(old, system="other"), row, 2)
 
     def test_full_grids_share_an_object_and_match_the_archive(self):
         data = read("grid-full")

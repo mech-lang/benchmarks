@@ -22,31 +22,7 @@ pub extern "C" fn mech_fused_pow(x: f64, y: f64) -> f64 {
     x.powf(y)
 }
 
-#[cfg(destination)]
-fn forces(p: &[Sources], start: usize, chunk: &mut [Rows], words: &[f64]) {
-    let mut frame = [0.0; 52];
-    for (targets, result) in p[start..].iter().zip(chunk) {
-        frame[..3 * TILE].fill(0.0);
-        for j in 0..3 {
-            let offset = 25 + j * (TILE + 1);
-            frame[offset..offset + TILE].copy_from_slice(&targets[j * TILE..(j + 1) * TILE]);
-        }
-        // SAFETY: the selected source ABI is four words per body. All
-        // destination inputs and accumulators are private to this call.
-        let status = unsafe {
-            mech_stream(
-                frame.as_mut_ptr(),
-                p.len() * TILE,
-                words.as_ptr(),
-                words.len(),
-            )
-        };
-        assert_eq!(status, 0);
-        result.copy_from_slice(&frame[..3 * TILE]);
-    }
-}
-
-#[cfg(not(any(destination, symmetric)))]
+#[cfg(not(symmetric))]
 fn forces(p: &[Sources], start: usize, chunk: &mut [Rows], words: &[f64]) {
     let mut frame = [0.0; 4 * TILE + 6];
     for (source, output) in p[start..].iter().zip(chunk) {
@@ -116,21 +92,7 @@ fn simulate(initial: &[f64], steps: usize, delta: f64, workers: usize) -> Vec<f6
         }
         p[i / TILE][3 * TILE + i % TILE] = initial[3 * n + i];
     }
-    #[cfg(destination)]
-    let mut interleaved = vec![[0.0; 4]; n];
     for _ in 0..steps {
-        #[cfg(destination)]
-        let words = {
-            for (block, tile) in interleaved.chunks_exact_mut(TILE).zip(&p) {
-                for (i, body) in block.iter_mut().enumerate() {
-                    for j in 0..4 {
-                        body[j] = tile[j * TILE + i];
-                    }
-                }
-            }
-            interleaved.as_flattened()
-        };
-        #[cfg(not(destination))]
         let words = p.as_flattened();
         if workers == 1 {
             forces(&p, 0, &mut acceleration, words);

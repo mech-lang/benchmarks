@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from itertools import chain
 from pathlib import Path
 
-from fused import compile_pair, run
+from fused import measure
 from local import relative_error
 from run import check, digest, file_digest
 from upstream import PROGRAMS, evaluate, rows, study_nbody
@@ -24,10 +24,13 @@ def main():
     parser.add_argument("--scale", nargs=2, type=int, required=True)
     parser.add_argument("--profile", nargs="+", choices=("strict", "fast"), default=["strict"])
     parser.add_argument("--samples", type=int, default=0, help="zero for one cold observation")
-    parser.add_argument("--schedule", choices=["source", "destination"], default="destination")
+    parser.add_argument("--schedule", choices=["source", "auto"], default="auto")
     args = parser.parse_args()
+    if args.schedule == "auto" and "fast" in args.profile:
+        parser.error("the automatic stream requires the strict FP64 profile")
     n, steps = args.scale
-    if n < 8 or n % 8 or steps < 0 or args.samples < 0 or not 1 <= args.threads <= n//8:
+    if (n < 1 or steps < 0 or args.samples < 0 or args.threads < 1
+            or (args.schedule != "auto" and (n % 8 or args.threads > n//8))):
         parser.error("invalid input geometry or number of workers")
     path, expected_hash = PROGRAMS["nbody"]
     source = args.cfal / path
@@ -58,11 +61,12 @@ def main():
         report["reference_output_sha256"] = digest(json.dumps(case.expected).encode())
         print("Futhark", statistics.mean(times), flush=True)
         for profile in args.profile:
-            worker, objects = compile_pair(args.driver, tmp, profile, args.schedule)
-            row = dict(profile=profile, objects=objects, worker_sha256=file_digest(worker))
-            result = run(worker, case, args.samples, args.threads, 1800)
+            meta, result = measure(args.driver, tmp, case, args.samples, args.threads,
+                                   1800, profile, args.schedule)
+            mode = "array-aot" if args.schedule == "auto" else "aot-stream"
+            row = dict(meta, profile=profile, mode=mode)
             try:
-                error = check(case, result, max(1, args.samples), "aot-stream")
+                error = check(case, result, max(1, args.samples), mode)
                 samples = result["samples_seconds"]
                 row.update(status="passed", cells=len(case.expected), max_abs_error=error,
                            output_sha256=digest(json.dumps(result["values"]).encode()),

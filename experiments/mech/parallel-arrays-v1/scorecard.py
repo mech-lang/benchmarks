@@ -71,6 +71,65 @@ def published_raw(rows, directory):
     (directory / "published-relative.md").write_text("\n".join(lines) + "\n")
 
 
+def schedule_comparison(directory, read):
+    """Compare only matched old and new Mech results, separate from other languages."""
+    lines = []
+
+    def record(case, before, after):
+        old, new = statistics.mean(before), statistics.mean(after)
+        lines.append(f"| {case} | {len(before)} | {old:.5f} | {new:.5f} | 1.000× | {relative_speed(new,old):.3f}× |")
+
+    for n in (1000, 10000, 100000):
+        names = [f"{prefix}-{n}.json" for prefix in ("dest","repeat","array-first","array")]
+        if not all((directory / name).exists() for name in names):
+            continue
+        old, repeat, first, new = map(read,names)
+        times = []
+        for data in (old,repeat,first,new):
+            row, = data["runs"]
+            if (any(data[key] != new[key] for key in ("input_sha256","system","workers","n","steps"))
+                    or row["status"] != "passed" or row["profile"] != "strict"
+                    or row["output_sha256"] != new["reference_output_sha256"]):
+                raise ValueError("inconsistent N-body comparison")
+            elapsed, = row["samples_seconds"]
+            times.append(elapsed)
+        record(f"N-body {n:,}",times[:2],times[2:])
+
+    if all((directory / name).exists() for name in ("packed-full.json","array-attention-full.json")):
+        old, new = read("packed-full.json"), read("array-attention-full.json")
+        for r in new["runs"]:
+            prior, = [x for x in old["runs"] if x["case"] == r["case"]]
+            if (old["system"] != new["system"] or old["threads"] != new["threads"]
+                    or any(prior[k] != r[k] for k in ("shape","input_sha256","output_sha256","archive_input_sha256"))
+                    or prior["status"] != "passed" or r["status"] != "passed"
+                    or len(prior["samples_seconds"]) != len(r["samples_seconds"])):
+                raise ValueError("inconsistent Attention comparison")
+            n, d = r["shape"]
+            record(f"Attention {n:,} × {d}",prior["samples_seconds"],r["samples_seconds"])
+        if (directory / "array-recheck.json").exists():
+            recheck = read("array-recheck.json")
+            for trial in recheck["runs"]:
+                target, = [x for x in new["runs"] if x["case"] == trial["case"]]
+                if (recheck["system"] != new["system"] or recheck["workers"] != new["threads"]
+                        or recheck["driver_sha256"] != new["driver_sha256"]
+                        or recheck["manual_driver_sha256"] != old["driver_sha256"]
+                        or any(trial[k] != target[k] for k in ("input_sha256", "output_sha256"))
+                        or [x["schedule"] for x in trial["trials"]] != ["manual","auto","auto","manual"]):
+                    raise ValueError("unmatched repeat")
+                n, d = target["shape"]
+                record(f"[Attention {n:,} × {d} repeat](array-recheck.json)",
+                       *[[v for t in trial["trials"] if t["schedule"] == mode for v in t["samples_seconds"]]
+                         for mode in ("manual","auto")])
+    if not lines:
+        return []
+    return ["## Original Mech programs versus handwritten schedules", "",
+            "Auto uses the original Mech programs. The old schedules included 148 lines of Rust.",
+            "Seconds are means. Calls are per schedule. The last column divides auto seconds by manual seconds.",
+            "A value below 1 means the old schedule was slower. The [run notes](README.md) describe the controls.", "",
+            "| Input | Calls | Manual seconds | Auto seconds | Mech auto | Mech manual |",
+            "|---|---:|---:|---:|---:|---:|", *lines, ""]
+
+
 def local_relative(directory):
     def read(name):
         return json.loads((directory / name).read_text())
@@ -89,18 +148,22 @@ def local_relative(directory):
              "**Mech = 1.000×** for each row. Higher is faster. Divide Mech seconds",
              "by Futhark seconds. Click a case for raw observations. The [run notes](README.md)",
              "describe the compiler paths, numerical checks and remaining limitations.", "",
+             *schedule_comparison(directory,read),
              "## Full N-body programs", "",
              "The five-body row uses median process time over seven runs. Each CFAL row",
              "is one cold call per implementation with four workers each. The repeats",
              "use the rebuilt compiler and reverse the order of the three datasets.",
-             "Mech generates the arithmetic. A Rust host schedules the tiles. We checked",
-             "every final position against Futhark and excluded failed calls from timing.", "",
+             "Auto rows compile [nbody.mec](../../nbody.mec) directly. The other CFAL",
+             "rows use the earlier manual schedules. Every final position is checked",
+             "against Futhark. Failed calls have no timing.", "",
              "| Case | Mech seconds | Futhark seconds | Mech | Futhark |",
              "|---|---:|---:|---:|---:|"]
     if (directory / "five.json").exists():
         t = read("five.json")["median_seconds"]
         lines.append(record("Benchmark Game, 5 × 50,000,000", "five.json", t["mech"], t["futhark"], 7))
-    for name in ("dest-1000", "dest-10000", "dest-100000",
+    for name in ("array-1000", "array-10000", "array-100000",
+                 "array-first-1000", "array-first-10000", "array-first-100000",
+                 "dest-1000", "dest-10000", "dest-100000",
                  "repeat-1000", "repeat-10000", "repeat-100000",
                  "multi-1k", "multi-10k", "multi-100k", "multi-100k-fast"):
         file = name + ".json"
@@ -112,6 +175,8 @@ def local_relative(directory):
         for row in data["runs"]:
             axis = data.get("schedule", "source")
             label = f"CFAL {data['n']:,} × {data['steps']:,}, {axis} SIMD, {row['profile']}"
+            if name.startswith("array-first-"):
+                label += " (first build)"
             if name.startswith("repeat-"):
                 label += " (repeat)"
             if row["status"] != "passed":
@@ -120,17 +185,19 @@ def local_relative(directory):
                 lines.append(record(label, file, row["mean_seconds"],
                                     statistics.mean(data["futhark_multicore_samples_seconds"]),
                                     len(row["samples_seconds"])))
-    if any((directory / file).exists() for file in ("packed.json", "packed-full.json",
+    if any((directory / file).exists() for file in ("array-attention.json", "array-attention-full.json",
+                                                   "packed.json", "packed-full.json",
                                                    "optimized-compact.json", "grid-full.json")):
         lines += ["", "## Optimized single-worker CPU programs", "",
                   "All rows use FP32 for Attention and FP64 for MultiGrid and point coordinates.",
-                  "Mech emits the arithmetic. The Attention host schedules register tiles and",
-                  "row kernels. The compact programs include their own control flow.",
+                  "Auto rows compile [attention-f32.mec](../../attention-f32.mec) directly.",
+                  "Manual rows use the earlier separate tile and row kernels.",
+                  "Full auto Attention rows with an archived reference reuse the matched M1 Futhark samples.",
                   "Each score divides mean Mech seconds by mean Futhark C seconds.",
                   "The small grid uses mgSAC. The full grids use the study’s mgNAS entry.",
                   "See [validation and timing details](README.md#optimized-single-worker-programs)."]
-        for title, files in (("Full inputs", ("packed-full.json", "grid-full.json")),
-                             ("Smaller controls", ("packed.json", "optimized-compact.json"))):
+        for title, files in (("Full inputs", ("array-attention-full.json", "packed-full.json", "grid-full.json")),
+                             ("Smaller controls", ("array-attention.json", "packed.json", "optimized-compact.json"))):
             if not any((directory / file).exists() for file in files):
                 continue
             lines += ["", "### " + title, "",
@@ -152,7 +219,8 @@ def local_relative(directory):
                         relative_speed(actual, expected)
                     if row["kernel"] == "attention":
                         n, d = row["shape"]
-                        label = f"Attention {n:,} × {d}, FP32"
+                        schedule = "auto" if file.startswith("array-") else "manual"
+                        label = f"Attention {n:,} × {d}, FP32, {schedule}"
                     elif row["kernel"] == "multigrid":
                         n, steps = row["case"].split("x")
                         label = f"MultiGrid {row.get('dataset','')} {n}³ × {steps}".replace("  ", " ")
@@ -169,7 +237,7 @@ def local_relative(directory):
               "Four-worker rows use Futhark multicore. No local row contributes a GPU pair.", "",
               "| Program and input | Mech seconds | Futhark seconds | Mech | Futhark |",
               "|---|---:|---:|---:|---:|"]
-    for file in ("destinations.json", "dest-1k-3.json", "symmetric.json", "fused.json",
+    for file in ("array-control.json", "destinations.json", "dest-1k-3.json", "symmetric.json", "fused.json",
                  "multi-1k-3.json", "compact.json", "local.json"):
         if not (directory / file).exists():
             continue
@@ -183,7 +251,7 @@ def local_relative(directory):
                 ref = statistics.mean(data["futhark_multicore_samples_seconds"])
             else:
                 ref = row["futhark_c_mean_seconds"]
-                if file in ("fused.json", "destinations.json", "symmetric.json"):
+                if file in ("array-control.json", "fused.json", "destinations.json", "symmetric.json"):
                     axis = data.get("schedule", "source").capitalize()
                     label = f"{axis} SIMD {row['profile']}, 1 worker, 1,000 × 3"
                 else:
@@ -206,7 +274,9 @@ def generate(directory):
     rows = datasets(appendix=True)
     published_raw(rows, directory)
     generate_m1(directory)
-    if any((directory / f).exists() for f in ("five.json", "destinations.json", "packed.json",
+    if any((directory / f).exists() for f in ("array-control.json", "array-attention.json",
+                                              "array-attention-full.json", "array-1000.json",
+                                              "five.json", "destinations.json", "packed.json",
                                               "optimized-compact.json", "grid-full.json", "packed-full.json")):
         local_relative(directory)
     if len(rows) != 13 or sum(bool(row["baseline_gpu"]) for row in rows) != 10:

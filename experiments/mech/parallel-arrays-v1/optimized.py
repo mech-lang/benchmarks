@@ -18,15 +18,15 @@ def commands(mech, cfal, out, full):
         return [sys.executable, ROOT / script, "--driver", driver, "--cfal", cfal,
                 "--output", out / file, *args]
 
-    yield run("destinations.json", "fused.py", fused, "--schedule", "destination",
+    yield run("array-control.json", "fused.py", fused, "--schedule", "auto",
               "--threads", "1", "--profile", "strict", "--samples", "35")
     yield run("optimized-compact.json", "compact.py", compact, "--mech", mech)
-    yield run("packed.json", "packed.py", fused)
+    yield run("array-attention.json", "packed.py", fused)
     if full:
         for n, steps in STUDY.items():
-            yield run(f"dest-{n}.json", "multicore.py", fused, "--threads", "4",
-                      "--schedule", "destination", "--scale", str(n), str(steps))
-        yield run("packed-full.json", "packed.py", fused, "--full", "--samples", "2")
+            yield run(f"array-{n}.json", "multicore.py", fused, "--threads", "4",
+                      "--schedule", "auto", "--scale", str(n), str(steps))
+        yield run("array-attention-full.json", "packed.py", fused, "--full", "--samples", "2")
         yield run("grid-full.json", "grid.py", compact, "--mech", mech, "A", "B")
 
 

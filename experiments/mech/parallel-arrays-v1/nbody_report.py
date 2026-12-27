@@ -58,6 +58,13 @@ def collect(directory):
     for n, steps in STUDY.items():
         files = [f'{prefix}-{n}.json' for prefix in ('dest','repeat')
                  if (directory / f'{prefix}-{n}.json').exists()]
+        # Never blend measurements from the manual and compiler schedules.
+        automatic = f'array-{n}.json'
+        if (directory / automatic).exists():
+            files = [automatic]
+            first = f'array-first-{n}.json'
+            if (directory / first).exists():
+                files.append(first)
         if not files:
             continue
         reference = read(files[0])
@@ -65,7 +72,7 @@ def collect(directory):
         for file in files:
             data = read(file)
             result, = data['runs']
-            if (data['n'] != n or data['steps'] != steps or data['schedule'] != 'destination'
+            if (data['n'] != n or data['steps'] != steps or data['schedule'] != ('auto' if file.startswith('array-') else 'destination')
                     or data['workers'] != 4 or data['futhark_sha256'] != PROGRAMS['nbody'][1]
                     or result['profile'] != 'strict' or result['status'] != 'passed'
                     or result['cells'] != n*3 or result['max_abs_error'] != 0
@@ -88,7 +95,9 @@ def collect(directory):
             rows.append(dict(language=LANGUAGES[lang], n=n, steps=steps, workers=4, calls=len(samples),
                              seconds=mean, relative_to_mech=relative_speed(base, mean),
                              nominal_gflops=(19*n*n+12*n)*steps/mean/1e9, evidence=source))
-    single = directory / 'destinations.json'
+    single = directory / 'array-control.json'
+    if not single.exists():
+        single = directory / 'destinations.json'
     if single.exists():
         data = read(single.name)
         result, = [r for r in data['runs'] if r['threads'] == 1 and r['profile'] == 'strict']

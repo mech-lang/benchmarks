@@ -1,4 +1,4 @@
-"""Qualify the fixed-shape SIMD compiler with explicit N-body tile scheduling."""
+"""Qualify the original N-body program. Keep separate source and symmetric controls."""
 import argparse
 import json
 import platform
@@ -9,6 +9,7 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
+from array_cpu import nbody
 from local import relative_error, score
 from run import ROOT, check, digest, file_digest
 from upstream import compile_reference, nbody_result, study_nbody
@@ -17,12 +18,9 @@ from upstream import compile_reference, nbody_result, study_nbody
 def compile_pair(driver, tmp, profile, schedule="source"):
     records = {}
     objects = []
-    if schedule == "destination":
-        kernel = ("nbody-destinations", ["X", "Y", "Z", "M"],
-                  [["X", 24, 1, 1], ["Qx", 25, 1, 8], ["Y", 33, 1, 1], ["Qy", 34, 1, 8],
-                   ["Z", 42, 1, 1], ["Qz", 43, 1, 8], ["M", 51, 1, 1]],
-                  [[0, 8], [8, 8], [16, 8]], 8)
-    elif schedule == "symmetric":
+    if schedule not in ("source", "symmetric"):
+        raise ValueError("tile controls require an explicit source or symmetric schedule")
+    if schedule == "symmetric":
         names = ["Xb", "Xa", "Yb", "Ya", "Zb", "Za", "Mb", "Ma"]
         inputs = [[name, 24+4*i, *([4, 1] if i % 2 == 0 else [1, 4])]
                   for i, name in enumerate(names)]
@@ -37,7 +35,7 @@ def compile_pair(driver, tmp, profile, schedule="source"):
         src = ROOT / (name + ".mec")
         obj = tmp / (name + ".o")
         meta = json.loads(subprocess.check_output([driver, src, obj, profile, *stream]))
-        frame = {"nbody-step": 73, "nbody-tile": 38, "nbody-destinations": 52,
+        frame = {"nbody-step": 73, "nbody-tile": 38,
                  "nbody-symmetric-tile": 56}[name]
         if (meta["inputs"] != inputs or meta["states"] != state or meta["len"] != length
                 or meta["state"] != [0.0] * frame or meta["stream"] != stream
@@ -75,6 +73,16 @@ def run(worker, case, samples, threads, timeout):
     return result
 
 
+def measure(driver, tmp, case, samples, threads, timeout, profile, schedule):
+    if schedule == "auto":
+        if profile != "strict":
+            raise ValueError("the automatic stream uses ordered FP64 arithmetic")
+        return nbody(driver, tmp, case, samples, threads, timeout)
+    worker, objects = compile_pair(driver, tmp, profile, schedule)
+    return (dict(objects=objects, worker_sha256=file_digest(worker)),
+            run(worker, case, samples, threads, timeout))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--driver", type=Path, required=True)
@@ -84,13 +92,16 @@ def main():
     parser.add_argument("--samples", type=int, default=15)
     parser.add_argument("--timeout", type=int, default=120)
     parser.add_argument("--threads", type=int, nargs="+", default=[1])
-    parser.add_argument("--profile", choices=["strict", "fast"], nargs="+", default=["strict", "fast"])
-    parser.add_argument("--schedule", choices=["source", "destination", "symmetric"], default="destination")
+    parser.add_argument("--profile", choices=["strict", "fast"], nargs="+", default=["strict"])
+    parser.add_argument("--schedule", choices=["source", "auto", "symmetric"], default="auto")
     args = parser.parse_args()
+    if args.schedule == "auto" and "fast" in args.profile:
+        parser.error("the automatic stream requires the strict FP64 profile")
     if args.schedule == "symmetric" and args.threads != [1]:
         parser.error("the symmetric traversal updates both endpoints and requires one worker")
-    if args.samples < 2 or args.scale[0] < 8 or args.scale[0] % 8 or args.scale[1] < 0:
-        parser.error("need at least two samples, complete tiles and nonnegative steps")
+    if (args.samples < 2 or min(args.threads) < 1 or args.scale[0] < 1 or args.scale[1] < 0
+            or (args.schedule != "auto" and args.scale[0] % 8)):
+        parser.error("invalid samples, workers or input geometry")
     report = dict(schedule=args.schedule, started_utc=datetime.now(timezone.utc).isoformat(), system=platform.platform(),
                   reference="CFAL Futhark C", driver_sha256=file_digest(args.driver), runs=[])
     with tempfile.TemporaryDirectory() as directory:
@@ -99,14 +110,15 @@ def main():
         case = study_nbody(exe, *args.scale)
         case.expected, times = nbody_result(exe, case.inputs, args.samples)
         for profile in args.profile:
-            worker, objects = compile_pair(args.driver, tmp, profile, args.schedule)
             for threads in args.threads:
-                row = dict(kernel="nbody", case=case.name, mode="aot-stream", profile=profile,
-                           objects=objects, threads=threads, worker_sha256=file_digest(worker),
+                row = dict(kernel="nbody", case=case.name, profile=profile, threads=threads,
                            input_sha256=digest(json.dumps(case.inputs, sort_keys=True).encode()))
                 try:
-                    result = run(worker, case, args.samples, threads, args.timeout)
-                    error = check(case, result, args.samples, "aot-stream")
+                    meta, result = measure(args.driver, tmp, case, args.samples, threads,
+                                           args.timeout, profile, args.schedule)
+                    mode = "array-aot" if args.schedule == "auto" else "aot-stream"
+                    row.update(meta, mode=mode)
+                    error = check(case, result, args.samples, mode)
                     samples = result["samples_seconds"]
                     row.update(status="passed", max_abs_error=error, cells=len(case.expected),
                                output_sha256=digest(json.dumps(result["values"]).encode()),

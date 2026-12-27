@@ -15,10 +15,55 @@ The [published CSV](scores.csv) keeps the study's separate portability metric.
 The machine was an eight-core Apple M1 on AC power running macOS 27.2.1.
 The tools were Futhark 0.27.1, rustc 1.96.0-nightly (ec818fda3), and Python
 3.14.6. Mech starts at `a000f9ebf9`, before Draft 16, with the driver and
-compiler changes on `codex/parallel-array-languages` through `9922f7cb21` for the optimized FP32 programs.
+compiler changes on `codex/parallel-array-languages`. Revision `9922f7cb21` built
+the manual FP32 program. The final automatic runs use the array AOT profile from Mech revision `e237b45b7c`.
 The stream change is `bf06ce4069`. Driver hashes identify the builds used as
 the experiment progressed. The [study programs](https://github.com/diku-dk/CFAL-bench/tree/v2026-06-16)
 are pinned to `a49156d464b06840331629d88385d4777203b6e0`.
+
+## Compiler-generated schedules
+
+The automatic rows use [nbody.mec](../../nbody.mec) and
+[attention-f32.mec](../../attention-f32.mec) unchanged. The only
+specialization inputs are the matrix shapes and worker count. All tile
+sizes, packing, calls and per-step coordination come from the compiler.
+The [harness](../../array_cpu.py) consumes its ABI. The common standalone
+host allocates buffers, starts the team, times calls and checks repeated
+outputs. Neither program depends on handwritten scheduling code.
+
+We measured two cold four-worker N-body calls per dataset in opposite
+size orders. The first build predates the final FP32 packing changes.
+Each pair has matching Cranelift object hashes. The [N-body comparison](nbody-m1.md)
+uses the means of the two automatic calls, separate from earlier manual
+schedules. Every position is checked against a fresh Futhark multicore run.
+The automatic stream keeps the source fold in order, packs eight
+destinations per tile, and exchanges snapshot buffers at each step.
+Extra lanes in a partial tile can never enter the source fold.
+
+The [single-worker FP32 control](array-attention.json) uses a fresh
+Futhark C run on nonuniform data. The [four full inputs](array-attention-full.json)
+use fresh Mech measurements with the two earlier Futhark C samples per
+dataset from [the manual run](packed-full.json). We regenerated the data
+and matched the host, worker count, Futhark source, input hashes and
+output hashes before reusing those samples. Use the default full command
+below to time both implementations afresh. Add
+`--reuse-reference results/apple-m1-qualification/packed-full.json`
+on the same M1 to repeat the recorded comparison.
+
+We [repeated](array-recheck.json) all Attention cases with a relative
+standard error above 3% on either schedule. Only 16,384 × 128 qualified.
+The [repeat harness](../../compare_schedules.py) uses the original
+drivers and compares the native object hashes with the archive. It runs
+manual, automatic, automatic, manual in sequence. Each batch warms once
+and measures three calls. The table keeps this comparison separate from
+the original two calls per schedule. Both compute the same exact result.
+
+Counts for the old schedules include packing, tile and step dispatch,
+worker coordination and output assembly. They exclude ABI declarations,
+I/O, tests, timers, build drivers and alternative schedules. The old
+N-body path used 20 Mech and 84 Rust lines. Attention used 6 Mech and
+64 Rust lines. The two new programs contain 19 and 15 Mech lines.
+The historical workers are available at benchmarks revision `6cf445a5`.
 
 ## Why the N-body result changed
 
@@ -29,9 +74,8 @@ The original SIMD schedule groups sources. The new schedule groups destinations.
 
 The [short four-worker control](dest-1k-3.json) gave **Futhark 1.107× Mech**
 in strict mode over 35 warm calls of only three steps each. The full-run
-advantage does not extend to every call length. The current host creates
-and joins workers each step. A persistent worker pool is worth testing
-separately to quantify dispatch cost.
+advantage does not extend to every call length. That older manual host created and joined workers
+at each step. The generated schedule keeps a worker team for the call.
 
 The [five-body control](five.json) rebuilds the optimized Benchmark Game
 entries from benchmarks revision `a3d0430e`. Its ten fixed pairs fit a small
@@ -52,7 +96,7 @@ pair table.
 
 * [Source SIMD](../../nbody-tile.mec) processes eight sources for a single
   destination and combines their contributions in order.
-* [Destination SIMD](../../nbody-destinations.mec) instead holds eight
+* [Destination SIMD](legacy-kernels/nbody-destinations.mec) instead holds eight
   destinations, broadcasts one source position and mass, and accumulates
   independently in each lane. Each destination still sees the same sources
   in the same order. There is no horizontal reduction. The Apple ARM64
@@ -63,20 +107,18 @@ pair table.
   coordination. This single-worker [short control](symmetric.json) did
   less pair arithmetic but ran slower than destination SIMD.
 
-The [Rust host](../../fused_worker.rs) packs data, assigns tiles to workers,
-waits for them to finish reading the snapshot, and calls the
-[Mech integration kernel](../../nbody-step.mec). Mech generates the force
-and integration arithmetic. The host manually chooses the schedule. It
-requires a multiple of eight bodies. Scratch storage scales linearly.
-These are standalone calls with no transactional publication between steps.
-Automatic lowering of the original dynamic program remains open.
+The [source and symmetric controls](../../fused_worker.rs) still use the
+separate [integration kernel](../../nbody-step.mec). Those controls and
+the old destination schedule require complete tiles. The automatic
+schedule supports partial tiles. All of these are standalone calls with
+linear scratch storage and one final result.
 
 ### Timing and validation
 
 Four workers per side use the same CFAL-generated positions, signed masses,
 zero initial velocity, FP64 softening and update order. Futhark multicore
 reports entry time with `--num-threads 4 -t`. Each Mech timer covers packing,
-worker creation and joins on every step, both kernels and final output
+worker creation, synchronization, both kernels and final output
 assembly. Both exclude compilation, process startup, file I/O and checks.
 Each full comparison runs Futhark first. We took one cold observation per
 side for each schedule and repeated destination SIMD with a rebuilt driver
@@ -108,13 +150,14 @@ the measured times.
 **Attention** uses the [fixed-shape compiler](../../packed.py) for two
 8 × 8 output tiles, specializing the shared dimensions to the feature
 width and the number of keys. The compiler checks every product term and
-the published cell order in the scalar IR. It keeps the accumulators in
+the published cell order in the earlier fixed-shape scalar IR. The
+array path instead proves the products in the original tensor graph. It keeps the accumulators in
 FP32 vector registers, using the batched backend's ordered multiply-add
 contract. On arm64 the two objects each contain 16 vector fused
 multiply-add instructions in the inner loop. The compiler also emits four
 scalar row loops from Mech. They select a maximum, evaluate the shifted
-exponential, sum in order and divide. A [Rust host](../../attention-tiles/worker.rs)
-packs the panels, schedules tiles and copies the live result. All that work
+exponential, sum in order and divide. The generated entry packs the
+panels, schedules tiles and copies the live result. All that work
 is timed. The intermediate scores occupy eight rows, with a second buffer
 for the packed weights. Scratch grows linearly in the key count.
 
@@ -124,8 +167,8 @@ maximum and incomplete tiles. The [full study inputs](packed-full.json)
 come from `mk_input` and contain all ones. We check the input hashes, run
 the same generated operations and require every output bit to agree with
 both the exact unit result and the corresponding `main64` or `main128` entry.
-These are manually scheduled CPU tiles. The compiler does not yet derive
-the schedule from [the row-at-a-time program](../../attention-f32.mec).
+The original manual and automatic programs agree on the archived
+inputs and on the mixed and nonuniform controls.
 
 **MultiGrid** uses [separable restriction and interpolation](../../multigrid-periodic.mec).
 Each pass changes one axis. The residual omits face contributions with zero
@@ -204,9 +247,9 @@ still executing all lanes. They also show bounded effect storage reuse.
 The native runs here use the earlier compiler. They isolate the schedule
 change and provide no estimate of a Draft 16 speedup.
 
-To select this schedule automatically, the compiler needs evidence that
-the input snapshot is stable, each destination owns its writes, and no
-observation or effect requires a different order. Shapes determine tile
+The standalone planner proves a stable source snapshot and disjoint
+destination writes, and admits only the supported pure graphs. A future
+resident path must also account for intervening observations and effects. Shapes determine tile
 extent and tail handling. Effects and dependencies determine where a
 barrier or publication must remain. Reassociation and contraction require
 a separate numerical contract. A useful test would compile the same source
@@ -233,8 +276,9 @@ cd benchmarks/experiments/mech/parallel-arrays-v1
 python3 -m unittest
 python3 "$mech/scripts/test-fused-stream.py" "$f"
 python3 "$mech/scripts/test-packed-f32.py" "$f"
+python3 "$mech/scripts/test-array-aot.py" "$f"
 python3 compact.py --driver "$d" --mech "$mech" --cfal "$cfal" --output "$out/optimized-compact.json"
-python3 packed.py --driver "$f" --cfal "$cfal" --output "$out/packed.json"
+python3 packed.py --driver "$f" --cfal "$cfal" --output "$out/array-attention.json"
 python3 run.py --driver "$d" --output "$out/native.json"
 python3 run.py --driver "$d" --resident --output "$out/resident.json"
 python3 run.py --driver "$d" --kernel attention-f32 --output "$out/native-f32.json"
@@ -245,17 +289,17 @@ python3 local.py --driver "$d" --cfal "$cfal" --samples 15 --output "$out/local.
 python3 compact.py --driver "$d" --mech "$mech" --cfal "$cfal" --samples 15 --output "$out/compact.json" \
   nbody-cells nbody-reduction multigrid quickhull-compact attention-scalar-exp
 python3 fused.py --driver "$f" --cfal "$cfal" --schedule source --threads 1 4 --samples 25 --output "$out/fused.json"
-python3 fused.py --driver "$f" --cfal "$cfal" --schedule destination --threads 1 4 --samples 35 --output "$out/destinations.json"
+python3 fused.py --driver "$f" --cfal "$cfal" --schedule auto --threads 1 --samples 35 --output "$out/array-control.json"
 python3 fused.py --driver "$f" --cfal "$cfal" --schedule symmetric --samples 35 --output "$out/symmetric.json"
-python3 multicore.py --driver "$f" --cfal "$cfal" --scale 1000 3 --samples 25 --profile strict fast --output "$out/multi-1k-3.json"
-python3 multicore.py --driver "$f" --cfal "$cfal" --schedule destination --scale 1000 3 --samples 35 --profile strict fast --output "$out/dest-1k-3.json"
+python3 multicore.py --driver "$f" --cfal "$cfal" --schedule source --scale 1000 3 --samples 25 --profile strict fast --output "$out/multi-1k-3.json"
+python3 multicore.py --driver "$f" --cfal "$cfal" --schedule auto --scale 1000 3 --samples 35 --output "$out/array-1k-3.json"
 ```
 
 Full inputs can require gigabytes of disk space and several minutes per
 workload. Each full N-body command runs the reference and Mech sequentially.
 
 ```sh
-python3 packed.py --driver "$f" --cfal "$cfal" --samples 2 --full --output "$out/packed-full.json"
+python3 packed.py --driver "$f" --cfal "$cfal" --samples 2 --full --output "$out/array-attention-full.json"
 python3 grid.py --driver "$d" --cfal "$cfal" --mech "$mech" --output "$out/grid-full.json" A B
 python3 qualify.py --driver "$d" --cfal "$cfal" --timeout 90 --output "$out/qualification.json" mg quickhull nbody attention
 for n in 1000 10000 100000; do
@@ -263,17 +307,27 @@ for n in 1000 10000 100000; do
   python3 multicore.py --driver "$f" --cfal "$cfal" --threads 4 --schedule source \
     --scale "$n" "$steps" --output "$out/multi-$((n / 1000))k.json"
 done
-for n in 100000 10000 1000; do
-  steps=$((100000000000 / n / n))
-  python3 multicore.py --driver "$f" --cfal "$cfal" --threads 4 --schedule destination \
-    --scale "$n" "$steps" --output "$out/dest-$n.json"
-done
 for n in 1000 10000 100000; do
   steps=$((100000000000 / n / n))
-  python3 multicore.py --driver "$f" --cfal "$cfal" --threads 4 --schedule destination \
-    --scale "$n" "$steps" --output "$out/repeat-$n.json"
+  python3 multicore.py --driver "$f" --cfal "$cfal" --threads 4 --schedule auto \
+    --scale "$n" "$steps" --output "$out/array-first-$n.json"
+done
+for n in 100000 10000 1000; do
+  steps=$((100000000000 / n / n))
+  python3 multicore.py --driver "$f" --cfal "$cfal" --threads 4 --schedule auto \
+    --scale "$n" "$steps" --output "$out/array-$n.json"
 done
 python3 scorecard.py "$out"
+```
+
+To repeat the variance check, supply a checkout of benchmarks revision
+`6cf445a5` at `$previous` and its original Mech `9922f7cb21` driver at
+`$old_driver`. The check requires the recorded driver and object hashes.
+
+```sh
+python3 compare_schedules.py --previous "$previous/experiments/mech/parallel-arrays-v1" \
+  --previous-driver "$old_driver" --driver "$f" --results results/apple-m1-qualification \
+  --output "$out/array-recheck.json"
 ```
 
 The optional rounding experiment writes a diagnostic and exits nonzero on

@@ -1,0 +1,120 @@
+{
+  "schedule": "auto",
+  "started_utc": "2026-12-27T03:29:57.171223+00:00",
+  "system": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+  "reference": "CFAL Futhark multicore",
+  "driver_sha256": "5658cf3e3fbd12396d5171a1f5bd3da927db3a28554a87893919de3938ce32c6",
+  "futhark_sha256": "a5740a9c421a17b05fb4d7a52979d417c3e92c4b426fb5aaa5624bb93c390df9",
+  "workers": 4,
+  "n": 1000,
+  "steps": 100000,
+  "timing": "single cold call",
+  "runs": [
+    {
+      "program": "nbody",
+      "source_sha256": "b3e71c872c0789ec4c5ab3ab7c2ef93ac10c215fab20457dbc9cd3a3643f67c8",
+      "worker_sha256": "bb0db21711c9d56f4ba269a8cf493197dad11121a68e4be9548781c59a1fdbbe",
+      "host_sha256": "00b3fef82270f9915c03cd73b972d2025902a7809974641cca6605005724a90d",
+      "compile_seconds": 0.1051941248588264,
+      "link_seconds": 0.6741510420106351,
+      "layout": {
+        "element": "f64",
+        "input_bytes": 32024,
+        "inputs": [
+          {
+            "element": "f64",
+            "name": "P",
+            "offset": 0,
+            "shape": [
+              1000,
+              3
+            ]
+          },
+          {
+            "element": "f64",
+            "name": "M",
+            "offset": 24000,
+            "shape": [
+              1000,
+              1
+            ]
+          },
+          {
+            "element": "f64",
+            "name": "delta",
+            "offset": 32000,
+            "shape": []
+          },
+          {
+            "element": "u64",
+            "name": "count",
+            "offset": 32008,
+            "shape": []
+          },
+          {
+            "element": "u64",
+            "name": "iterations",
+            "offset": 32016,
+            "shape": []
+          }
+        ],
+        "output_bytes": 24000,
+        "output_shape": [
+          1000,
+          3
+        ],
+        "schedule": "stream-reduce",
+        "scratch_bytes": 88000,
+        "workers": 4
+      },
+      "objects": {
+        "array": {
+          "object_sha256": "734ad43b1e00978334f48219cb0aaf0f25dde70ff10be9b52b684eceac431a4b",
+          "instructions": {
+            "fsqrt.2d": 0,
+            "fdiv.2d": 0,
+            "fmla.2d": 0,
+            "fmadd": 0,
+            "fmla.4s": 0
+          }
+        },
+        "reduce": {
+          "object_sha256": "5e4244e0248f41f5f545577b036694023abac3d0c444a082747ce93eab30dedd",
+          "instructions": {
+            "fsqrt.2d": 4,
+            "fdiv.2d": 4,
+            "fmla.2d": 0,
+            "fmadd": 0,
+            "fmla.4s": 0
+          }
+        },
+        "update": {
+          "object_sha256": "f0fa180b832f9ed7dc32cfdcaae29d2089e93febf30e7012af8b563cd0a90fa0",
+          "instructions": {
+            "fsqrt.2d": 0,
+            "fdiv.2d": 0,
+            "fmla.2d": 0,
+            "fmadd": 0,
+            "fmla.4s": 0
+          }
+        }
+      },
+      "profile": "strict",
+      "mode": "array-aot",
+      "status": "passed",
+      "cells": 3000,
+      "max_abs_error": 0.0,
+      "output_sha256": "ab932c3de377b22825a0e82d974be76293d712318d5511cdaac5d8bfeb37e47e",
+      "samples_seconds": [
+        32.452590417
+      ],
+      "mean_seconds": 32.452590417,
+      "futhark_relative_to_mech": 0.7971887550529321
+    }
+  ],
+  "input_sha256": "f9ebebf232fca57a836fdbbb902b6f982aefba1c7f2f7cf2b69e83de08f036c2",
+  "futhark_multicore_samples_seconds": [
+    40.708791
+  ],
+  "reference_output_sha256": "ab932c3de377b22825a0e82d974be76293d712318d5511cdaac5d8bfeb37e47e"
+}

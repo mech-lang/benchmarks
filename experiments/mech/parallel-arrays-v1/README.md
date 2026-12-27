@@ -15,7 +15,7 @@ cleared the same threshold on both machines.
 * [CPU and GPU coverage](results/apple-m1-qualification/scorecard.md) uses the
   study's separate optimized baselines. Mech has no matched GPU measurement.
 * [Run notes and commands](results/apple-m1-qualification/README.md) document
-  the hand-scheduled SIMD kernels, checked calls, compact native objects,
+  the generated and manual schedules, checked calls, compact native objects,
   full input attempts and validation failures.
 
 The comparison comes from van Balen et al.,
@@ -40,10 +40,10 @@ the same problem and worker count.
 
 | Workload | Mech compiler path | Scope |
 |---|---|---|
-| N-body | [Destination SIMD](nbody-destinations.mec) and [integration](nbody-step.mec) using the fused FP64 stream entry | One-worker control and three full four-worker sizes |
+| N-body | [Original recurrence](nbody.mec) compiled to streamed destination SIMD and a fused update | One-worker control and three full four-worker sizes |
 | MultiGrid | [Periodic stencils with separable grid transfers](multigrid-periodic.mec) using the compact PolyBench compiler | Small asymmetric grids and full classes A and B |
 | Quickhull | [Partition before pushing](quickhull-partition.mec) using the compact compiler | Exact hull indices on three distributions and geometric edge cases |
-| Attention | [FP32 products](attention-tiles/product.mec), [selection](attention-tiles/peak.mec), [exponentiation](attention-tiles/weight.mec), [sum](attention-tiles/sum.mec) and [normalization](attention-tiles/normalize.mec) | Mixed inputs, nonuniform 1,024 × 64 control and four full sizes |
+| Attention | [Original FP32 comprehension](attention-f32.mec) compiled to packed products and row loops | Mixed inputs, nonuniform 1,024 × 64 control and four full sizes |
 
 From the directory containing the two worktrees and the pinned CFAL checkout,
 use a fresh results directory.
@@ -61,8 +61,35 @@ python3 optimized.py --mech "$mech" --cfal "$cfal" --output "$out"
 Add `--full` to run the full inputs listed above after the controls.
 The [run notes](results/apple-m1-qualification/README.md) describe the
 memory limits on the remaining inputs, the original checked paths and
-the role of the CPU scheduling hosts. [Other N-body implementations](m1/README.md)
+the compiler schedules. [Other N-body implementations](m1/README.md)
 have separate build dependencies.
+
+### What the compiler schedules
+
+The [array harness](array_cpu.py) supplies the source, input matrix extents
+and worker count. The compiler resolves the typed graph, chooses the
+schedule and emits all loops, packing, kernel calls and writes in Cranelift.
+The same host for both programs handles I/O, allocation, timing and a CPU
+worker team. The timer includes allocation, dispatch, layout changes,
+synchronization and publication of the result into its output buffer.
+Compilation and linking have separate timings. This is experimental CPU
+AOT execution with one final result. The resident and GPU paths are separate.
+
+| Active program | Mech SLOC | Handwritten schedule SLOC |
+|---|---:|---:|
+| N-body | 19 | 0 |
+| MultiGrid periodic | 76 | 0 |
+| Quickhull partition | 58 | 0 |
+| Attention FP32 | 15 | 0 |
+| Total | 168 | 0 |
+
+The old N-body and Attention paths used 26 lines of Mech and 148 lines
+of workload-specific Rust between them. Their 34 lines of original Mech
+now supply both algorithms. The other two optimized programs still use
+their explicit Mech rewrites. Counts exclude comments, blank lines,
+compiler code and the shared runner. Historical tile inputs live with
+the [M1 evidence](results/apple-m1-qualification/legacy-kernels).
+The source-axis and symmetric alternatives remain separate controls.
 
 ## Reproduce the checks
 
