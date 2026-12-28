@@ -5,7 +5,7 @@ import math
 import unittest
 
 import draft16_report as report
-from grid_repeat import verify_repeat
+from grid_repeat import summarize, verify_repeat
 from grid_transfer_report import contributions, source_effects, verify, verify_bands
 
 CASES = report.ROOT / "results/apple-m1-grid-transfers"
@@ -335,6 +335,87 @@ class StreamedGridTests(GridTransferTests):
                 data["paired"][1]["current"]["peak_bytes"] += 8
             with self.subTest(reason=reason), self.assertRaises(ValueError):
                 verify(self.full, data)
+
+
+class GridLayoutTests(GridTransferTests):
+    folder = report.ROOT / "results/apple-m1-grid-layout"
+
+    def test_identical_source_and_peak_across_launch_orders(self):
+        self.assertEqual(self.controls["previous_archive"], StreamedGridTests.folder.name)
+        self.assertTrue(self.controls["same_source"] and self.controls["previous_worker_reused"])
+        prior = json.loads((StreamedGridTests.folder / "multigrid.json").read_text())
+        repeat = json.loads((self.folder / "order-repeat.json").read_text())
+        ratios = verify_repeat(self.full, self.controls, repeat)
+        self.assertEqual(len({r["build"]["object_sha256"] for r in self.full["runs"]}), 1)
+        for old, new, row in zip(prior["runs"], self.full["runs"], repeat, strict=True):
+            self.assertEqual(old["build"]["source_sha256"], new["build"]["source_sha256"])
+            self.assertNotEqual(old["build"]["object_sha256"], new["build"]["object_sha256"])
+            self.assertEqual(old["residual"].hex(), new["residual"].hex())
+            self.assertEqual(old["peak_payload_bytes"], new["peak_payload_bytes"])
+            totals = {k: math.fsum(s["seconds"] for s in row["samples"] if s["worker"] == k)
+                      for k in ("checked", "current", "nas")}
+            self.assertEqual(ratios[row["dataset"]], (totals["checked"]/totals["current"],
+                                                      totals["nas"]/totals["current"]))
+
+    def test_reject_incomplete_layout_evidence(self):
+        for reason in ("missing", "padding", "leaf", "stack", "code", "peak"):
+            data = json.loads((self.folder / "grid-controls.json").read_text())
+            cpu = data["builds"]["current"]
+            stream, = [s["stream"] for s in cpu["expansions"] if s.get("stream")]
+            grids = [g for g in cpu["grids"] if g.get("compression_phase") is not None]
+            self.assertEqual(len(grids), 4)
+            if reason == "missing":
+                stream.pop("padding_words")
+            elif reason == "padding":
+                stream["padding_words"] += 1
+            elif reason == "leaf":
+                grids[0].pop("selected")
+            elif reason == "stack":
+                grids[-1]["selected"]["stack_bytes"] = -1
+            elif reason == "code":
+                grids[0]["selected"]["code_bytes"] = 0
+            elif reason == "peak":
+                data["paired"][0]["current"]["peak_bytes"] += 8
+            with self.subTest(reason=reason), self.assertRaises(ValueError):
+                verify(self.full, data)
+
+    def test_all_order_pairs_are_checked(self):
+        repeat = json.loads((self.folder / "order-repeat.json").read_text())
+        self.assertEqual([row["pairs"] for row in repeat], [5, 5, 3])
+        for reason in ("short", "extra", "order", "count", "late result", "late worker"):
+            rows = json.loads((self.folder / "order-repeat.json").read_text())
+            row = rows[-1]
+            samples = row["samples"]
+            if reason == "short":
+                del samples[-6:]
+            elif reason == "extra":
+                samples.extend(samples[:6])
+            elif reason == "order":
+                samples[-2], samples[-1] = samples[-1], samples[-2]
+            elif reason == "count":
+                row["pairs"] = float(row["pairs"])
+            elif reason == "late result":
+                samples[-3]["result"] = "wrong"
+            elif reason == "late worker":
+                samples[-1]["executable_sha256"] = "wrong"
+            with self.subTest(reason=reason), self.assertRaises(ValueError):
+                verify_repeat(self.full, self.controls, rows)
+
+    def test_paired_summary_keeps_every_launch(self):
+        repeat = json.loads((self.folder / "order-repeat.json").read_text())
+        with (self.folder / "paired.csv").open() as csv_file:
+            rows = list(csv.DictReader(csv_file))
+        summary = summarize(self.full, self.controls, repeat)
+        for run, raw, row, recorded in zip(self.full["runs"], repeat, summary, rows, strict=True):
+            self.assertEqual(recorded, {k: str(v) for k, v in row.items()})
+            nas = [s["seconds"] for s in raw["samples"] if s["worker"] == "nas"]
+            now = [s["seconds"] for s in raw["samples"] if s["worker"] == "current"]
+            self.assertEqual(len(now), row["launches_per_worker"])
+            self.assertEqual(row["at_or_above_parity"], sum(n >= m for n, m in zip(nas, now, strict=True)))
+            self.assertEqual(row["nas_over_mech"], math.fsum(nas)/math.fsum(now))
+            self.assertEqual(row["initial"], run["ratio"])
+            self.assertEqual(row["including_initial"],
+                             math.fsum(nas + run["native"])/math.fsum(now + run["mech"]))
 
 
 if __name__ == "__main__":

@@ -21,16 +21,21 @@ original compiler revisions and raw measurements.
 
 ## Latest single-worker comparison on the M1
 
-The [13-input comparison](results/apple-m1-grid-stream/README.md) uses
-the [same typed MultiGrid program](multigrid-typed.mec) on the previous
-and current compilers. Streaming intermediate rows reduced peak live
-arrays by 23%. All three residuals kept their original Mech FP64 bits.
+The [13-input comparison](results/apple-m1-grid-layout/README.md) uses
+the [same typed MultiGrid program](multigrid-typed.mec) on two Mech
+compiler revisions. Across [paired runs](results/apple-m1-grid-layout/README.md#paired-runs),
+NAS Fortran time divided by Mech time was **1.039× on A, 1.074× on B and 1.207× on C**.
+Values above one favor Mech. The [initial pass](results/apple-m1-grid-layout/README.md#full-single-worker-comparison)
+gave 1.016×, 0.845× and 1.252× respectively. Combining that pass with
+every paired launch gives [1.037×, 1.048× and 1.214×](results/apple-m1-grid-layout/paired.csv).
+The other ten inputs retain
+their [earlier measurements](results/apple-m1-full-draft16/README.md).
+Recompilation reproduced the machine code for all 13 inputs.
 
-Across [two launch orders](results/apple-m1-grid-stream/README.md#repeating-the-three-programs-in-reverse-order),
-NAS Fortran time divided by Mech time was **0.977× on A, 0.995× on B and 1.173× on C**.
-Values above one favor Mech. The [initial run](results/apple-m1-grid-stream/README.md#full-single-worker-comparison)
-gave 0.980×, 0.982× and 1.198× respectively. Mech leads on the other ten inputs.
-Recompilation reproduced the machine code for their [earlier measurements](results/apple-m1-full-draft16/README.md).
+All MultiGrid residuals kept their original FP64 bits. The compiler now
+separates the scratch planes and shares column offsets. This preserved
+the 23% reduction in peak array storage from the [earlier streaming
+compiler](results/apple-m1-grid-stream/README.md).
 
 The [previous comparison](results/apple-m1-grid-states/README.md) measured
 the benefit of carrying checked array bounds across state transitions.

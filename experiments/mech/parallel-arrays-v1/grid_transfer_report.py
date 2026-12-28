@@ -9,7 +9,7 @@ from draft16_suite import archive, check
 from run import digest
 
 
-TYPED_ARCHIVES = ("apple-m1-grid-record", "apple-m1-grid-bounds", "apple-m1-grid-states")
+TYPED_ARCHIVES = ("apple-m1-grid-record", "apple-m1-grid-bounds", "apple-m1-grid-states", "apple-m1-grid-stream")
 
 
 def verify_bands(builds, *, same_source=False):
@@ -34,7 +34,7 @@ def verify_bands(builds, *, same_source=False):
             raise ValueError("unexpected CPU grid schedule on Metal")
 
 
-def verify_streams(builds, old, report):
+def verify_streams(builds, old, report, *, padded):
     current = builds["current"]
     scans = current.get("expansions", [])
     check(len(scans), 2, "expanded maps")
@@ -53,8 +53,20 @@ def verify_streams(builds, old, report):
     hybrid = builds["hybrid"]
     if hybrid.get("expansions") or any(g.get("zero_terms") for g in hybrid["grids"]):
         raise ValueError("unexpected CPU schedules on Metal")
+    check(plan.get("padding_words", 0), 8 if padded else 0, "scratch padding")
+    if padded:
+        filters = [g for g in current["grids"] if g.get("compression_phase") is not None]
+        # Count the emitted grid loops, including both versions of each filter.
+        earlier = [g for g in builds["checked"]["grids"] if g.get("compression_phase") is not None]
+        check(len(filters), len(earlier), "filtered grids")
+        for grid in filters:
+            leaf = grid.get("selected") or {}
+            if leaf.get("code_bytes", 0) <= 0 or leaf.get("stack_bytes", -1) < 0:
+                raise ValueError("missing selected row accounting")
     for prior, now in zip(old["runs"], report["runs"], strict=True):
-        if now["peak_payload_bytes"] >= prior["peak_payload_bytes"]:
+        if padded:
+            check(now["peak_payload_bytes"], prior["peak_payload_bytes"], "peak with padding")
+        elif now["peak_payload_bytes"] >= prior["peak_payload_bytes"]:
             raise ValueError("no reduction in live array bytes")
 
 
@@ -112,11 +124,11 @@ def verify(report, controls):
             raise ValueError("missing producer bound")
         if not any(g.get("tracked_bound_inputs", 0) and g.get("reuse") for g in grids):
             raise ValueError("missing consumer bound")
-        if previous in ("apple-m1-grid-bounds", "apple-m1-grid-states"):
+        if previous in ("apple-m1-grid-bounds", "apple-m1-grid-states", "apple-m1-grid-stream"):
             if not any(g.get("measured_bound_output") and not g.get("reuse") for g in grids):
                 raise ValueError("missing measured bound on a fresh output")
-        if previous == "apple-m1-grid-states":
-            verify_streams(controls["builds"], old, report)
+        if previous in ("apple-m1-grid-states", "apple-m1-grid-stream"):
+            verify_streams(controls["builds"], old, report, padded=previous == "apple-m1-grid-stream")
         if controls.get("previous_worker_reused"):
             recorded = archive(f"{previous}/grid-controls")["builds"]["current"]
             for field in ("worker_sha256", "driver_sha256", "object_sha256", "source_sha256"):
