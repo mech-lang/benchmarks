@@ -10,13 +10,13 @@ import tempfile
 
 from baseline_cpu import framed_source
 from compact import emit
-from draft16_suite import WORK, archive, check
+from draft16_suite import RECURSIVE_HULL, WORK, archive, check
 from run import ROOT, digest, file_digest
 
 NAMES = {"nbody": ("N-body", "strict C"), "attention": ("Attention", "tiled C"),
          "quickhull": ("Quickhull", "PBBS C++"), "multigrid": ("MultiGrid", "NAS Fortran")}
 SOURCES = {"nbody": "nbody-openmp.mec", "attention": "attention-f32.mec",
-           "quickhull": "quickhull-packed.mec", "multigrid": "multigrid-compact.mec"}
+           "quickhull": RECURSIVE_HULL, "multigrid": "multigrid-compact.mec"}
 
 
 TYPED_GRID = "multigrid-typed.mec"
@@ -42,16 +42,61 @@ def record_control(program=ROOT / TYPED_GRID):
 def source(key, *, row=None):
     if key == "multigrid" and row and row.get("source") == TYPED_GRID:
         return typed_grid(row).read_bytes()
-    src = ROOT / SOURCES[key]
-    if key == "quickhull":
-        return framed_source(archive(WORK[key][1])["levels"], src.read_text()).encode()
-    return src.read_bytes()
+    if key == "quickhull" and row is not None and "source" not in row:
+        # Only the original archive compiled generated traversal frames.
+        legacy = (ROOT / "quickhull-packed.mec").read_text()
+        return framed_source(archive(WORK[key][1])["levels"], legacy).encode()
+    return (ROOT / SOURCES[key]).read_bytes()
 
 
 def label(key, case):
     if key == "attention":
         return f'{case["n"]}x{case["d"]}'
     return str(case["n"] if key == "nbody" else case["dataset"])
+
+
+def validate_recursive_hull(report):
+    first = report["runs"][0]
+    check(first["build"]["host_sha256"], file_digest(ROOT / "m1/baselines/packed_hull_worker.rs"),
+          "packed worker")
+    check(first["controls"], archive("apple-m1-ordered-scans/controls")["quickhull"],
+          "small ordered hulls")
+    for i, row in enumerate(report["runs"]):
+        check(row["source"], RECURSIVE_HULL, "recursive hull source")
+        check(row["build"]["driver_sha256"], report["driver_sha256"], "driver")
+        for field in ("object_sha256", "host_sha256"):
+            check(row["build"][field], first["build"][field], field)
+        check(row["scans"], first["scans"], "root scans")
+        if not row["scans"].get("lexicographic-extrema") or not row["scans"].get("indexed-batch"):
+            raise ValueError("missing extrema or partition scan")
+        check(row["recursive_frames"], first["recursive_frames"], "recursive bodies")
+        check(row["stack_bytes"], first["stack_bytes"], "recursive stack bound")
+        frames = row["recursive_frames"]
+        if not frames or not 0 < row["stack_bytes"] <= 65536:
+            raise ValueError("missing or oversized recursive frames")
+        for frame in frames:
+            check(frame["depth"], 24, "checked recursion limit")
+            if (not 0 < frame["stack_bytes"] * frame["depth"] <= row["stack_bytes"]
+                    or frame["code_bytes"] <= 0 or frame["entry"] == frame["exit"]):
+                raise ValueError("invalid frame")
+            if not any(scan["kind"] == "indexed-batch" for scan in frame["indexed_scans"]):
+                raise ValueError("missing recursive scan")
+        order = ["mech", "native"][::(-1)**i]
+        check(row["order"], order + order[::-1], "paired launch order")
+        samples = {"mech": [], "native": []}
+        peaks = []
+        for side, call in zip(row["order"], row["launches"], strict=True):
+            check(call["program"], "pbbs" if side == "native" else side, "launch")
+            check(call["ordered_sha256"], row["output_sha256"], "ordered vertices")
+            check(len(call["seconds"]), 2, "timed calls per launch")
+            samples[side].extend(call["seconds"])
+            if side == "mech":
+                if not math.isfinite(call["warmup"]) or call["warmup"] <= 0 or call["peak_bytes"] <= 0:
+                    raise ValueError("invalid warmup or memory")
+                peaks.append(call["peak_bytes"])
+        check(row["peak_payload_bytes"], max(peaks), "peak live array bytes")
+        for side, times in samples.items():
+            check(row[side], times, "timed calls")
 
 
 def validate(key, report, *, original=False, typed=False):
@@ -61,8 +106,12 @@ def validate(key, report, *, original=False, typed=False):
                             ("reference", reference), ("cpu", "Apple M1"), ("cfal", old["cfal"])]:
         check(report[field], expected, field)
     check(len(report["runs"]), len(old["runs"]), "case count")
+    recursive = key == "quickhull" and "source" in report["runs"][0]
+    if recursive:
+        validate_recursive_hull(report)
+    samples = 4 if recursive else 3 if key == "attention" else 1
     program = file_digest(ROOT / "multigrid.mec") if original else digest(
-        source(key, row=report["runs"][0] if typed else None))
+        source(key, row=report["runs"][0] if typed or key == "quickhull" else None))
     for row, case in zip(report["runs"], old["runs"], strict=True):
         check(str(row["dataset"]), label(key, case), "input label")
         check(row["build"]["source_sha256"], program, "Mech program")
@@ -93,7 +142,7 @@ def validate(key, report, *, original=False, typed=False):
                 raise ValueError("NAS residual")
         check(row["native_sha256"], exe, "native executable")
         for side in ("native", "mech"):
-            check(len(row[side]), 3 if key == "attention" else 1, "samples")
+            check(len(row[side]), samples, "samples")
             if not all(math.isfinite(v) and v > 0 for v in row[side]):
                 raise ValueError("nonpositive or nonfinite timing")
         check(row["ratio"], statistics.mean(row["native"])/statistics.mean(row["mech"]), "ratio")
@@ -134,19 +183,19 @@ def recompile(mech, key, row):
         return dict(dataset=row["dataset"], driver_sha256=file_digest(driver), hashes=actual)
 
 
-def read_suite(folder, earlier=None):
-    # An explicit grid-only repeat keeps the original timing and revision
-    # for every other program. Recompilation still covers all 13 inputs.
-    reports = {}
-    for key in WORK:
-        directory = earlier if earlier is not None and key != "multigrid" else folder
-        reports[key] = json.loads((directory / f"{key}.json").read_text())
+def read_suite(folder, *earlier):
+    # Keep each program's actual timing revision. A newer run can replace
+    # any complete program, never individual samples or selected datasets.
+    def path(name):
+        return next((f / name for f in (folder, *earlier) if (f / name).is_file()), folder / name)
+
+    reports = {key: json.loads(path(f"{key}.json").read_text()) for key in WORK}
     for key, report in reports.items():
         validate(key, report, typed=key == "multigrid" and any(
             row.get("source") == TYPED_GRID for row in report["runs"]))
         for field in ("system", "power", "cfal", "gcc"):
             check(report[field], reports["nbody"][field], field)
-    prior = (earlier or folder) / "multigrid-original.json"
+    prior = path("multigrid-original.json")
     if prior.exists():
         old = json.loads(prior.read_text())
         validate("multigrid", old, original=True)
@@ -160,9 +209,10 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("folder", type=Path)
     p.add_argument("--recompile", type=Path, help="Mech checkout with freshly built drivers")
-    p.add_argument("--earlier", type=Path, help="reuse the other three programs from this suite")
+    p.add_argument("--earlier", type=Path, action="append", default=[],
+                   help="fallback suite for missing programs, repeat from newest to oldest")
     args = p.parse_args()
-    reports = read_suite(args.folder, args.earlier)
+    reports = read_suite(args.folder, *args.earlier)
     if args.recompile:
         def git(*cmd):
             return subprocess.check_output(["git", *cmd], cwd=args.recompile)

@@ -658,6 +658,7 @@ def frame_template():
 
 
 def framed_source(levels, template=None):
+    """Reproduce the expanded source hashes in the historical hull runs."""
     # Expand only the traversal frame. Every level calls its child at one
     # source site. The dynamic stack at the bottom has no fixed depth limit.
     s = frame_template() if template is None else template.rstrip() + "\n\n"

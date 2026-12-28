@@ -1,0 +1,100 @@
++> sequence
+
+-- Return point indices clockwise from the lexicographic minimum.
+-- The input file contains pairs of unsigned words. The runner admits up
+-- to 100 million rows, so each one-based position fits in a u32. Widen
+-- both coordinates before subtraction. Every u32 is exact in f64.
+p := P<[u32]>
+wide(k<u32>) => <u64> := k<u64>.
+less(i<u64>, j<u64>) => <bool> :=
+  p[i,1u64] < p[j,1u64] || (p[i,1u64] == p[j,1u64] && p[i,2u64] < p[j,2u64]).
+smaller(i<u64>, j<u64>) => <u64> := (less(i, j)? | true => i | false => j).
+larger(i<u64>, j<u64>) => <u64> := (less(i, j)? | true => j | false => i).
+value(k<u32>) => (x<f64>) :=
+  integer := k<u64>
+  x := integer<f64>.
+area(a<u64>, b<u64>, i<u64>) => <f64> :=
+  (value(p[b,1u64]) - value(p[a,1u64])) * (value(p[i,2u64]) - value(p[a,2u64])) - (value(p[b,2u64]) - value(p[a,2u64])) * (value(p[i,1u64]) - value(p[a,1u64])).
+
+<candidates> := <[u32]:1,_>
+<split> := <{left<candidates>, right<candidates>, lp<u64>, rp<u64>}>
+-- Growable buffers reserve space based on the parent. The split can be
+-- arbitrarily uneven. Append keeps input order and grows either buffer.
+-- Strict positivity admits a candidate. The last tied maximum wins.
+#Split(a<u64>, b<u64>, ids<candidates>, mid<u64>) => <split>
+  | :Scan(j<u64>, x<candidates>, y<candidates>, lwin<u64>, ltop<f64>, rwin<u64>, rtop<f64>)
+  | :Start(len<u64>)
+  | :Done(x<candidates>, y<candidates>, lp<u64>, rp<u64>).
+#Split(a, b, ids, mid) -> :Start(sequence/length(ids))
+  :Start(len)
+    | * -> {
+        room := len / 2u64 + len / 8u64 + 4u64
+        first := sequence/with-capacity(0u32, room)
+        second := sequence/with-capacity(0u32, room)
+      } -> :Scan(1u64, first, second, a, 0.0, mid, 0.0)
+  :Scan(j, x, y, lwin, ltop, rwin, rtop)
+    | j <= sequence/length(ids) -> {
+        i := wide(ids[j])
+        s := area(a, mid, i)
+        t := area(mid, b, i)
+        left := (s > 0.0? | true => sequence/append(x, i<u32>) | false => x)
+        right := (t > 0.0? | true => sequence/append(y, i<u32>) | false => y)
+        take-l := s >= ltop
+        take-r := t >= rtop
+        lp := (take-l? | true => i | false => lwin)
+        lh := (take-l? | true => s | false => ltop)
+        rp := (take-r? | true => i | false => rwin)
+        rh := (take-r? | true => t | false => rtop)
+      } -> :Scan(j + 1u64, left, right, lp, lh, rp, rh)
+    | * -> :Done(x, y, lwin, rwin)
+  :Done(x, y, lp, rp) => {left: x, right: y, lp: lp, rp: rp}.
+
+edge(a<u64>, b<u64>, ids<candidates>, mid<u64>) => (points<[u64]:1,_>) :=
+  parts := #Split(a, b, ids, mid)
+  points := (sequence/length(ids) == 0u64?
+    | true => [i | i <- [a], i > 0u64]
+    | false => [edge(a, mid, parts.left, parts.lp), edge(mid, b, parts.right, parts.rp)]).
+
+joined(x<[u64]:1,_>, y<[u64]:1,_>) => <[u64]:1,_> := [x, y].
+
+#Bounds(n<u64>) => <[u64]:1,_>
+  | :Scan(i<u64>, lo<u64>, hi<u64>)
+  | :Done(pair<[u64]:1,_>).
+#Bounds(n) -> :Scan(2u64, 1u64, 1u64)
+  :Scan(i, lo, hi)
+    | i <= n -> :Scan(i + 1u64, smaller(lo, i), larger(hi, i))
+    | * -> :Done([i | i <- [lo, hi], i > 0u64])
+  :Done(pair) => pair.
+
+-- Scan P directly at the root to avoid constructing a list of every index.
+-- Compute each directed area independently, preserving operation order.
+#Sides(a<u64>, b<u64>, n<u64>) => <[u64]:1,_>
+  | :Scan(i<u64>, x<candidates>, y<candidates>, lwin<u64>, ltop<f64>, rwin<u64>, rtop<f64>)
+  | :Start(size<u64>)
+  | :Done(result<[u64]:1,_>).
+#Sides(a, b, n) -> :Start(n)
+  :Start(size)
+    | a == b -> :Done([i | i <- [a], i > 0u64])
+    | * -> {
+        first := sequence/with-capacity(0u32, size)
+        second := sequence/with-capacity(0u32, size)
+      } -> :Scan(1u64, first, second, a, 0.0, b, 0.0)
+  :Scan(i, x, y, lwin, ltop, rwin, rtop)
+    | i <= n -> {
+        s := area(a, b, i)
+        t := area(b, a, i)
+        left := (s > 0.0? | true => sequence/append(x, i<u32>) | false => x)
+        right := (t > 0.0? | true => sequence/append(y, i<u32>) | false => y)
+        take-l := s >= ltop
+        take-r := t >= rtop
+        lp := (take-l? | true => i | false => lwin)
+        lh := (take-l? | true => s | false => ltop)
+        rp := (take-r? | true => i | false => rwin)
+        rh := (take-r? | true => t | false => rtop)
+      } -> :Scan(i + 1u64, left, right, lp, lh, rp, rh)
+    | * -> :Done(joined(edge(a, b, x, lwin), edge(b, a, y, rwin)))
+  :Done(result) => result.
+
+n := count<u64>
+pair := #Bounds(n)
+#Sides(pair[1u64], pair[2u64], n)

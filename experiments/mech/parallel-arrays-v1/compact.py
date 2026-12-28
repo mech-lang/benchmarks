@@ -114,7 +114,7 @@ def main():
     with tempfile.TemporaryDirectory() as directory:
         tmp = Path(directory)
         for program in args.programs or ("multigrid-periodic", "quickhull-partition"):
-            if program in ("multigrid-periodic", "quickhull-partition"):
+            if program in ("multigrid-periodic", "quickhull-partition", "quickhull-recursive"):
                 for case in smoke_cases():
                     if case.kernel == program.split("-")[0]:
                         row = compact(api, args.driver, program, case, 2, tmp / ("check-"+program+case.name))
@@ -132,7 +132,7 @@ def main():
                 case, times = attention(exe, args.samples)
                 case.inputs["width"] = {"u64": case.inputs["Q"]["shape"][1]}
                 cases = [(case, times)]
-            elif program in ("quickhull-compact", "quickhull-partition"):
+            elif program in ("quickhull-compact", "quickhull-partition", "quickhull-recursive"):
                 exe = compile_reference(args.cfal, "quickhull", tmp)
                 generator = point_generator(args.cfal, tmp)
                 cases = [hull(exe, args.samples, generator, name) for name in POINTS]

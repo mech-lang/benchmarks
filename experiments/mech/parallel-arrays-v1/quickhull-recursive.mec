@@ -25,7 +25,7 @@ edge(a<u64>, b<u64>, ids<[u64]:1,_>) => (points<[u64]:1,_>) :=
     | true => row([a])
     | false => [edge(a, pivot, above), edge(pivot, b, above)]).
 
-indices := 1u64..=count<u64>
+indices := [i | i <- 1u64..=count<u64>]
 lo := sequence/fold(indices, 1u64, smaller)
 hi := sequence/fold(indices, 1u64, larger)
 (hi == lo? | true => row([lo]) | false => [edge(lo, hi, indices), edge(hi, lo, indices)])

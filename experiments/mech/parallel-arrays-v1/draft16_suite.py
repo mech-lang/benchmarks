@@ -17,6 +17,9 @@ import hull_order_check as hull
 from multigrid_order_check import vm_counters
 from qualify import generate_points
 from run import ROOT, digest, file_digest
+from scan_controls import points as small_clouds
+
+RECURSIVE_HULL = "quickhull-recursive-packed.mec"
 
 
 def archive(name):
@@ -77,28 +80,55 @@ def attention(args, tmp, row, index):
     return item
 
 
+def hull_controls(worker, tmp):
+    """Check every ordered output against the previously cross-checked small cases."""
+    reference = archive("apple-m1-ordered-scans/controls")["quickhull"]
+    results = []
+    for (kind, n, buf), expected in zip(small_clouds(), reference, strict=True):
+        with tempfile.TemporaryDirectory(dir=tmp) as path:
+            subprocess.check_output([worker, str(n), "0"], cwd=path, input=buf, timeout=30)
+            out = (Path(path) / "mech-0.bin").read_bytes()
+        actual = dict(kind=kind, n=n, input_sha256=digest(buf), ordered_sha256=digest(out))
+        check(actual, expected, f"{kind} {n} points")
+        results.append(actual)
+    return results
+
+
 def quickhull(args, tmp, row, index):
     name, n = row["dataset"], row["n"]
     ref = archive("apple-m1-baselines/hull-mech")
-    args.pbbs, args.samples, args.inputs = args.native / "hull", 1, tmp
+    args.pbbs, args.samples, args.inputs = args.native / "hull", 2, tmp
     check(file_digest(args.pbbs), ref["executable_sha256"], "PBBS")
     folder = tmp / name
     folder.mkdir()
     points = folder / "points.bin"
     generate_points(args.native / "gen_points", name, n, points)
     check(file_digest(points), row["input_sha256"], "point cloud")
-    template = (ROOT / "quickhull-packed.mec").read_text()
-    worker, build = cpu.hull_worker(args, tmp, points, n, ref["levels"], template=template, packed=True)
+    config = dict(P=dict(file=str(points), packed_le="u32", shape=[n, 2]), count=dict(u64=n))
+    worker, build = cpu.link_worker(args, tmp, "packed_hull_worker.rs", ROOT / RECURSIVE_HULL,
+                                    config, lambda meta: cpu.check_hull_layout(meta, packed=True))
     meta = json.loads((tmp / "entry.metadata.json").read_text())
-    item = dict(dataset=name, n=n, build=build, input_sha256=row["input_sha256"],
-                native_sha256=file_digest(args.pbbs), output_sha256=row["optimized_sha256"],
+    order = ["mech", "native"][::(-1)**index]
+    item = dict(dataset=name, n=n, build=build, source=RECURSIVE_HULL,
+                input_sha256=row["input_sha256"], native_sha256=file_digest(args.pbbs),
+                output_sha256=row["optimized_sha256"], count=row["optimized_count"],
                 scans=dict(Counter(s["kind"] for s in meta["indexed_scans"])),
-                order=["mech", "native"][::(-1)**index], count=row["optimized_count"])
-    for side in item["order"]:
-        call = hull.measure(args, worker, row, folder, "pbbs" if side == "native" else side)
-        item[side] = call["seconds"]
-        if side == "mech":
-            item.update(warmup=call["warmup"], peak_payload_bytes=call["peak_bytes"])
+                recursive_frames=meta["recursive_frames"], stack_bytes=meta["stack_bytes"],
+                order=order + order[::-1], launches=[], native=[], mech=[])
+    if index == 0:
+        item["controls"] = hull_controls(worker, tmp)
+    for trial, side in enumerate(item["order"]):
+        print(name, trial + 1, side, flush=True)
+        # A new directory per launch prevents a stale output satisfying the next check.
+        with tempfile.TemporaryDirectory(dir=folder) as cwd:
+            before = vm_counters()
+            call = hull.measure(args, worker, row, Path(cwd), "pbbs" if side == "native" else side)
+            after = vm_counters()
+        call["vm_pages"] = {k: after[k]-before[k] for k in before}
+        item["launches"].append(call)
+        item[side].extend(call["seconds"])
+    item["peak_payload_bytes"] = max(c["peak_bytes"] for c in item["launches"]
+                                     if c["program"] == "mech")
     return item
 
 

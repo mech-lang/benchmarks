@@ -21,16 +21,23 @@ original compiler revisions and raw measurements.
 
 ## Latest single-worker comparison on the M1
 
-The [13-input comparison](results/apple-m1-grid-layout/README.md) uses
+[Recursive Quickhull](results/apple-m1-hull-recursive/README.md)
+ran the [packed program](quickhull-recursive-packed.mec) directly, removing
+the 16 generated traversal levels. PBBS C++ time divided by Mech time was
+**1.888× for circle, 1.566× for rectangle and 3.049× for quadratic**.
+Both launch orders favored Mech on all three 100-million-point inputs.
+All ordered vertex indices matched. The [13-input matrix](results/apple-m1-hull-recursive/ratios.csv)
+updates the three Quickhull rows and retains the other ten measurements.
+[Recompilation](results/apple-m1-hull-recursive/objects.json) reproduced the
+machine code for all 13 inputs.
+
+The [MultiGrid comparison](results/apple-m1-grid-layout/README.md) uses
 the [same typed MultiGrid program](multigrid-typed.mec) on two Mech
 compiler revisions. Across [paired runs](results/apple-m1-grid-layout/README.md#paired-runs),
 NAS Fortran time divided by Mech time was **1.039× on A, 1.074× on B and 1.207× on C**.
 Values above one favor Mech. The [initial pass](results/apple-m1-grid-layout/README.md#full-single-worker-comparison)
 gave 1.016×, 0.845× and 1.252× respectively. Combining that pass with
 every paired launch gives [1.037×, 1.048× and 1.214×](results/apple-m1-grid-layout/paired.csv).
-The other ten inputs retain
-their [earlier measurements](results/apple-m1-full-draft16/README.md).
-Recompilation reproduced the machine code for all 13 inputs.
 
 All MultiGrid residuals kept their original FP64 bits. The compiler now
 separates the scratch planes and shares column offsets. This preserved
@@ -373,9 +380,12 @@ version tests the rescaling identity on both CPU paths. The [Metal run](results/
 uses tiled products and shared GPU storage for the FP32 source.
 
 **Quickhull.** The [recursive program](quickhull-recursive.mec) expresses the
-two recursive branches directly. Native lowering currently requires scalar
-arguments for this recursion. The explicit stack is a manual transformation
-and provides a control for future automatic flattening.
+two recursive branches directly. Its FP64 inputs and lexicographic pivot
+rule serve the small checks. The [packed recursive program](quickhull-recursive-packed.mec)
+uses u32 coordinates and selects the last maximum on ties for the PBBS
+runs. The compact CPU backend passes arrays through checked non-tail
+calls with a limit of 24 nested calls. The explicit stack and expanded
+sources remain available to reproduce the earlier measurements.
 
 The runner checks every returned cell. Hull indices and zero- or one-step
 N-body positions require exact equality. Other FP64 results use absolute
