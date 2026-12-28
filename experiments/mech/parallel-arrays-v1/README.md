@@ -6,6 +6,17 @@ numerical program on the CPU and tests whether the compute backend can lower
 it. We use the published measurements to calculate how often the same
 implementation cleared a performance threshold on both machines.
 
+## N-body on the M1 CPU and GPU
+
+The [19-line program](nbody-openmp.mec) ran unchanged on one CPU worker,
+four CPU workers and Metal. Every final position matched strict C
+byte for byte. In the [M1 comparison](results/apple-m1-nbody-portability/README.md),
+four-worker OpenMP C took **1.83–1.91×** as long as Mech on four workers.
+Handwritten Metal took **1.50–1.76×** as long as Mech on the GPU.
+Both Metal paths used the same software FP64 primitives. Four CPU workers
+were faster in absolute time. Each GPU implementation ran one full
+trajectory per size.
+
 ## Attention on the M1 CPU and GPU
 
 The [Draft 16 comparison](results/apple-m1-attention-draft16/README.md)
