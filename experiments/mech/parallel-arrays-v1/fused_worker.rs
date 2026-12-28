@@ -12,7 +12,10 @@ type Rows = [f64; 3 * TILE];
 
 unsafe extern "C" {
     fn mech_stream(frame: *mut f64, turns: usize, data: *const f64, words: usize) -> i32;
+    #[cfg(not(checked_observer))]
     fn mech_observe(frame: *const f64, output: *mut f64);
+    #[cfg(checked_observer)]
+    fn mech_observe(frame: *const f64, output: *mut f64) -> i32;
 }
 
 // The generic fused object declares this symbol even when there are no
@@ -113,7 +116,10 @@ fn simulate(initial: &[f64], steps: usize, delta: f64, workers: usize) -> Vec<f6
             input[9 * TILE] = delta;
             let mut next = [0.0; 6 * TILE];
             // SAFETY: input and output are disjoint fixed-shape buffers.
+            #[cfg(not(checked_observer))]
             unsafe { mech_observe(input.as_ptr(), next.as_mut_ptr()) };
+            #[cfg(checked_observer)]
+            assert_eq!(unsafe { mech_observe(input.as_ptr(), next.as_mut_ptr()) }, 0);
             for j in 0..3 {
                 pos[j * TILE..(j + 1) * TILE]
                     .copy_from_slice(&next[2 * j * TILE..(2 * j + 1) * TILE]);

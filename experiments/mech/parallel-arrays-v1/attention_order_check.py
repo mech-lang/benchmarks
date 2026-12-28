@@ -55,27 +55,28 @@ def compile_worker(folder, driver, row):
     return worker, meta
 
 
-def mech_call(worker, meta, payload, n, d):
+def mech_call(worker, meta, payload, n, d, samples=2):
     layout = meta["layout"]
     width = 4 * n * d
     data = {k: dict(shape=[n, d], bytes=payload[i*width:(i+1)*width]) for i, k in enumerate("QKV")}
-    cmd = [worker, str(layout["output_bytes"]), str(layout["scratch_bytes"]), "1", "2"]
+    cmd = [worker, str(layout["output_bytes"]), str(layout["scratch_bytes"]),
+           str(layout["workers"]), str(samples)]
     frame = array_cpu.frame(layout, dict(data, count={"u64": n}))
     out = subprocess.check_output(cmd, input=frame, timeout=300)
-    return list(struct.unpack_from("<2d", out)), out[16:]
+    return list(struct.unpack_from(f"<{samples}d", out)), out[8*samples:]
 
 
-def neon_call(exe, folder, text, n, d):
+def neon_call(exe, folder, text, n, d, workers=1, samples=2):
     args = [str(d), str(n), "128"] if text is None else ["128", "-io"]
-    env = dict(os.environ, OMP_NUM_THREADS="1", OMP_DYNAMIC="FALSE")
+    env = dict(os.environ, OMP_NUM_THREADS=str(workers), OMP_DYNAMIC="FALSE", OMP_THREAD_LIMIT=str(workers))
     with tempfile.TemporaryDirectory(dir=folder) as work:
         proc = subprocess.run([exe, *args], input=text, env=env, cwd=work, check=True,
                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=300)
         # In -io mode the reference prints the warm-up result on stderr
-        # and whitespace on stdout before the two timed calls.
+        # and whitespace on stdout before the timed calls.
         times = [float(t) for t in proc.stdout.split()]
-        a, b = [(Path(work) / f"output-{i}.bin").read_bytes() for i in range(2)]
-        if a != b:
+        a = (Path(work) / "output-0.bin").read_bytes()
+        if any((Path(work) / f"output-{i}.bin").read_bytes() != a for i in range(1, samples)):
             raise ValueError("non-repeatable C result")
         return times, a
 

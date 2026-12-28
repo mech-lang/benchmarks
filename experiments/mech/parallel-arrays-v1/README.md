@@ -6,13 +6,18 @@ numerical program on the CPU and tests whether the compute backend can lower
 it. We use the published measurements to calculate how often the same
 implementation cleared a performance threshold on both machines.
 
-## Attention on the M1 GPU
+## Attention on the M1 CPU and GPU
 
-The [direct Metal results](results/apple-m1-metal/README.md) use the same
-[FP32 source](attention-f32.mec) as the CPU study. Mech generated the GPU
-kernels and schedules. Apple's native MPSGraph baseline took **1.39–1.65×**
-as long on the four study inputs and **1.39–1.64×** on mixed controls.
-Each mean covers 30 timed calls after four warmups.
+The [Draft 16 comparison](results/apple-m1-attention-draft16/README.md)
+runs the [same FP32 program](attention-f32.mec) with one CPU worker, four
+CPU workers and the M1 GPU. It compares tiled C at each worker count and
+Apple MPSGraph on the GPU. Timings include checking that the input values
+satisfy the compiler's bounds. The report includes mixed inputs, launch
+order, uncertainty intervals and a comparison against checking each score.
+
+The [earlier three-target study](results/apple-m1-attention/README.md)
+and its [Metal results](results/apple-m1-metal/README.md) retain their
+original compiler revisions and raw measurements.
 
 ## Latest full CPU comparison
 

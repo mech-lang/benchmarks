@@ -35,9 +35,17 @@ def build(tmp, driver, mech):
         raise ValueError("unexpected five-body frame")
     initial = ", ".join(v.hex() for v in meta["state"])
     runtime = (mech / "hosts/gpu/src/fused_f64/runner.c").read_text()
+    abi = "void mech_turns(double *,size_t);\nvoid mech_observe(const double *,double *);\n"
+    if meta.get("checked"):
+        abi = """#include <stdlib.h>
+int mech_turns(double *,size_t);
+int mech_observe(const double *,double *);
+static void verify(int code) { if (code) exit(code); }
+#define mech_turns(s,n) verify(mech_turns(s,n))
+#define mech_observe(s,o) verify(mech_observe(s,o))
+"""
     (tmp/"runner.c").write_text(
-        "#include <math.h>\n#include <stddef.h>\n"
-        "void mech_turns(double *,size_t);\nvoid mech_observe(const double *,double *);\n"
+        "#include <math.h>\n#include <stddef.h>\n" + abi +
         f"#define OUTPUT_COUNT 1\n#define STATE_COUNT {len(meta['state'])}\n"
         f"static const double initial[STATE_COUNT] = {{{initial}}};\n" + runtime)
     subprocess.run(["cc", "-O3", "runner.c", "five.o", "-lm", "-o", "mech"], cwd=tmp, check=True)

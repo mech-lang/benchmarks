@@ -1,5 +1,9 @@
 # Full parallel array benchmark
 
+The [Draft 16 attention measurements](../apple-m1-attention-draft16/README.md)
+cover the same FP32 source with the new range checks on both CPU teams and
+the GPU. The measurements below use their original compiler revisions.
+
 [All tables](comparison.md) · [Interactive chart](index.html) · [Local CSV](local.csv) · [Paper CSV](paper.csv) · [Other local programs](languages.csv)
 
 **Mech finished ahead on all 13 one-worker inputs by elapsed time.**
@@ -70,8 +74,9 @@ asks a different question about retaining a single source across targets.
 
 ## Apple M1 measurements
 
-The measurements below cover the CPU. See [Attention on Metal](../apple-m1-metal/README.md)
-for a separate M1 GPU comparison using the same FP32 source.
+The measurements below cover the CPU. A [separate attention study](../apple-m1-attention/README.md)
+compares the same FP32 source on one CPU worker, four CPU workers and
+[Metal](../apple-m1-metal/README.md).
 
 Each pair used the same machine, power source, operating system, input
 and worker count. The M1 has four performance and four efficiency cores

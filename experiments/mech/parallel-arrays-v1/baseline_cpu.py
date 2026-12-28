@@ -273,10 +273,8 @@ def check_port(exe, tmp):
     return results
 
 
-def attention(args):
-    import packed
-    from portability import datasets
-
+def build_attention(args):
+    """Build the same tiled C control for the serial and OpenMP comparisons."""
     src = args.cfal / "FlashAttention/baseline-cpu"
     tmp = args.work / "attention"
     shutil.copytree(src, tmp, dirs_exist_ok=True)
@@ -303,8 +301,7 @@ def attention(args):
     subprocess.run([*cc, "-c", mul, "-o", "matmul.o"], cwd=tmp, check=True)
     exe = tmp / "flash"
     subprocess.run([*cc, "-fopenmp", main, "matmul.o", "-lm", "-o", exe], cwd=tmp, check=True)
-    data = metadata(args, 1)
-    data.update(
+    return exe, dict(
         flags=FLAGS,
         block=128,
         mixed_controls=check_port(exe, tmp),
@@ -312,9 +309,18 @@ def attention(args):
         matmul_sha256=file_digest(src / mul),
         neon_sha256=file_digest(SUPPORT / "neon.h"),
         executable_sha256=file_digest(exe),
-        driver_sha256=file_digest(args.driver),
-        mech_source_sha256=file_digest(packed.SOURCE),
     )
+
+
+def attention(args):
+    import packed
+    from portability import datasets
+
+    exe, control = build_attention(args)
+    tmp = exe.parent
+    data = metadata(args, 1)
+    data.update(**control, driver_sha256=file_digest(args.driver),
+                mech_source_sha256=file_digest(packed.SOURCE))
     for ds in datasets(True):
         if ds["workload"] != "attention":
             continue

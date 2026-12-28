@@ -1,9 +1,16 @@
 # Attention on the Apple M1 GPU
 
+The [Draft 16 attention measurements](../apple-m1-attention-draft16/README.md)
+cover the same FP32 source with the new range checks on both CPU teams and
+the GPU. The measurements below use their original compiler revisions.
+
 The CPU and GPU compilers read the same [Mech program](../../attention-f32.mec).
 The runner verifies its hash against the earlier CPU study. Mech emits a
 single Metal compute kernel for each full input. Apple's MPSGraph runs
 only the independent [native baseline](../../m1/gpu/Native.swift).
+
+The [three-target comparison](../apple-m1-attention/README.md) pairs
+these results with the one-worker and four-worker C comparisons.
 
 ## Relative elapsed time
 
@@ -75,7 +82,8 @@ were used for both input distributions at each shape.
 Use the compiler revision linked above and a macOS host with an Apple M1,
 Swift 6.2, Metal and MPSGraph. Starting in this experiment directory,
 set `mech` to the absolute path of that Mech checkout. These build flags
-reduce compile time for the host tooling. They do not set the optimization
+reduce compile time for the host tooling. The legacy flag selects the
+original Metal host interface for this archived compiler revision. They do not set the optimization
 level of the emitted CPU objects or GPU shader.
 
 ```sh
@@ -86,7 +94,7 @@ out="$(mktemp -d)"
   --config 'profile.release.package.mech-gpu.codegen-units=256' -j 3)
 driver="$mech/target/release/examples/fused_qualification"
 python3 "$mech/scripts/test-metal-array.py" "$driver"
-swiftc -O "$mech/hosts/gpu/src/array_aot/metal/MetalArray.swift" \
+swiftc -O -D LEGACY_ARRAY "$mech/hosts/gpu/src/array_aot/metal/MetalArray.swift" \
   m1/gpu/main.swift m1/gpu/Native.swift -o "$out/compare"
 python3 m1_gpu.py --driver "$driver" --runner "$out/compare" --work "$out" --full --samples 30
 python3 m1_gpu.py --driver "$driver" --runner "$out/compare" --work "$out" --full --samples 30 --mixed

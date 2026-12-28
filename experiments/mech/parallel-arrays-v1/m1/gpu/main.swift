@@ -41,10 +41,15 @@ func compare() throws {
                 let buffer = name == "mech" ? a : b
                 memset(buffer.contents(), 0xff, bytes)
                 let start = DispatchTime.now().uptimeNanoseconds
+                var validate: (() throws -> Void)?
                 let cb: MTLCommandBuffer
                 if name == "mech" {
                     guard let command = queue.makeCommandBuffer() else { throw ArrayFailure("no command buffer") }
+                    #if LEGACY_ARRAY
                     try mech.encode(command)
+                    #else
+                    validate = try mech.encodeChecked(command)
+                    #endif
                     cb = command
                 } else {
                     let command = MPSCommandBuffer(from: queue)
@@ -53,6 +58,7 @@ func compare() throws {
                 }
                 cb.commit()
                 cb.waitUntilCompleted()
+                try validate?()
                 let elapsed = Double(DispatchTime.now().uptimeNanoseconds - start) * 1e-9
                 guard cb.status == .completed, cb.gpuEndTime > cb.gpuStartTime
                 else { throw ArrayFailure("GPU dispatch failed: \(String(describing: cb.error))") }

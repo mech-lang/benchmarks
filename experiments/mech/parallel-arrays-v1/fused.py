@@ -49,6 +49,8 @@ def compile_pair(driver, tmp, profile, schedule="source"):
             asm = subprocess.check_output(["otool", "-tv", obj], text=True)
             records[name]["instructions"] = {op: asm.count(op) for op in
                                               ["fsqrt.2d", "fdiv.2d", "fmla.2d", "fmadd"]}
+        if not stream and meta.get("checked"):
+            objects.extend(["--cfg", "checked_observer"])
         objects += ["-C", f"link-arg={obj}"]
     if schedule != "source":
         objects.extend(["--cfg", schedule])
