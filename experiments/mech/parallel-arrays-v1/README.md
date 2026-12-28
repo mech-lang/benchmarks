@@ -21,23 +21,19 @@ original compiler revisions and raw measurements.
 
 ## Latest single-worker comparison on the M1
 
-The [13-input table and memory results](results/apple-m1-grid-record/README.md)
-use the [typed MultiGrid source](multigrid-typed.mec) with a structural
-alias for four named FP64 coefficients. NAS time divided by Mech time
-was **0.722× on A, 0.746× on B and 0.850× on C**. NAS finished sooner
-on each class. Class C was sensitive to memory pressure and changes
-in the baseline. All three Mech residuals matched the original bit for bit.
+The [13-input table and memory results](results/apple-m1-grid-bounds/README.md)
+use the [same typed MultiGrid program](multigrid-typed.mec) across two
+compiler revisions. Reusing checked bounds on immutable arrays made A
+1.028× faster and B 1.053× faster in paired runs. All three residuals
+match the original Mech FP64 bits. NAS time divided by Mech time was
+**0.782× on A, 0.798× on B and 0.852× on C**. NAS still leads on these
+three inputs. Class C had heavy memory pressure and no paired repeat.
+Mech leads on the other ten inputs. Their [earlier measurements](results/apple-m1-full-draft16/README.md)
+correspond to byte-identical machine code after recompilation.
 
-With the [compact program](multigrid-compact.mec) held fixed, the compiler
-made A 2.04× faster and B 2.24× faster in paired runs. Including the record
-and moving the final addition into the correction pass brought those gains
-to 2.19× and 2.49×. The record alone had a small, inconsistent effect.
-Mech leads on the other ten inputs, whose [earlier timings](results/apple-m1-full-draft16/README.md)
-correspond to identical machine code after recompilation. See the
-[previous comparison](results/apple-m1-grid-bands/README.md),
-[first typed run](results/apple-m1-grid-phases/README.md) and
-[earlier transfer optimizations](results/apple-m1-grid-transfers/README.md)
-for the history.
+The [previous comparison](results/apple-m1-grid-record/README.md)
+separates the effects of the compiler, the structural coefficient
+record and moving the last addition into the correction pass.
 
 ## Draft 16 across all 13 CPU inputs
 

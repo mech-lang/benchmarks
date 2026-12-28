@@ -26,9 +26,13 @@ def paired(workers, folder, prior):
             yield row
 
 
-def qualify(mech, previous, nas, folder, *, typed=False):
-    prior = archive("apple-m1-grid-transfers/multigrid" if typed else "apple-m1-full-draft16/multigrid")
-    validate("multigrid", prior)
+def qualify(mech, previous, nas, folder, *, typed=False, same_source=False):
+    if same_source:
+        typed = True
+        prior = archive("apple-m1-grid-record/multigrid")
+    else:
+        prior = archive("apple-m1-grid-transfers/multigrid" if typed else "apple-m1-full-draft16/multigrid")
+    validate("multigrid", prior, typed=same_source)
     check(subprocess.check_output(["git", "diff", "HEAD"], cwd=mech), b"", "Mech worktree")
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=mech, text=True).strip()
     report = dict(mech_revision=revision, previous_revision=prior["mech_revision"], builds={})
@@ -36,10 +40,23 @@ def qualify(mech, previous, nas, folder, *, typed=False):
     workers = {}
     # Run the preceding source on both compilers to separate the compiler
     # improvement from the effect of moving the pointwise consumer.
-    variants = ("checked", "unchanged", "record", "current", "hybrid") if typed else ("checked", "current", "hybrid")
+    variants = ("checked", "current", "hybrid")
+    if same_source:
+        report["same_source"] = True
+    elif typed:
+        variants = ("checked", "unchanged", "record", "current", "hybrid")
     for key in variants:
         root = folder / key
-        source = COMPACT.with_name(TYPED_GRID) if typed and key in ("current", "hybrid") else COMPACT
+        source = COMPACT.with_name(TYPED_GRID) if same_source or (typed and key in ("current", "hybrid")) else COMPACT
+        if key == "checked" and same_source:
+            # An exact copy of the archived worker can be run directly.
+            # Otherwise compile from source with the previous driver below.
+            earlier = archive("apple-m1-grid-record/grid-controls")["builds"]["current"]
+            if file_digest(previous) == earlier["worker_sha256"]:
+                check(file_digest(source), earlier["source_sha256"], "previous source")
+                report["builds"][key] = earlier
+                workers[key] = previous
+                continue
         if key == "record":
             source = folder / "record-control.mec"
             source.write_bytes(record_control())
@@ -69,10 +86,12 @@ def qualify(mech, previous, nas, folder, *, typed=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--typed", action="store_true", help="compare the named coefficient record and previous source")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--same-source", action="store_true", help="hold the structural record source fixed on both compilers")
+    mode.add_argument("--typed", action="store_true", help="compare the named coefficient record and previous source")
     for opt in ("mech", "previous", "nas", "work"):
         parser.add_argument("--" + opt, required=True, type=lambda p: Path(p).resolve())
     args = parser.parse_args()
     args.work.mkdir(parents=True, exist_ok=True)
-    results = qualify(args.mech, args.previous, args.nas, args.work, typed=args.typed)
+    results = qualify(args.mech, args.previous, args.nas, args.work, typed=args.typed, same_source=args.same_source)
     (args.work / "grid-controls.json").write_text(json.dumps(results, indent=2, allow_nan=False)+"\n")

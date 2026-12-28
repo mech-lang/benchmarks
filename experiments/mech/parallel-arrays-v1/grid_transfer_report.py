@@ -9,9 +9,10 @@ from draft16_suite import archive, check
 from run import digest
 
 
-def verify_bands(builds):
+def verify_bands(builds, *, same_source=False):
     """Check the repeated-input and plane schedules on both CPU sources."""
-    for key in ("current", "unchanged", "record"):
+    keys = ("checked", "current") if same_source else ("current", "unchanged", "record")
+    for key in keys:
         grids = builds[key]["grids"]
         strips = [g for g in grids if g.get("strips")]
         if not any(g.get("repeated_input") is not None for g in strips):
@@ -32,14 +33,21 @@ def verify_bands(builds):
 
 def verify(report, controls):
     typed = any(row.get("source") == TYPED_GRID for row in report["runs"])
-    old = archive("apple-m1-grid-transfers/multigrid" if typed else "apple-m1-full-draft16/multigrid")
-    validate("multigrid", old)
+    same_source = controls.get("same_source", False)
+    if same_source:
+        check(typed, True, "structural record source")
+        old = archive("apple-m1-grid-record/multigrid")
+        check(report["runs"][0]["build"]["source_sha256"],
+              old["runs"][0]["build"]["source_sha256"], "identical source")
+    else:
+        old = archive("apple-m1-grid-transfers/multigrid" if typed else "apple-m1-full-draft16/multigrid")
+    validate("multigrid", old, typed=same_source)
     validate("multigrid", report, typed=typed)
     banded = typed and any("strips" in g for g in controls["builds"].get("current", {}).get("grids", []))
     variants = ["checked"]
-    if typed:
+    if typed and not same_source:
         variants.append("unchanged")
-    if banded or "record" in controls["builds"]:
+    if not same_source and (banded or "record" in controls["builds"]):
         variants.append("record")
     variants.extend(["current", "hybrid"])
     check(set(controls["builds"]), set(variants), "required builds")
@@ -68,8 +76,17 @@ def verify(report, controls):
                     check(grid.get("compression_phase"), expected_phase, "selected coordinates")
         if not build["grids"] or any(g["metal"] != (key == "hybrid") for g in build["grids"]):
             raise ValueError("wrong device schedule")
-    if banded:
-        verify_bands(controls["builds"])
+    if same_source:
+        grids = controls["builds"]["current"]["grids"]
+        if not any(g.get("tracked_bound_output") for g in grids):
+            raise ValueError("missing producer bound")
+        if not any(g.get("tracked_bound_inputs", 0) and g.get("reuse") for g in grids):
+            raise ValueError("missing consumer bound")
+        if any(g.get("tracked_bound_inputs") or g.get("tracked_bound_output")
+               for g in controls["builds"]["hybrid"]["grids"]):
+            raise ValueError("unexpected CPU bounds on Metal")
+    if banded or same_source:
+        verify_bands(controls["builds"], same_source=same_source)
     cases = {(n, steps, kind) for n in (4, 8, 16, 32, 64, 128) for steps in (1, 2, 4, 7)
              for kind in ("asymmetric", "mixed")}
     check(len(controls["runs"]), len(cases), "control count")

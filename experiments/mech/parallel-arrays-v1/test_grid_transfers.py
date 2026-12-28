@@ -174,5 +174,35 @@ class GridRecordTests(GridBandTests):
             verify(self.full, self.controls)
 
 
+class GridBoundTests(GridTransferTests):
+    folder = report.ROOT / "results/apple-m1-grid-bounds"
+
+    def test_same_source_and_storage_across_compiler_change(self):
+        earlier = json.loads((GridRecordTests.folder / "multigrid.json").read_text())
+        self.assertTrue(self.controls["same_source"])
+        self.assertEqual(self.controls["previous_revision"], earlier["mech_revision"])
+        for a, b in zip(earlier["runs"], self.full["runs"], strict=True):
+            self.assertEqual(a["build"]["source_sha256"], b["build"]["source_sha256"])
+            self.assertNotEqual(a["build"]["object_sha256"], b["build"]["object_sha256"])
+            self.assertEqual(a["residual"].hex(), b["residual"].hex())
+            self.assertEqual(a["peak_payload_bytes"], b["peak_payload_bytes"])
+        for sample in self.controls["paired"]:
+            self.assertEqual(sample["checked"]["peak_bytes"], sample["current"]["peak_bytes"])
+
+    def test_requires_typed_source_and_cpu_bounds(self):
+        for reason in ("no producer", "no consumer", "different source", "wrong device"):
+            with self.subTest(reason=reason), self.assertRaises(ValueError):
+                data = json.loads((self.folder / "grid-controls.json").read_text())
+                builds = data["builds"]
+                if reason == "different source":
+                    builds["checked"]["source_sha256"] = "different source"
+                elif reason == "wrong device":
+                    builds["hybrid"]["grids"][0]["tracked_bound_inputs"] = 1
+                else:
+                    for grid in builds["current"]["grids"]:
+                        grid.pop("tracked_bound_output" if reason == "no producer" else "tracked_bound_inputs")
+                verify(self.full, data)
+
+
 if __name__ == "__main__":
     unittest.main()
