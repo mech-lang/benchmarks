@@ -12,7 +12,12 @@ paired runs. NAS Fortran still leads on all three classes.
 Each ratio divides control time by Mech time. Values above one favor
 Mech. MultiGrid ran again on all three classes with one dynamic
 binary. The other ten inputs retain their [previous timings](../apple-m1-full-draft16/README.md).
-Recompiling all thirteen inputs reproduced the timed machine code.
+The first comparison used the new compact driver for MultiGrid and
+Quickhull and the existing array driver for N-body and Attention.
+After the [ordered reduction checks](https://github.com/mech-lang/mech/commit/8402b6838de54c1e39dd935d0fa57d4c33c4206c)
+we rebuilt both drivers. The [independent recompilation](objects-8402b6838d.json)
+reproduced the timed machine code for all thirteen inputs. The timings
+and compiler revisions in the table refer to the measured runs.
 
 | Program | Input | Control | Mech | Control time / Mech time |
 |---|---|---|---:|---:|

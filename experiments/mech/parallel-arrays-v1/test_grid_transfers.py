@@ -189,6 +189,16 @@ class GridBoundTests(GridTransferTests):
         for sample in self.controls["paired"]:
             self.assertEqual(sample["checked"]["peak_bytes"], sample["current"]["peak_bytes"])
 
+    def test_rebuilt_drivers_match_all_thirteen_timed_objects(self):
+        prior = json.loads((self.folder / "objects.json").read_text())
+        after = json.loads((self.folder / "objects-8402b6838d.json").read_text())
+        self.assertEqual(after["mech_revision"], "8402b6838de54c1e39dd935d0fa57d4c33c4206c")
+        self.assertEqual(set(after["runs"]), set(prior["runs"]))
+        for program, rows in prior["runs"].items():
+            for original, rebuilt in zip(rows, after["runs"][program], strict=True):
+                self.assertEqual(original["dataset"], rebuilt["dataset"])
+                self.assertEqual(original["hashes"], rebuilt["hashes"])
+
     def test_requires_typed_source_and_cpu_bounds(self):
         for reason in ("no producer", "no consumer", "different source", "wrong device"):
             with self.subTest(reason=reason), self.assertRaises(ValueError):
