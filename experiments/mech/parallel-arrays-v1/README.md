@@ -21,6 +21,15 @@ original compiler revisions and raw measurements.
 
 ## Latest single-worker comparison on the M1
 
+The [48-line recursive Quickhull program](quickhull-recursive-filters.mec)
+beat [SaC in both launch orders](results/apple-m1-hull-fusion/README.md)
+on each 100-million-point input. SaC time divided by Mech time on first
+calls was **3.731× for circle, 3.834× for rectangle and 1.168× for quadratic**.
+Mech matched all ordered PBBS indices. SaC agreed on every corner and
+returned five fewer points along straight edges on quadratic. The new
+compiler combines stable filters with ordered extrema. The shorter program
+reserves more live array storage than the 84-line program below.
+
 [Recursive Quickhull](results/apple-m1-hull-recursive/README.md)
 ran the [packed program](quickhull-recursive-packed.mec) directly, removing
 the 16 generated traversal levels. PBBS C++ time divided by Mech time was

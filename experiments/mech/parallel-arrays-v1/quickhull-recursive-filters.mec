@@ -1,0 +1,59 @@
++> sequence
+
+-- Return point indices clockwise from the lexicographic minimum.
+-- The input file contains pairs of unsigned words. The runner admits up
+-- to 100 million rows, so each one-based position fits in a u32. Widen
+-- both coordinates before subtraction. Every u32 is exact in f64.
+p := P<[u32]>
+wide(k<u32>) => <u64> := k<u64>.
+less(i<u64>, j<u64>) => <bool> :=
+  p[i,1u64] < p[j,1u64] || (p[i,1u64] == p[j,1u64] && p[i,2u64] < p[j,2u64]).
+smaller(i<u64>, j<u64>) => <u64> := (less(i, j)? | true => i | false => j).
+larger(i<u64>, j<u64>) => <u64> := (less(i, j)? | true => j | false => i).
+value(k<u32>) => (x<f64>) :=
+  integer := k<u64>
+  x := integer<f64>.
+area(a<u64>, b<u64>, i<u64>) => <f64> :=
+  (value(p[b,1u64]) - value(p[a,1u64])) * (value(p[i,2u64]) - value(p[a,2u64])) - (value(p[b,2u64]) - value(p[a,2u64])) * (value(p[i,1u64]) - value(p[a,1u64])).
+
+<candidates> := <[u32]:1,_>
+-- Keep the last maximum in input order, including ties.
+#Peak(a<u64>, b<u64>, ids<candidates>) => <u64>
+  | :Scan(j<u64>, best<u64>, top<f64>)
+  | :Done(result<u64>).
+#Peak(a, b, ids) -> :Scan(1u64, a, 0.0)
+  :Scan(j, best, top)
+    | j <= sequence/length(ids) -> {
+        i := wide(ids[j])
+        d := area(a, b, i)
+        take := d >= top
+      } -> :Scan(j + 1u64, (take? | true => i | false => best), (take? | true => d | false => top))
+    | * -> :Done(best)
+  :Done(result) => result.
+
+edge(a<u64>, b<u64>, ids<candidates>, m<u64>) => (points<[u64]:1,_>) :=
+  left := [i | i <- ids, area(a, m, wide(i)) > 0.0]
+  right := [i | i <- ids, area(m, b, wide(i)) > 0.0]
+  points := (sequence/length(ids) == 0u64?
+    | true => [i | i <- [a], i > 0u64]
+    | false => [edge(a, m, left, #Peak(a, m, left)), edge(m, b, right, #Peak(m, b, right))]).
+
+#Bounds(n<u64>) => <[u64]:1,_>
+  | :Scan(i<u64>, lo<u64>, hi<u64>)
+  | :Done(pair<[u64]:1,_>).
+#Bounds(n) -> :Scan(2u64, 1u64, 1u64)
+  :Scan(i, lo, hi)
+    | i <= n -> :Scan(i + 1u64, smaller(lo, i), larger(hi, i))
+    | * -> :Done([i | i <- [lo, hi], i > 0u64])
+  :Done(pair) => pair.
+
+n := count<u64>
+pair := #Bounds(n)
+lo := pair[1u64]
+hi := pair[2u64]
+-- Filter the rows directly so there is no full-size array of initial IDs.
+upper := [i<u32> | i <- 1u64..=n, area(lo, hi, i) > 0.0]
+lower := [i<u32> | i <- 1u64..=n, area(hi, lo, i) > 0.0]
+(lo == hi?
+  | true => [i | i <- [lo], i > 0u64]
+  | false => [edge(lo, hi, upper, #Peak(lo, hi, upper)), edge(hi, lo, lower, #Peak(hi, lo, lower))])
