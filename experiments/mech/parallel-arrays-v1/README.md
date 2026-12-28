@@ -6,7 +6,15 @@ numerical program on the CPU and tests whether the compute backend can lower
 it. We use the published measurements to calculate how often the same
 implementation cleared a performance threshold on both machines.
 
-## Latest full comparison
+## Attention on the M1 GPU
+
+The [direct Metal results](results/apple-m1-metal/README.md) use the same
+[FP32 source](attention-f32.mec) as the CPU study. Mech generated the GPU
+kernels and schedules. Apple's native MPSGraph baseline took **1.39–1.65×**
+as long on the four study inputs and **1.39–1.64×** on mixed controls.
+Each mean covers 30 timed calls after four warmups.
+
+## Latest full CPU comparison
 
 [Full chart](results/apple-m1-full/comparison.md) · [Interactive version](results/apple-m1-full/index.html) · [Measurements and method](results/apple-m1-full/README.md)
 
@@ -120,7 +128,7 @@ EPYC and A30. Futhark is one of the languages under study. Its C and
 multicore backends supply the reference for the table above. The separate
 M1 baseline run uses the authors’ own initial conditions for N-body and
 MultiGrid. Compare each ratio within its own experiment.
-We have no full GPU timings, so Mech's performance portability is unscored.
+The separate M1 GPU results cover Attention. Mech remains unscored on EPYC and A30.
 
 The [paper](https://doi.org/10.1016/j.jpdc.2026.105375) argues that
 compilers can turn concise, architecture-independent array programs into
@@ -140,7 +148,7 @@ program reaches at least 80% of both baselines.
 * [All five published languages](results/apple-m1-qualification/published-relative.md)
   list the paper’s throughput and time measurements in their original units.
 * [CPU and GPU coverage](results/apple-m1-qualification/scorecard.md) uses the
-  study's separate optimized baselines. Mech has no matched GPU measurement.
+  study's separate optimized baselines. Mech has no matched A30 measurement.
 * [Run notes and commands](results/apple-m1-qualification/README.md) document
   the generated and manual schedules, checked calls, compact native objects,
   full input attempts and validation failures.
@@ -311,9 +319,8 @@ compiler questions.
 
 **Attention.** The separate [FP32 program](attention-f32.mec) computes one
 query at a time. Its small controls pass on both CPU paths. The primary online
-version tests the rescaling identity on both CPU paths. A GPU Flash
-Attention implementation would also need fast local storage and tiled
-execution. Neither source establishes that result.
+version tests the rescaling identity on both CPU paths. The [Metal run](results/apple-m1-metal/README.md)
+uses tiled products and shared GPU storage for the FP32 source.
 
 **Quickhull.** The [recursive program](quickhull-recursive.mec) expresses the
 two recursive branches directly. Native lowering currently requires scalar

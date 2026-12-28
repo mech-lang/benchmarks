@@ -70,6 +70,9 @@ asks a different question about retaining a single source across targets.
 
 ## Apple M1 measurements
 
+The measurements below cover the CPU. See [Attention on Metal](../apple-m1-metal/README.md)
+for a separate M1 GPU comparison using the same FP32 source.
+
 Each pair used the same machine, power source, operating system, input
 and worker count. The M1 has four performance and four efficiency cores
 and 8 GB of shared memory. One worker means a single software worker.
