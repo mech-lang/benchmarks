@@ -21,17 +21,20 @@ original compiler revisions and raw measurements.
 
 ## Latest single-worker comparison on the M1
 
-The [13-input table and memory results](results/apple-m1-grid-bounds/README.md)
-use the [same typed MultiGrid program](multigrid-typed.mec) across two
-compiler revisions. Reusing checked bounds on immutable arrays made A
-1.028× faster and B 1.053× faster in paired runs. All three residuals
-match the original Mech FP64 bits. NAS time divided by Mech time was
-**0.782× on A, 0.798× on B and 0.852× on C**. NAS still leads on these
-three inputs. Class C had heavy memory pressure and no paired repeat.
-Mech leads on the other ten inputs. Their [earlier measurements](results/apple-m1-full-draft16/README.md)
-correspond to byte-identical machine code after recompilation.
+The [13-input table and memory results](results/apple-m1-grid-states/README.md)
+compare the [same typed MultiGrid program](multigrid-typed.mec) on two
+compiler revisions. Carrying checked array bounds across state transitions
+and measuring them during output checks made A 1.087× faster and B 1.091×
+faster in paired runs. All three residuals match the original Mech FP64 bits.
+NAS time divided by Mech time was **0.844× on A, 0.873× on B and 0.578× on C**.
+C had heavy memory pressure. A [separate repeat](results/apple-m1-grid-states/README.md#repeating-the-three-programs-in-reverse-order)
+in both launch orders gave **0.850×, 0.872× and 0.566×** respectively.
+Mech leads on the other ten inputs. Recompilation
+reproduced the machine code for their [earlier measurements](results/apple-m1-full-draft16/README.md).
 
-The [previous comparison](results/apple-m1-grid-record/README.md)
+The [first bound comparison](results/apple-m1-grid-bounds/README.md)
+measured reuse within a single logical array view.
+The [source comparison](results/apple-m1-grid-record/README.md)
 separates the effects of the compiler, the structural coefficient
 record and moving the last addition into the correction pass.
 

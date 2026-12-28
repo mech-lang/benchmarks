@@ -5,6 +5,7 @@ import math
 import unittest
 
 import draft16_report as report
+from grid_repeat import verify_repeat
 from grid_transfer_report import contributions, source_effects, verify, verify_bands
 
 CASES = report.ROOT / "results/apple-m1-grid-transfers"
@@ -212,6 +213,76 @@ class GridBoundTests(GridTransferTests):
                     for grid in builds["current"]["grids"]:
                         grid.pop("tracked_bound_output" if reason == "no producer" else "tracked_bound_inputs")
                 verify(self.full, data)
+
+
+class GridStateTests(GridTransferTests):
+    folder = report.ROOT / "results/apple-m1-grid-states"
+
+    def test_proof_changes_the_machine_code_only(self):
+        prior = json.loads((GridBoundTests.folder / "multigrid.json").read_text())
+        current = self.full["runs"]
+        self.assertTrue(self.controls["same_source"])
+        self.assertEqual(self.controls["previous_archive"], GridBoundTests.folder.name)
+        self.assertTrue(self.controls["previous_worker_reused"])
+        self.assertEqual(self.controls["previous_revision"], prior["mech_revision"])
+        self.assertEqual(len({r["build"]["object_sha256"] for r in current}), 1)
+        for a, b in zip(prior["runs"], current, strict=True):
+            self.assertEqual(a["build"]["source_sha256"], b["build"]["source_sha256"])
+            self.assertNotEqual(a["build"]["object_sha256"], b["build"]["object_sha256"])
+            self.assertEqual(a["residual"].hex(), b["residual"].hex())
+            self.assertEqual(a["peak_payload_bytes"], b["peak_payload_bytes"])
+        for sample in self.controls["paired"]:
+            self.assertEqual(sample["checked"]["peak_bytes"], sample["current"]["peak_bytes"])
+
+    def test_cannot_substitute_a_different_comparison_or_omit_the_fresh_check(self):
+        for reason in ("unknown", "wrong prior", "wrong compiler", "missing proof", "hybrid"):
+            with self.subTest(reason=reason), self.assertRaises(ValueError):
+                data = json.loads((self.folder / "grid-controls.json").read_text())
+                if reason == "unknown":
+                    data["previous_archive"] = "unknown"
+                elif reason == "wrong prior":
+                    data["previous_archive"] = GridRecordTests.folder.name
+                elif reason == "wrong compiler":
+                    data["builds"]["checked"]["driver_sha256"] = "wrong compiler"
+                elif reason == "hybrid":
+                    data["builds"]["hybrid"]["grids"][0]["measured_bound_output"] = True
+                else:
+                    for grid in data["builds"]["current"]["grids"]:
+                        grid.pop("measured_bound_output", None)
+                verify(self.full, data)
+
+    def test_both_orders_include_memory_and_matched_workers_for_all_three_sizes(self):
+        repeat = json.loads((self.folder / "order-repeat.json").read_text())
+        ratios = verify_repeat(self.full, self.controls, repeat)
+        self.assertEqual(list(ratios), ["A", "B", "C"])
+        for row in repeat:
+            totals = {name: sum(s["seconds"] for s in row["samples"] if s["worker"] == name)
+                      for name in ("checked", "current", "nas")}
+            self.assertEqual(ratios[row["dataset"]], (totals["checked"]/totals["current"],
+                                                      totals["nas"]/totals["current"]))
+
+    def test_incomplete_or_stale_repeat_fails(self):
+        for reason in ("missing C", "order", "worker", "input", "residual", "memory", "peak", "duration"):
+            with self.subTest(reason=reason), self.assertRaises(ValueError):
+                rows = json.loads((self.folder / "order-repeat.json").read_text())
+                sample = rows[-1]["samples"][2]
+                if reason == "missing C":
+                    rows.pop()
+                elif reason == "order":
+                    rows[1]["samples"].pop()
+                elif reason == "worker":
+                    sample["executable_sha256"] = "stale"
+                elif reason == "input":
+                    sample["input_sha256"] = "different"
+                elif reason == "residual":
+                    sample["result"] = "wrong"
+                elif reason == "memory":
+                    sample["vm_pages"].pop("Swapouts")
+                elif reason == "peak":
+                    sample["peak_bytes"] += 1
+                elif reason == "duration":
+                    sample["seconds"] = float("nan")
+                verify_repeat(self.full, self.controls, rows)
 
 
 if __name__ == "__main__":

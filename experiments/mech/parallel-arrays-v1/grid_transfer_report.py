@@ -9,6 +9,9 @@ from draft16_suite import archive, check
 from run import digest
 
 
+TYPED_ARCHIVES = ("apple-m1-grid-record", "apple-m1-grid-bounds")
+
+
 def verify_bands(builds, *, same_source=False):
     """Check the repeated-input and plane schedules on both CPU sources."""
     keys = ("checked", "current") if same_source else ("current", "unchanged", "record")
@@ -36,7 +39,10 @@ def verify(report, controls):
     same_source = controls.get("same_source", False)
     if same_source:
         check(typed, True, "structural record source")
-        old = archive("apple-m1-grid-record/multigrid")
+        previous = controls.get("previous_archive", TYPED_ARCHIVES[0])
+        if previous not in TYPED_ARCHIVES:
+            raise ValueError("unknown typed comparison")
+        old = archive(f"{previous}/multigrid")
         check(report["runs"][0]["build"]["source_sha256"],
               old["runs"][0]["build"]["source_sha256"], "identical source")
     else:
@@ -82,7 +88,14 @@ def verify(report, controls):
             raise ValueError("missing producer bound")
         if not any(g.get("tracked_bound_inputs", 0) and g.get("reuse") for g in grids):
             raise ValueError("missing consumer bound")
-        if any(g.get("tracked_bound_inputs") or g.get("tracked_bound_output")
+        if previous == "apple-m1-grid-bounds":
+            if not any(g.get("measured_bound_output") and not g.get("reuse") for g in grids):
+                raise ValueError("missing measured bound on a fresh output")
+        if controls.get("previous_worker_reused"):
+            recorded = archive(f"{previous}/grid-controls")["builds"]["current"]
+            for field in ("worker_sha256", "driver_sha256", "object_sha256", "source_sha256"):
+                check(controls["builds"]["checked"][field], recorded[field], f"prior {field}")
+        if any(g.get("tracked_bound_inputs") or g.get("tracked_bound_output") or g.get("measured_bound_output")
                for g in controls["builds"]["hybrid"]["grids"]):
             raise ValueError("unexpected CPU bounds on Metal")
     if banded or same_source:
