@@ -22,6 +22,17 @@ SOURCES = {"nbody": "nbody-openmp.mec", "attention": "attention-f32.mec",
 TYPED_GRID = "multigrid-typed.mec"
 
 
+def record_control():
+    """Change only the coefficient representation, keeping the old solver states."""
+    typed = (ROOT / TYPED_GRID).read_text()
+    earlier = (ROOT / SOURCES["multigrid"]).read_text()
+    # Keep the typed signature and input constants on either side of
+    # the state declarations and transitions from the earlier program.
+    start, end = "  | :Next(", "rhs :="
+    states = earlier[earlier.index(start):earlier.index(end)]
+    return (typed[:typed.index(start)] + states + typed[typed.index(end):]).encode()
+
+
 def source(key, *, typed=False):
     if key == "multigrid" and typed:
         return (ROOT / TYPED_GRID).read_bytes()

@@ -4,8 +4,30 @@ import json
 import math
 from pathlib import Path
 
-from draft16_report import TYPED_GRID, validate
+from draft16_report import TYPED_GRID, record_control, validate
 from draft16_suite import archive, check
+from run import digest
+
+
+def verify_bands(builds):
+    """Check the repeated-input and plane schedules on both CPU sources."""
+    for key in ("current", "unchanged", "record"):
+        grids = builds[key]["grids"]
+        strips = [g for g in grids if g.get("strips")]
+        if not any(g.get("repeated_input") is not None for g in strips):
+            raise ValueError("missing immutable grid peer")
+        if not any(g.get("reuse_strips") for g in strips):
+            raise ValueError("missing in-place band")
+        for grid in strips:
+            if grid["saved_vector_ops"] < 6:
+                raise ValueError("insufficient work saved")
+            for field in ("strips", "reuse_strips"):
+                leaf = grid.get(field)
+                if leaf and (leaf["stack_bytes"] < 64*1024 or leaf["code_bytes"] <= 0):
+                    raise ValueError("incomplete band resource accounting")
+    for g in builds["hybrid"]["grids"]:
+        if g.get("strips") or g.get("reuse_strips") or g.get("repeated_input") is not None:
+            raise ValueError("unexpected CPU grid schedule on Metal")
 
 
 def verify(report, controls):
@@ -13,7 +35,13 @@ def verify(report, controls):
     old = archive("apple-m1-grid-transfers/multigrid" if typed else "apple-m1-full-draft16/multigrid")
     validate("multigrid", old)
     validate("multigrid", report, typed=typed)
-    variants = ("checked", "unchanged", "current", "hybrid") if typed else ("checked", "current", "hybrid")
+    banded = typed and any("strips" in g for g in controls["builds"].get("current", {}).get("grids", []))
+    variants = ["checked"]
+    if typed:
+        variants.append("unchanged")
+    if banded or "record" in controls["builds"]:
+        variants.append("record")
+    variants.extend(["current", "hybrid"])
     check(set(controls["builds"]), set(variants), "required builds")
     for field in ("system", "power", "cfal", "gcc"):
         check(report[field], old[field], field)
@@ -23,7 +51,8 @@ def verify(report, controls):
         build = controls["builds"][key]
         check(build["decoded_identical"], True, "decoded program")
         source = old if key in ("checked", "unchanged") else report
-        check(build["source_sha256"], source["runs"][0]["build"]["source_sha256"], "Mech source")
+        sha = digest(record_control()) if key == "record" else source["runs"][0]["build"]["source_sha256"]
+        check(build["source_sha256"], sha, "Mech source")
         if key != "checked":
             check(build["driver_sha256"], report["driver_sha256"], "current compiler")
             expected = {"compress-positions": 2, "expand-positions": 2}
@@ -38,6 +67,8 @@ def verify(report, controls):
                     check(grid.get("compression_phase"), expected_phase, "selected coordinates")
         if not build["grids"] or any(g["metal"] != (key == "hybrid") for g in build["grids"]):
             raise ValueError("wrong device schedule")
+    if banded:
+        verify_bands(controls["builds"])
     cases = {(n, steps, kind) for n in (4, 8, 16, 32, 64, 128) for steps in (1, 2, 4, 7)
              for kind in ("asymmetric", "mixed")}
     check(len(controls["runs"]), len(cases), "control count")
@@ -72,7 +103,7 @@ def verify(report, controls):
         paired = [row for row in controls["paired"] if row["dataset"] == name]
         speedup = None
         if name != "C":
-            order = ["checked", "unchanged", "current"] if typed else ["checked", "current"]
+            order = variants[:-1]
             check([p["order"] for p in paired], [order, order[::-1]], "launch order")
             for sample in paired:
                 check(sample["input_sha256"], current["input_sha256"], "paired input")
@@ -96,6 +127,15 @@ def contributions(controls):
         yield name, earlier / unchanged, unchanged / current, earlier / current
 
 
+def source_effects(controls):
+    """Keep the compiler fixed while changing one part of the source at a time."""
+    for name in ("A", "B"):
+        paired = [p for p in controls["paired"] if p["dataset"] == name]
+        before, record, current = (sum(p[key]["seconds"] for p in paired)
+                                   for key in ("unchanged", "record", "current"))
+        yield name, before / record, record / current
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
@@ -114,6 +154,13 @@ def main():
         print("|---|---:|---:|---:|")
         for name, compiler, source, total in contributions(controls):
             print(f"| {name} | {compiler:.3f}× | {source:.3f}× | {total:.3f}× |")
+
+    if "record" in controls["builds"]:
+        print()
+        print("| Class | Record with original states | Earlier addition with record |")
+        print("|---|---:|---:|")
+        for name, record, addition in source_effects(controls):
+            print(f"| {name} | {record:.3f}× | {addition:.3f}× |")
 
 
 if __name__ == "__main__":

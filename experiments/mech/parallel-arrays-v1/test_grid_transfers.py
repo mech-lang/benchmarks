@@ -5,7 +5,7 @@ import math
 import unittest
 
 import draft16_report as report
-from grid_transfer_report import contributions, verify
+from grid_transfer_report import contributions, source_effects, verify, verify_bands
 
 CASES = report.ROOT / "results/apple-m1-grid-transfers"
 EARLIER = report.ROOT / "results/apple-m1-full-draft16"
@@ -112,6 +112,41 @@ class GridPhaseTests(GridTransferTests):
                 elif reason == "different source name":
                     full["runs"][0]["source"] = "multigrid-compact.mec"
                 verify(full, data)
+
+
+class GridBandTests(GridPhaseTests):
+    folder = report.ROOT / "results/apple-m1-grid-bands"
+
+    def test_record_control_is_independent(self):
+        for (name, record, addition), (other, _, both, _) in zip(
+                source_effects(self.controls), contributions(self.controls), strict=True):
+            self.assertEqual(name, other)
+            self.assertAlmostEqual(record * addition, both)
+        builds = self.controls["builds"]
+        self.assertNotEqual(builds["record"]["source_sha256"], builds["current"]["source_sha256"])
+        builds["record"]["source_sha256"] = builds["current"]["source_sha256"]
+        with self.assertRaises(ValueError):
+            verify(self.full, self.controls)
+
+    def test_plane_reuse_requires_evidence(self):
+        verify_bands(self.controls["builds"])
+        for reason in ("no peer", "no stack", "no savings", "no reuse", "wrong target"):
+            with self.subTest(reason=reason), self.assertRaises(ValueError):
+                data = json.loads((self.folder / "grid-controls.json").read_text())
+                strips = [g for g in data["builds"]["current"]["grids"] if g.get("strips")]
+                if reason == "no peer":
+                    for grid in strips:
+                        grid["repeated_input"] = None
+                elif reason == "no stack":
+                    strips[0]["strips"]["stack_bytes"] = 48
+                elif reason == "no savings":
+                    strips[0]["saved_vector_ops"] = 0
+                elif reason == "no reuse":
+                    for grid in strips:
+                        grid.pop("reuse_strips", None)
+                elif reason == "wrong target":
+                    data["builds"]["hybrid"]["grids"][0]["repeated_input"] = 0
+                verify(self.full, data)
 
 
 if __name__ == "__main__":

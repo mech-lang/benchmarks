@@ -21,15 +21,17 @@ original compiler revisions and raw measurements.
 
 ## Latest single-worker comparison on the M1
 
-The [13-input table and memory results](results/apple-m1-grid-phases/README.md)
+The [13-input table and memory results](results/apple-m1-grid-bands/README.md)
 include the [typed MultiGrid source](multigrid-typed.mec) on all three
-NAS classes. On the [previous source](multigrid-compact.mec), the compiler
-alone made A 1.97× faster and B 1.90× faster. Including the source change
-brought those gains to 2.14× and 2.25× in paired runs. NAS still finished
-sooner on all three classes. Mech leads on the other ten inputs, whose
-[earlier measurements](results/apple-m1-full-draft16/README.md) produced
-identical machine code when recompiled. The [previous comparison](results/apple-m1-grid-transfers/README.md)
-records the earlier transfer optimizations and their memory savings.
+NAS classes. The new compiler reused identical FP64 sums across planes.
+With the [previous source](multigrid-compact.mec) held fixed, the compiler
+made A 2.02× faster and B 2.31× faster in paired runs. The record alone
+showed no speedup. Including both source changes brought the gains to
+2.11× and 2.44×. NAS still finished sooner on all three classes. Mech
+leads on the other ten inputs, whose [earlier measurements](results/apple-m1-full-draft16/README.md)
+produced identical machine code when recompiled. The [first typed run](results/apple-m1-grid-phases/README.md)
+and [earlier transfer optimizations](results/apple-m1-grid-transfers/README.md)
+document the preceding comparisons.
 
 ## Draft 16 across all 13 CPU inputs
 

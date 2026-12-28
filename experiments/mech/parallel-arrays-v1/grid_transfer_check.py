@@ -6,7 +6,7 @@ from pathlib import Path
 import subprocess
 
 from draft16_grids import COMPACT, compare, compile_grid, measure, nas_control
-from draft16_report import TYPED_GRID, validate
+from draft16_report import TYPED_GRID, record_control, validate
 from draft16_suite import archive, check
 from run import file_digest
 
@@ -16,7 +16,7 @@ def paired(workers, folder, prior):
     data = (folder / "rhs.bin").read_bytes()
     for case in prior["runs"][:2]:
         check(file_digest(folder / "rhs.bin"), case["input_sha256"], "grid")
-        keys = ["checked", "unchanged", "current"] if "unchanged" in workers else ["checked", "current"]
+        keys = [key for key in workers if key != "hybrid"]
         for order in (keys, keys[::-1]):
             row = dict(dataset=case["dataset"], order=order, input_sha256=case["input_sha256"])
             for key in order:
@@ -36,10 +36,13 @@ def qualify(mech, previous, nas, folder, *, typed=False):
     workers = {}
     # Run the preceding source on both compilers to separate the compiler
     # improvement from the effect of moving the pointwise consumer.
-    variants = ("checked", "unchanged", "current", "hybrid") if typed else ("checked", "current", "hybrid")
+    variants = ("checked", "unchanged", "record", "current", "hybrid") if typed else ("checked", "current", "hybrid")
     for key in variants:
         root = folder / key
         source = COMPACT.with_name(TYPED_GRID) if typed and key in ("current", "hybrid") else COMPACT
+        if key == "record":
+            source = folder / "record-control.mec"
+            source.write_bytes(record_control())
         build = compile_grid(mech, previous if key == "checked" else driver, root, key == "hybrid", source)
         meta = json.loads((root / "emit-compact.metadata.json").read_text())
         build["scans"] = dict(Counter(s["kind"] for s in meta.get("indexed_scans", [])))
