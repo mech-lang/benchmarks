@@ -19,6 +19,16 @@ The [earlier three-target study](results/apple-m1-attention/README.md)
 and its [Metal results](results/apple-m1-metal/README.md) retain their
 original compiler revisions and raw measurements.
 
+## Latest single-worker comparison on the M1
+
+The [13-input table and memory results](results/apple-m1-grid-transfers/README.md)
+combine three fresh MultiGrid runs with the ten earlier measurements
+that produced identical code when recompiled. Mech finished sooner on
+10 of 13 inputs. On the same [Mech source](multigrid-compact.mec), the
+new compiler ran 2.26× faster on Class A and 2.32× faster on B in paired
+runs. Class C used 3.125 GiB of live arrays plus the 1 GiB input.
+NAS Fortran still finished about three times sooner on all three.
+
 ## Draft 16 across all 13 CPU inputs
 
 The [single-worker repeat and memory comparison](results/apple-m1-full-draft16/README.md)

@@ -1,5 +1,8 @@
 # Mech on Apple M1 after Draft 16
 
+The [later MultiGrid repeat](../apple-m1-grid-transfers/README.md) keeps
+the same program and adds paired compiler comparisons on A and B.
+
 Mech finished sooner in **10 of 13** single-worker cases. All outputs
 passed the checks below. The Mech source and compiler changes reduced
 the largest live array payload by **38.6%**, from **5.19 GiB**

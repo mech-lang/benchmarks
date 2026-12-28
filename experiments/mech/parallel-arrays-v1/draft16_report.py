@@ -109,13 +109,18 @@ def recompile(mech, key, row):
         return dict(dataset=row["dataset"], driver_sha256=file_digest(driver), hashes=actual)
 
 
-def read_suite(folder):
-    reports = {key: json.loads((folder / f"{key}.json").read_text()) for key in WORK}
+def read_suite(folder, earlier=None):
+    # An explicit grid-only repeat keeps the original timing and revision
+    # for every other program. Recompilation still covers all 13 inputs.
+    reports = {}
+    for key in WORK:
+        directory = earlier if earlier is not None and key != "multigrid" else folder
+        reports[key] = json.loads((directory / f"{key}.json").read_text())
     for key, report in reports.items():
         validate(key, report)
         for field in ("system", "power", "cfal", "gcc"):
             check(report[field], reports["nbody"][field], field)
-    prior = folder / "multigrid-original.json"
+    prior = (earlier or folder) / "multigrid-original.json"
     if prior.exists():
         old = json.loads(prior.read_text())
         validate("multigrid", old, original=True)
@@ -129,8 +134,9 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("folder", type=Path)
     p.add_argument("--recompile", type=Path, help="Mech checkout with freshly built drivers")
+    p.add_argument("--earlier", type=Path, help="reuse the other three programs from this suite")
     args = p.parse_args()
-    reports = read_suite(args.folder)
+    reports = read_suite(args.folder, args.earlier)
     if args.recompile:
         def git(*cmd):
             return subprocess.check_output(["git", *cmd], cwd=args.recompile)
