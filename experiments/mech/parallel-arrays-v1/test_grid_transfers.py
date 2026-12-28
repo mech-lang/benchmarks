@@ -285,5 +285,57 @@ class GridStateTests(GridTransferTests):
                 verify_repeat(self.full, self.controls, rows)
 
 
+class StreamedGridTests(GridTransferTests):
+    folder = report.ROOT / "results/apple-m1-grid-stream"
+
+    def test_checked_workers_match_and_storage_is_measured_separately(self):
+        prior = json.loads((GridStateTests.folder / "multigrid.json").read_text())
+        self.assertEqual(self.controls["previous_archive"], GridStateTests.folder.name)
+        self.assertTrue(self.controls["same_source"] and self.controls["previous_worker_reused"])
+        self.assertEqual(len({r["build"]["object_sha256"] for r in self.full["runs"]}), 1)
+        repeat = json.loads((self.folder / "order-repeat.json").read_text())
+        ratios = verify_repeat(self.full, self.controls, repeat)
+        for before, after, row in zip(prior["runs"], self.full["runs"], repeat, strict=True):
+            self.assertEqual(before["build"]["source_sha256"], after["build"]["source_sha256"])
+            self.assertNotEqual(before["build"]["object_sha256"], after["build"]["object_sha256"])
+            self.assertEqual(before["residual"].hex(), after["residual"].hex())
+            self.assertLess(after["peak_payload_bytes"], before["peak_payload_bytes"])
+            totals = {name: sum(s["seconds"] for s in row["samples"] if s["worker"] == name)
+                      for name in ("checked", "current", "nas")}
+            self.assertEqual(ratios[row["dataset"]], (totals["checked"]/totals["current"],
+                                                      totals["nas"]/totals["current"]))
+        # Substituting the current peak for the previous one would
+        # invalidate the measured reduction even with identical outputs.
+        samples = repeat[-1]["samples"]
+        samples[1]["peak_bytes"] = samples[2]["peak_bytes"]
+        with self.assertRaises(ValueError):
+            verify_repeat(self.full, self.controls, repeat)
+
+    def test_reject_incomplete_optimization_evidence(self):
+        for reason in ("stream", "fill", "elision", "scratch", "stack", "code", "hybrid", "peak"):
+            data = json.loads((self.folder / "grid-controls.json").read_text())
+            cpu = data["builds"]["current"]
+            row, = [s for s in cpu["expansions"] if s["stream"]]
+            stream = row["stream"]
+            if reason == "stream":
+                row["stream"] = None
+            elif reason == "fill":
+                row["unobserved_fill_sign"] = False
+            elif reason == "elision":
+                stream["stages"][1]["zero_terms"] = False
+            elif reason == "scratch":
+                stream["halo_rows"] = 0
+            elif reason == "stack":
+                stream["stages"][2]["stack_bytes"] = -1
+            elif reason == "code":
+                stream["stages"][0]["code_bytes"] = 0
+            elif reason == "hybrid":
+                data["builds"]["hybrid"]["expansions"] = cpu["expansions"]
+            elif reason == "peak":
+                data["paired"][1]["current"]["peak_bytes"] += 8
+            with self.subTest(reason=reason), self.assertRaises(ValueError):
+                verify(self.full, data)
+
+
 if __name__ == "__main__":
     unittest.main()

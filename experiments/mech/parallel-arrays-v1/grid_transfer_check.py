@@ -70,6 +70,7 @@ def qualify(mech, previous, nas, folder, *, typed=False, same_source=False, prev
         build = compile_grid(mech, previous if key == "checked" else driver, root, key == "hybrid", source)
         meta = json.loads((root / "emit-compact.metadata.json").read_text())
         build["scans"] = dict(Counter(s["kind"] for s in meta.get("indexed_scans", [])))
+        build["expansions"] = [s for s in meta.get("indexed_scans", []) if s["kind"] == "expanded-grid"]
         build["worker_sha256"] = file_digest(root / "worker")
         if key == "checked":
             check(build["object_sha256"], prior["runs"][0]["build"]["object_sha256"], "previous code")

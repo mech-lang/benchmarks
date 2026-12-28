@@ -7,7 +7,7 @@ import subprocess
 import tempfile
 
 from baseline_cpu import checked_time, run_c
-from draft16_suite import check
+from draft16_suite import archive, check
 from grid_transfer_report import verify
 from multigrid_order_check import vm_counters
 from run import file_digest
@@ -44,6 +44,8 @@ def sample(name, exe, case, folder):
 def verify_repeat(report, controls, rows):
     verify(report, controls)
     check(len(rows), len(report["runs"]), "repeat coverage")
+    previous = archive(controls["previous_archive"] + "/multigrid")
+    peaks = {r["dataset"]: r["peak_payload_bytes"] for r in previous["runs"]}
     results = {}
     for row, case in zip(rows, report["runs"], strict=True):
         label = case["dataset"]
@@ -57,7 +59,8 @@ def verify_repeat(report, controls, rows):
             check(s["executable_sha256"], sha, "repeat binary")
             check(s["input_sha256"], case["input_sha256"], "repeat input")
             check(s["result"], case["reference" if key == "nas" else "residual"].hex(), "repeat residual")
-            check(s["peak_bytes"], None if key == "nas" else case["peak_payload_bytes"], "array storage")
+            expected = {"nas": None, "current": case["peak_payload_bytes"], "checked": peaks[label]}
+            check(s["peak_bytes"], expected[key], "array storage")
             check(s["page_size"], case["page_size"], "page size")
             check(set(s["vm_pages"]), COUNTERS, "memory counters")
             if not all(type(value) is int and value >= 0 for value in s["vm_pages"].values()):
