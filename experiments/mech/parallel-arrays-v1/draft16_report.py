@@ -19,7 +19,12 @@ SOURCES = {"nbody": "nbody-openmp.mec", "attention": "attention-f32.mec",
            "quickhull": "quickhull-packed.mec", "multigrid": "multigrid-compact.mec"}
 
 
-def source(key):
+TYPED_GRID = "multigrid-typed.mec"
+
+
+def source(key, *, typed=False):
+    if key == "multigrid" and typed:
+        return (ROOT / TYPED_GRID).read_bytes()
     src = ROOT / SOURCES[key]
     if key == "quickhull":
         return framed_source(archive(WORK[key][1])["levels"], src.read_text()).encode()
@@ -32,17 +37,19 @@ def label(key, case):
     return str(case["n"] if key == "nbody" else case["dataset"])
 
 
-def validate(key, report, *, original=False):
+def validate(key, report, *, original=False, typed=False):
     reference = WORK[key][1]
     old = archive(reference)
     for field, expected in [("kernel", key), ("workers", 1), ("compiler_diff", digest(b"")),
                             ("reference", reference), ("cpu", "Apple M1"), ("cfal", old["cfal"])]:
         check(report[field], expected, field)
     check(len(report["runs"]), len(old["runs"]), "case count")
-    program = file_digest(ROOT / "multigrid.mec") if original else digest(source(key))
+    program = file_digest(ROOT / "multigrid.mec") if original else digest(source(key, typed=typed))
     for row, case in zip(report["runs"], old["runs"], strict=True):
         check(str(row["dataset"]), label(key, case), "input label")
         check(row["build"]["source_sha256"], program, "Mech program")
+        if typed and key == "multigrid":
+            check(row["source"], TYPED_GRID, "typed grid source")
         baseline = case["uniform"] if key == "attention" else case
         check(row["input_sha256"], baseline["input_sha256"], "input")
         if key == "attention":
@@ -102,7 +109,7 @@ def recompile(mech, key, row):
             config = folder / "inputs.json"
             config.write_text(json.dumps(data))
             src = folder / "program.mec"
-            src.write_bytes(source(key))
+            src.write_bytes(source(key, typed=row.get("source") == TYPED_GRID))
             actual = {"entry": emit(driver, src, config, folder / "entry.o", False)["object_sha256"]}
             expected = {"entry": build["object_sha256"]}
         check(actual, expected, f'{key} {row["dataset"]} machine code')
@@ -117,7 +124,8 @@ def read_suite(folder, earlier=None):
         directory = earlier if earlier is not None and key != "multigrid" else folder
         reports[key] = json.loads((directory / f"{key}.json").read_text())
     for key, report in reports.items():
-        validate(key, report)
+        validate(key, report, typed=key == "multigrid" and any(
+            row.get("source") == TYPED_GRID for row in report["runs"]))
         for field in ("system", "power", "cfal", "gcc"):
             check(report[field], reports["nbody"][field], field)
     prior = (earlier or folder) / "multigrid-original.json"

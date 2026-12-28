@@ -21,13 +21,15 @@ original compiler revisions and raw measurements.
 
 ## Latest single-worker comparison on the M1
 
-The [13-input table and memory results](results/apple-m1-grid-transfers/README.md)
-combine three fresh MultiGrid runs with the ten earlier measurements
-that produced identical code when recompiled. Mech finished sooner on
-10 of 13 inputs. On the same [Mech source](multigrid-compact.mec), the
-new compiler ran 2.26× faster on Class A and 2.32× faster on B in paired
-runs. Class C used 3.125 GiB of live arrays plus the 1 GiB input.
-NAS Fortran still finished about three times sooner on all three.
+The [13-input table and memory results](results/apple-m1-grid-phases/README.md)
+include the [typed MultiGrid source](multigrid-typed.mec) on all three
+NAS classes. On the [previous source](multigrid-compact.mec), the compiler
+alone made A 1.97× faster and B 1.90× faster. Including the source change
+brought those gains to 2.14× and 2.25× in paired runs. NAS still finished
+sooner on all three classes. Mech leads on the other ten inputs, whose
+[earlier measurements](results/apple-m1-full-draft16/README.md) produced
+identical machine code when recompiled. The [previous comparison](results/apple-m1-grid-transfers/README.md)
+records the earlier transfer optimizations and their memory savings.
 
 ## Draft 16 across all 13 CPU inputs
 

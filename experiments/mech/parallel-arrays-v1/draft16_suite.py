@@ -145,7 +145,7 @@ def main():
     parser.add_argument("kernel", choices=WORK)
     for name in ("native", "work", "mech"):
         parser.add_argument("--" + name, type=lambda p: Path(p).resolve(), required=True)
-    parser.add_argument("--source", default="multigrid", choices=("multigrid", "multigrid-compact", "multigrid-stencil", "multigrid-periodic"))
+    parser.add_argument("--source", default="multigrid", choices=("multigrid", "multigrid-compact", "multigrid-typed", "multigrid-stencil", "multigrid-periodic"))
     parser.add_argument("--only", nargs="+")
     args = parser.parse_args()
     args.work.mkdir(parents=True, exist_ok=True)

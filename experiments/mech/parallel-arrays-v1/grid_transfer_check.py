@@ -1,4 +1,4 @@
-"""Replay one compact source on two compiler revisions and the M1 hybrid path."""
+"""Compare compact grid sources on two compiler revisions and the M1 hybrid path."""
 import argparse
 from collections import Counter
 import json
@@ -6,7 +6,7 @@ from pathlib import Path
 import subprocess
 
 from draft16_grids import COMPACT, compare, compile_grid, measure, nas_control
-from draft16_report import validate
+from draft16_report import TYPED_GRID, validate
 from draft16_suite import archive, check
 from run import file_digest
 
@@ -16,7 +16,8 @@ def paired(workers, folder, prior):
     data = (folder / "rhs.bin").read_bytes()
     for case in prior["runs"][:2]:
         check(file_digest(folder / "rhs.bin"), case["input_sha256"], "grid")
-        for order in (["checked", "current"], ["current", "checked"]):
+        keys = ["checked", "unchanged", "current"] if "unchanged" in workers else ["checked", "current"]
+        for order in (keys, keys[::-1]):
             row = dict(dataset=case["dataset"], order=order, input_sha256=case["input_sha256"])
             for key in order:
                 sample = measure(workers[key], case["n"], case["steps"], data, False)
@@ -25,26 +26,33 @@ def paired(workers, folder, prior):
             yield row
 
 
-def qualify(mech, previous, nas, folder):
-    prior = archive("apple-m1-full-draft16/multigrid")
+def qualify(mech, previous, nas, folder, *, typed=False):
+    prior = archive("apple-m1-grid-transfers/multigrid" if typed else "apple-m1-full-draft16/multigrid")
     validate("multigrid", prior)
     check(subprocess.check_output(["git", "diff", "HEAD"], cwd=mech), b"", "Mech worktree")
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=mech, text=True).strip()
     report = dict(mech_revision=revision, previous_revision=prior["mech_revision"], builds={})
     driver = mech / "target/release/examples/polybench_qualification"
     workers = {}
-    for key in ("checked", "current", "hybrid"):
+    # Run the preceding source on both compilers to separate the compiler
+    # improvement from the effect of moving the pointwise consumer.
+    variants = ("checked", "unchanged", "current", "hybrid") if typed else ("checked", "current", "hybrid")
+    for key in variants:
         root = folder / key
-        build = compile_grid(mech, previous if key == "checked" else driver, root, key == "hybrid", COMPACT)
+        source = COMPACT.with_name(TYPED_GRID) if typed and key in ("current", "hybrid") else COMPACT
+        build = compile_grid(mech, previous if key == "checked" else driver, root, key == "hybrid", source)
         meta = json.loads((root / "emit-compact.metadata.json").read_text())
         build["scans"] = dict(Counter(s["kind"] for s in meta.get("indexed_scans", [])))
         build["worker_sha256"] = file_digest(root / "worker")
         if key == "checked":
             check(build["object_sha256"], prior["runs"][0]["build"]["object_sha256"], "previous code")
         else:
-            check(build["scans"], {"expand-positions": 2, "compress-positions": 2}, "transfer sites")
+            expected = {"expand-positions": 2, "compress-positions": 2}
+            if key != "hybrid" and typed:
+                expected["expanded-grid"] = 2
+            check(build["scans"], expected, "transfer sites")
             filtered = any(g.get("compression_bound") is not None for g in build["grids"])
-            check(filtered, key == "current", "filtered grid")
+            check(filtered, key != "hybrid", "filtered grid")
         report["builds"][key] = build
         workers[key] = root / "worker"
         print(key, build["object_sha256"], build["scans"], flush=True)
@@ -58,9 +66,10 @@ def qualify(mech, previous, nas, folder):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--typed", action="store_true", help="compare the named coefficient record and previous source")
     for opt in ("mech", "previous", "nas", "work"):
         parser.add_argument("--" + opt, required=True, type=lambda p: Path(p).resolve())
     args = parser.parse_args()
     args.work.mkdir(parents=True, exist_ok=True)
-    results = qualify(args.mech, args.previous, args.nas, args.work)
+    results = qualify(args.mech, args.previous, args.nas, args.work, typed=args.typed)
     (args.work / "grid-controls.json").write_text(json.dumps(results, indent=2, allow_nan=False)+"\n")
