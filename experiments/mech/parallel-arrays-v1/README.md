@@ -19,11 +19,30 @@ The [earlier three-target study](results/apple-m1-attention/README.md)
 and its [Metal results](results/apple-m1-metal/README.md) retain their
 original compiler revisions and raw measurements.
 
-## Latest full CPU comparison
+## Draft 16 across all 13 CPU inputs
+
+The [single-worker repeat and memory comparison](results/apple-m1-full-draft16/README.md)
+uses strict C for N-body and checks each full-size result. Mech finished
+sooner on N-body, Attention and Quickhull. NAS Fortran finished sooner on
+MultiGrid. The [revised Mech program](multigrid-compact.mec) carries the
+finest residual separately. The compiler can reuse an exclusive grid after
+proving its last use and checking an arithmetic bound. Together they reduced
+Class A and B peak live arrays from 672 MiB to 408 MiB. Class C dropped
+from 5.19 GiB to 3.19 GiB and ran 6.00× faster in a single repeat with
+much less swapping. These peaks exclude input storage. The FP64 residuals
+were bit-identical on all three classes.
+
+The [Metal grid checks](results/apple-m1-full-draft16/grid-controls.json)
+cover both sources through Class A with CPU control flow. The
+[FP64 stream checks](results/apple-m1-full-draft16/metal-streams.json)
+cover both N-body formulations on smaller inputs. These check numerical
+agreement. The three-target performance study above covers Attention.
+
+## Earlier comparison with handwritten MultiGrid
 
 [Full chart](results/apple-m1-full/comparison.md) · [Interactive version](results/apple-m1-full/index.html) · [Measurements and method](results/apple-m1-full/README.md)
 
-Mech finished sooner than the optimized native programs on **13 of 13**
+In this earlier run Mech finished sooner than the optimized native programs on **13 of 13**
 full single-worker inputs on Apple M1. **11 of 13** passed the optimized
 output check. Fast OpenMP C diverged on the two longer N-body trajectories.
 All three Mech simulations matched strict C bit for bit. These timings

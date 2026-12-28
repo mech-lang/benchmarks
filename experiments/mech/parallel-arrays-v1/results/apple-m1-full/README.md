@@ -1,5 +1,10 @@
 # Full parallel array benchmark
 
+The [Draft 16 repeat](../apple-m1-full-draft16/README.md) covers all 13
+CPU inputs, including a lower-memory version of the original MultiGrid
+arithmetic. The historical results below use the handwritten stencil
+and separable transfers, which can round differently.
+
 The [Draft 16 attention measurements](../apple-m1-attention-draft16/README.md)
 cover the same FP32 source with the new range checks on both CPU teams and
 the GPU. The measurements below use their original compiler revisions.

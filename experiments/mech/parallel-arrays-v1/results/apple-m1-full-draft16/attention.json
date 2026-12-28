@@ -1,0 +1,532 @@
+{
+  "kernel": "attention",
+  "cpu": "Apple M1",
+  "system": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+  "started_utc": "2026-12-28T05:02:54.447255+00:00",
+  "power": "Now drawing from 'AC Power'",
+  "workers": 1,
+  "cfal": "a49156d464b06840331629d88385d4777203b6e0",
+  "gcc": "gcc-16 (Homebrew GCC 16.1.0) 16.1.0",
+  "mech_revision": "5afae7394684ccdfef0c54221f9b608f112debe0",
+  "runs": [
+    {
+      "dataset": "16384x64",
+      "build": {
+        "program": "attention-f32",
+        "source_sha256": "414be3e96b761f3b429a3ef07ca1a285b5984ebd1ae50675e005363c80f6941b",
+        "worker_sha256": "891a1c2ff143000f9eda614cd859dc9657b479daf9ab1b9c5cd29a08d5fb63c9",
+        "host_sha256": "00b3fef82270f9915c03cd73b972d2025902a7809974641cca6605005724a90d",
+        "compile_seconds": 0.6434088330715895,
+        "link_seconds": 0.884487499948591,
+        "layout": {
+          "element": "f32",
+          "input_bytes": 12582920,
+          "inputs": [
+            {
+              "element": "f32",
+              "name": "Q",
+              "offset": 0,
+              "shape": [
+                16384,
+                64
+              ]
+            },
+            {
+              "element": "f32",
+              "name": "K",
+              "offset": 4194304,
+              "shape": [
+                16384,
+                64
+              ]
+            },
+            {
+              "element": "f32",
+              "name": "V",
+              "offset": 8388608,
+              "shape": [
+                16384,
+                64
+              ]
+            },
+            {
+              "element": "u64",
+              "name": "count",
+              "offset": 12582912,
+              "shape": []
+            }
+          ],
+          "output_bytes": 4194304,
+          "output_shape": [
+            16384,
+            64
+          ],
+          "schedule": "row-products",
+          "scratch_bytes": 13107456,
+          "workers": 1
+        },
+        "objects": {
+          "array": {
+            "object_sha256": "57bafaf5a4dcf88631b27857f69b1b808ed8b669ef0cc2d51a7f56fe15758a66",
+            "instructions": {
+              "fsqrt.2d": 0,
+              "fdiv.2d": 0,
+              "fmla.2d": 0,
+              "fmadd": 0,
+              "fmla.4s": 0
+            }
+          },
+          "mech_product_8_16384_8": {
+            "object_sha256": "98d0fea9126389fc10ad211c6dc9c80f2194fad58874c73b5ebb7173b510a557",
+            "instructions": {
+              "fsqrt.2d": 0,
+              "fdiv.2d": 0,
+              "fmla.2d": 0,
+              "fmadd": 0,
+              "fmla.4s": 16
+            }
+          },
+          "mech_product_8_64_8": {
+            "object_sha256": "af98045752e0247230905379405037e11b7d644a3ed347dacd34e5f2677fe52c",
+            "instructions": {
+              "fsqrt.2d": 0,
+              "fdiv.2d": 0,
+              "fmla.2d": 0,
+              "fmadd": 0,
+              "fmla.4s": 16
+            }
+          },
+          "mech_transform": {
+            "object_sha256": "c37ef357f925e37bb941be06ddbb208025d6712a1f800ddf1bdeca31028ae7dc",
+            "instructions": {
+              "fsqrt.2d": 0,
+              "fdiv.2d": 0,
+              "fmla.2d": 0,
+              "fmadd": 0,
+              "fmla.4s": 0
+            }
+          }
+        }
+      },
+      "input_sha256": "7ce0ffd942046e8bac1f3445cb712b65665c26278b4884ff49918c5e16a9da29",
+      "native_sha256": "272a3064a9401c610743208b15fcf6c6acdff859a3af91595df18e190e112543",
+      "order": [
+        "mech",
+        "native"
+      ],
+      "mech": [
+        1.281772458,
+        1.26981925,
+        1.273901458
+      ],
+      "native": [
+        1.381198,
+        1.380721,
+        1.389336
+      ],
+      "max_abs_error": 5.960464477539062e-07,
+      "output_sha256": {
+        "mech": "e678838a4ec435fcfc028f3b3de044af1e44847e3b5d6e73ea19e21788531e2d",
+        "native": "8c9b0c556c490c5c28519f44b3e4a3cf75c15fa978741a00caf2bb1b5d46a2b6"
+      },
+      "page_size": 16384,
+      "vm_pages": {
+        "Decompressions": 27,
+        "Compressions": 0,
+        "Swapins": 12,
+        "Swapouts": 0
+      },
+      "ratio": 1.0851555132538955
+    },
+    {
+      "dataset": "32768x64",
+      "build": {
+        "program": "attention-f32",
+        "source_sha256": "414be3e96b761f3b429a3ef07ca1a285b5984ebd1ae50675e005363c80f6941b",
+        "worker_sha256": "1c75096b2e0c86d8d415f0207bf21f36709ba21d2115194977b81b397a0d2545",
+        "host_sha256": "00b3fef82270f9915c03cd73b972d2025902a7809974641cca6605005724a90d",
+        "compile_seconds": 0.056795042008161545,
+        "link_seconds": 0.19534424995072186,
+        "layout": {
+          "element": "f32",
+          "input_bytes": 25165832,
+          "inputs": [
+            {
+              "element": "f32",
+              "name": "Q",
+              "offset": 0,
+              "shape": [
+                32768,
+                64
+              ]
+            },
+            {
+              "element": "f32",
+              "name": "K",
+              "offset": 8388608,
+              "shape": [
+                32768,
+                64
+              ]
+            },
+            {
+              "element": "f32",
+              "name": "V",
+              "offset": 16777216,
+              "shape": [
+                32768,
+                64
+              ]
+            },
+            {
+              "element": "u64",
+              "name": "count",
+              "offset": 25165824,
+              "shape": []
+            }
+          ],
+          "output_bytes": 8388608,
+          "output_shape": [
+            32768,
+            64
+          ],
+          "schedule": "row-products",
+          "scratch_bytes": 26214656,
+          "workers": 1
+        },
+        "objects": {
+          "array": {
+            "object_sha256": "9f51a29caa64f8f4fe2ea91bd780d4d9099f6175176521f44096f43e4a304730",
+            "instructions": {
+              "fsqrt.2d": 0,
+              "fdiv.2d": 0,
+              "fmla.2d": 0,
+              "fmadd": 0,
+              "fmla.4s": 0
+            }
+          },
+          "mech_product_8_32768_8": {
+            "object_sha256": "3dc4acf820aaa85d1d98e3c57dd7fedc0159f34149074ad05041fc60d82902f5",
+            "instructions": {
+              "fsqrt.2d": 0,
+              "fdiv.2d": 0,
+              "fmla.2d": 0,
+              "fmadd": 0,
+              "fmla.4s": 16
+            }
+          },
+          "mech_product_8_64_8": {
+            "object_sha256": "af98045752e0247230905379405037e11b7d644a3ed347dacd34e5f2677fe52c",
+            "instructions": {
+              "fsqrt.2d": 0,
+              "fdiv.2d": 0,
+              "fmla.2d": 0,
+              "fmadd": 0,
+              "fmla.4s": 16
+            }
+          },
+          "mech_transform": {
+            "object_sha256": "c37ef357f925e37bb941be06ddbb208025d6712a1f800ddf1bdeca31028ae7dc",
+            "instructions": {
+              "fsqrt.2d": 0,
+              "fdiv.2d": 0,
+              "fmla.2d": 0,
+              "fmadd": 0,
+              "fmla.4s": 0
+            }
+          }
+        }
+      },
+      "input_sha256": "e17a8864d129f37cf10b38a2f3a0e66af3d3c3eb8e4c228e29b34013446445b6",
+      "native_sha256": "272a3064a9401c610743208b15fcf6c6acdff859a3af91595df18e190e112543",
+      "order": [
+        "native",
+        "mech"
+      ],
+      "native": [
+        5.61517,
+        5.597866,
+        5.596038
+      ],
+      "mech": [
+        5.116091792,
+        5.10409225,
+        5.12217875
+      ],
+      "max_abs_error": 6.556510925292969e-07,
+      "output_sha256": {
+        "native": "77a8f3b2df97e37f55b771893c3d7a4d138ca8f38ac388afcca37d4b819327e2",
+        "mech": "4be7bcbd01cf5a8292bb2fd42fac611ab4f1a0edbe1e8158baa5f15308a79a15"
+      },
+      "page_size": 16384,
+      "vm_pages": {
+        "Decompressions": 7033,
+        "Compressions": 0,
+        "Swapins": 3660,
+        "Swapouts": 0
+      },
+      "ratio": 1.095598782787537
+    },
+    {
+      "dataset": "16384x128",
+      "build": {
+        "program": "attention-f32",
+        "source_sha256": "414be3e96b761f3b429a3ef07ca1a285b5984ebd1ae50675e005363c80f6941b",
+        "worker_sha256": "ccc5574a034806ca6d5b7728a788d6c180e3afabaa354b31125d16b67d1e4714",
+        "host_sha256": "00b3fef82270f9915c03cd73b972d2025902a7809974641cca6605005724a90d",
+        "compile_seconds": 0.057313250144943595,
+        "link_seconds": 0.19431962491944432,
+        "layout": {
+          "element": "f32",
+          "input_bytes": 25165832,
+          "inputs": [
+            {
+              "element": "f32",
+              "name": "Q",
+              "offset": 0,
+              "shape": [
+                16384,
+                128
+              ]
+            },
+            {
+              "element": "f32",
+              "name": "K",
+              "offset": 8388608,
+              "shape": [
+                16384,
+                128
+              ]
+            },
+            {
+              "element": "f32",
+              "name": "V",
+              "offset": 16777216,
+              "shape": [
+                16384,
+                128
+              ]
+            },
+            {
+              "element": "u64",
+              "name": "count",
+              "offset": 25165824,
+              "shape": []
+            }
+          ],
+          "output_bytes": 8388608,
+          "output_shape": [
+            16384,
+            128
+          ],
+          "schedule": "row-products",
+          "scratch_bytes": 25690368,
+          "workers": 1
+        },
+        "objects": {
+          "array": {
+            "object_sha256": "bc7e8970787386c9b111cad7366eb30d93150df1eaa6fa5c7edb0761118253a9",
+            "instructions": {
+              "fsqrt.2d": 0,
+              "fdiv.2d": 0,
+              "fmla.2d": 0,
+              "fmadd": 0,
+              "fmla.4s": 0
+            }
+          },
+          "mech_product_8_128_8": {
+            "object_sha256": "712dab5e81f671e820534775331682288de5498eef89e5af4b4c990f19716390",
+            "instructions": {
+              "fsqrt.2d": 0,
+              "fdiv.2d": 0,
+              "fmla.2d": 0,
+              "fmadd": 0,
+              "fmla.4s": 16
+            }
+          },
+          "mech_product_8_16384_8": {
+            "object_sha256": "98d0fea9126389fc10ad211c6dc9c80f2194fad58874c73b5ebb7173b510a557",
+            "instructions": {
+              "fsqrt.2d": 0,
+              "fdiv.2d": 0,
+              "fmla.2d": 0,
+              "fmadd": 0,
+              "fmla.4s": 16
+            }
+          },
+          "mech_transform": {
+            "object_sha256": "c37ef357f925e37bb941be06ddbb208025d6712a1f800ddf1bdeca31028ae7dc",
+            "instructions": {
+              "fsqrt.2d": 0,
+              "fdiv.2d": 0,
+              "fmla.2d": 0,
+              "fmadd": 0,
+              "fmla.4s": 0
+            }
+          }
+        }
+      },
+      "input_sha256": "e17a8864d129f37cf10b38a2f3a0e66af3d3c3eb8e4c228e29b34013446445b6",
+      "native_sha256": "272a3064a9401c610743208b15fcf6c6acdff859a3af91595df18e190e112543",
+      "order": [
+        "mech",
+        "native"
+      ],
+      "mech": [
+        1.992328166,
+        1.9941662500000001,
+        2.000703667
+      ],
+      "native": [
+        2.253894,
+        2.244247,
+        2.24425
+      ],
+      "max_abs_error": 5.960464477539062e-07,
+      "output_sha256": {
+        "mech": "4be7bcbd01cf5a8292bb2fd42fac611ab4f1a0edbe1e8158baa5f15308a79a15",
+        "native": "fe5845905a32c5eba74bc1a82071beeacbc53d4442878d9dcc24ff848c486874"
+      },
+      "page_size": 16384,
+      "vm_pages": {
+        "Decompressions": 3280,
+        "Compressions": 0,
+        "Swapins": 4412,
+        "Swapouts": 2284
+      },
+      "ratio": 1.1261346136424462
+    },
+    {
+      "dataset": "8192x128",
+      "build": {
+        "program": "attention-f32",
+        "source_sha256": "414be3e96b761f3b429a3ef07ca1a285b5984ebd1ae50675e005363c80f6941b",
+        "worker_sha256": "0e6af07888b96fe072fbc5f97b538ca9bbfc99f57a076117a738bd2486e78d01",
+        "host_sha256": "00b3fef82270f9915c03cd73b972d2025902a7809974641cca6605005724a90d",
+        "compile_seconds": 0.057144708931446075,
+        "link_seconds": 0.1939760830719024,
+        "layout": {
+          "element": "f32",
+          "input_bytes": 12582920,
+          "inputs": [
+            {
+              "element": "f32",
+              "name": "Q",
+              "offset": 0,
+              "shape": [
+                8192,
+                128
+              ]
+            },
+            {
+              "element": "f32",
+              "name": "K",
+              "offset": 4194304,
+              "shape": [
+                8192,
+                128
+              ]
+            },
+            {
+              "element": "f32",
+              "name": "V",
+              "offset": 8388608,
+              "shape": [
+                8192,
+                128
+              ]
+            },
+            {
+              "element": "u64",
+              "name": "count",
+              "offset": 12582912,
+              "shape": []
+            }
+          ],
+          "output_bytes": 4194304,
+          "output_shape": [
+            8192,
+            128
+          ],
+          "schedule": "row-products",
+          "scratch_bytes": 12845312,
+          "workers": 1
+        },
+        "objects": {
+          "array": {
+            "object_sha256": "c6886e07c8694cee96c313425c84c8ce2253d54fb940ccbf12ade8ff05870055",
+            "instructions": {
+              "fsqrt.2d": 0,
+              "fdiv.2d": 0,
+              "fmla.2d": 0,
+              "fmadd": 0,
+              "fmla.4s": 0
+            }
+          },
+          "mech_product_8_128_8": {
+            "object_sha256": "712dab5e81f671e820534775331682288de5498eef89e5af4b4c990f19716390",
+            "instructions": {
+              "fsqrt.2d": 0,
+              "fdiv.2d": 0,
+              "fmla.2d": 0,
+              "fmadd": 0,
+              "fmla.4s": 16
+            }
+          },
+          "mech_product_8_8192_8": {
+            "object_sha256": "5819af955ca1c97f58c30d675ff1fc6f30dffa79ca78039786612d932be6a589",
+            "instructions": {
+              "fsqrt.2d": 0,
+              "fdiv.2d": 0,
+              "fmla.2d": 0,
+              "fmadd": 0,
+              "fmla.4s": 16
+            }
+          },
+          "mech_transform": {
+            "object_sha256": "c37ef357f925e37bb941be06ddbb208025d6712a1f800ddf1bdeca31028ae7dc",
+            "instructions": {
+              "fsqrt.2d": 0,
+              "fdiv.2d": 0,
+              "fmla.2d": 0,
+              "fmadd": 0,
+              "fmla.4s": 0
+            }
+          }
+        }
+      },
+      "input_sha256": "7ce0ffd942046e8bac1f3445cb712b65665c26278b4884ff49918c5e16a9da29",
+      "native_sha256": "272a3064a9401c610743208b15fcf6c6acdff859a3af91595df18e190e112543",
+      "order": [
+        "native",
+        "mech"
+      ],
+      "native": [
+        0.548548,
+        0.548386,
+        0.551424
+      ],
+      "mech": [
+        0.498569208,
+        0.500951375,
+        0.498215083
+      ],
+      "max_abs_error": 1.7881393432617188e-07,
+      "output_sha256": {
+        "native": "8810e572c6adc6f68ce5c6eb18e7e96c432d384daafe069cde01a80aef548894",
+        "mech": "e678838a4ec435fcfc028f3b3de044af1e44847e3b5d6e73ea19e21788531e2d"
+      },
+      "page_size": 16384,
+      "vm_pages": {
+        "Decompressions": 67,
+        "Compressions": 0,
+        "Swapins": 8,
+        "Swapouts": 0
+      },
+      "ratio": 1.1005667003993214
+    }
+  ],
+  "driver_sha256": "91787360ffbbf769a1652b600907692dfeb77d4aaff9f2a61a68ad6ecc021eba",
+  "reference": "apple-m1-attention-draft16/cpu-1",
+  "compiler_diff": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+}

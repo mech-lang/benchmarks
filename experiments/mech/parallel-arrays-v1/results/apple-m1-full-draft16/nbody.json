@@ -1,0 +1,361 @@
+{
+  "kernel": "nbody",
+  "cpu": "Apple M1",
+  "system": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+  "started_utc": "2026-12-28T04:51:23.282812+00:00",
+  "power": "Now drawing from 'AC Power'",
+  "workers": 1,
+  "cfal": "a49156d464b06840331629d88385d4777203b6e0",
+  "gcc": "gcc-16 (Homebrew GCC 16.1.0) 16.1.0",
+  "mech_revision": "5afae7394684ccdfef0c54221f9b608f112debe0",
+  "runs": [
+    {
+      "dataset": 1000,
+      "steps": 100000,
+      "input_sha256": "ef09a09d5710d565b62838c1c4aba65f5f4d2f9d6165381898861ddaf42b2a43",
+      "native_sha256": "d501d8eb6012df49aeb5c55c8bc608d44a5a175c1e3a146e3678c5bd12610f4d",
+      "output_sha256": "07cc252670bcbd6fff29c692cb4e9186758caf5439cd36842201174f9594c6df",
+      "order": [
+        "mech",
+        "native"
+      ],
+      "build": {
+        "program": "nbody-openmp",
+        "source_sha256": "e2fc6ac4eb01f4e29459bd8b2805b1051bfe8700189e6a421c53c7dc8321146b",
+        "worker_sha256": "34019cfcbd129a0b8e112d7922e064d1643ecfce036d3f9784e4f6adbf809da9",
+        "host_sha256": "00b3fef82270f9915c03cd73b972d2025902a7809974641cca6605005724a90d",
+        "compile_seconds": 0.6600304578896612,
+        "link_seconds": 0.712919875048101,
+        "layout": {
+          "element": "f64",
+          "input_bytes": 32024,
+          "inputs": [
+            {
+              "element": "f64",
+              "name": "P",
+              "offset": 0,
+              "shape": [
+                1000,
+                3
+              ]
+            },
+            {
+              "element": "f64",
+              "name": "M",
+              "offset": 24000,
+              "shape": [
+                1000,
+                1
+              ]
+            },
+            {
+              "element": "f64",
+              "name": "delta",
+              "offset": 32000,
+              "shape": []
+            },
+            {
+              "element": "u64",
+              "name": "count",
+              "offset": 32008,
+              "shape": []
+            },
+            {
+              "element": "u64",
+              "name": "iterations",
+              "offset": 32016,
+              "shape": []
+            }
+          ],
+          "output_bytes": 24000,
+          "output_shape": [
+            1000,
+            3
+          ],
+          "schedule": "stream-reduce",
+          "scratch_bytes": 112136,
+          "workers": 1
+        },
+        "objects": {
+          "array": {
+            "object_sha256": "6d40b635ab21521a949a70379d926848e1f81d93ae4860954c7c8c0acf2e7c93",
+            "instructions": {
+              "fsqrt.2d": 2,
+              "fdiv.2d": 6,
+              "fmla.2d": 0,
+              "fmadd": 0,
+              "fmla.4s": 0
+            }
+          },
+          "reduce": {
+            "object_sha256": "239a9347d5d5f669f165999fcbe9844ec82715a3a2dedbe36b40c6dffd95ef99",
+            "instructions": {
+              "fsqrt.2d": 4,
+              "fdiv.2d": 12,
+              "fmla.2d": 0,
+              "fmadd": 0,
+              "fmla.4s": 0
+            }
+          },
+          "update": {
+            "object_sha256": "6ae0da7528778cf3e796f2a20bfaa10fbf67f07029ff46b82716c9e4c9dbc10d",
+            "instructions": {
+              "fsqrt.2d": 0,
+              "fdiv.2d": 0,
+              "fmla.2d": 0,
+              "fmadd": 0,
+              "fmla.4s": 0
+            }
+          }
+        }
+      },
+      "mech": [
+        77.744005708
+      ],
+      "native": [
+        150.938188
+      ],
+      "page_size": 16384,
+      "vm_pages": {
+        "Decompressions": 27873,
+        "Compressions": 0,
+        "Swapins": 3245,
+        "Swapouts": 0
+      },
+      "ratio": 1.9414768588965075
+    },
+    {
+      "dataset": 10000,
+      "steps": 1000,
+      "input_sha256": "d0b0e5d17587fe72c28cd6cb617b32f827c7a70bb01c63ae45f024fa62c75986",
+      "native_sha256": "d501d8eb6012df49aeb5c55c8bc608d44a5a175c1e3a146e3678c5bd12610f4d",
+      "output_sha256": "4b1c4afa92c2310100a8e42847734e56e6f7f035957f58d22bc16390e83ee1f3",
+      "order": [
+        "native",
+        "mech"
+      ],
+      "native": [
+        151.417854
+      ],
+      "build": {
+        "program": "nbody-openmp",
+        "source_sha256": "e2fc6ac4eb01f4e29459bd8b2805b1051bfe8700189e6a421c53c7dc8321146b",
+        "worker_sha256": "459760f47d639de51401851871d0804fd72652cc10c2762d74a0484f7273796b",
+        "host_sha256": "00b3fef82270f9915c03cd73b972d2025902a7809974641cca6605005724a90d",
+        "compile_seconds": 0.6761509589850903,
+        "link_seconds": 0.8690735830459744,
+        "layout": {
+          "element": "f64",
+          "input_bytes": 320024,
+          "inputs": [
+            {
+              "element": "f64",
+              "name": "P",
+              "offset": 0,
+              "shape": [
+                10000,
+                3
+              ]
+            },
+            {
+              "element": "f64",
+              "name": "M",
+              "offset": 240000,
+              "shape": [
+                10000,
+                1
+              ]
+            },
+            {
+              "element": "f64",
+              "name": "delta",
+              "offset": 320000,
+              "shape": []
+            },
+            {
+              "element": "u64",
+              "name": "count",
+              "offset": 320008,
+              "shape": []
+            },
+            {
+              "element": "u64",
+              "name": "iterations",
+              "offset": 320016,
+              "shape": []
+            }
+          ],
+          "output_bytes": 240000,
+          "output_shape": [
+            10000,
+            3
+          ],
+          "schedule": "stream-reduce",
+          "scratch_bytes": 1120136,
+          "workers": 1
+        },
+        "objects": {
+          "array": {
+            "object_sha256": "8777e91c63c2620dfd367d576a22d12d7c2ab965a908c8d5dd783d42ba48b359",
+            "instructions": {
+              "fsqrt.2d": 2,
+              "fdiv.2d": 6,
+              "fmla.2d": 0,
+              "fmadd": 0,
+              "fmla.4s": 0
+            }
+          },
+          "reduce": {
+            "object_sha256": "239a9347d5d5f669f165999fcbe9844ec82715a3a2dedbe36b40c6dffd95ef99",
+            "instructions": {
+              "fsqrt.2d": 4,
+              "fdiv.2d": 12,
+              "fmla.2d": 0,
+              "fmadd": 0,
+              "fmla.4s": 0
+            }
+          },
+          "update": {
+            "object_sha256": "6ae0da7528778cf3e796f2a20bfaa10fbf67f07029ff46b82716c9e4c9dbc10d",
+            "instructions": {
+              "fsqrt.2d": 0,
+              "fdiv.2d": 0,
+              "fmla.2d": 0,
+              "fmadd": 0,
+              "fmla.4s": 0
+            }
+          }
+        }
+      },
+      "mech": [
+        76.33324675
+      ],
+      "page_size": 16384,
+      "vm_pages": {
+        "Decompressions": 7647,
+        "Compressions": 0,
+        "Swapins": 2198,
+        "Swapouts": 0
+      },
+      "ratio": 1.9836422587383262
+    },
+    {
+      "dataset": 100000,
+      "steps": 10,
+      "input_sha256": "842ddeaadd57d431dc4671d7f2913645ff07abdac3305015b995ee4007a6fef4",
+      "native_sha256": "d501d8eb6012df49aeb5c55c8bc608d44a5a175c1e3a146e3678c5bd12610f4d",
+      "output_sha256": "00dbb2f50f4432d1e249c9d36906690f285f2bf4509887c305160fe8d7d17978",
+      "order": [
+        "mech",
+        "native"
+      ],
+      "build": {
+        "program": "nbody-openmp",
+        "source_sha256": "e2fc6ac4eb01f4e29459bd8b2805b1051bfe8700189e6a421c53c7dc8321146b",
+        "worker_sha256": "eae8943e35e9dfcdc55cd4e78cd2de3f7dc151f21634bdddccf7b218c7519871",
+        "host_sha256": "00b3fef82270f9915c03cd73b972d2025902a7809974641cca6605005724a90d",
+        "compile_seconds": 0.08464649994857609,
+        "link_seconds": 0.1945159579627216,
+        "layout": {
+          "element": "f64",
+          "input_bytes": 3200024,
+          "inputs": [
+            {
+              "element": "f64",
+              "name": "P",
+              "offset": 0,
+              "shape": [
+                100000,
+                3
+              ]
+            },
+            {
+              "element": "f64",
+              "name": "M",
+              "offset": 2400000,
+              "shape": [
+                100000,
+                1
+              ]
+            },
+            {
+              "element": "f64",
+              "name": "delta",
+              "offset": 3200000,
+              "shape": []
+            },
+            {
+              "element": "u64",
+              "name": "count",
+              "offset": 3200008,
+              "shape": []
+            },
+            {
+              "element": "u64",
+              "name": "iterations",
+              "offset": 3200016,
+              "shape": []
+            }
+          ],
+          "output_bytes": 2400000,
+          "output_shape": [
+            100000,
+            3
+          ],
+          "schedule": "stream-reduce",
+          "scratch_bytes": 11200136,
+          "workers": 1
+        },
+        "objects": {
+          "array": {
+            "object_sha256": "7d2c0c6c4ded90eae23d90d8ecbde99fbd5554fce203514d5cccbad9cf8f3262",
+            "instructions": {
+              "fsqrt.2d": 2,
+              "fdiv.2d": 6,
+              "fmla.2d": 0,
+              "fmadd": 0,
+              "fmla.4s": 0
+            }
+          },
+          "reduce": {
+            "object_sha256": "239a9347d5d5f669f165999fcbe9844ec82715a3a2dedbe36b40c6dffd95ef99",
+            "instructions": {
+              "fsqrt.2d": 4,
+              "fdiv.2d": 12,
+              "fmla.2d": 0,
+              "fmadd": 0,
+              "fmla.4s": 0
+            }
+          },
+          "update": {
+            "object_sha256": "6ae0da7528778cf3e796f2a20bfaa10fbf67f07029ff46b82716c9e4c9dbc10d",
+            "instructions": {
+              "fsqrt.2d": 0,
+              "fdiv.2d": 0,
+              "fmla.2d": 0,
+              "fmadd": 0,
+              "fmla.4s": 0
+            }
+          }
+        }
+      },
+      "mech": [
+        77.574853875
+      ],
+      "native": [
+        151.585252
+      ],
+      "page_size": 16384,
+      "vm_pages": {
+        "Decompressions": 7355,
+        "Compressions": 0,
+        "Swapins": 2671,
+        "Swapouts": 0
+      },
+      "ratio": 1.954051402330147
+    }
+  ],
+  "driver_sha256": "91787360ffbbf769a1652b600907692dfeb77d4aaff9f2a61a68ad6ecc021eba",
+  "reference": "apple-m1-ordered-scans/nbody",
+  "compiler_diff": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+}
