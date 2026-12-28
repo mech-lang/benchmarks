@@ -20,9 +20,9 @@
 | Attention 32,768 × 64 | Tiled C (NEON) | 5.1022 | 5.5369 | **1.085×** | 1.098× | 4 | within tolerance |
 | Attention 16,384 × 128 | Tiled C (NEON) | 1.9965 | 2.2504 | **1.127×** | 1.137× | 4 | within tolerance |
 | Attention 8,192 × 128 | Tiled C (NEON) | 0.4980 | 0.5477 | **1.100×** | 1.100× | 4 | within tolerance |
-| Quickhull circle | PBBS C++ | 0.9056 | 2.4193 | **2.672×** | 2.364× | 4 | exact indices |
-| Quickhull rectangle | PBBS C++ | 0.6711 | 1.7727 | **2.642×** | 2.149× | 4 | exact indices |
-| Quickhull quadratic | PBBS C++ | 8.2717 | 25.3297 | **3.062×** | 3.073× | 4 | exact indices |
+| Quickhull circle | PBBS C++ | 0.5582 | 2.0655 | **3.700×** | 4.334× | 4 | exact indices |
+| Quickhull rectangle | PBBS C++ | 0.4341 | 1.3846 | **3.190×** | 4.084× | 4 | exact indices |
+| Quickhull quadratic | PBBS C++ | 5.7229 | 25.5449 | **4.464×** | 4.426× | 4 | exact indices |
 
 ### Four workers
 
@@ -129,9 +129,9 @@ These times are in seconds. The four-worker signed-mass runs use the [earlier M1
 | Attention 32,768 × 64 | 5.1022 | 95.6503 | 6.5205 | 94.9298 | 89.1855 |
 | Attention 16,384 × 128 | 1.9965 | 49.8073 | 2.4052 | 52.7194 | 48.6771 |
 | Attention 8,192 × 128 | 0.4980 | 11.9125 | 0.5985 | 11.9199 | 11.9321 |
-| Quickhull circle | 0.9056 | — | — | 51.4840 | 1.9976 |
-| Quickhull rectangle | 0.6711 | — | — | 46.6610 | 1.6555 |
-| Quickhull quadratic | 8.2717 | — | — | Stopped | 6.3140† |
+| Quickhull circle | 0.5582 | — | — | 51.4840 | 1.9976 |
+| Quickhull rectangle | 0.4341 | — | — | 46.6610 | 1.6555 |
+| Quickhull quadratic | 5.7229 | — | — | Stopped | 6.3140† |
 
 Accelerate MultiGrid uses periodic boundaries. SaC Quickhull includes a correction to the output index. The full Attention inputs are uniform. Most added times are single calls. SaC MultiGrid limits modulo partitioning to fit the compiler in memory. Class C and the two completed Futhark hulls are sensitive to memory pressure.
 

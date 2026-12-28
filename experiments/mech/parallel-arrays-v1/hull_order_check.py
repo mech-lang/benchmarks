@@ -47,9 +47,11 @@ def main():
     for name in ("mech", "work", "inputs", "pbbs"):
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--samples", type=int, default=2)
-    parser.add_argument("--fused", action="store_true", help="use the combined stable filters and ordered maxima")
+    variants = parser.add_mutually_exclusive_group()
+    variants.add_argument("--packed", action="store_true", help="use u32 coordinates and candidate lists")
+    variants.add_argument("--fused", action="store_true", help="use the combined stable filters and ordered maxima")
     args = parser.parse_args()
-    args.kernel = "quickhull-fused" if args.fused else "quickhull"
+    args.kernel = "quickhull-packed" if args.packed else "quickhull-fused" if args.fused else "quickhull"
     for key in ("mech", "work", "inputs", "pbbs"):
         setattr(args, key, getattr(args, key).resolve())
     args.work.mkdir(parents=True, exist_ok=True)
@@ -62,12 +64,14 @@ def main():
             raise ValueError("different point input")
     tmp = args.work / args.kernel
     tmp.mkdir(exist_ok=True)
-    template = ROOT / "quickhull-fused.mec" if args.fused else ROOT / "quickhull-framed.mec"
+    template = ROOT / (args.kernel + ".mec" if args.fused or args.packed else "quickhull-framed.mec")
     worker, build = hull_worker(args, tmp, args.inputs / "circle/points.bin",
-                                old["runs"][0]["n"], old["levels"], template=template.read_text())
+                                old["runs"][0]["n"], old["levels"], template=template.read_text(), packed=args.packed)
     data.update(template_sha256=file_digest(template), levels=old["levels"])
-    if (build["host_sha256"] != old["build"]["host_sha256"]
-            or (not args.fused and build["source_sha256"] != old["build"]["source_sha256"])):
+    host = (file_digest(ROOT / "m1/baselines/packed_hull_worker.rs") if args.packed
+            else old["build"]["host_sha256"])
+    if (build["host_sha256"] != host or (args.kernel == "quickhull"
+            and build["source_sha256"] != old["build"]["source_sha256"])):
         raise ValueError("different Mech program or host")
     meta = json.loads((tmp / "entry.metadata.json").read_text())
     scans = Counter(s["kind"] for s in meta["indexed_scans"])

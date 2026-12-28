@@ -20,6 +20,8 @@ INPUTS = {r["dataset"]: r for r in datasets(True)}
 OLD_HULL_OBJECT = "615dfdd2ce61343cbf6f92353629e4f5d51c2e87a5f06a9868b494c3a64eb368"
 HULL_OBJECT = "fb0361bf606004b2dfb48e9c1b33d9fad197f74eb126e610abd0a3a25dd6769f"
 FUSED_OBJECT = "05724dff99e8f9f1e241a05b19161391c34416f611e9c64a204fdfc117c8aec0"
+PACKED_OBJECT = "9711628eb851e215231b7f6993d43b65b03780c4ec2eabbf9057a8baa9712350"
+PACKED_REVISION = "6b600bfc3f872fa12b634917e19517cf528c34e7"
 
 
 def load(path):
@@ -152,8 +154,16 @@ def hull_rows(directory, body):
             and fused["scans"] == {"stable-filter": 3, "indexed-extremum": 2,
                                    "lexicographic-extrema": 1, "indexed-batch": fused["levels"]},
             "unexpected fused Quickhull build")
+    packed = load(directory / "quickhull-packed.json")
+    matching(packed, body, 1, revision=False)
+    scan_report.hull_table(packed, packed=True)
+    require(packed["build"]["object_sha256"] == PACKED_OBJECT and packed["mech_revision"] == PACKED_REVISION
+            and packed["scans"] == {"stable-filter": 2, "indexed-extremum": 1,
+                                    "lexicographic-extrema": 1, "indexed-batch": packed["levels"] + 1},
+            "unexpected packed Quickhull build")
     archive = load(ORDERED / "controls.json")
-    for before, after, path in [(prior, hull, "scan-controls.json"), (hull, fused, "fused-controls.json")]:
+    for before, after, path in [(prior, hull, "scan-controls.json"), (hull, fused, "fused-controls.json"),
+                                (fused, packed, "packed-controls.json")]:
         controls = load(directory / path)
         require(controls["executables"]["hull"] == after["build"]["worker_sha256"]
                 and controls["executables"]["old_hull"] == before["build"]["worker_sha256"]
@@ -163,15 +173,17 @@ def hull_rows(directory, body):
     expected = [dict(n=r["n"], workers=data["workers"],
                      hashes={k: v["object_sha256"] for k, v in r["objects"].items()})
                 for data in (load(directory / "nbody-1c.json"), body) for r in data["runs"]]
-    require(builds == expected, "different paired code")
+    require(builds == expected == load(directory / "packed-controls.json")["paired_objects"],
+            "different paired code")
     for ref in load(PRIOR / "hull-mech.json")["runs"]:
         name = ref["dataset"]
-        peaks = {call["peak_bytes"] for row in fused["runs"] if row["dataset"] == name
+        peaks = {call["peak_bytes"] for row in packed["runs"] if row["dataset"] == name
                  for call in row["calls"] if call["program"] == "mech"}
         require(len(peaks) == 1, "inconsistent peak payload")
-        yield comparison(name, fused, hull_samples(fused, name, "mech"), hull_samples(fused, name, "pbbs"),
-                         "exact indices", "quickhull-fused.json fused-controls.json quickhull.json scan-controls.json",
-                         fixed=mean(hull_samples(hull, name, "pbbs")))
+        yield comparison(name, packed, hull_samples(packed, name, "mech"), hull_samples(packed, name, "pbbs"),
+                         "exact indices", "quickhull-packed.json packed-controls.json quickhull-fused.json "
+                         "fused-controls.json quickhull.json scan-controls.json",
+                         fixed=mean(hull_samples(fused, name, "pbbs")))
 
 
 def local_rows(directory=FULL):

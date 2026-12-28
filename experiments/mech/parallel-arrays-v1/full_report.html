@@ -98,7 +98,7 @@ select,nav{display:none}tr{break-inside:avoid}.plot{width:60px}*{print-color-adj
 <p class="scoring" id="otherRecord"></p>
 <div id="other"></div>
 <p class="foot">Select a result for sample counts, checks, memory activity and source data. A dash means no full comparison was attempted. Stopped attempts have no score. Most new language times are single calls.</p>
-<p class="foot">† SaC was faster on quadratic Quickhull. All 547,348 corners matched in order. SaC kept 804 intermediate points along straight edges and PBBS kept 809. <a href="README.md#quickhull-results">Compare the source versions and output checks</a>.</p>
+<p class="foot">† Mech averaged 5.723 s on quadratic Quickhull and SaC averaged 6.314 s. All 547,348 corners matched in order. SaC kept 804 intermediate points along straight edges and PBBS kept 809. <a href="README.md#quickhull-results">Compare the source versions and output checks</a>.</p>
 <p class="foot">Signed-mass N-body uses the earlier Mech build and a different time step, softening and integration rule from the C benchmark. GNU APL completed a short control only. Attention uses uniform inputs. Accelerate MultiGrid uses NAS periodic boundaries. SaC Quickhull includes a correction to the vertex index. The SaC grid build limits modulo partitioning to fit the compiler in memory. <a href="README.md#other-m1-language-runs">See adaptations and controls</a>.</p>
 <p class="foot">Memory pressure affects Class C and both completed Futhark hulls. SaC MultiGrid C reached the 1 GiB swapout limit. Futhark MultiGrid C reached a 15-minute limit during heavy paging. Futhark quadratic Quickhull hit the free-disk guard.</p>
 </section>
@@ -107,7 +107,7 @@ select,nav{display:none}tr{break-inside:avoid}.plot{width:60px}*{print-color-adj
 <h3>What counts as a win?</h3>
 <p>Each local comparison uses matching worker counts. Timing-only rows are excluded from validated wins. The study counts an input once when any of its five languages achieves at least the baseline speed on that platform. It allows different winners for different inputs.</p>
 <h3>Which compiler optimizations ran?</h3>
-<p>The Mech programs use experimental CPU schedules. The combined Quickhull loop collects candidates and chooses both pivots in one pass. N-body shares work only where exchanging rows negates the computed term. <a href="README.md#compiler-assumptions">Read the checks and limits</a>.</p>
+<p>The Mech programs use experimental CPU schedules. Quickhull reads unsigned 32-bit coordinates, widens them to FP64 and chooses both pivots in one pass. N-body shares work only where exchanging rows negates the computed term. <a href="README.md#compiler-assumptions">Read the checks and limits</a>.</p>
 <h3>How much precision do the times support?</h3>
 <p>Local times are exploratory means. Runs exclude compilation and input transport. One-worker N-body has one observation per build. The paper used up to five warmups and at least ten timed calls, targeting a standard error below 3%. No hardware conversion or extrapolation is used.</p>
 <h3>Sources</h3>

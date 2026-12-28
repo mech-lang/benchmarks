@@ -22,22 +22,26 @@ def same_machine(current, old):
         raise ValueError("unmatched machine, inputs or team")
 
 
-def hull_table(data, *, fused=False):
+def hull_table(data, *, fused=False, packed=False):
     old = json.loads(BASELINE.read_text())
     source = old["build"]["source_sha256"]
-    if fused:
-        template = ROOT / "quickhull-fused.mec"
-        if (data["kernel"] != "quickhull-fused" or data["levels"] != old["levels"]
+    host = old["build"]["host_sha256"]
+    if packed or fused:
+        kernel = "quickhull-packed" if packed else "quickhull-fused"
+        template = ROOT / (kernel + ".mec")
+        if packed:
+            host = file_digest(ROOT / "m1/baselines/packed_hull_worker.rs")
+        if (data["kernel"] != kernel or data["levels"] != old["levels"]
                 or data["template_sha256"] != file_digest(template)):
-            raise ValueError("unexpected fused source")
+            raise ValueError("unexpected Quickhull source")
         source = digest(framed_source(old["levels"], template.read_text()).encode())
-        same_machine(data, dict(old, kernel="quickhull-fused"))
+        same_machine(data, dict(old, kernel=kernel))
     else:
         same_machine(data, old)
     if (data["baseline_sha256"] != file_digest(BASELINE)
             or data["executable_sha256"] != old["executable_sha256"]
             or data["build"]["source_sha256"] != source
-            or data["build"]["host_sha256"] != old["build"]["host_sha256"]
+            or data["build"]["host_sha256"] != host
             or len(data["runs"]) != 2 * len(old["runs"])):
         raise ValueError("unmatched reference or source")
     lines = [
@@ -58,7 +62,7 @@ def hull_table(data, *, fused=False):
                     raise ValueError("vertices differ")
                 if call["program"] == "mech":
                     checked_time(call["warmup"])
-                    if call["peak_bytes"] <= 0 or (not fused and call["peak_bytes"] != ref["peak_payload_bytes"]):
+                    if call["peak_bytes"] <= 0 or (not (fused or packed) and call["peak_bytes"] != ref["peak_payload_bytes"]):
                         raise ValueError("changed peak builder payload")
                 times[call["program"]].append(elapsed(call["seconds"]))
         before = elapsed(ref["mech"])

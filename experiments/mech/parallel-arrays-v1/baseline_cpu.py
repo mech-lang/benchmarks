@@ -622,11 +622,11 @@ def grid_mech(args):
                 raise ValueError(f"{name} native process failed, status {proc.returncode}")
 
 
-def check_hull_layout(meta):
+def check_hull_layout(meta, *, packed=False):
     coords, n = meta["inputs"]
     (out,) = meta["output_types"]
     u64 = dict(float=False, scalar_bytes=8, signed=False)
-    f64 = dict(float=True, scalar_bytes=8, signed=False)
+    cell = dict(float=not packed, scalar_bytes=4 if packed else 8, signed=False)
     if (
         meta["input_words"] != 7
         or meta["output_words"] != 6
@@ -639,7 +639,7 @@ def check_hull_layout(meta):
             for p in (coords, n)
         ]
         != [("P", 0, 6), ("count", 6, 1)]
-        or coords["type"]["kind"]["array_element"]["kind"] != f64
+        or coords["type"]["kind"]["array_element"]["kind"] != cell
         or n["type"]["kind"] != u64
         or out["kind"]["array_element"]["kind"] != u64
     ):
@@ -666,13 +666,14 @@ def framed_source(levels, template=None):
     return pre + "#Bounds(n<u64>" + tail.replace("#Level", child)
 
 
-def hull_worker(args, tmp, points, n, levels, *, template=None):
+def hull_worker(args, tmp, points, n, levels, *, template=None, packed=False):
     if not 1 <= levels <= 26:
         raise ValueError("expected between one and 26 inlined frames")
     source = tmp / "frames.mec"
     source.write_text(framed_source(levels, template))
     config = dict(P=dict(file=str(points), packed_le="u32", shape=[n, 2]), count=dict(u64=n))
-    return link_worker(args, tmp, "hull_worker.rs", source, config, check_hull_layout)
+    host = "packed_hull_worker.rs" if packed else "hull_worker.rs"
+    return link_worker(args, tmp, host, source, config, lambda meta: check_hull_layout(meta, packed=packed))
 
 
 def hull_mech(args):

@@ -161,7 +161,7 @@ class LocalTests(unittest.TestCase):
 
     def test_reject_changed_scan_evidence(self):
         read = report.load
-        for file in ("scan-controls.json", "fused-controls.json", "sac-quickhull-geometry.json"):
+        for file in ("scan-controls.json", "fused-controls.json", "packed-controls.json", "sac-quickhull-geometry.json"):
             def changed(path):
                 data = read(path)
                 if path.name == file:
@@ -172,6 +172,17 @@ class LocalTests(unittest.TestCase):
                 return data
             with self.subTest(file=file), patch.object(report, "load", changed), self.assertRaises(ValueError):
                 report.language_rows(report.local_rows())
+
+    def test_packed_hull_evidence(self):
+        read = report.load
+        for field in ("host_sha256", "object_sha256", "source_sha256"):
+            def changed(path):
+                data = read(path)
+                if path.name == "quickhull-packed.json":
+                    data["build"][field] = "0" * 64
+                return data
+            with self.subTest(field=field), patch.object(report, "load", changed), self.assertRaises(ValueError):
+                report.local_rows()
 
     def test_rebuild(self):
         with tempfile.TemporaryDirectory() as folder:

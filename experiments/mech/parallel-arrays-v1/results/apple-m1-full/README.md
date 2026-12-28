@@ -8,8 +8,9 @@ OpenMP C program diverged at 1,000 and 10,000 bodies. All Mech N-body
 outputs matched strict C bit for bit. Keep the fast and strict C results
 separate. Switching C builds reuses the same Mech samples.
 
-Mech finished ahead in **41 of 42** checked comparisons with the four
-other languages we could time. SaC was faster at quadratic Quickhull.
+Mech finished ahead in **42 of 42** checked comparisons with the four
+other languages we could time. On quadratic Quickhull, Mech averaged
+5.723 s and SaC averaged 6.314 s.
 The two hulls match on all corners and differ on points along straight
 edges. The [Quickhull breakdown](#quickhull-results) separates the
 compiler change from the source rewrite. Three further attempts stopped
@@ -97,13 +98,13 @@ the ordinary driver limits or GPU execution.
   kernel is the study's tiled C implementation ported to NEON. A warmup
   preceded each pair of calls. The [reverse order](recheck.json) supplied
   two more calls each. The maximum allowed absolute error is 2e−6.
-* [Quickhull](quickhull-fused.json) runs on three sets of 100 million
+* [Quickhull](quickhull-packed.json) runs on three sets of 100 million
   points. Each pair ran in both orders, once per order in fresh processes.
   A warmup preceded two timed calls per side in each process. Both builds
   of the Mech object, from source and from the decoded artifact, had to
   match. Each measured index sequence matched PBBS byte for byte. See
-  [the three Mech versions](#quickhull-results) below. The current
-  Quickhull revision is `a0dc72678a`. N-body, MultiGrid and Attention
+  [the four Mech versions](#quickhull-results) below. The current
+  Quickhull revision is `6b600bfc3f`. N-body, MultiGrid and Attention
   retain their measured revision `b9f8a2cb95`.
 
 The reported rates follow the study's nominal operation counts. For
@@ -121,42 +122,56 @@ on interior rows and groups with no better candidate. It proved the
 range once on contiguous scans and prefetched indirect rows. Every
 actual indirect read still checks its index.
 
-The [new source](../../quickhull-fused.mec) scores both child edges
+The [combined scan](../../quickhull-fused.mec) scores both child edges
 while visiting each candidate. Each filter retains the original order.
 The same loop tracks the best score and index for each child, keeping
 the last maximum on ties. Previously one scan found the winner and two
-more filtered the children. The new compiler lowers those independent
-updates together. Both programs expand sixteen frames and use a
-dynamic stack for deeper calls. Each output starts with capacity
+more filtered the children. Revision `a0dc72678a` lowers those independent
+updates together. All four versions expand sixteen frames and use a
+dynamic stack for deeper calls. Each child list in the combined and
+packed versions starts with capacity
 `floor(n/2) + floor(n/8) + 4`. This is a tuning choice. Either list can
 grow if more points pass its filter.
 
-| Input | Earlier Mech | Compiler only | New source and compiler | Gain from combined scan | PBBS | SaC |
-|---|---:|---:|---:|---:|---:|---:|
-| Circle | 1.841 | 1.168 | 0.906 | 1.29× | 2.419 | 1.998 |
-| Rectangle | 1.286 | 0.690 | 0.671 | 1.03× | 1.773 | 1.655 |
-| Quadratic | 22.695 | 17.609 | 8.272 | 2.13× | 25.330 | 6.314† |
+The [packed source](../../quickhull-packed.mec) uses the original unsigned
+32-bit coordinates and stores one-based candidate indices in 32 bits.
+The runner limits inputs to 100 million rows. Mech still returns 64-bit
+indices. The runner converts these to zero-based 32-bit PBBS indices
+after timing. Widening to FP64 happens inside the timed Mech call, before
+subtraction. All unsigned 32-bit integers are exactly representable.
+The initial pass now evaluates both directed edges and both winners
+together. Each initial list reserves room for up to the input count.
+The scan evaluates each orientation separately in its original order
+because rounding can change when the edge reverses.
 
-All entries are mean seconds per call. The compiler and rewrite columns
-each use four measured Mech calls. The gain compares the two most recent
-Mech means directly. The interactive chart's earlier column divides the
-PBBS mean from the unchanged source run by the current Mech mean.
-Changes in the PBBS time cannot affect the gain above. The SaC timings
-come from separate runs. The [first controls](scan-controls.json) and
-[combined scan controls](fused-controls.json) each include 65 small
-hulls with ties, duplicates, lines, grids and curves, plus 66 position
-arrays. They matched the earlier outputs byte for byte.
+| Input | Earlier Mech | Compiler only | Combined scan | Packed scan | Gain over combined | PBBS | SaC |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Circle | 1.841 | 1.168 | 0.906 | 0.558 | 1.62× | 2.065 | 1.998 |
+| Rectangle | 1.286 | 0.690 | 0.671 | 0.434 | 1.55× | 1.385 | 1.655 |
+| Quadratic | 22.695 | 17.609 | 8.272 | 5.723 | 1.45× | 25.545 | 6.314† |
 
-On quadratic, peak live array payload went from 2.25 GiB to 2.80 GiB.
-The two pending lists use extra space. Both builds also read a separate
-1.49 GiB FP64 point matrix. Across all six fresh process windows per
-program, the system recorded 0.000 GiB of swapouts during Mech and
-0.465 GiB during PBBS. This includes input loading and checks. The
-counters cover all applications.
+Times are mean seconds per call. Each Mech column uses four measured
+calls per input. The gain divides the [combined scan](quickhull-fused.json)
+mean by the [packed scan](quickhull-packed.json) mean. The earlier column
+in the chart holds the combined scan's PBBS mean fixed. SaC timings
+come from separate runs. The [first controls](scan-controls.json),
+[combined scan controls](fused-controls.json) and [packed scan controls](packed-controls.json)
+each include 65 small hulls with ties, duplicates, lines, grids and curves,
+plus 66 position arrays. They matched the earlier outputs byte for byte.
 
-† SaC was 1.31× faster on the quadratic input. The [corner check](sac-quickhull-geometry.json)
-found the same ordered corners with different intermediate points along
-straight edges. See [SaC Quickhull](#other-m1-language-runs) below.
+On quadratic, peak live array payload fell from 2.80 GiB to 1.27 GiB.
+The separate input matrix fell from 1.49 GiB to 0.75 GiB. Across all
+six process windows per program, the system recorded 0.000 GiB of
+swapouts during Mech and 0.552 GiB during PBBS. These counters cover
+all applications and include input loading and checks.
+
+† The four timed Mech calls took 5.727, 5.717, 5.745 and 5.702 s.
+SaC took 6.055, 6.655 and 6.233 s. Dividing the SaC mean by the
+Mech mean gives a 1.103× speedup. The runs were separate and the
+samples are small.
+The [corner check](sac-quickhull-geometry.json) found the same ordered
+corners with different intermediate points along straight edges. See
+[SaC Quickhull](#other-m1-language-runs) below.
 
 ## Compiler assumptions
 
@@ -172,6 +187,12 @@ specified CPU paths, with no implication for arbitrary Mech programs.
   every combination of up to four comparisons. Writing into unused
   array space requires a unique owner and sufficient capacity. Growth,
   shared buffers and failed guards go through the ordinary path.
+  The compiler checks a whole stretch of spare capacity at a time,
+  using the fact that each filter appends at most once per candidate.
+  SIMD lanes evaluate independent rows. If any score can change a
+  winner, the comparisons replay in source order. A checked cast to
+  a smaller integer requires proof that the index fits. The fast path
+  declines a row lookup computed from another changing cell.
   Independent tests include filtering offers while finding a minimum,
   reordering ranking keys and changing a tie branch to prevent fusion.
 * **N-body.** The timed compiler had a hand-written inverse-distance
@@ -331,7 +352,7 @@ process. Mech warmed up once in each process as in the original test.
 SaC read the input before the timer and used it once. Each of these two
 SaC cells includes all three observed times. The repeated Mech calls
 provide a check on the earlier timings and are kept separate. The
-current chart uses the combined Mech loop for all three inputs.
+current chart uses the packed Mech loop for all three inputs.
 
 | Input | SaC first call | SaC repeats | Mech repeats before optimization |
 |---|---:|---:|---:|
@@ -437,13 +458,13 @@ python m1_dace_attention.py --work "$work" --mech "$mech" --cfal "$cfal" --blas 
 ### Quickhull runs
 
 Build the following examples in each Mech checkout. Here `$scans` is
-the `5c080ddaec` checkout and `$combined` is `a0dc72678a`. The old
-driver is the fused qualification example at `97b4da4b4f`. Use the
+the `5c080ddaec` checkout, `$combined` is `a0dc72678a` and `$packed` is
+`6b600bfc3f`. The old driver is the fused qualification example at `97b4da4b4f`. Use the
 `925ab18964` worker from the ordered comparison. The input directories
 under `$earlier/quickhull` must contain the original `points.bin` files.
 
 ```sh
-for tree in "$scans" "$combined"
+for tree in "$scans" "$combined" "$packed"
 do
   (cd "$tree" && cargo build --locked --release -p mech-gpu --no-default-features \
     --features canonical-native-program --example polybench_qualification --example fused_qualification)
@@ -454,6 +475,9 @@ python3 scan_controls.py --old-hull "$ordered/quickhull/worker" --hull "$work/qu
 python3 hull_order_check.py --fused --mech "$combined" --work "$work" --inputs "$earlier/quickhull" --pbbs "$earlier/quickhull/hull"
 python3 scan_controls.py --check-pairs --old-hull "$work/quickhull/worker" --hull "$work/quickhull-fused/worker" \
   --old-driver "$previous_driver" --driver "$combined/target/release/examples/fused_qualification" --output "$work/fused-controls.json"
+python3 hull_order_check.py --packed --mech "$packed" --work "$work" --inputs "$earlier/quickhull" --pbbs "$earlier/quickhull/hull"
+python3 scan_controls.py --check-pairs --old-hull "$work/quickhull-fused/worker" --hull "$work/quickhull-packed/worker" \
+  --old-driver "$previous_driver" --driver "$packed/target/release/examples/fused_qualification" --output "$work/packed-controls.json"
 ```
 
 ### Additional language runs
