@@ -149,5 +149,30 @@ class GridBandTests(GridPhaseTests):
                 verify(self.full, data)
 
 
+class GridRecordTests(GridBandTests):
+    folder = report.ROOT / "results/apple-m1-grid-record"
+
+    def test_record_alias_and_archived_program_use_distinct_source_bytes(self):
+        current = report.ROOT / report.TYPED_GRID
+        earlier = json.loads((GridBandTests.folder / "multigrid.json").read_text())
+        old = report.typed_grid(earlier["runs"][0])
+        self.assertNotEqual(old, current)
+        self.assertEqual(old.read_text().replace("<weights> ::=", "<weights> :=", 1),
+                         current.read_text())
+        self.assertEqual(report.typed_grid(self.full["runs"][0]), current)
+        self.assertEqual(self.controls["builds"]["record"]["source_sha256"],
+                         report.digest(report.record_control()))
+        for a, b in zip(earlier["runs"], self.full["runs"], strict=True):
+            self.assertEqual(a["residual"].hex(), b["residual"].hex())
+            self.assertEqual(a["peak_payload_bytes"], b["peak_payload_bytes"])
+            self.assertNotEqual(a["build"]["source_sha256"], b["build"]["source_sha256"])
+
+    def test_cannot_mix_nominal_and_structural_sources_in_one_run(self):
+        old = json.loads((GridBandTests.folder / "multigrid.json").read_text())
+        self.full["runs"][1]["build"]["source_sha256"] = old["runs"][1]["build"]["source_sha256"]
+        with self.assertRaises(ValueError):
+            verify(self.full, self.controls)
+
+
 if __name__ == "__main__":
     unittest.main()

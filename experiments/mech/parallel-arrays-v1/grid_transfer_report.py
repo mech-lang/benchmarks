@@ -4,7 +4,7 @@ import json
 import math
 from pathlib import Path
 
-from draft16_report import TYPED_GRID, record_control, validate
+from draft16_report import TYPED_GRID, record_control, typed_grid, validate
 from draft16_suite import archive, check
 from run import digest
 
@@ -51,7 +51,8 @@ def verify(report, controls):
         build = controls["builds"][key]
         check(build["decoded_identical"], True, "decoded program")
         source = old if key in ("checked", "unchanged") else report
-        sha = digest(record_control()) if key == "record" else source["runs"][0]["build"]["source_sha256"]
+        first = source["runs"][0]
+        sha = digest(record_control(typed_grid(first))) if key == "record" else first["build"]["source_sha256"]
         check(build["source_sha256"], sha, "Mech source")
         if key != "checked":
             check(build["driver_sha256"], report["driver_sha256"], "current compiler")

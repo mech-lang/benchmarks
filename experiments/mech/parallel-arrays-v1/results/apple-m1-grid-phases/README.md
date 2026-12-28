@@ -1,6 +1,6 @@
 # MultiGrid with typed coefficients on the Apple M1
 
-The [new Mech program](../../multigrid-typed.mec) uses a named record
+The [new Mech program](../apple-m1-grid-phases/multigrid-typed.mec) uses a named record
 for four FP64 weights. With the new compiler it ran **2.14× faster on
 Class A** and **2.25× faster on B** in paired runs. NAS Fortran still
 finished sooner on A, B and C. Mech led on the ten other CPU inputs.
@@ -104,6 +104,12 @@ the grid operations on the GPU with CPU control flow. Original and
 decoded Mech artifacts emitted identical objects for each target.
 
 ## Reproduction
+
+This historical run used a driver that treated the nominal declaration
+as a structural record. The [archived source](../apple-m1-grid-phases/multigrid-typed.mec)
+preserves those exact bytes. For the commands below use the
+[historical experiment checkout](https://github.com/mech-lang/benchmarks/tree/470323996fb0078cecdb7ac4762e1d6e0b75181e/experiments/mech/parallel-arrays-v1).
+The [current source](../../multigrid-typed.mec) declares the structural alias explicitly.
 
 Set up the two drivers and NAS as described in the [full comparison](../apple-m1-full-draft16/README.md#reproduction).
 Use a clean checkout of [the measured compiler](https://github.com/mech-lang/mech/commit/521d4c111f2d90bd5816344b0cf647578dfaf5fe)

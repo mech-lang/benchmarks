@@ -22,9 +22,15 @@ SOURCES = {"nbody": "nbody-openmp.mec", "attention": "attention-f32.mec",
 TYPED_GRID = "multigrid-typed.mec"
 
 
-def record_control():
+def typed_grid(row):
+    """Use the exact archived bytes for runs made before the record alias correction."""
+    old = ROOT / "results/apple-m1-grid-phases" / TYPED_GRID
+    return old if row["build"]["source_sha256"] == file_digest(old) else ROOT / TYPED_GRID
+
+
+def record_control(program=ROOT / TYPED_GRID):
     """Change only the coefficient representation, keeping the old solver states."""
-    typed = (ROOT / TYPED_GRID).read_text()
+    typed = program.read_text()
     earlier = (ROOT / SOURCES["multigrid"]).read_text()
     # Keep the typed signature and input constants on either side of
     # the state declarations and transitions from the earlier program.
@@ -33,9 +39,9 @@ def record_control():
     return (typed[:typed.index(start)] + states + typed[typed.index(end):]).encode()
 
 
-def source(key, *, typed=False):
-    if key == "multigrid" and typed:
-        return (ROOT / TYPED_GRID).read_bytes()
+def source(key, *, row=None):
+    if key == "multigrid" and row and row.get("source") == TYPED_GRID:
+        return typed_grid(row).read_bytes()
     src = ROOT / SOURCES[key]
     if key == "quickhull":
         return framed_source(archive(WORK[key][1])["levels"], src.read_text()).encode()
@@ -55,7 +61,8 @@ def validate(key, report, *, original=False, typed=False):
                             ("reference", reference), ("cpu", "Apple M1"), ("cfal", old["cfal"])]:
         check(report[field], expected, field)
     check(len(report["runs"]), len(old["runs"]), "case count")
-    program = file_digest(ROOT / "multigrid.mec") if original else digest(source(key, typed=typed))
+    program = file_digest(ROOT / "multigrid.mec") if original else digest(
+        source(key, row=report["runs"][0] if typed else None))
     for row, case in zip(report["runs"], old["runs"], strict=True):
         check(str(row["dataset"]), label(key, case), "input label")
         check(row["build"]["source_sha256"], program, "Mech program")
@@ -120,7 +127,7 @@ def recompile(mech, key, row):
             config = folder / "inputs.json"
             config.write_text(json.dumps(data))
             src = folder / "program.mec"
-            src.write_bytes(source(key, typed=row.get("source") == TYPED_GRID))
+            src.write_bytes(source(key, row=row))
             actual = {"entry": emit(driver, src, config, folder / "entry.o", False)["object_sha256"]}
             expected = {"entry": build["object_sha256"]}
         check(actual, expected, f'{key} {row["dataset"]} machine code')

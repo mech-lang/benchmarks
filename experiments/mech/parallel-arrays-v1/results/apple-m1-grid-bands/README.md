@@ -34,7 +34,7 @@ all three classes.
 
 ## What changed in the compiler
 
-The [typed source](../../multigrid-typed.mec) is unchanged from the
+The [typed source](../apple-m1-grid-phases/multigrid-typed.mec) is unchanged from the
 [previous measurement](../apple-m1-grid-phases/README.md). The compiler
 now carries some intermediate values from one plane to the next.
 It identifies each expression by its definition and the coordinates
@@ -130,6 +130,12 @@ decoded artifacts emitted identical objects for each configuration.
 The hybrid results check execution and numerical agreement on the GPU.
 
 ## Reproduction
+
+This historical run used a driver that treated the nominal declaration
+as a structural record. The [archived source](../apple-m1-grid-phases/multigrid-typed.mec)
+preserves those exact bytes. For the commands below use the
+[historical experiment checkout](https://github.com/mech-lang/benchmarks/tree/470323996fb0078cecdb7ac4762e1d6e0b75181e/experiments/mech/parallel-arrays-v1).
+The [current source](../../multigrid-typed.mec) declares the structural alias explicitly.
 
 Set up the two drivers and NAS as described in the [full comparison](../apple-m1-full-draft16/README.md#reproduction).
 Use a clean checkout of [the measured compiler](https://github.com/mech-lang/mech/commit/79b95584f35e772b969dd02035a3d9a78379b3fd)

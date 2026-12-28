@@ -21,17 +21,23 @@ original compiler revisions and raw measurements.
 
 ## Latest single-worker comparison on the M1
 
-The [13-input table and memory results](results/apple-m1-grid-bands/README.md)
-include the [typed MultiGrid source](multigrid-typed.mec) on all three
-NAS classes. The new compiler reused identical FP64 sums across planes.
-With the [previous source](multigrid-compact.mec) held fixed, the compiler
-made A 2.02× faster and B 2.31× faster in paired runs. The record alone
-showed no speedup. Including both source changes brought the gains to
-2.11× and 2.44×. NAS still finished sooner on all three classes. Mech
-leads on the other ten inputs, whose [earlier measurements](results/apple-m1-full-draft16/README.md)
-produced identical machine code when recompiled. The [first typed run](results/apple-m1-grid-phases/README.md)
-and [earlier transfer optimizations](results/apple-m1-grid-transfers/README.md)
-document the preceding comparisons.
+The [13-input table and memory results](results/apple-m1-grid-record/README.md)
+use the [typed MultiGrid source](multigrid-typed.mec) with a structural
+alias for four named FP64 coefficients. NAS time divided by Mech time
+was **0.722× on A, 0.746× on B and 0.850× on C**. NAS finished sooner
+on each class. Class C was sensitive to memory pressure and changes
+in the baseline. All three Mech residuals matched the original bit for bit.
+
+With the [compact program](multigrid-compact.mec) held fixed, the compiler
+made A 2.04× faster and B 2.24× faster in paired runs. Including the record
+and moving the final addition into the correction pass brought those gains
+to 2.19× and 2.49×. The record alone had a small, inconsistent effect.
+Mech leads on the other ten inputs, whose [earlier timings](results/apple-m1-full-draft16/README.md)
+correspond to identical machine code after recompilation. See the
+[previous comparison](results/apple-m1-grid-bands/README.md),
+[first typed run](results/apple-m1-grid-phases/README.md) and
+[earlier transfer optimizations](results/apple-m1-grid-transfers/README.md)
+for the history.
 
 ## Draft 16 across all 13 CPU inputs
 
