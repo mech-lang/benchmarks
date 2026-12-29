@@ -19,15 +19,20 @@ SOURCE = ROOT / "multigrid.mec"
 COMPACT = ROOT / "multigrid-compact.mec"
 
 
-def compile_grid(mech, driver, folder, metal, source=SOURCE):
+def compile_grid(mech, driver, folder, metal, source=SOURCE, *, workers=1, transfers=False,
+                 worker=ROOT / "m1/baselines/grid_worker.rs"):
     api = runpy.run_path(str(mech / "scripts/qualify-polybench-compact-call.py"))
     folder.mkdir()
     spec = folder / "inputs.json"
     spec.write_text(json.dumps(dict(B=dict(shape=[1, 512], values=[float(i*7 % 13)/16 for i in range(512)]),
                                     size=dict(u64=8), iterations=dict(u64=4))))
     env = {k: v for k, v in os.environ.items() if not k.startswith(("MECH_", "LD_", "DYLD_"))}
+    if workers != 1:
+        if metal or not 2 <= workers <= 8:
+            raise ValueError("select either Metal or a CPU team of 2 through 8 workers")
+        env["MECH_COMPACT_GRID_WORKERS"] = str(workers)
     if metal:
-        env["MECH_COMPACT_METAL_GRIDS"] = "1"
+        env["MECH_COMPACT_METAL_GRIDS"] = "transfers" if transfers else "1"
     records = []
     for mode in ("emit-compact", "emit-compact-decoded"):
         obj = folder / f"{mode}.o"
@@ -45,14 +50,19 @@ def compile_grid(mech, driver, folder, metal, source=SOURCE):
     graphs = [m["grid_fusion"] for m in meta.get("range_run_maps", []) if "grid_fusion" in m]
     if any(m["metal"] != metal for m in graphs):
         raise ValueError("inconsistent device choice")
-    shutil.copyfile(ROOT / "m1/baselines/grid_worker.rs", folder / "main.rs")
+    if workers > 1 and not any(g.get("worker_limit") == workers for g in graphs):
+        raise ValueError("compiler did not emit CPU grid workers")
+    shutil.copyfile(worker, folder / "main.rs")
     shutil.copytree(api["RUNTIME"], folder / "compact_runtime")
     obj = folder / "emit-compact.o"
     cmd = ["rustc", "--edition=2024", "-C", "opt-level=3", "-C", "panic=abort", "-C", f"link-arg={obj}"]
     if metal:
         bridge = mech / "hosts/gpu/src/array_aot/metal/MetalGrid.swift"
         lib = folder / "libgrid.dylib"
-        subprocess.run(["swiftc", "-emit-library", bridge, "-o", lib], check=True)
+        flags = ["-O"] if transfers else []
+        if transfers:
+            cmd += ["--cfg", "grid_metal_storage"]
+        subprocess.run(["swiftc", *flags, "-emit-library", bridge, "-o", lib], check=True)
         cmd += ["-C", f"link-arg={lib}"]
     subprocess.run(api["compact_runtime_link"](cmd+["main.rs", "-o", "worker"], obj), cwd=folder, check=True)
     return dict(driver_sha256=file_digest(driver), source_sha256=file_digest(source),

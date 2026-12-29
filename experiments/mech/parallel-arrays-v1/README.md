@@ -6,6 +6,19 @@ numerical program on the CPU and tests whether the compute backend can lower
 it. We use the published measurements to calculate how often the same
 implementation cleared a performance threshold on both machines.
 
+## MultiGrid on the M1 CPU and GPU
+
+The [same 71 lines](multigrid-typed.mec) ran on one CPU worker, four CPU
+workers and Metal. In the [paired M1 comparison](results/apple-m1-grid-portability/README.md),
+four-worker NAS Fortran took **1.086×, 1.346× and 1.406×** as long as
+four-worker Mech on A, B and C. Handwritten Metal took **1.094×, 1.165×
+and 0.928×** as long as Mech on the GPU. All three classes reached
+80% of both local baselines. On C, keeping large shared buffers available
+cut the mean Mech GPU time from 74.56 s to 33.93 s. Handwritten Metal
+took 31.48 s. Four CPU workers finished each class sooner than either
+software FP64 GPU implementation. All three Mech targets and handwritten
+Metal returned bit-identical FP64 residuals.
+
 ## N-body on the M1 CPU and GPU
 
 The [19-line program](nbody-openmp.mec) ran unchanged on one CPU worker,
@@ -89,7 +102,8 @@ The [Metal grid checks](results/apple-m1-full-draft16/grid-controls.json)
 cover both sources through Class A with CPU control flow. The
 [FP64 stream checks](results/apple-m1-full-draft16/metal-streams.json)
 cover both N-body formulations on smaller inputs. These check numerical
-agreement. The three-target performance study above covers Attention.
+agreement. The newer comparisons above time the full inputs for
+MultiGrid, N-body and Attention on all three targets.
 
 ## Earlier comparison with handwritten MultiGrid
 
@@ -205,7 +219,8 @@ EPYC and A30. Futhark is one of the languages under study. Its C and
 multicore backends supply the reference for the table above. The separate
 M1 baseline run uses the authors’ own initial conditions for N-body and
 MultiGrid. Compare each ratio within its own experiment.
-The separate M1 GPU results cover Attention. Mech remains unscored on EPYC and A30.
+The separate M1 GPU results cover Attention, N-body and MultiGrid.
+Mech remains unscored on EPYC and A30.
 
 The [paper](https://doi.org/10.1016/j.jpdc.2026.105375) argues that
 compilers can turn concise, architecture-independent array programs into
