@@ -11,7 +11,7 @@ import grid_portability_report
 import paper_validation as audit
 from portability import datasets
 from validation_hull import verify
-from validation_samples import Measurement, RESULTS, STUDY
+from validation_samples import Measurement, RESULTS, STUDY, verify_bridge_change
 from draft16_suite import archive
 
 
@@ -64,14 +64,15 @@ class PaperChecks(unittest.TestCase):
 class LocalChecks(unittest.TestCase):
     def test_full_archive(self):
         output = json.loads(audit.verify(STUDY))
-        self.assertEqual(output["m1_measured"]["total"], 33)
-        self.assertEqual(output["m1_pairs"]["total"], 10)
+        self.assertEqual(output["m1_measured"],
+                         dict(total=33, above_80=33, at_least_100=33, at_most_50=0))
+        self.assertEqual(output["m1_pairs"], dict(total=10, at_least_80=10, at_least_100=10))
         self.assertEqual(output["m1_precision"],
-                         dict(total=24, above_80=24, at_least_100=23, at_most_50=0))
+                         dict(total=24, above_80=24, at_least_100=24, at_most_50=0))
         self.assertEqual(output["m1_pairs_precision"],
-                         dict(total=7, at_least_80=7, at_least_100=6))
+                         dict(total=7, at_least_80=7, at_least_100=7))
         self.assertEqual(output["m1_pairs_grouped_precision"],
-                         dict(total=4, at_least_80=4, at_least_100=3))
+                         dict(total=4, at_least_80=4, at_least_100=4))
         self.assertEqual(output["paper_single_source"]["at_least_80"], 2)
         self.assertEqual(output["paper_allow_separate"]["at_least_80"], 4)
         self.assertEqual(sum(r["lines"] for r in audit.source_rows()), 153)
@@ -103,6 +104,38 @@ class LocalChecks(unittest.TestCase):
             self.assertAlmostEqual(float(row["ratio_low_95"]), float(ref["lower"]))
             self.assertAlmostEqual(float(row["ratio_high_95"]), float(ref["upper"]))
         self.assertEqual(output["m1_measured"], output["m1_mean_rates"])
+
+    def test_retained_grid_buffers(self):
+        old = grid_portability_report.load(RESULTS/"apple-m1-grid-portability")["build"]
+        new = json.loads((STUDY/"metal/build.json").read_text())
+        verify_bridge_change(old, new)
+        with self.assertRaises(ValueError):
+            verify_bridge_change(old, old)
+        for side in ("hand", "metal"):
+            bad = deepcopy(new)
+            key = "shader_sha256" if side == "hand" else "object_sha256"
+            bad["builds"][side][key] = "changed"
+            with self.assertRaises(ValueError):
+                verify_bridge_change(old, bad)
+        with (STUDY/"metal.csv").open() as stream:
+            rows = list(csv.DictReader(stream))
+        self.assertEqual([(r["dataset"], r["version"]) for r in rows],
+                         [(name, version) for name in grid.STUDY for version in ("before", "after")])
+        for r in rows:
+            build = old if r["version"] == "before" else new
+            self.assertEqual(r["mech_revision"], build["mech_revision"])
+            self.assertEqual(int(r["calls_each"]), 10)
+            self.assertEqual(r["passes"], "True")
+            for prefix in ("mech", "hand"):
+                self.assertAlmostEqual(float(r[prefix+"_device_s"])+float(r[prefix+"_outside_s"]),
+                                       float(r[prefix+"_s"]))
+            self.assertAlmostEqual(float(r["ratio"]), float(r["hand_s"])/float(r["mech_s"]))
+        before, after = rows[-2:]
+        self.assertLess(float(before["high_95"]), 1)
+        self.assertGreater(float(after["low_95"]), 1)
+        self.assertLess(float(after["mech_outside_s"]), float(before["mech_outside_s"]))
+        for order in ("hand_first", "mech_first"):
+            self.assertGreater(float(after[order]), 1)
 
     def test_hull_identity_and_order(self):
         raw = json.loads((STUDY/"quickhull.json").read_text())

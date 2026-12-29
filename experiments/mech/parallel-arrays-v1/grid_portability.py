@@ -196,9 +196,9 @@ def check_metal_files(work, builds):
     check(file_digest(work/"metal/libgrid.dylib"), builds["metal"]["dylib_sha256"], "Metal bridge")
 
 
-def measure(args, builds, *, supplement=False):
+def measure(args, builds, *, supplement=False, groups=("cpu", "gpu")):
     check_metal_files(args.work, builds)
-    for group in ("cpu", "gpu"):
+    for group in groups:
         report = cpu.metadata(args, 4 if group == "cpu" else 0)
         report.update(kernel=group, page_bytes=os.sysconf("SC_PAGE_SIZE"),
                       source_sha256=file_digest(SOURCE))
@@ -250,10 +250,12 @@ if __name__ == "__main__":
     mode.add_argument("--measure-only", action="store_true")
     mode.add_argument("--complete-ten", action="store_true",
                       help="append the missing pairs to separate extra-cpu and extra-gpu files")
+    mode.add_argument("--repeat-metal", action="store_true",
+                      help="repeat just Metal ten times per side with a prepared build")
     args = parser.parse_args()
     args.kernel = "multigrid"
     args.work.mkdir(parents=True, exist_ok=True)
-    if not (args.measure_only or args.complete_ten):
+    if not (args.measure_only or args.complete_ten or args.repeat_metal):
         compiled = build(args.mech, args.work)
         save(args.work/"build.json", compiled)
         save(args.work/"controls.json", qualify(args.work))
@@ -261,10 +263,19 @@ if __name__ == "__main__":
         compiled = json.loads((args.work/"build.json").read_text())
         check(compiled["mech_revision"], cpu.output(["git","rev-parse","HEAD"],cwd=args.mech), "compiler")
         check(len(json.loads((args.work/"controls.json").read_text())), 48, "control count")
-        if args.complete_ten:
-            from grid_portability_report import load, summarize
-            summarize(load(args.work))
-            for group in ("cpu", "gpu"):
-                if (args.work/f"extra-{group}.json").exists():
-                    parser.error("supplemental runs already exist")
-        measure(args, compiled["builds"], supplement=args.complete_ten)
+        if args.repeat_metal:
+            from grid_portability_report import verify_build, verify_controls
+            verify_build(compiled, archive(PRIOR+"/multigrid"))
+            verify_controls(json.loads((args.work/"controls.json").read_text()))
+            if any((args.work/name).exists() for name in ("gpu.json", "extra-gpu.json")):
+                parser.error("Metal results already exist")
+            for supplement in (False, True):
+                measure(args, compiled["builds"], groups=("gpu",), supplement=supplement)
+        else:
+            if args.complete_ten:
+                from grid_portability_report import load, summarize
+                summarize(load(args.work))
+                for group in ("cpu", "gpu"):
+                    if (args.work/f"extra-{group}.json").exists():
+                        parser.error("supplemental runs already exist")
+            measure(args, compiled["builds"], supplement=args.complete_ten)

@@ -80,6 +80,16 @@ def nbody():
         yield (name, "gpu"), launches(gpu[i], gpu[i]["runs"][0], "Metal", "mech", "native").reconcile(metal)
 
 
+def extend_grid(data, group, folder, reference):
+    extra = json.loads((folder/f"extra-{group}.json").read_text())
+    grid.verify_group(group, extra, data["build"], reference, supplement=True)
+    if extra["started_utc"] <= data[group]["started_utc"]:
+        raise ValueError("expected a later measurement series")
+    for original, additional in zip(data[group]["runs"], extra["runs"], strict=True):
+        original["launches"].extend(additional["launches"])
+        check(len(original["launches"]), 20, "ten calls on each side")
+
+
 def grid_samples(folder, supplement=None):
     data = grid.load(folder)
     ratios = grid.summarize(data)
@@ -94,13 +104,7 @@ def grid_samples(folder, supplement=None):
         last["pairs"] += 2
         verify_repeat(single, controls, repeat)
         for group in ("cpu", "gpu"):
-            extra = json.loads((supplement/f"extra-{group}.json").read_text())
-            grid.verify_group(group, extra, data["build"], single, supplement=True)
-            if extra["started_utc"] <= data[group]["started_utc"]:
-                raise ValueError("expected a later measurement series")
-            for original, additional in zip(data[group]["runs"], extra["runs"], strict=True):
-                original["launches"].extend(additional["launches"])
-                check(len(original["launches"]), 20, "ten calls on each side")
+            extend_grid(data, group, supplement, single)
     for i, r in enumerate(ratios):
         name = r["dataset"]
         m, b = [[c["seconds"] for c in repeat[i]["samples"] if c["worker"] == key]
@@ -119,6 +123,38 @@ def grid_samples(folder, supplement=None):
             if supplement is None:
                 item.reconcile(r[key])
             yield (name, target), item
+
+
+def verify_bridge_change(before, after):
+    """Isolate the Metal bridge from changes to the compiler, program or control."""
+    for field in ("source_sha256", "worker_source_sha256", "arithmetic_sha256", "control_sha256",
+                  "control_host_sha256", "driver_sha256"):
+        check(after[field], before[field], field)
+    for side in grid.TARGETS:
+        field = "shader_sha256" if side == "hand" else "object_sha256"
+        check(after["builds"][side][field], before["builds"][side][field], side+" "+field)
+    check(after["builds"]["hand"]["worker_sha256"], before["builds"]["hand"]["worker_sha256"],
+          "handwritten Metal executable")
+    if after["bridge_sha256"] == before["bridge_sha256"]:
+        raise ValueError("unchanged Metal bridge")
+
+
+def retained_grid(folder, previous):
+    reference = archive("apple-m1-grid-layout/multigrid")
+    data = {key: json.loads((folder/(key+".json")).read_text()) for key in ("build", "controls", "gpu")}
+    grid.verify_build(data["build"], reference)
+    grid.verify_controls(data["controls"])
+    verify_bridge_change(previous["build"], data["build"])
+    check(data["controls"], previous["controls"], "identical grid controls")
+    grid.verify_group("gpu", data["gpu"], data["build"], reference)
+    extend_grid(data, "gpu", folder, reference)
+    for row, old in zip(data["gpu"]["runs"], previous["gpu"]["runs"], strict=True):
+        reference_call = next(c for c in old["launches"] if c["side"] == "metal")
+        for call in row["launches"]:
+            if call["side"] == "metal":
+                for key in ("peak_bytes", "dispatches", "result"):
+                    check(call[key], reference_call[key], "retained Metal "+key)
+        yield (row["dataset"], "gpu"), launches(data["gpu"], row, "Metal", "metal", "hand")
 
 
 def attention_samples():
@@ -182,4 +218,9 @@ def load(folder=STUDY):
     grid_path = RESULTS/"apple-m1-grid-portability"
     main = {**dict(nbody()), **dict(grid_samples(grid_path, folder)),
             **both["uniform"], **dict(quickhull(folder/"quickhull.json"))}
-    return main, list(sensitivity(both, grid_path))
+    # Only replace the three GPU comparisons. Each series keeps its own
+    # contemporaneous handwritten control, including the pre-change runs.
+    updated = dict(retained_grid(folder/"metal", grid.load(grid_path)))
+    prior = {key: main[key] for key in updated}
+    main.update(updated)
+    return main, list(sensitivity(both, grid_path)), prior

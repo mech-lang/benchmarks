@@ -13,9 +13,14 @@ the same Mech sources with local baselines on **33 of the paper's 36
 dataset and target combinations**. The [M1 measurements](results/apple-m1-validation/m1.csv)
 include the 48-line Quickhull program against PBBS and ten calls per
 implementation for every MultiGrid comparison. [Paired scores](results/apple-m1-validation/paired.csv)
-use the lower of the four-worker and Metal ratios. All ten means reached
-80% on both targets. Nine reached parity. Seven inputs met the precision
-criteria on both targets and the three N-body results are preliminary.
+use the lower of the four-worker and Metal ratios. All ten inputs reached
+parity on both targets by mean time. Seven inputs met the precision
+criteria on both targets. The three N-body results are preliminary.
+
+Declaring retained buffers to Metal [reduced Class C time](results/apple-m1-validation/README.md#multigrid-time-outside-gpu-execution)
+from **33.65 s to 24.44 s**. Handwritten Metal averaged **31.40 s** in
+the new round. The array source, emitted kernels, peak array storage and
+final residual were unchanged.
 
 The [published measurements](results/apple-m1-validation/paper.csv) stay
 on their own EPYC and A30 hardware. Run `python3 paper_validation.py`

@@ -1,10 +1,14 @@
 # Checking Mech against the parallel array language study
 
-**On the Apple M1, all ten inputs with CPU and GPU baselines reached 80%
-of both local baselines on mean elapsed time. Nine reached parity on both.**
-Only MultiGrid C on Metal fell short of parity. Seven inputs have ten or more timed
-calls and relative standard errors below 3% on both sides of both comparisons.
-All three N-body inputs still need more repetitions.
+**On the Apple M1, the same Mech program for each workload matched or
+beat both its four-worker and Metal baselines on all ten eligible inputs
+by mean elapsed time.** Seven of those comparisons have ten or more
+timed calls and relative standard errors below 3% on each side of both
+targets. All three N-body inputs still need more repetitions.
+
+Before the Metal change, nine of the ten paired means reached parity. Keeping
+large Metal buffers available while smaller grids ran brought MultiGrid C
+above parity. [Both rounds](metal.csv) remain available.
 
 [All M1 results](m1.csv) · [Paired CPU and GPU results](paired.csv) · [Paper results](paper.csv) · [Alternative controls](sensitivity.csv) · [Source hashes](sources.csv) · [Counts](summary.json)
 
@@ -21,9 +25,9 @@ is a separate check. The paired test is our additional question.
 | N-body | 1k † | 1.941× | 1.831× | 1.505× | 1.505× |
 | N-body | 10k † | 1.984× | 1.876× | 1.764× | 1.764× |
 | N-body | 100k † | 1.954× | 1.908× | 1.640× | 1.640× |
-| MultiGrid | A | 1.039× | 1.105× | 1.093× | 1.093× |
-| MultiGrid | B | 1.074× | 1.342× | 1.170× | 1.170× |
-| MultiGrid | C | 1.236× | 1.371× | 0.931× | 0.931× |
+| MultiGrid | A | 1.039× | 1.105× | 1.092× | 1.092× |
+| MultiGrid | B | 1.074× | 1.342× | 1.160× | 1.160× |
+| MultiGrid | C | 1.236× | 1.371× | 1.285× | 1.285× |
 | Attention | 16,384 × 64 | 1.051× | 1.046× | 1.352× | 1.046× |
 | Attention | 32,768 × 64 | 1.081× | 1.055× | 1.373× | 1.055× |
 | Attention | 16,384 × 128 | 1.129× | 1.092× | 1.619× | 1.092× |
@@ -37,10 +41,9 @@ is a separate check. The paired test is our additional question.
   100 billion ordered interactions. The three unmeasured CPU comparisons
   require parallel Quickhull. The paper has no GPU Quickhull baseline.
 * Of the 36 dataset and target combinations with baselines in the paper,
-  we measured 33 locally. Mech matched or beat its local baseline in
-  **32/33** by the means. **23/24** did so among the comparisons that met
-  the sample and precision criteria. The paired figures in that subset
-  are **7/7 at 80%** and **6/7 at parity**.
+  we measured 33 locally. Mech had the lower mean time in **33/33**,
+  including **24/24** that met the call count and precision criteria.
+  The latter cover **7/7** paired inputs at both 80% and parity.
 * Scores describe this 8 GB M1 Mac mini on AC power with four CPU workers
   and a shared-memory GPU. The paper used two 16-core AMD EPYC 7313
   processors and an NVIDIA A30. Different hardware, implementations and
@@ -116,14 +119,10 @@ programs and arithmetic matter as much as the shapes.
   bit for bit on the final FP64 RMS residual. NAS had a separate 10⁻⁸
   relative tolerance. The check covers the final scalar only.
   Mech keeps the eight-cell base case, control flow and final ordered sum
-  on the host. On C, Mech Metal took 33.65 s against 31.34 s
-  for handwritten Metal. Summed command-buffer execution was 22.46 s
-  for Mech and 30.70 s for handwritten Metal. That leaves 11.19 s
-  versus 0.64 s outside GPU execution, including allocation, host work
-  and gaps between commands. The device columns are diagnostic only.
-  The initial allocator scored 0.420× and the first two tuned calls 0.928×. The pooled result counts those tuned calls
-  once. Both here and in N-body the Metal implementations share software
-  FP64 primitives. Four CPU workers completed every input sooner.
+  on the host. The [Metal comparison](#multigrid-time-outside-gpu-execution)
+  includes the earlier results. Both here and in N-body the Metal
+  implementations share software FP64 primitives. Four CPU workers
+  completed every input sooner.
 * **[Attention](../apple-m1-attention-draft16/README.md)** uses FP32
   tiled C ported from AVX2 to NEON and resident Apple MPSGraph on the GPU.
   Section 9.2 describes random inputs. The pinned
@@ -149,6 +148,54 @@ baselines 5,981. DaCe has no complete total. Mech excludes generators,
 host drivers and compiler code. The different boundaries and incomplete
 target coverage limit what can be inferred about development effort.
 
+## MultiGrid time outside GPU execution
+
+The first ten-call result for Class C was 0.931×. Mech spent less time
+executing GPU commands, yet its complete solve took longer. Large buffers
+were still allocated while the solver visited small grids. The updated
+Metal bridge (Mech revision `22836e0396`) declares retained buffers on
+each transfer-mode encoder with `useResource`. It limits those
+hints to the submitting thread when allocations fit the device's recommended
+working set and keeps the output's writable binding. Kernel arguments,
+the arithmetic and synchronization stay the same.
+
+Each mean uses ten fresh launches per side and is in seconds.
+The outside column subtracts summed command-buffer time from Mech elapsed
+time. It includes host work and gaps between submissions. It cannot isolate
+paging costs.
+
+| Class | Round | Mech | Mech device | Mech outside | Handwritten | Handwritten / Mech |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| A | Before | 0.78 | 0.57 | 0.21 | 0.85 | 1.093× |
+| A | After | 0.78 | 0.57 | 0.21 | 0.85 | 1.092× |
+| B | Before | 3.37 | 2.80 | 0.57 | 3.94 | 1.170× |
+| B | After | 3.39 | 2.80 | 0.60 | 3.94 | 1.160× |
+| C | Before | 33.65 | 22.46 | 11.19 | 31.34 | 0.931× |
+| C | After | 24.44 | 22.13 | 2.31 | 31.40 | 1.285× |
+
+Class C elapsed time fell **27.4%** (1.38× speedup). Time outside GPU
+execution fell by 8.88 s. The ratio of handwritten to Mech time after the
+change was **1.285×** with an individual 95% interval of
+1.282–1.288×. Both launch orders favored Mech. We used
+Class C to tune the change. The two rounds ran at different times, so
+the before-to-after change can include system effects. Each round has
+its own contemporaneous handwritten comparison.
+
+Mech's mean times on A and B rose by 0.2% and 0.8% respectively. The
+peak live array payload was unchanged at 400 MiB on A and B and
+3,200 MiB on C. This excludes the input, idle buffers and driver storage.
+Memory pressure persisted. Across ten Mech C launches the system reported
+9,782 MiB of swap-outs before and 7,612 MiB after. These counters cover
+all processes and can count the same page more than once.
+
+The [previous build](../apple-m1-grid-portability/build.json) and
+[updated build](metal/build.json) have the same compiler driver, array
+source, emitted objects, arithmetic library, host source, handwritten
+binary and shader hashes. All [48 controls](metal/controls.json) and
+every full solve preserved the exact expected residuals. The first
+allocator and the first two tuned launches remain in
+[the sensitivity data](sensitivity.csv).
+
 ## Timing and uncertainty
 
 * We used complete elapsed calls including host work and synchronization.
@@ -173,10 +220,11 @@ target coverage limit what can be inferred about development effort.
   each attention GPU submission as one observation. Requiring ten of
   these observations per side leaves four inputs with both targets
   covered. They are the three MultiGrid classes and 32,768 × 64
-  attention. All four reached 80% on both targets and three reached parity.
-* For at least four pairs the file gives individual 95% Fieller intervals for the ratio of
-  means using the [paired method](../../attention_portability.py).
-  The one-worker 16,384 × 64 uniform attention interval includes parity. Shared warmups, successive launches and memory pressure
+  attention. All four reached parity on both targets.
+* When there are at least four pairs the file gives individual 95% Fieller
+  intervals for the ratio of means using the [paired method](../../attention_portability.py).
+  The one-worker 16,384 × 64 uniform attention interval includes parity.
+  Shared warmups, successive launches and memory pressure
   can correlate observations. These intervals assume independent pairs
   and have no adjustment for testing multiple inputs.
 * Rates use nominal work divided by mean time, with work counts
@@ -218,4 +266,18 @@ python3 grid_repeat.py "$serial" --previous "$previous" --current "$current" \
 [extra CPU](extra-cpu.json) and [extra GPU](extra-gpu.json) launches. For
 [the serial extension](extra-serial.json) it takes only the 12 new Class C
 records after the 18 original launches, four for each program in the
-three-way comparison. All older workload reports retain their original counts.
+three-way comparison.
+
+The first round is stored alongside this report. The updated
+[initial pairs](metal/gpu.json) and [additional pairs](metal/extra-gpu.json)
+supply all three current Metal ratios. The two rounds are never pooled.
+
+Use Mech revision `22836e0396` and a fresh directory for the second
+round. The preparation step recompiles the original and decoded objects
+and checks all controls. The repeat step runs both Metal implementations
+in both orders.
+
+```sh
+python3 grid_portability.py --mech "$mech" --work "$newgrid" --native "$nas" --prepare-only
+python3 grid_portability.py --mech "$mech" --work "$newgrid" --native "$nas" --repeat-metal
+```

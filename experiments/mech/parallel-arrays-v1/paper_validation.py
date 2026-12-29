@@ -129,6 +129,25 @@ def paired_counts(scores):
                 at_least_100=sum(x >= 1 for x in scores))
 
 
+def metal_change(previous, samples):
+    """Wall and command-buffer time in each matched ten-call campaign."""
+    for key, before in previous.items():
+        for version, item in (("before", before), ("after", samples[key])):
+            mech, hand = fmean(item.mech), fmean(item.native)
+            md, hd = map(fmean, item.device_times)
+            low, high = paired_interval(*item.observations())
+            # GPU orders alternate, with B starting in the opposite order.
+            first = int(key[0] == "B")
+            orders = [fmean(item.native[i::2])/fmean(item.mech[i::2]) for i in (first, 1-first)]
+            yield dict(dataset=key[0], version=version, calls_each=len(item.mech),
+                       mech_s=mech, hand_s=hand, mech_device_s=md, hand_device_s=hd,
+                       mech_outside_s=mech-md, hand_outside_s=hand-hd,
+                       ratio=item.ratio, low_95=low, high_95=high,
+                       mech_first=orders[0], hand_first=orders[1],
+                       mech_rse=rse(item.mech), hand_rse=rse(item.native),
+                       passes=has_precision(item.mech, item.native), mech_revision=item.revision)
+
+
 def summary(paper, local, pairs):
     measured = [r for r in local if "ratio" in r]
     precise = [r for r in measured if r["status"] == "passes"]
@@ -158,11 +177,12 @@ def table(rows):
 
 
 def render(folder):
-    samples, sensitivity = load(folder)
+    samples, sensitivity, previous = load(folder)
     paper, local, pairs = list(paper_rows()), list(local_rows(samples)), list(paired_rows(samples))
     totals = summary(paper, local, pairs)
     return {"sources.csv": table(list(source_rows())), "paper.csv": table(paper),
             "m1.csv": table(local), "paired.csv": table(pairs), "sensitivity.csv": table(sensitivity),
+            "metal.csv": table(list(metal_change(previous, samples))),
             "summary.json": json.dumps(totals, indent=2)+"\n"}
 
 
