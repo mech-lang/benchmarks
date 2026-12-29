@@ -1,0 +1,1241 @@
+{
+  "started_utc": "2026-12-27T02:41:42.788384+00:00",
+  "system": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+  "driver_sha256": "ef28da8f1e1a6103af24dbe2b9ad73405aadf96a461400cfaeee4adb214ac79a",
+  "threads": 1,
+  "full": true,
+  "checks": [
+    {
+      "program": "attention-tiles",
+      "case": "uniform",
+      "kernel": "attention",
+      "mode": "packed-warm",
+      "element": "f32",
+      "shape": [
+        2,
+        2
+      ],
+      "cells": 4,
+      "input_sha256": "072bf5035142903d7ed614d6fa329601af1fd3709337044c1c7f78c12cfaf2a0",
+      "output_sha256": "39a1ff27f2415245ac10529271cb950c85c4d7d9f604daff59194d7fd4eeefba",
+      "worker_sha256": "51194964ee5e4b4b371a28d07e00e3639a04295d23c730b2073b229d037a738d",
+      "kernels": {
+        "peak": {
+          "source_sha256": "07b715dbb1fe324760904e3a10f7ab0bc1c0897d83dc3065d3e7dd64244de575",
+          "object_sha256": "813337c42296932cf1883fb21bc9a0d1bbb5e63baba076ffad7c902d7eb31815",
+          "plan": {
+            "element": "f32",
+            "inputs": [
+              [
+                "item",
+                1
+              ],
+              [
+                "best",
+                1
+              ]
+            ],
+            "profile": "fold",
+            "symbol": "mech_peak",
+            "varying": "item"
+          },
+          "instructions": {
+            "fmla.4s": 0,
+            "fadd": 0,
+            "fdiv": 0,
+            "fcmp": 1
+          }
+        },
+        "weight": {
+          "source_sha256": "931c18b42b852006afb821eba2f0ad116c3c9687ea712810b3ed7c9c8d42cfc5",
+          "object_sha256": "975dcc519a4d0c6044d411e0adb03c8d61b9a0e4c148dab9e662a2a9139418ab",
+          "plan": {
+            "element": "f32",
+            "inputs": [
+              [
+                "item",
+                1
+              ],
+              [
+                "peak",
+                1
+              ]
+            ],
+            "profile": "map",
+            "symbol": "mech_weight",
+            "varying": "item"
+          },
+          "instructions": {
+            "fmla.4s": 0,
+            "fadd": 0,
+            "fdiv": 0,
+            "fcmp": 0
+          }
+        },
+        "sum": {
+          "source_sha256": "dc720bbc3294faefa5b2f89e0bddf19d7a59ce371cddb8a38560e0d68fc09304",
+          "object_sha256": "ab9c92105dfb01385310739d4c9cf9eb10d75e10cda7011ecf3a54f981e420d0",
+          "plan": {
+            "element": "f32",
+            "inputs": [
+              [
+                "total",
+                1
+              ],
+              [
+                "item",
+                1
+              ]
+            ],
+            "profile": "fold",
+            "symbol": "mech_sum",
+            "varying": "item"
+          },
+          "instructions": {
+            "fmla.4s": 0,
+            "fadd": 1,
+            "fdiv": 0,
+            "fcmp": 0
+          }
+        },
+        "normalize": {
+          "source_sha256": "bf8729eb5d1a955269a23e0044fee415848e76b9f36eeb60a349f0701ff1a803",
+          "object_sha256": "96ac562a01b503ac1190676a80ea43ec632ed4e6ec5470cdc8713f8182d792e6",
+          "plan": {
+            "element": "f32",
+            "inputs": [
+              [
+                "item",
+                1
+              ],
+              [
+                "total",
+                1
+              ]
+            ],
+            "profile": "map",
+            "symbol": "mech_normalize",
+            "varying": "item"
+          },
+          "instructions": {
+            "fmla.4s": 0,
+            "fadd": 0,
+            "fdiv": 1,
+            "fcmp": 0
+          }
+        },
+        "product-2": {
+          "source_sha256": "f30e5778aa98605bf7b45a4c9e2520fb74a8e61b4b7b32004ca164e67a8013b8",
+          "object_sha256": "aa73a54c730ac5107db7f6401d3292c7b39c98e799ff1e2af01c5bc9a0c2b00a",
+          "plan": {
+            "element": "f32",
+            "inputs": [
+              "L",
+              "R"
+            ],
+            "profile": "product",
+            "tile": [
+              8,
+              2,
+              8
+            ]
+          },
+          "instructions": {
+            "fmla.4s": 16,
+            "fadd": 0,
+            "fdiv": 0,
+            "fcmp": 0
+          }
+        }
+      },
+      "samples_seconds": [],
+      "status": "passed",
+      "max_abs_error": 0.0
+    },
+    {
+      "program": "attention-tiles",
+      "case": "rescale",
+      "kernel": "attention",
+      "mode": "packed-warm",
+      "element": "f32",
+      "shape": [
+        3,
+        2
+      ],
+      "cells": 6,
+      "input_sha256": "031eff00fe1775cb6114016d7050ff50d0e9dd9a660f66f12d8565f065577469",
+      "output_sha256": "44270942e868c175959de06f2c3b38eef655c68986d8da0973a57de1a84b6e3f",
+      "worker_sha256": "10afe17720b9caacb5555a29f34cc4049b7a0bb5179092adab36c27bd5d11e39",
+      "kernels": {
+        "peak": {
+          "source_sha256": "07b715dbb1fe324760904e3a10f7ab0bc1c0897d83dc3065d3e7dd64244de575",
+          "object_sha256": "813337c42296932cf1883fb21bc9a0d1bbb5e63baba076ffad7c902d7eb31815",
+          "plan": {
+            "element": "f32",
+            "inputs": [
+              [
+                "item",
+                1
+              ],
+              [
+                "best",
+                1
+              ]
+            ],
+            "profile": "fold",
+            "symbol": "mech_peak",
+            "varying": "item"
+          },
+          "instructions": {
+            "fmla.4s": 0,
+            "fadd": 0,
+            "fdiv": 0,
+            "fcmp": 1
+          }
+        },
+        "weight": {
+          "source_sha256": "931c18b42b852006afb821eba2f0ad116c3c9687ea712810b3ed7c9c8d42cfc5",
+          "object_sha256": "975dcc519a4d0c6044d411e0adb03c8d61b9a0e4c148dab9e662a2a9139418ab",
+          "plan": {
+            "element": "f32",
+            "inputs": [
+              [
+                "item",
+                1
+              ],
+              [
+                "peak",
+                1
+              ]
+            ],
+            "profile": "map",
+            "symbol": "mech_weight",
+            "varying": "item"
+          },
+          "instructions": {
+            "fmla.4s": 0,
+            "fadd": 0,
+            "fdiv": 0,
+            "fcmp": 0
+          }
+        },
+        "sum": {
+          "source_sha256": "dc720bbc3294faefa5b2f89e0bddf19d7a59ce371cddb8a38560e0d68fc09304",
+          "object_sha256": "ab9c92105dfb01385310739d4c9cf9eb10d75e10cda7011ecf3a54f981e420d0",
+          "plan": {
+            "element": "f32",
+            "inputs": [
+              [
+                "total",
+                1
+              ],
+              [
+                "item",
+                1
+              ]
+            ],
+            "profile": "fold",
+            "symbol": "mech_sum",
+            "varying": "item"
+          },
+          "instructions": {
+            "fmla.4s": 0,
+            "fadd": 1,
+            "fdiv": 0,
+            "fcmp": 0
+          }
+        },
+        "normalize": {
+          "source_sha256": "bf8729eb5d1a955269a23e0044fee415848e76b9f36eeb60a349f0701ff1a803",
+          "object_sha256": "96ac562a01b503ac1190676a80ea43ec632ed4e6ec5470cdc8713f8182d792e6",
+          "plan": {
+            "element": "f32",
+            "inputs": [
+              [
+                "item",
+                1
+              ],
+              [
+                "total",
+                1
+              ]
+            ],
+            "profile": "map",
+            "symbol": "mech_normalize",
+            "varying": "item"
+          },
+          "instructions": {
+            "fmla.4s": 0,
+            "fadd": 0,
+            "fdiv": 1,
+            "fcmp": 0
+          }
+        },
+        "product-2": {
+          "source_sha256": "f30e5778aa98605bf7b45a4c9e2520fb74a8e61b4b7b32004ca164e67a8013b8",
+          "object_sha256": "aa73a54c730ac5107db7f6401d3292c7b39c98e799ff1e2af01c5bc9a0c2b00a",
+          "plan": {
+            "element": "f32",
+            "inputs": [
+              "L",
+              "R"
+            ],
+            "profile": "product",
+            "tile": [
+              8,
+              2,
+              8
+            ]
+          },
+          "instructions": {
+            "fmla.4s": 16,
+            "fadd": 0,
+            "fdiv": 0,
+            "fcmp": 0
+          }
+        },
+        "product-3": {
+          "source_sha256": "efeb8bd59ee2af98035b684d0964ea7b8bdc29d16f408f06ba78078b1a038f90",
+          "object_sha256": "ad9621684ec068640cfc985c43cc9c09d6654103d22d09d1699f600d6b7f7b37",
+          "plan": {
+            "element": "f32",
+            "inputs": [
+              "L",
+              "R"
+            ],
+            "profile": "product",
+            "tile": [
+              8,
+              3,
+              8
+            ]
+          },
+          "instructions": {
+            "fmla.4s": 16,
+            "fadd": 0,
+            "fdiv": 0,
+            "fcmp": 0
+          }
+        }
+      },
+      "samples_seconds": [],
+      "status": "passed",
+      "max_abs_error": 0.0
+    },
+    {
+      "program": "attention-tiles",
+      "case": "mixed",
+      "kernel": "attention",
+      "mode": "packed-warm",
+      "element": "f32",
+      "shape": [
+        3,
+        2
+      ],
+      "cells": 6,
+      "input_sha256": "fcaa0e92d2ed7d7755b46f3e1e6553fd92f4515fdb80c76c132aa8a4f816f58b",
+      "output_sha256": "8c8000ade177f829483743fd4e19ae050129a3b201008ca9d8ac03756631a3f7",
+      "worker_sha256": "10afe17720b9caacb5555a29f34cc4049b7a0bb5179092adab36c27bd5d11e39",
+      "kernels": {
+        "peak": {
+          "source_sha256": "07b715dbb1fe324760904e3a10f7ab0bc1c0897d83dc3065d3e7dd64244de575",
+          "object_sha256": "813337c42296932cf1883fb21bc9a0d1bbb5e63baba076ffad7c902d7eb31815",
+          "plan": {
+            "element": "f32",
+            "inputs": [
+              [
+                "item",
+                1
+              ],
+              [
+                "best",
+                1
+              ]
+            ],
+            "profile": "fold",
+            "symbol": "mech_peak",
+            "varying": "item"
+          },
+          "instructions": {
+            "fmla.4s": 0,
+            "fadd": 0,
+            "fdiv": 0,
+            "fcmp": 1
+          }
+        },
+        "weight": {
+          "source_sha256": "931c18b42b852006afb821eba2f0ad116c3c9687ea712810b3ed7c9c8d42cfc5",
+          "object_sha256": "975dcc519a4d0c6044d411e0adb03c8d61b9a0e4c148dab9e662a2a9139418ab",
+          "plan": {
+            "element": "f32",
+            "inputs": [
+              [
+                "item",
+                1
+              ],
+              [
+                "peak",
+                1
+              ]
+            ],
+            "profile": "map",
+            "symbol": "mech_weight",
+            "varying": "item"
+          },
+          "instructions": {
+            "fmla.4s": 0,
+            "fadd": 0,
+            "fdiv": 0,
+            "fcmp": 0
+          }
+        },
+        "sum": {
+          "source_sha256": "dc720bbc3294faefa5b2f89e0bddf19d7a59ce371cddb8a38560e0d68fc09304",
+          "object_sha256": "ab9c92105dfb01385310739d4c9cf9eb10d75e10cda7011ecf3a54f981e420d0",
+          "plan": {
+            "element": "f32",
+            "inputs": [
+              [
+                "total",
+                1
+              ],
+              [
+                "item",
+                1
+              ]
+            ],
+            "profile": "fold",
+            "symbol": "mech_sum",
+            "varying": "item"
+          },
+          "instructions": {
+            "fmla.4s": 0,
+            "fadd": 1,
+            "fdiv": 0,
+            "fcmp": 0
+          }
+        },
+        "normalize": {
+          "source_sha256": "bf8729eb5d1a955269a23e0044fee415848e76b9f36eeb60a349f0701ff1a803",
+          "object_sha256": "96ac562a01b503ac1190676a80ea43ec632ed4e6ec5470cdc8713f8182d792e6",
+          "plan": {
+            "element": "f32",
+            "inputs": [
+              [
+                "item",
+                1
+              ],
+              [
+                "total",
+                1
+              ]
+            ],
+            "profile": "map",
+            "symbol": "mech_normalize",
+            "varying": "item"
+          },
+          "instructions": {
+            "fmla.4s": 0,
+            "fadd": 0,
+            "fdiv": 1,
+            "fcmp": 0
+          }
+        },
+        "product-2": {
+          "source_sha256": "f30e5778aa98605bf7b45a4c9e2520fb74a8e61b4b7b32004ca164e67a8013b8",
+          "object_sha256": "aa73a54c730ac5107db7f6401d3292c7b39c98e799ff1e2af01c5bc9a0c2b00a",
+          "plan": {
+            "element": "f32",
+            "inputs": [
+              "L",
+              "R"
+            ],
+            "profile": "product",
+            "tile": [
+              8,
+              2,
+              8
+            ]
+          },
+          "instructions": {
+            "fmla.4s": 16,
+            "fadd": 0,
+            "fdiv": 0,
+            "fcmp": 0
+          }
+        },
+        "product-3": {
+          "source_sha256": "efeb8bd59ee2af98035b684d0964ea7b8bdc29d16f408f06ba78078b1a038f90",
+          "object_sha256": "ad9621684ec068640cfc985c43cc9c09d6654103d22d09d1699f600d6b7f7b37",
+          "plan": {
+            "element": "f32",
+            "inputs": [
+              "L",
+              "R"
+            ],
+            "profile": "product",
+            "tile": [
+              8,
+              3,
+              8
+            ]
+          },
+          "instructions": {
+            "fmla.4s": 16,
+            "fadd": 0,
+            "fdiv": 0,
+            "fcmp": 0
+          }
+        }
+      },
+      "samples_seconds": [],
+      "status": "passed",
+      "max_abs_error": 2.8024665787995673e-07
+    }
+  ],
+  "runs": [
+    {
+      "program": "attention-tiles",
+      "case": "8192-128",
+      "kernel": "attention",
+      "mode": "packed-warm",
+      "element": "f32",
+      "shape": [
+        8192,
+        128
+      ],
+      "cells": 1048576,
+      "input_sha256": "7ce0ffd942046e8bac1f3445cb712b65665c26278b4884ff49918c5e16a9da29",
+      "output_sha256": "e678838a4ec435fcfc028f3b3de044af1e44847e3b5d6e73ea19e21788531e2d",
+      "worker_sha256": "abe28422eafc5847af9fe42252a6c8afcb3ee94f325edb69b22d9d1abb8fd797",
+      "kernels": {
+        "peak": {
+          "source_sha256": "07b715dbb1fe324760904e3a10f7ab0bc1c0897d83dc3065d3e7dd64244de575",
+          "object_sha256": "813337c42296932cf1883fb21bc9a0d1bbb5e63baba076ffad7c902d7eb31815",
+          "plan": {
+            "element": "f32",
+            "inputs": [
+              [
+                "item",
+                1
+              ],
+              [
+                "best",
+                1
+              ]
+            ],
+            "profile": "fold",
+            "symbol": "mech_peak",
+            "varying": "item"
+          },
+          "instructions": {
+            "fmla.4s": 0,
+            "fadd": 0,
+            "fdiv": 0,
+            "fcmp": 1
+          }
+        },
+        "weight": {
+          "source_sha256": "931c18b42b852006afb821eba2f0ad116c3c9687ea712810b3ed7c9c8d42cfc5",
+          "object_sha256": "975dcc519a4d0c6044d411e0adb03c8d61b9a0e4c148dab9e662a2a9139418ab",
+          "plan": {
+            "element": "f32",
+            "inputs": [
+              [
+                "item",
+                1
+              ],
+              [
+                "peak",
+                1
+              ]
+            ],
+            "profile": "map",
+            "symbol": "mech_weight",
+            "varying": "item"
+          },
+          "instructions": {
+            "fmla.4s": 0,
+            "fadd": 0,
+            "fdiv": 0,
+            "fcmp": 0
+          }
+        },
+        "sum": {
+          "source_sha256": "dc720bbc3294faefa5b2f89e0bddf19d7a59ce371cddb8a38560e0d68fc09304",
+          "object_sha256": "ab9c92105dfb01385310739d4c9cf9eb10d75e10cda7011ecf3a54f981e420d0",
+          "plan": {
+            "element": "f32",
+            "inputs": [
+              [
+                "total",
+                1
+              ],
+              [
+                "item",
+                1
+              ]
+            ],
+            "profile": "fold",
+            "symbol": "mech_sum",
+            "varying": "item"
+          },
+          "instructions": {
+            "fmla.4s": 0,
+            "fadd": 1,
+            "fdiv": 0,
+            "fcmp": 0
+          }
+        },
+        "normalize": {
+          "source_sha256": "bf8729eb5d1a955269a23e0044fee415848e76b9f36eeb60a349f0701ff1a803",
+          "object_sha256": "96ac562a01b503ac1190676a80ea43ec632ed4e6ec5470cdc8713f8182d792e6",
+          "plan": {
+            "element": "f32",
+            "inputs": [
+              [
+                "item",
+                1
+              ],
+              [
+                "total",
+                1
+              ]
+            ],
+            "profile": "map",
+            "symbol": "mech_normalize",
+            "varying": "item"
+          },
+          "instructions": {
+            "fmla.4s": 0,
+            "fadd": 0,
+            "fdiv": 1,
+            "fcmp": 0
+          }
+        },
+        "product-128": {
+          "source_sha256": "eca44e5547a9f2d6e54dd1a496dbdd60925c5b2dadb299b2edd218914fe77969",
+          "object_sha256": "ac1726ec9b885b3b6fad0018c999583d252c08d09380aa43e5ba742f1454be03",
+          "plan": {
+            "element": "f32",
+            "inputs": [
+              "L",
+              "R"
+            ],
+            "profile": "product",
+            "tile": [
+              8,
+              128,
+              8
+            ]
+          },
+          "instructions": {
+            "fmla.4s": 16,
+            "fadd": 0,
+            "fdiv": 0,
+            "fcmp": 0
+          }
+        },
+        "product-8192": {
+          "source_sha256": "a25ae45070bcecd0c78ecfb63e6d003ba9a130a4f441ca371b9d694c83887a56",
+          "object_sha256": "c20cd423a33bf90d0253621ab6ce7610119166da671c9b68b695e49a54fcdec3",
+          "plan": {
+            "element": "f32",
+            "inputs": [
+              "L",
+              "R"
+            ],
+            "profile": "product",
+            "tile": [
+              8,
+              8192,
+              8
+            ]
+          },
+          "instructions": {
+            "fmla.4s": 16,
+            "fadd": 0,
+            "fdiv": 0,
+            "fcmp": 0
+          }
+        }
+      },
+      "samples_seconds": [
+        0.77398775,
+        0.772230833
+      ],
+      "status": "passed",
+      "max_abs_error": 0.0,
+      "archive_input_sha256": "94d0bdb2c98db1799b74c1758f464e45902ae8be19b996b24e09bac597cd13cd",
+      "mean_seconds": 0.7731092915,
+      "median_seconds": 0.7731092915,
+      "relative_standard_error": 0.0011362669025689913,
+      "futhark_source_sha256": "839a7e5fceabe32aa4a1aac96b45383d5b3098386dda7092cf601b936bf64241",
+      "futhark_c_samples_seconds": [
+        11.92121,
+        11.918643
+      ],
+      "futhark_c_mean_seconds": 11.919926499999999,
+      "futhark_c_relative_standard_error": 0.00010767683844362943,
+      "futhark_relative_to_mech": 0.06485856196344834
+    },
+    {
+      "program": "attention-tiles",
+      "case": "16384-64",
+      "kernel": "attention",
+      "mode": "packed-warm",
+      "element": "f32",
+      "shape": [
+        16384,
+        64
+      ],
+      "cells": 1048576,
+      "input_sha256": "7ce0ffd942046e8bac1f3445cb712b65665c26278b4884ff49918c5e16a9da29",
+      "output_sha256": "e678838a4ec435fcfc028f3b3de044af1e44847e3b5d6e73ea19e21788531e2d",
+      "worker_sha256": "8eba470c3b9418e213206964a1931b2a6c5c77bee40e486c0fa52163a8304cb9",
+      "kernels": {
+        "peak": {
+          "source_sha256": "07b715dbb1fe324760904e3a10f7ab0bc1c0897d83dc3065d3e7dd64244de575",
+          "object_sha256": "813337c42296932cf1883fb21bc9a0d1bbb5e63baba076ffad7c902d7eb31815",
+          "plan": {
+            "element": "f32",
+            "inputs": [
+              [
+                "item",
+                1
+              ],
+              [
+                "best",
+                1
+              ]
+            ],
+            "profile": "fold",
+            "symbol": "mech_peak",
+            "varying": "item"
+          },
+          "instructions": {
+            "fmla.4s": 0,
+            "fadd": 0,
+            "fdiv": 0,
+            "fcmp": 1
+          }
+        },
+        "weight": {
+          "source_sha256": "931c18b42b852006afb821eba2f0ad116c3c9687ea712810b3ed7c9c8d42cfc5",
+          "object_sha256": "975dcc519a4d0c6044d411e0adb03c8d61b9a0e4c148dab9e662a2a9139418ab",
+          "plan": {
+            "element": "f32",
+            "inputs": [
+              [
+                "item",
+                1
+              ],
+              [
+                "peak",
+                1
+              ]
+            ],
+            "profile": "map",
+            "symbol": "mech_weight",
+            "varying": "item"
+          },
+          "instructions": {
+            "fmla.4s": 0,
+            "fadd": 0,
+            "fdiv": 0,
+            "fcmp": 0
+          }
+        },
+        "sum": {
+          "source_sha256": "dc720bbc3294faefa5b2f89e0bddf19d7a59ce371cddb8a38560e0d68fc09304",
+          "object_sha256": "ab9c92105dfb01385310739d4c9cf9eb10d75e10cda7011ecf3a54f981e420d0",
+          "plan": {
+            "element": "f32",
+            "inputs": [
+              [
+                "total",
+                1
+              ],
+              [
+                "item",
+                1
+              ]
+            ],
+            "profile": "fold",
+            "symbol": "mech_sum",
+            "varying": "item"
+          },
+          "instructions": {
+            "fmla.4s": 0,
+            "fadd": 1,
+            "fdiv": 0,
+            "fcmp": 0
+          }
+        },
+        "normalize": {
+          "source_sha256": "bf8729eb5d1a955269a23e0044fee415848e76b9f36eeb60a349f0701ff1a803",
+          "object_sha256": "96ac562a01b503ac1190676a80ea43ec632ed4e6ec5470cdc8713f8182d792e6",
+          "plan": {
+            "element": "f32",
+            "inputs": [
+              [
+                "item",
+                1
+              ],
+              [
+                "total",
+                1
+              ]
+            ],
+            "profile": "map",
+            "symbol": "mech_normalize",
+            "varying": "item"
+          },
+          "instructions": {
+            "fmla.4s": 0,
+            "fadd": 0,
+            "fdiv": 1,
+            "fcmp": 0
+          }
+        },
+        "product-64": {
+          "source_sha256": "38fda945ae100567bf0a583dfeadef036281ff5a31ba1421b5a5d87c83c70e69",
+          "object_sha256": "f27694d5e137d0081ca2f977f2d1339e429f6cc0f32fef5aa47b00ad8154deb0",
+          "plan": {
+            "element": "f32",
+            "inputs": [
+              "L",
+              "R"
+            ],
+            "profile": "product",
+            "tile": [
+              8,
+              64,
+              8
+            ]
+          },
+          "instructions": {
+            "fmla.4s": 16,
+            "fadd": 0,
+            "fdiv": 0,
+            "fcmp": 0
+          }
+        },
+        "product-16384": {
+          "source_sha256": "1789c48a038a922d8efdd857b1212a12edc097e6adfedaec2cb6cd199777e62f",
+          "object_sha256": "6df8fa879e0821c04c8f1df3a51c8fc830c011d55072b038aa873b507861688d",
+          "plan": {
+            "element": "f32",
+            "inputs": [
+              "L",
+              "R"
+            ],
+            "profile": "product",
+            "tile": [
+              8,
+              16384,
+              8
+            ]
+          },
+          "instructions": {
+            "fmla.4s": 16,
+            "fadd": 0,
+            "fdiv": 0,
+            "fcmp": 0
+          }
+        }
+      },
+      "samples_seconds": [
+        2.276699667,
+        2.263495875
+      ],
+      "status": "passed",
+      "max_abs_error": 0.0,
+      "archive_input_sha256": "e26e3003c44972137c7135771ab8820813e4e9972a87d9b1e3428fc7be639b2e",
+      "mean_seconds": 2.2700977709999997,
+      "median_seconds": 2.2700977709999997,
+      "relative_standard_error": 0.00290819897025486,
+      "futhark_source_sha256": "839a7e5fceabe32aa4a1aac96b45383d5b3098386dda7092cf601b936bf64241",
+      "futhark_c_samples_seconds": [
+        22.135833,
+        22.574333
+      ],
+      "futhark_c_mean_seconds": 22.355083,
+      "futhark_c_relative_standard_error": 0.009807612881598284,
+      "futhark_relative_to_mech": 0.10154727544514147
+    },
+    {
+      "program": "attention-tiles",
+      "case": "16384-128",
+      "kernel": "attention",
+      "mode": "packed-warm",
+      "element": "f32",
+      "shape": [
+        16384,
+        128
+      ],
+      "cells": 2097152,
+      "input_sha256": "e17a8864d129f37cf10b38a2f3a0e66af3d3c3eb8e4c228e29b34013446445b6",
+      "output_sha256": "4be7bcbd01cf5a8292bb2fd42fac611ab4f1a0edbe1e8158baa5f15308a79a15",
+      "worker_sha256": "610492714669fc424a60344f20733b7979b46266b04617ea024105e8addd8f53",
+      "kernels": {
+        "peak": {
+          "source_sha256": "07b715dbb1fe324760904e3a10f7ab0bc1c0897d83dc3065d3e7dd64244de575",
+          "object_sha256": "813337c42296932cf1883fb21bc9a0d1bbb5e63baba076ffad7c902d7eb31815",
+          "plan": {
+            "element": "f32",
+            "inputs": [
+              [
+                "item",
+                1
+              ],
+              [
+                "best",
+                1
+              ]
+            ],
+            "profile": "fold",
+            "symbol": "mech_peak",
+            "varying": "item"
+          },
+          "instructions": {
+            "fmla.4s": 0,
+            "fadd": 0,
+            "fdiv": 0,
+            "fcmp": 1
+          }
+        },
+        "weight": {
+          "source_sha256": "931c18b42b852006afb821eba2f0ad116c3c9687ea712810b3ed7c9c8d42cfc5",
+          "object_sha256": "975dcc519a4d0c6044d411e0adb03c8d61b9a0e4c148dab9e662a2a9139418ab",
+          "plan": {
+            "element": "f32",
+            "inputs": [
+              [
+                "item",
+                1
+              ],
+              [
+                "peak",
+                1
+              ]
+            ],
+            "profile": "map",
+            "symbol": "mech_weight",
+            "varying": "item"
+          },
+          "instructions": {
+            "fmla.4s": 0,
+            "fadd": 0,
+            "fdiv": 0,
+            "fcmp": 0
+          }
+        },
+        "sum": {
+          "source_sha256": "dc720bbc3294faefa5b2f89e0bddf19d7a59ce371cddb8a38560e0d68fc09304",
+          "object_sha256": "ab9c92105dfb01385310739d4c9cf9eb10d75e10cda7011ecf3a54f981e420d0",
+          "plan": {
+            "element": "f32",
+            "inputs": [
+              [
+                "total",
+                1
+              ],
+              [
+                "item",
+                1
+              ]
+            ],
+            "profile": "fold",
+            "symbol": "mech_sum",
+            "varying": "item"
+          },
+          "instructions": {
+            "fmla.4s": 0,
+            "fadd": 1,
+            "fdiv": 0,
+            "fcmp": 0
+          }
+        },
+        "normalize": {
+          "source_sha256": "bf8729eb5d1a955269a23e0044fee415848e76b9f36eeb60a349f0701ff1a803",
+          "object_sha256": "96ac562a01b503ac1190676a80ea43ec632ed4e6ec5470cdc8713f8182d792e6",
+          "plan": {
+            "element": "f32",
+            "inputs": [
+              [
+                "item",
+                1
+              ],
+              [
+                "total",
+                1
+              ]
+            ],
+            "profile": "map",
+            "symbol": "mech_normalize",
+            "varying": "item"
+          },
+          "instructions": {
+            "fmla.4s": 0,
+            "fadd": 0,
+            "fdiv": 1,
+            "fcmp": 0
+          }
+        },
+        "product-128": {
+          "source_sha256": "eca44e5547a9f2d6e54dd1a496dbdd60925c5b2dadb299b2edd218914fe77969",
+          "object_sha256": "ac1726ec9b885b3b6fad0018c999583d252c08d09380aa43e5ba742f1454be03",
+          "plan": {
+            "element": "f32",
+            "inputs": [
+              "L",
+              "R"
+            ],
+            "profile": "product",
+            "tile": [
+              8,
+              128,
+              8
+            ]
+          },
+          "instructions": {
+            "fmla.4s": 16,
+            "fadd": 0,
+            "fdiv": 0,
+            "fcmp": 0
+          }
+        },
+        "product-16384": {
+          "source_sha256": "1789c48a038a922d8efdd857b1212a12edc097e6adfedaec2cb6cd199777e62f",
+          "object_sha256": "6df8fa879e0821c04c8f1df3a51c8fc830c011d55072b038aa873b507861688d",
+          "plan": {
+            "element": "f32",
+            "inputs": [
+              "L",
+              "R"
+            ],
+            "profile": "product",
+            "tile": [
+              8,
+              16384,
+              8
+            ]
+          },
+          "instructions": {
+            "fmla.4s": 16,
+            "fadd": 0,
+            "fdiv": 0,
+            "fcmp": 0
+          }
+        }
+      },
+      "samples_seconds": [
+        3.080936167,
+        3.101404625
+      ],
+      "status": "passed",
+      "max_abs_error": 0.0,
+      "archive_input_sha256": "50e6411ddc2f4524628bc2cf446035bb3e0598e708096b5b9b63a78b37de5841",
+      "mean_seconds": 3.091170396,
+      "median_seconds": 3.091170396,
+      "relative_standard_error": 0.003310794194083608,
+      "futhark_source_sha256": "839a7e5fceabe32aa4a1aac96b45383d5b3098386dda7092cf601b936bf64241",
+      "futhark_c_samples_seconds": [
+        52.058842,
+        53.379874
+      ],
+      "futhark_c_mean_seconds": 52.719358,
+      "futhark_c_relative_standard_error": 0.012528908261743271,
+      "futhark_relative_to_mech": 0.05863444687623093
+    },
+    {
+      "program": "attention-tiles",
+      "case": "32768-64",
+      "kernel": "attention",
+      "mode": "packed-warm",
+      "element": "f32",
+      "shape": [
+        32768,
+        64
+      ],
+      "cells": 2097152,
+      "input_sha256": "e17a8864d129f37cf10b38a2f3a0e66af3d3c3eb8e4c228e29b34013446445b6",
+      "output_sha256": "4be7bcbd01cf5a8292bb2fd42fac611ab4f1a0edbe1e8158baa5f15308a79a15",
+      "worker_sha256": "32a62afd2ae30f779e8635daff12c3e995deded6020470f423af7ac14135cc56",
+      "kernels": {
+        "peak": {
+          "source_sha256": "07b715dbb1fe324760904e3a10f7ab0bc1c0897d83dc3065d3e7dd64244de575",
+          "object_sha256": "813337c42296932cf1883fb21bc9a0d1bbb5e63baba076ffad7c902d7eb31815",
+          "plan": {
+            "element": "f32",
+            "inputs": [
+              [
+                "item",
+                1
+              ],
+              [
+                "best",
+                1
+              ]
+            ],
+            "profile": "fold",
+            "symbol": "mech_peak",
+            "varying": "item"
+          },
+          "instructions": {
+            "fmla.4s": 0,
+            "fadd": 0,
+            "fdiv": 0,
+            "fcmp": 1
+          }
+        },
+        "weight": {
+          "source_sha256": "931c18b42b852006afb821eba2f0ad116c3c9687ea712810b3ed7c9c8d42cfc5",
+          "object_sha256": "975dcc519a4d0c6044d411e0adb03c8d61b9a0e4c148dab9e662a2a9139418ab",
+          "plan": {
+            "element": "f32",
+            "inputs": [
+              [
+                "item",
+                1
+              ],
+              [
+                "peak",
+                1
+              ]
+            ],
+            "profile": "map",
+            "symbol": "mech_weight",
+            "varying": "item"
+          },
+          "instructions": {
+            "fmla.4s": 0,
+            "fadd": 0,
+            "fdiv": 0,
+            "fcmp": 0
+          }
+        },
+        "sum": {
+          "source_sha256": "dc720bbc3294faefa5b2f89e0bddf19d7a59ce371cddb8a38560e0d68fc09304",
+          "object_sha256": "ab9c92105dfb01385310739d4c9cf9eb10d75e10cda7011ecf3a54f981e420d0",
+          "plan": {
+            "element": "f32",
+            "inputs": [
+              [
+                "total",
+                1
+              ],
+              [
+                "item",
+                1
+              ]
+            ],
+            "profile": "fold",
+            "symbol": "mech_sum",
+            "varying": "item"
+          },
+          "instructions": {
+            "fmla.4s": 0,
+            "fadd": 1,
+            "fdiv": 0,
+            "fcmp": 0
+          }
+        },
+        "normalize": {
+          "source_sha256": "bf8729eb5d1a955269a23e0044fee415848e76b9f36eeb60a349f0701ff1a803",
+          "object_sha256": "96ac562a01b503ac1190676a80ea43ec632ed4e6ec5470cdc8713f8182d792e6",
+          "plan": {
+            "element": "f32",
+            "inputs": [
+              [
+                "item",
+                1
+              ],
+              [
+                "total",
+                1
+              ]
+            ],
+            "profile": "map",
+            "symbol": "mech_normalize",
+            "varying": "item"
+          },
+          "instructions": {
+            "fmla.4s": 0,
+            "fadd": 0,
+            "fdiv": 1,
+            "fcmp": 0
+          }
+        },
+        "product-64": {
+          "source_sha256": "38fda945ae100567bf0a583dfeadef036281ff5a31ba1421b5a5d87c83c70e69",
+          "object_sha256": "f27694d5e137d0081ca2f977f2d1339e429f6cc0f32fef5aa47b00ad8154deb0",
+          "plan": {
+            "element": "f32",
+            "inputs": [
+              "L",
+              "R"
+            ],
+            "profile": "product",
+            "tile": [
+              8,
+              64,
+              8
+            ]
+          },
+          "instructions": {
+            "fmla.4s": 16,
+            "fadd": 0,
+            "fdiv": 0,
+            "fcmp": 0
+          }
+        },
+        "product-32768": {
+          "source_sha256": "9fbd3782a940cb06b92a1d88bf3d248ec1ce6be85478dedc3ed0d1d3e21c294c",
+          "object_sha256": "5732b8d263f51e62963116957b15c6f78670dbf4a20d8e3d02d819f2af8e824c",
+          "plan": {
+            "element": "f32",
+            "inputs": [
+              "L",
+              "R"
+            ],
+            "profile": "product",
+            "tile": [
+              8,
+              32768,
+              8
+            ]
+          },
+          "instructions": {
+            "fmla.4s": 16,
+            "fadd": 0,
+            "fdiv": 0,
+            "fcmp": 0
+          }
+        }
+      },
+      "samples_seconds": [
+        9.033734792,
+        9.030640458
+      ],
+      "status": "passed",
+      "max_abs_error": 0.0,
+      "archive_input_sha256": "718ec664c18db47c1eb6f30de44df3c51832316bf83b304459f5e6911116a21f",
+      "mean_seconds": 9.032187625,
+      "median_seconds": 9.032187625,
+      "relative_standard_error": 0.0001712948251559395,
+      "futhark_source_sha256": "839a7e5fceabe32aa4a1aac96b45383d5b3098386dda7092cf601b936bf64241",
+      "futhark_c_samples_seconds": [
+        94.82499,
+        95.034622
+      ],
+      "futhark_c_mean_seconds": 94.929806,
+      "futhark_c_relative_standard_error": 0.001104142148989534,
+      "futhark_relative_to_mech": 0.09514596105884805
+    }
+  ],
+  "schedule_sha256": "7138497bd6da0657f8ec86210b4972b5887b15de4cca6e084991cb6dc20dcd01",
+  "reference": "CFAL Futhark C",
+  "resumed_utc": "2026-12-27T02:48:24.423659+00:00"
+}

@@ -1,0 +1,23 @@
++> math
++> stats
+
+-- Each destination reads the same N by 3 snapshot and owns one output row.
+acceleration(p<[f64]:_,3>, m<[f64]:_,1>, i<u64>) => (a<[f64]>) :=
+  r := p - p[i,:]
+  inverse := 1.0 / math/sqrt(stats/sum/column(r * r) + 0.000000001)
+  scale := m * (inverse * inverse * inverse)
+  a := stats/sum/row(scale * r).
+
+#Advance(pos<[f64]:_,3>, vel<[f64]:_,3>, m<[f64]:_,1>, dt<f64>, n<u64>, steps<u64>) => <[f64]:_,3>
+  | :Step(p<[f64]:_,3>, v<[f64]:_,3>, left<u64>)
+  | :Done(p<[f64]:_,3>).
+#Advance(pos, vel, m, dt, n, steps) -> :Step(pos, vel, steps)
+  :Step(p, v, left)
+    | left > 0u64 -> {
+        a := [acceleration(p, m, i)' | i <- 1u64..=n]'
+      } -> :Step(p + dt * v, v + dt * a, left - 1u64)
+    | * -> :Done(p)
+  :Done(p) => p.
+
+positions := P<[f64]:_,3>
+#Advance(positions, 0.0 * positions, M<[f64]:_,1>, delta<f64>, count<u64>, iterations<u64>)

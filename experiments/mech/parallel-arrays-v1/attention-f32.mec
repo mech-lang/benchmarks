@@ -1,0 +1,19 @@
++> math
++> stats
+
+-- Only the comparison used to select an existing maximum widens.
+-- Every finite FP32 value is exactly representable in FP64.
+larger(x<f64>, y<f64>) => <f64> := (x > y? | true => x | false => y).
+attend(q<[f32]>, kt<[f32]>, v<[f32]>) => (out<[f32]>) :=
+  scores := q ** kt
+  wide<[f64]> := scores
+  high := sequence/fold(wide, wide[1u64], larger)
+  maximum := [high]
+  peak<[f32]> := maximum
+  weights := math/exp(scores - peak)
+  out := (weights / stats/sum/column(weights)) ** v.
+
+queries := Q<[f32]>
+kt := K<[f32]>'
+values := V<[f32]>
+[attend(queries[i,:], kt, values)' | i <- 1u64..=count<u64>]'

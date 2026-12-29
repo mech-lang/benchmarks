@@ -1,0 +1,33 @@
++> math
+
+-- Accumulate the three coordinates in source order, one destination per row.
+#Force(p<[f64]:_,3>, m<[f64]:_,1>, x<f64>, y<f64>, z<f64>, n<u64>) => <[f64]>
+  | :Sum(j<u64>, a<f64>, b<f64>, c<f64>)
+  | :Done(result<[f64]>).
+#Force(p, m, x, y, z, n) -> :Sum(1u64, 0.0, 0.0, 0.0)
+  :Sum(j, a, b, c)
+    | j <= n -> {
+        dx := p[j,1u64] - x
+        dy := p[j,2u64] - y
+        dz := p[j,3u64] - z
+        inv := 1.0 / math/sqrt(dx * dx + dy * dy + dz * dz + 0.000000001)
+        scale := m[j] * (inv * inv * inv)
+      } -> :Sum(j + 1u64, a + scale * dx, b + scale * dy, c + scale * dz)
+    | * -> :Done([a b c])
+  :Done(result) => result.
+
+force(p<[f64]:_,3>, m<[f64]:_,1>, i<u64>, n<u64>) => <[f64]> := #Force(p, m, p[i,1u64], p[i,2u64], p[i,3u64], n).
+
+#Advance(pos<[f64]:_,3>, vel<[f64]:_,3>, m<[f64]:_,1>, dt<f64>, n<u64>, steps<u64>) => <[f64]:_,3>
+  | :Step(p<[f64]:_,3>, v<[f64]:_,3>, left<u64>)
+  | :Done(p<[f64]:_,3>).
+#Advance(pos, vel, m, dt, n, steps) -> :Step(pos, vel, steps)
+  :Step(p, v, left)
+    | left > 0u64 -> {
+        a := [force(p, m, i, n)' | i <- 1u64..=n]'
+      } -> :Step(p + dt * v, v + dt * a, left - 1u64)
+    | * -> :Done(p)
+  :Done(p) => p.
+
+positions := P<[f64]:_,3>
+#Advance(positions, 0.0 * positions, M<[f64]:_,1>, delta<f64>, count<u64>, iterations<u64>)
