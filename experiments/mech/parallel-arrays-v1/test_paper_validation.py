@@ -68,12 +68,13 @@ class LocalChecks(unittest.TestCase):
                          dict(total=33, above_80=33, at_least_100=33, at_most_50=0))
         self.assertEqual(output["m1_pairs"], dict(total=10, at_least_80=10, at_least_100=10))
         self.assertEqual(output["m1_precision"],
-                         dict(total=24, above_80=24, at_least_100=24, at_most_50=0))
+                         dict(total=30, above_80=30, at_least_100=30, at_most_50=0))
         self.assertEqual(output["m1_pairs_precision"],
-                         dict(total=7, at_least_80=7, at_least_100=7))
+                         dict(total=10, at_least_80=10, at_least_100=10))
         self.assertEqual(output["m1_pairs_grouped_precision"],
-                         dict(total=4, at_least_80=4, at_least_100=4))
-        self.assertEqual(output["paper_single_source"]["at_least_80"], 2)
+                         dict(total=7, at_least_80=7, at_least_100=7))
+        self.assertEqual(output["paper_single_source"],
+                         dict(total=10, at_least_80=2, at_least_100=1))
         self.assertEqual(output["paper_allow_separate"]["at_least_80"], 4)
         self.assertEqual(sum(r["lines"] for r in audit.source_rows()), 153)
         with (STUDY/"m1.csv").open() as stream:
@@ -84,7 +85,19 @@ class LocalChecks(unittest.TestCase):
                          ["four workers"]*3)
         self.assertEqual([r["target"] for r in rows if r["status"] == "no GPU baseline"],
                          ["Metal"]*3)
-        self.assertTrue(all(r["status"] == "preliminary" for r in rows if r["workload"] == "nbody"))
+        self.assertEqual([(r["workload"], r["target"]) for r in rows if r["status"] == "preliminary"],
+                         [("nbody", "one worker")]*3)
+        for r in rows:
+            if r["workload"] == "nbody" and r["target"] != "one worker":
+                self.assertGreaterEqual(int(r["calls_each"]), 10)
+                self.assertEqual(r["calls_each"], r["pairs"])
+                self.assertEqual(r["grouped_precision"], "True")
+                self.assertGreater(float(r["ratio_low_95"]), 1)
+        with (STUDY/"sensitivity.csv").open() as stream:
+            orders = [r for r in csv.DictReader(stream) if r["workload"] == "nbody"
+                      and r["variant"] in ("Mech first", "baseline first", "new pairs only")]
+        self.assertEqual(len(orders), 18)
+        self.assertTrue(all(float(r["ratio"]) > 1 for r in orders))
         self.assertTrue(all(r["status"] == "passes" for r in rows if r["workload"] == "attention"))
         for r in rows:
             if r["ratio"]:

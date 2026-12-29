@@ -17,7 +17,8 @@ TARGETS = ("CPU 1", "CPU 4", "GPU")
 # Two-sided 95% Student critical values by degrees of freedom for paired
 # CPU launches, GPU submissions and solves in the validation report.
 CRITICAL = {3: 3.182446, 5: 2.570582, 7: 2.364624, 9: 2.262157, 11: 2.200985,
-            15: 2.131450, 19: 2.093024, 23: 2.068658, 29: 2.045230}
+            13: 2.160369, 15: 2.131450, 17: 2.109816, 19: 2.093024, 21: 2.079614,
+            23: 2.068658, 29: 2.045230}
 
 
 def require(ok, reason):

@@ -10,6 +10,7 @@ import struct
 import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
+from statistics import fmean, stdev
 
 import array_cpu
 from nbody_report import STUDY
@@ -117,6 +118,13 @@ def checked_time(seconds):
     if not (math.isfinite(seconds) and seconds > 0):
         raise ValueError("invalid elapsed time")
     return seconds
+
+
+def rse(values):
+    """Relative standard error of the arithmetic mean of positive timings."""
+    if len(values) < 2:
+        return None
+    return stdev(values) / math.sqrt(len(values)) / fmean(values)
 
 
 def nbody(args):

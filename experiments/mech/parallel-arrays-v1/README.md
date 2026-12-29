@@ -14,8 +14,9 @@ dataset and target combinations**. The [M1 measurements](results/apple-m1-valida
 include the 48-line Quickhull program against PBBS and ten calls per
 implementation for every MultiGrid comparison. [Paired scores](results/apple-m1-validation/paired.csv)
 use the lower of the four-worker and Metal ratios. All ten inputs reached
-parity on both targets by mean time. Seven inputs met the precision
-criteria on both targets. The three N-body results are preliminary.
+parity on both targets by mean time. Each of the 20 comparisons has
+at least ten calls per implementation and relative standard errors
+below 3% on both sides. The single-worker column is a separate check.
 
 Declaring retained buffers to Metal [reduced Class C time](results/apple-m1-validation/README.md#multigrid-time-outside-gpu-execution)
 from **33.65 s to 24.44 s**. Handwritten Metal averaged **31.40 s** in
@@ -44,12 +45,12 @@ Metal returned bit-identical FP64 residuals.
 
 The [19-line program](nbody-openmp.mec) ran unchanged on one CPU worker,
 four CPU workers and Metal. Every final position matched strict C
-byte for byte. In the [M1 comparison](results/apple-m1-nbody-portability/README.md),
-four-worker OpenMP C took **1.83–1.91×** as long as Mech on four workers.
-Handwritten Metal took **1.50–1.76×** as long as Mech on the GPU.
-Both Metal paths used the same software FP64 primitives. Four CPU workers
-were faster in absolute time. Each GPU implementation ran one full
-trajectory per size.
+byte for byte. In the [full M1 repeats](results/apple-m1-validation/README.md#n-body-repeats),
+four-worker strict OpenMP C took **1.729–1.955×** as long as Mech on
+four workers. Handwritten Metal took **1.481–1.762×** as long on the GPU.
+Both Metal paths used the same software FP64 primitives. Four CPU
+workers were faster in absolute time. The [initial report](results/apple-m1-nbody-portability/README.md)
+retains its original sample counts.
 
 ## Attention on the M1 CPU and GPU
 
@@ -494,6 +495,10 @@ python3 run.py --driver "$driver" --cfal "$cfal" --study-nbody 1k --output /tmp/
 
 ## Paired CPU and GPU coverage
 
+The [Mech measurements on the M1](results/apple-m1-validation/paired.csv)
+reach parity on **10/10** inputs. The table below applies the same
+criterion to **languages measured in the paper** on EPYC and A30.
+
 [study.csv](study.csv) transcribes Tables 5–8. [appendix.csv](appendix.csv)
 holds the more precise means from Appendix A. Both preserve missing cells.
 The columns `1c`, `cpu` and `gpu` refer to one CPU core, 32 CPU cores and the
@@ -534,10 +539,9 @@ from recalculations.
 
 ## What would establish portability
 
-1. Repeat full N-body trajectories on one worker, four workers and Metal
-   in both launch orders. Keep the strict [numerical contract](results/apple-m1-nbody-portability/README.md)
-   and require at least ten calls and relative standard error below 3%
-   on each side. Measure parallel Quickhull against multicore PBBS.
+1. Repeat the separate one-worker N-body checks against strict C using
+   the same [numerical contract](results/apple-m1-nbody-portability/README.md)
+   and precision criteria. Measure parallel Quickhull against multicore PBBS.
 2. Qualify [the same sources](results/apple-m1-validation/sources.csv)
    and matched controls on the study's hardware. Keep compilation,
    transfers, peak storage, input generation and all failures visible.

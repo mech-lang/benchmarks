@@ -8,6 +8,10 @@ identical across targets. Counted lines exclude blank lines and comments.
 
 [Checked ratios](ratios.csv) · [One CPU worker, archived](../apple-m1-full-draft16/nbody.json) · [Four CPU workers](cpu.json) · [Metal 1k](1000/gpu.json) · [Metal 10k](10000/gpu.json) · [Metal 100k](100000/gpu.json) · [Compiler output hashes](recompiled.json)
 
+The [completed N-body comparison](../apple-m1-validation/README.md#n-body-repeats)
+includes the initial pairs below and the later launches in both orders.
+It reports timing precision and intervals for each CPU and GPU size.
+
 ## Results
 
 Each cell divides the comparison program's time by Mech's time **on

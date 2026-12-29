@@ -8,12 +8,12 @@ from pathlib import Path
 from statistics import fmean
 
 from attention_portability import paired_interval
+from baseline_cpu import rse
 from draft16_suite import check
 from full_report import units
 from paper_results import read_paper
 from portability import LANGUAGES, coverage, datasets, ratio
 from run import ROOT, file_digest
-from validation_hull import rse
 from validation_samples import SOURCES, STUDY, load
 
 TARGETS = {"1c": ("one worker", "one core"), "cpu": ("four workers", "32 cores"),

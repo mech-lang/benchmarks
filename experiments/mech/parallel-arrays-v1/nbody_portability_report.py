@@ -1,6 +1,7 @@
 """Check numerical contracts and launch records before computing time ratios."""
 import argparse
 import csv
+from datetime import datetime
 import json
 import statistics
 import subprocess
@@ -10,8 +11,9 @@ from pathlib import Path
 
 import array_cpu
 from baseline_cpu import checked_time
-from nbody_portability import (CONTROL, GPU, SOURCE, STUDY, archive, check, dense_control,
-                               digest, file_digest, make_item, make_plans)
+from nbody_portability import (CONTROL, GPU, MAX_PAIRS, MIN_PAIRS, ORIGINAL, SOURCE, STUDY, archive, check,
+                               check_extension, dense_control, digest, extra_order, file_digest,
+                               make_item, make_plans, precise)
 
 
 def ratio(calls, field="seconds"):
@@ -57,6 +59,76 @@ def load(directory):
     def read(rel):
         return json.loads((directory/rel).read_text())
     return read("cpu.json"), [read(f"{n}/gpu.json") for n in STUDY], read("recompiled.json")
+
+
+def merge_repeats(original, extra, source):
+    """Pool the two campaigns without changing the initial timing records."""
+    check(extra["extends_sha256"], file_digest(source), "archived timing file")
+    started = datetime.fromisoformat(extra["started_utc"])
+    if started <= datetime.fromisoformat(original["started_utc"]):
+        raise ValueError("expected additional observations after the original series")
+    runs = []
+    for base, added in zip(original["runs"], extra["runs"], strict=True):
+        check_extension(extra, added, original, base)
+        last = started
+        kernel = original["kernel"]
+        combined = base["launches"] + added["launches"]
+        if not 2*MIN_PAIRS <= len(combined) <= 2*MAX_PAIRS or len(combined) % 4:
+            raise ValueError("incomplete N-body pairs")
+        order = extra_order(kernel, base["n"], len(combined)//2)
+        check([c["side"] for c in added["launches"]], order, "additional launch order")
+        refs = {c["side"]: c for c in base["launches"]}
+        if kernel == "cpu":
+            workers = []
+            for link in added.get("previous_links", []):
+                if not len(workers) < link["end"] < len(order):
+                    raise ValueError("invalid CPU relink boundary")
+                workers.extend([link["worker_sha256"]] * (link["end"] - len(workers)))
+            workers.extend([added["build"]["worker_sha256"]] * (len(order) - len(workers)))
+        for i, call in enumerate(added["launches"]):
+            start = datetime.fromisoformat(call["started_utc"])
+            finish = datetime.fromisoformat(call["ended_utc"])
+            if not last <= start < finish:
+                raise ValueError("overlapping or repeated trajectory")
+            last = finish
+            check(call["output_sha256"], base["output_sha256"], "strict final positions")
+            elapsed = checked_time(call["seconds"])
+            if not elapsed <= checked_time(call["process_seconds"]) <= (finish-start).total_seconds():
+                raise ValueError("inconsistent kernel, process and launch times")
+            check(set(call["vm_pages"]), {"Compressions", "Decompressions", "Swapins", "Swapouts"},
+                  "VM counters")
+            if any(type(x) is not int or x < 0 for x in call["vm_pages"].values()):
+                raise ValueError("invalid page count")
+            if kernel == "gpu":
+                for key in ("device", "paired", "submissions"):
+                    check(call[key], refs[call["side"]][key], key)
+                if checked_time(call["gpu_seconds"]) > elapsed:
+                    raise ValueError("device time exceeds elapsed time")
+            else:
+                binary = workers[i] if call["side"] == "mech" else extra["native_sha256"]
+                check(call["executable_sha256"], binary, "CPU worker")
+        if any(precise(combined[:k]) for k in range(2*MIN_PAIRS, len(combined), 4)):
+            raise ValueError("continued after reaching the precision target")
+        if len(combined) < 2*MAX_PAIRS and not precise(combined):
+            raise ValueError("stopped before reaching the precision target")
+        runs.append(dict(base, launches=combined))
+    return dict(original, runs=runs, repeat_revision=extra["mech_revision"])
+
+
+def extended(directory, cpu, gpu):
+    def merge(report, path):
+        extra = json.loads((directory/path).read_text())
+        return merge_repeats(report, extra, ORIGINAL/path)
+
+    pooled_cpu = merge(cpu, "cpu.json")
+    pooled_gpu = [merge(report, f"{n}/gpu.json") for n, report in zip(STUDY, gpu, strict=True)]
+    # The timing campaigns share a machine. Check all six series together.
+    calls = [c for doc in [pooled_cpu, *pooled_gpu] for row in doc["runs"]
+             for c in row["launches"] if "started_utc" in c]
+    calls.sort(key=lambda c: c["started_utc"])
+    if any(a["ended_utc"] > b["started_utc"] for a, b in zip(calls, calls[1:])):
+        raise ValueError("concurrent benchmark launches")
+    return pooled_cpu, pooled_gpu
 
 
 def validate(multicore, gpu_files, receipt):

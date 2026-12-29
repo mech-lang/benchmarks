@@ -1,9 +1,7 @@
 """Run the 48-line recursive source directly against the study's PBBS control."""
 import argparse
-import math
 import os
 from pathlib import Path
-from statistics import fmean, stdev
 import subprocess
 import tempfile
 
@@ -20,19 +18,13 @@ PAIR_LIMIT = 6
 PROGRAMS = ("mech", "pbbs")
 
 
-def rse(values):
-    if len(values) < 2:
-        return None
-    return stdev(values) / math.sqrt(len(values)) / fmean(values)
-
-
 def times(launches, program):
     return [cpu.checked_time(t) for call in launches if call["program"] == program
             for t in call["seconds"]]
 
 
 def precise(launches):
-    return all(rse(times(launches, program)) < 0.03 for program in PROGRAMS)
+    return all(cpu.rse(times(launches, program)) < 0.03 for program in PROGRAMS)
 
 
 def order(index, pair):

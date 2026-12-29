@@ -1,10 +1,15 @@
 # Checking Mech against the parallel array language study
 
-**On the Apple M1, the same Mech program for each workload matched or
-beat both its four-worker and Metal baselines on all ten eligible inputs
-by mean elapsed time.** Seven of those comparisons have ten or more
-timed calls and relative standard errors below 3% on each side of both
-targets. All three N-body inputs still need more repetitions.
+**Mech reached parity on both the four-worker CPU and Metal for all
+10 eligible inputs on the Apple M1.** All 20 comparisons meet the timing
+criteria of at least ten calls per implementation and relative standard
+error below 3% on each side. Each workload used the same Mech source
+across targets. The [N-body repeats](#n-body-repeats) complete this check.
+
+The paper did not measure Mech. Applying our single-source rule to the
+[published results](#what-the-published-numbers-support) gives **1/10**
+at parity for the languages in the paper. The experiments used different
+machines and controls.
 
 Before the Metal change, nine of the ten paired means reached parity. Keeping
 large Metal buffers available while smaller grids ran brought MultiGrid C
@@ -22,9 +27,9 @@ is a separate check. The paired test is our additional question.
 
 | Workload | Input | One worker | Four workers | Metal | Lower of four and Metal |
 | --- | --- | ---: | ---: | ---: | ---: |
-| N-body | 1k † | 1.941× | 1.831× | 1.505× | 1.505× |
-| N-body | 10k † | 1.984× | 1.876× | 1.764× | 1.764× |
-| N-body | 100k † | 1.954× | 1.908× | 1.640× | 1.640× |
+| N-body | 1k | 1.941× † | 1.729× | 1.481× | 1.481× |
+| N-body | 10k | 1.984× † | 1.820× | 1.762× | 1.762× |
+| N-body | 100k | 1.954× † | 1.955× | 1.639× | 1.639× |
 | MultiGrid | A | 1.039× | 1.105× | 1.092× | 1.092× |
 | MultiGrid | B | 1.074× | 1.342× | 1.160× | 1.160× |
 | MultiGrid | C | 1.236× | 1.371× | 1.285× | 1.285× |
@@ -36,14 +41,16 @@ is a separate check. The paired test is our additional question.
 | Quickhull | Rectangle | 3.254× | Pending | No baseline | — |
 | Quickhull | Quadratic | 4.618× | Pending | No baseline | — |
 
-* † marks preliminary means. N-body has one full trajectory per side on
-  one worker and Metal, and two on four workers. Each trajectory contains
-  100 billion ordered interactions. The three unmeasured CPU comparisons
-  require parallel Quickhull. The paper has no GPU Quickhull baseline.
+* † Only the one-worker N-body column is preliminary. It has one
+  trajectory per side and is outside the paired score. The three
+  unmeasured CPU comparisons require parallel Quickhull. The paper has
+  no GPU Quickhull baseline.
 * Of the 36 dataset and target combinations with baselines in the paper,
   we measured 33 locally. Mech had the lower mean time in **33/33**,
-  including **24/24** that met the call count and precision criteria.
-  The latter cover **7/7** paired inputs at both 80% and parity.
+  including **30/30** that met the call count and precision criteria.
+  For the paired inputs, all 20 individual 95% intervals for the ratio of
+  baseline time to Mech time lie above 1. The intervals have no adjustment for
+  multiple comparisons.
 * Scores describe this 8 GB M1 Mac mini on AC power with four CPU workers
   and a shared-memory GPU. The paper used two 16-core AMD EPYC 7313
   processors and an NVIDIA A30. Different hardware, implementations and
@@ -94,6 +101,15 @@ Sections 5.3 and 9.7 describe distinct DaCe programs for CPU and GPU on
 N-body and attention. Admitting those pairs adds both width-128 attention
 inputs at 80%, for **4/10**, with parity unchanged. The [paired data](paired.csv)
 identify the winning languages and compare the two eligibility rules.
+
+The [Appendix A means](../../appendix.csv) show why the paired count
+is small. Futhark reached 1.478× on the GPU at 10k bodies, but the CPU
+ratio of 535.19/559.25 was 0.957×. At 100k it reached 1.026× on the CPU
+and 1.182× on the GPU. On MultiGrid A, Futhark achieved 1.534× on the
+GPU and 0.190× on the CPU. The [authors](https://www.sciencedirect.com/science/article/pii/S074373152600153X)
+discuss CPU scheduling overhead and differences between the two
+backends in Sections 6.3 and 10.4.
+These observations describe the implementations tested in the paper.
 
 ## Do the workloads match?
 
@@ -147,6 +163,84 @@ Accelerate 399, Futhark 448, SaC 479, CPU baselines 2,545 and GPU
 baselines 5,981. DaCe has no complete total. Mech excludes generators,
 host drivers and compiler code. The different boundaries and incomplete
 target coverage limit what can be inferred about development effort.
+
+## N-body repeats
+
+We added **126 full trajectories** to the 18 in the initial paired study,
+keeping every observation. Each trajectory represents 100 billion
+ordered interactions. Every final position matched the pinned strict C
+output byte for byte. Each timed entry ran in a fresh process. The CPU baseline
+is strict four-worker OpenMP C. The GPU baseline is handwritten Metal.
+Both GPU programs use the same software FP64 primitives.
+
+For equal masses, reversing a pair negates its contribution. Mech
+derives this property from the operations in the source and checks
+the masses and numeric bounds at runtime. The proof is in
+`hosts/gpu/src/fused_f64/tile/pairs.rs` in the Mech checkout. This lets it
+compute each interaction once for both bodies while preserving the
+order of additions for each body. If the checks fail, the
+[original calculation](../apple-m1-nbody-portability/README.md#arithmetic-and-schedules)
+still runs. The controls compute both directions separately. The
+ratios include this difference in work. GFLOP/s here describes nominal
+work for the original problem, independent of the instruction count.
+
+Mech finished sooner in **all 72 pairs**. At each size on each target,
+even the slowest Mech trajectory finished sooner than the fastest control.
+The time columns give mean seconds per complete trajectory. The last
+column is the larger of the two relative standard errors. The ratio
+divides baseline mean elapsed time by Mech mean elapsed time.
+
+| Bodies | Target | Pairs | Mech | Baseline | Ratio | 95% interval | Max RSE |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1k | Four workers | 14 | 26.55 | 45.89 | 1.729× | 1.646–1.821× | 2.824% |
+| 1k | Metal | 10 | 264.25 | 391.38 | 1.481× | 1.474–1.488× | 0.223% |
+| 10k | Four workers | 18 | 22.71 | 41.34 | 1.820× | 1.732–1.920× | 2.877% |
+| 10k | Metal | 10 | 220.77 | 388.98 | 1.762× | 1.761–1.762× | 0.010% |
+| 100k | Four workers | 10 | 21.05 | 41.16 | 1.955× | 1.924–1.987× | 0.723% |
+| 100k | Metal | 10 | 224.01 | 367.09 | 1.639× | 1.638–1.640× | 0.022% |
+
+We alternated launch order, continuing from two CPU pairs and one GPU
+pair per size. At ten pairs we checked both relative standard errors.
+If either reached 3%, we kept the data and added two pairs, one in
+each order, until both passed. The stopping rule uses precision alone.
+The runner caps each series at 24 pairs and the report still checks
+precision at the cap.
+
+Other CPU activity was visible during the campaign, including a separate
+compiler process. This may have contributed to timing variation. The
+table shows each checkpoint for the CPU sizes that needed extra pairs.
+The resulting intervals are descriptive because the sample size depends
+on the observed variation.
+
+| Bodies | Pairs | Mech RSE | Strict C RSE | Ratio |
+| --- | ---: | ---: | ---: | ---: |
+| 1k | 10 | 3.506% | 1.531% | 1.696× |
+| 1k | 12 | 3.136% | 1.348% | 1.713× |
+| 1k | 14 | 2.824% | 1.167% | 1.729× |
+| 10k | 10 | 4.904% | 0.781% | 1.770× |
+| 10k | 12 | 4.176% | 0.656% | 1.789× |
+| 10k | 14 | 3.627% | 0.563% | 1.802× |
+| 10k | 16 | 3.211% | 0.498% | 1.811× |
+| 10k | 18 | 2.877% | 0.444% | 1.820× |
+
+[Order and sample checks](sensitivity.csv) show the initial ratios,
+the added pairs alone and each launch order separately. Every one of
+these N-body comparisons favored Mech. The strict CPU baseline and the
+Metal control implement the same update as Mech. The earlier fast-math
+comparison has a separate numerical contract.
+
+The [original CPU and GPU measurements](../apple-m1-nbody-portability/README.md)
+and additional [CPU](nbody/cpu.json), [1k Metal](nbody/1000/gpu.json),
+[10k Metal](nbody/10000/gpu.json) and [100k Metal](nbody/100000/gpu.json)
+files are kept separately. In [m1.csv](m1.csv), a plus sign separates
+the original checkout from the repeat checkout. The repeat checkout
+was `22836e0396`. Its installed driver matched the [recompilation
+record](../apple-m1-nbody-portability/recompiled.json) from `142439479b`.
+The [audit](../../nbody_portability_report.py) checks input frames,
+generated CPU objects, host sources, shaders, executable identities,
+launch order and results against the original records. Linked Rust
+worker hashes can change with the temporary build path. Each new CPU
+launch records its executable hash.
 
 ## MultiGrid time outside GPU execution
 
@@ -218,9 +312,10 @@ allocator and the first two tuned launches remain in
   four warmups.
 * [The detailed file](m1.csv) also groups CPU calls by process and treats
   each attention GPU submission as one observation. Requiring ten of
-  these observations per side leaves four inputs with both targets
-  covered. They are the three MultiGrid classes and 32,768 × 64
-  attention. All four reached parity on both targets.
+  these observations per side covers seven paired inputs, including all
+  N-body and MultiGrid inputs and 32,768 × 64 attention. All seven
+  reached parity. The other three attention CPU comparisons have eight
+  independent launch pairs and 24 timed calls per side.
 * When there are at least four pairs the file gives individual 95% Fieller
   intervals for the ratio of means using the [paired method](../../attention_portability.py).
   The one-worker 16,384 × 64 uniform attention interval includes parity.
@@ -249,7 +344,23 @@ The last command uses Poppler's `pdftotext -layout` with the
 Use `python3 paper_validation.py --write` to rebuild only the derived
 CSVs and summary. The PDF and compiled binaries stay outside the repository.
 
-To collect the additional data on the original machine, use the
+To repeat N-body on the original machine, use the [original setup](../apple-m1-nbody-portability/README.md#reproduction),
+including the pinned strict C executable and the driver from the
+[recompilation record](../apple-m1-nbody-portability/recompiled.json).
+Use a fresh scratch directory and run the two targets sequentially.
+Repeating a command resumes matching checkpoints.
+
+```sh
+report=$(mktemp -d)
+cp -R results/apple-m1-validation/metal results/apple-m1-validation/*.json "$report/"
+repeat="$report/nbody"
+python3 nbody_portability.py gpu --mech "$mech" --work "$repeat" --complete-ten
+python3 nbody_portability.py cpu --mech "$mech" --native "$native" --work "$repeat" --complete-ten
+python3 paper_validation.py --folder "$report" --write
+cat "$report/paired.csv"
+```
+
+For Quickhull and MultiGrid on the original machine, use the
 [PBBS executable and generator](../apple-m1-baselines/README.md),
 [prepared final grid directory](../apple-m1-grid-portability/README.md)
 and a copy of the [serial grid archive](../apple-m1-grid-layout/README.md)

@@ -63,12 +63,17 @@ def launches(report, row, baseline, mech, native):
     def read(side, field="seconds"):
         return [c[field] for c in row["launches"] if c["side"] == side]
     device = tuple(read(s, "gpu_seconds") for s in (mech, native)) if report["kernel"] == "gpu" else None
-    return Measurement(baseline, read(mech), read(native), report["mech_revision"], device_times=device)
+    revision = report["mech_revision"]
+    if "repeat_revision" in report and report["repeat_revision"] != revision:
+        revision += "+" + report["repeat_revision"]
+    return Measurement(baseline, read(mech), read(native), revision, device_times=device)
 
 
-def nbody():
+def nbody(supplement=None):
     cpu, gpu, receipt = body.load(RESULTS/"apple-m1-nbody-portability")
     ratios = body.validate(cpu, gpu, receipt)
+    if supplement is not None:
+        cpu, gpu = body.extended(supplement, cpu, gpu)
     serial = archive("apple-m1-full-draft16/nbody")
     check(serial["workers"], 1, "serial N-body")
     for i, (n, _, one, four, metal, _) in enumerate(ratios):
@@ -76,8 +81,13 @@ def nbody():
         r = serial["runs"][i]
         yield (name, "1c"), Measurement("Strict C", r["mech"], r["native"],
                                        serial["mech_revision"]).reconcile(one)
-        yield (name, "cpu"), launches(cpu, cpu["runs"][i], "Strict C", "mech", "native").reconcile(four)
-        yield (name, "gpu"), launches(gpu[i], gpu[i]["runs"][0], "Metal", "mech", "native").reconcile(metal)
+        for target, report, row, baseline, ratio in (
+                ("cpu", cpu, cpu["runs"][i], "Strict C", four),
+                ("gpu", gpu[i], gpu[i]["runs"][0], "Metal", metal)):
+            item = launches(report, row, baseline, "mech", "native")
+            if supplement is None:
+                item.reconcile(ratio)
+            yield (name, target), item
 
 
 def extend_grid(data, group, folder, reference):
@@ -190,7 +200,22 @@ def quickhull(path):
         yield (key, "1c"), Measurement("PBBS", m, b, data["mech_revision"], validation_hull.SAMPLES)
 
 
-def sensitivity(samples, grid_path):
+def sensitivity(samples, grid_path, pooled):
+    # The initial launches are part of the pooled means. Show how the
+    # conclusions change using only the new runs or either launch order.
+    first = {f"{n//1000}k": i % 2 for i, n in enumerate(body.STUDY)}
+    for (name, target), original in nbody():
+        if target == "1c":
+            continue
+        item = pooled[name, target]
+        offset = first[name]
+        for variant, subset in (("original sample count", slice(0, len(original.mech))),
+                                ("new pairs only", slice(len(original.mech), None)),
+                                ("Mech first", slice(offset, None, 2)),
+                                ("baseline first", slice(1-offset, None, 2))):
+            yield dict(workload="nbody", dataset=name, target=target, variant=variant,
+                       ratio=fmean(item.native[subset])/fmean(item.mech[subset]),
+                       validation="exact positions")
     # Keep the earlier fast-math controls paired with the Mech launches from
     # their own study. Two final trajectories disagree with the strict result.
     rows = full_report.nbody_rows(full_report.FULL, archive("apple-m1-ordered-scans/nbody"))
@@ -216,11 +241,11 @@ def sensitivity(samples, grid_path):
 def load(folder=STUDY):
     both = attention_samples()
     grid_path = RESULTS/"apple-m1-grid-portability"
-    main = {**dict(nbody()), **dict(grid_samples(grid_path, folder)),
+    main = {**dict(nbody(folder/"nbody")), **dict(grid_samples(grid_path, folder)),
             **both["uniform"], **dict(quickhull(folder/"quickhull.json"))}
     # Only replace the three GPU comparisons. Each series keeps its own
     # contemporaneous handwritten control, including the pre-change runs.
     updated = dict(retained_grid(folder/"metal", grid.load(grid_path)))
     prior = {key: main[key] for key in updated}
     main.update(updated)
-    return main, list(sensitivity(both, grid_path)), prior
+    return main, list(sensitivity(both, grid_path, main)), prior

@@ -1,5 +1,6 @@
 """Run the same checked 19-line recurrence on a four-worker CPU and Metal."""
 import argparse
+from datetime import datetime, timezone
 import json
 from pathlib import Path
 import struct
@@ -17,6 +18,109 @@ from run import ROOT, digest, file_digest
 SOURCE = ROOT / "nbody-openmp.mec"
 CONTROL = "apple-m1-ordered-scans/nbody"
 GPU = ROOT / "m1/gpu"
+ORIGINAL = ROOT / "results/apple-m1-nbody-portability"
+MIN_PAIRS = 10
+MAX_PAIRS = 24
+
+
+def extra_order(kernel, n, pairs=MIN_PAIRS):
+    """Continue the original alternating pairs without counting them twice."""
+    order = ["mech", "native"]
+    if list(STUDY).index(n) % 2:
+        order.reverse()
+    first = 2 if kernel == "cpu" else 1
+    return [side for i in range(first, pairs) for side in (order[::-1] if i % 2 else order)]
+
+
+def precise(calls):
+    """Only stop at a complete block with equal numbers in both launch orders."""
+    if len(calls) < 2*MIN_PAIRS or len(calls) % 4:
+        return False
+    for side in ("mech", "native"):
+        values = [cpu.checked_time(c["seconds"]) for c in calls if c["side"] == side]
+        check(len(values), len(calls)//2, "paired calls")
+        if cpu.rse(values) >= 0.03:
+            return False
+    return True
+
+
+def check_extension(report, item, original, previous):
+    """Match the actual timed artifacts even across later repository revisions."""
+    check(report["driver_sha256"], archive("apple-m1-nbody-portability/recompiled")["driver_sha256"],
+          "driver that reproduced the CPU objects and Metal shaders")
+    for key in ("cpu", "system", "power", "cfal", "gcc", "kernel", "workers", "source",
+                "source_sha256"):
+        check(report[key], original[key], key)
+    for key in ("n", "steps", "input_sha256", "frame_sha256", "output_sha256"):
+        check(item[key], previous[key], key)
+    if report["kernel"] == "cpu":
+        check(report["native_sha256"], original["native_sha256"], "strict executable")
+        for key in ("program", "source_sha256", "host_sha256", "objects", "layout"):
+            check(item["build"][key], previous["build"][key], key)
+    else:
+        for key in ("host_sha256", "arithmetic_sha256", "control_sha256", "runner_sha256",
+                    "dense_host_sha256", "dense_control_sha256", "dense_runner_sha256"):
+            check(report.get(key), original.get(key), key)
+        for key in ("shaders", "pair_block", "scratch"):
+            check(item[key], previous[key], key)
+
+
+def schedule(args, report, item, initial):
+    """Checkpoint each successful full trajectory and resume only a matching prefix."""
+    if not args.complete_ten:
+        for side in initial:
+            yield side
+            cpu.save(args, report)
+        return
+    kernel, n = args.kernel, item["n"]
+    rel = Path("cpu.json") if kernel == "cpu" else Path(str(n))/"gpu.json"
+    origin = ORIGINAL/rel
+    original = json.loads(origin.read_text())
+    previous, = [r for r in original["runs"] if r["n"] == n]
+    check_extension(report, item, original, previous)
+    check([s["side"] for s in previous["launches"]], initial, "archived order")
+    report["extends_sha256"] = file_digest(origin)
+    path = args.work/(kernel+".json")
+    sides = extra_order(kernel, n, MAX_PAIRS)
+    remaining_rows = []
+    if path.exists():
+        saved = json.loads(path.read_text())
+        for key in ("extends_sha256", "mech_revision", "driver_sha256"):
+            check(saved[key], report[key], key)
+        report["started_utc"] = saved["started_utc"]
+        # An earlier size may still need more pairs when later sizes have
+        # finished. Keep the untouched suffix in every atomic checkpoint.
+        remaining_rows = saved["runs"][len(report["runs"]):]
+        for old in saved["runs"]:
+            if old["n"] != n:
+                continue
+            check_extension(report, item, saved, old)
+            calls = old["launches"]
+            check([c["side"] for c in calls], sides[:len(calls)], "repeat prefix")
+            for call in calls:
+                check(call["output_sha256"], item["output_sha256"], "saved positions")
+                cpu.checked_time(call["seconds"])
+            if len(calls) == len(sides) or precise(previous["launches"] + calls):
+                item.update(old)
+                return
+            item["launches"].extend(calls)
+            if kernel == "cpu":
+                # The Rust executable embeds the temporary link path. Track
+                # link boundaries while requiring identical objects and host.
+                item["previous_links"] = old.get("previous_links", []) + [
+                    dict(end=len(calls), worker_sha256=old["build"]["worker_sha256"])]
+    for side in sides[len(item["launches"]):]:
+        started = datetime.now(timezone.utc).isoformat()
+        print(started, kernel, n, side, "additional launch", len(item["launches"])+1, flush=True)
+        yield side
+        call = item["launches"][-1]
+        call.update(started_utc=started, ended_utc=datetime.now(timezone.utc).isoformat())
+        tmp = path.with_suffix(".tmp")
+        checkpoint = dict(report, runs=report["runs"]+remaining_rows)
+        tmp.write_text(json.dumps(checkpoint, indent=2, allow_nan=False)+"\n")
+        tmp.replace(path)
+        if precise(previous["launches"] + item["launches"]):
+            break
 
 
 def dense_control(n):
@@ -96,9 +200,10 @@ def run_cpu(args):
                     return float(out), (Path(folder)/"positions.bin").read_bytes()
 
             order = ["mech", "native"][::(-1)**i]
-            for side in order + order[::-1]:
+            for side in schedule(args, report, item, order + order[::-1]):
                 launch(item, side, mech if side == "mech" else native)
-                cpu.save(args, report)
+                if args.complete_ten:
+                    item["launches"][-1]["executable_sha256"] = file_digest(worker if side == "mech" else strict)
 
 
 def metal_control(metal, n, layout):
@@ -183,15 +288,17 @@ def run_gpu(args):
                         shaders={k:digest(v["source"].encode()) for k,v in plans.items()},
                         scratch={k:v["layout"]["scratch_bytes"] for k,v in plans.items()})
             report["runs"].append(item)
-            for side in ["mech", "native"][::(-1)**i]:
+            for side in schedule(args, report, item, ["mech", "native"][::(-1)**i]):
                 print("Starting Metal", n, side, time.ctime(), flush=True)
                 gpu_call(runner, tmp, plans, side, buf, item)
-                cpu.save(args, report)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("kernel", choices=["cpu", "gpu"])
+    parser.add_argument("--complete-ten", action="store_true",
+                        help="reach ten pairs, then add balanced pairs until both RSEs are below 3%% "
+                             "or 24 pairs are recorded, in a separate work directory")
     parser.add_argument("--size", type=int, choices=STUDY,
                         help="rerun one GPU size directly into its --work subdirectory")
     parser.add_argument("--native", type=lambda p: Path(p).resolve())
