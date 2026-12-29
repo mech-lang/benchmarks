@@ -64,7 +64,7 @@ def verify_controls(cases):
         check(row["results"], {s: expected["checked"]["result"] for s in TARGETS}, "control residuals")
 
 
-def verify_group(group, report, record, prior):
+def verify_group(group, report, record, prior, *, supplement=False):
     for key in ("system","cpu","power","cfal","gcc"):
         check(report[key], prior[key], key)
     for key in ("mech_revision","source_sha256"):
@@ -78,7 +78,8 @@ def verify_group(group, report, record, prior):
         for key in ("dataset","n","steps","input_sha256","native_sha256"):
             check(row[key], ref[key], label+" "+key)
         check(report["page_bytes"], ref["page_size"], "page size")
-        check([s["side"] for s in row["launches"]], order(group,label), "paired launch order")
+        check([s["side"] for s in row["launches"]], order(group, label, supplement=supplement),
+              "paired launch order")
         for call in row["launches"]:
             side = call["side"]
             sha = ref["native_sha256"] if side == "nas" else record["builds"][side]["worker_sha256"]

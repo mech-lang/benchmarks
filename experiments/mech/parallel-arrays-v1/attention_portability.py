@@ -14,10 +14,10 @@ from run import ROOT, digest, file_digest
 RESULTS = ROOT / "results/apple-m1-attention"
 DRAFT16 = ROOT / "results/apple-m1-attention-draft16"
 TARGETS = ("CPU 1", "CPU 4", "GPU")
-# Two-sided 95% Student critical values by degrees of freedom for 4, 8, ...
-# independent CPU launch pairs and 30 paired GPU submissions.
-CRITICAL = {3: 3.182446, 7: 2.364624, 11: 2.200985, 15: 2.131450,
-            19: 2.093024, 23: 2.068658, 29: 2.045230}
+# Two-sided 95% Student critical values by degrees of freedom for paired
+# CPU launches, GPU submissions and solves in the validation report.
+CRITICAL = {3: 3.182446, 5: 2.570582, 7: 2.364624, 9: 2.262157, 11: 2.200985,
+            15: 2.131450, 19: 2.093024, 23: 2.068658, 29: 2.045230}
 
 
 def require(ok, reason):

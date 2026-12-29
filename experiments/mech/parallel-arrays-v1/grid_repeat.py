@@ -120,8 +120,9 @@ def main():
         for key, exe in workers.items():
             check(file_digest(exe), controls["builds"][key]["worker_sha256"], "Mech worker")
         if args.add_pairs:
-            if len(args.add_pairs) != len(full["runs"]) or min(args.add_pairs) < 1:
-                parser.error("give one positive pair count per input")
+            if (len(args.add_pairs) != len(full["runs"])
+                    or min(args.add_pairs) < 0 or not any(args.add_pairs)):
+                parser.error("give nonnegative counts and extend at least one input")
             rows = json.loads(path.read_text())
             verify_repeat(full, controls, rows)
             counts = args.add_pairs
@@ -129,6 +130,8 @@ def main():
             rows = [dict(dataset=r["dataset"], samples=[]) for r in full["runs"]]
             counts = [1]*len(rows)
         for case, row, count in zip(full["runs"], rows, counts, strict=True):
+            if not count:
+                continue
             label = case["dataset"]
             workers["nas"] = args.nas / f"mg.{label}.x"
             check(file_digest(workers["nas"]), case["native_sha256"], "NAS binary")

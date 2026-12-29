@@ -6,7 +6,23 @@ numerical program on the CPU and tests whether the compute backend can lower
 it. We use the published measurements to calculate how often the same
 implementation cleared a performance threshold on both machines.
 
-## MultiGrid on the M1 CPU and GPU
+## Combined M1 results and paper validation
+
+The [validation report](results/apple-m1-validation/README.md) compares
+the same Mech sources with local baselines on **33 of the paper's 36
+dataset and target combinations**. The [M1 measurements](results/apple-m1-validation/m1.csv)
+include the 48-line Quickhull program against PBBS and ten calls per
+implementation for every MultiGrid comparison. [Paired scores](results/apple-m1-validation/paired.csv)
+use the lower of the four-worker and Metal ratios. All ten means reached
+80% on both targets. Nine reached parity. Seven inputs met the precision
+criteria on both targets and the three N-body results are preliminary.
+
+The [published measurements](results/apple-m1-validation/paper.csv) stay
+on their own EPYC and A30 hardware. Run `python3 paper_validation.py`
+to check the local results and the calculations using both printed tables
+and Appendix A. The individual reports below retain their earlier runs.
+
+## Original MultiGrid comparison on the M1 CPU and GPU
 
 The [same 71 lines](multigrid-typed.mec) ran on one CPU worker, four CPU
 workers and Metal. In the [paired M1 comparison](results/apple-m1-grid-portability/README.md),
@@ -498,7 +514,7 @@ change for each of 36 instances. It includes single-core CPU results.
 Strict threshold comparisons on the printed numbers give the following
 counts.
 
-| Source | At least 100% | Above 80% | Below 50% |
+| Source | At least 100% | Above 80% | At most 50% |
 | --- | ---: | ---: | ---: |
 | Reported in Section 10.3 | 23 | 28 | 2 |
 | Tables 5–8 | 23 | 27 | 2 |
@@ -513,14 +529,14 @@ from recalculations.
 
 ## What would establish portability
 
-1. Freeze a source hash and numerical contract per workload. Qualify the
-   full sizes, input generators and outputs before recording speed.
-   The CPU baseline run covers all 13 sizes. The original Futhark run covered nine.
-2. Extend the two-sample M1 baseline runs under the same hardware and power
-   conditions as Mech. Record one-core, multicore and GPU results separately.
-   Use at least ten samples and check relative standard error below 3%
-   before interpreting means. Keep compilation, transfers, peak storage,
-   source size and all failures visible.
+1. Repeat full N-body trajectories on one worker, four workers and Metal
+   in both launch orders. Keep the strict [numerical contract](results/apple-m1-nbody-portability/README.md)
+   and require at least ten calls and relative standard error below 3%
+   on each side. Measure parallel Quickhull against multicore PBBS.
+2. Qualify [the same sources](results/apple-m1-validation/sources.csv)
+   and matched controls on the study's hardware. Keep compilation,
+   transfers, peak storage, input generation and all failures visible.
+   Compare against unrounded study measurements when available.
 3. Compare resident execution against a retained implementation with
    equivalent observations. Vary the input cadence and invalidation scope,
    expose intermediate states, then inject a failed turn. Check rollback

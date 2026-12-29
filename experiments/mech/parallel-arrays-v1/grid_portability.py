@@ -180,11 +180,14 @@ def run_nas(folder, nas, ref):
                 verified=True, workers=4)
 
 
-def order(group, label):
+def order(group, label, *, supplement=False):
     sequence = ["nas", "team"] if group == "cpu" else ["metal", "hand"]
     if label == "B":
         sequence.reverse()
-    return (sequence + sequence[::-1]) * (2 if group == "cpu" and label != "C" else 1)
+    blocks = 2 if group == "cpu" and label != "C" else 1
+    # Each block times both programs twice, once in each order. The
+    # validation pass completes five blocks including the original timings.
+    return (sequence + sequence[::-1]) * (5 - blocks if supplement else blocks)
 
 
 def check_metal_files(work, builds):
@@ -193,12 +196,13 @@ def check_metal_files(work, builds):
     check(file_digest(work/"metal/libgrid.dylib"), builds["metal"]["dylib_sha256"], "Metal bridge")
 
 
-def measure(args, builds):
+def measure(args, builds, *, supplement=False):
     check_metal_files(args.work, builds)
     for group in ("cpu", "gpu"):
         report = cpu.metadata(args, 4 if group == "cpu" else 0)
         report.update(kernel=group, page_bytes=os.sysconf("SC_PAGE_SIZE"),
                       source_sha256=file_digest(SOURCE))
+        filename = ("extra-" if supplement else "") + group + ".json"
         for ref in archive(PRIOR+"/multigrid")["runs"]:
             label = ref["dataset"]
             n, steps = STUDY[label]
@@ -212,7 +216,7 @@ def measure(args, builds):
                 # Prepare identical input outside both programs' timed regions.
                 run_nas(folder, nas, ref)
                 check(file_digest(rhs), ref["input_sha256"], "NAS input")
-                for side in order(group, label):
+                for side in order(group, label, supplement=supplement):
                     before = vm_counters()
                     start = time.perf_counter()
                     if side == "nas":
@@ -234,7 +238,7 @@ def measure(args, builds):
                     print(group, label, side, call["seconds"], call["result"], call["vm_pages"]["Swapouts"],
                           flush=True)
             report["runs"].append(row)
-            save(args.work/(group+".json"), report)
+            save(args.work/filename, report)
 
 
 if __name__ == "__main__":
@@ -244,10 +248,12 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--prepare-only", action="store_true")
     mode.add_argument("--measure-only", action="store_true")
+    mode.add_argument("--complete-ten", action="store_true",
+                      help="append the missing pairs to separate extra-cpu and extra-gpu files")
     args = parser.parse_args()
     args.kernel = "multigrid"
     args.work.mkdir(parents=True, exist_ok=True)
-    if not args.measure_only:
+    if not (args.measure_only or args.complete_ten):
         compiled = build(args.mech, args.work)
         save(args.work/"build.json", compiled)
         save(args.work/"controls.json", qualify(args.work))
@@ -255,4 +261,10 @@ if __name__ == "__main__":
         compiled = json.loads((args.work/"build.json").read_text())
         check(compiled["mech_revision"], cpu.output(["git","rev-parse","HEAD"],cwd=args.mech), "compiler")
         check(len(json.loads((args.work/"controls.json").read_text())), 48, "control count")
-        measure(args, compiled["builds"])
+        if args.complete_ten:
+            from grid_portability_report import load, summarize
+            summarize(load(args.work))
+            for group in ("cpu", "gpu"):
+                if (args.work/f"extra-{group}.json").exists():
+                    parser.error("supplemental runs already exist")
+        measure(args, compiled["builds"], supplement=args.complete_ten)

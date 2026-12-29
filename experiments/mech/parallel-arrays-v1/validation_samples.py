@@ -1,0 +1,185 @@
+"""Read full solves and trajectories. Reconcile with the individual M1 reports."""
+from dataclasses import dataclass
+import json
+import math
+from statistics import fmean
+
+import attention_portability as attention
+from baseline_cpu import checked_time
+from draft16_suite import archive, check
+import full_report
+import grid_portability_report as grid
+from grid_repeat import PAIR, verify_repeat
+import hull_fusion_report
+import nbody_portability_report as body
+from run import ROOT, file_digest
+import validation_hull
+
+RESULTS = ROOT/"results"
+STUDY = RESULTS/"apple-m1-validation"
+SOURCES = {"nbody": "nbody-openmp.mec", "mg": "multigrid-typed.mec",
+           "attention": "attention-f32.mec", "quickhull": "quickhull-recursive-filters.mec"}
+
+
+@dataclass
+class Measurement:
+    baseline: str
+    mech: list
+    native: list
+    revision: str
+    calls_per_observation: int = 1
+    device_times: tuple | None = None
+
+    def __post_init__(self):
+        if not self.mech or len(self.mech) != len(self.native):
+            raise ValueError("unpaired measurements")
+        if self.calls_per_observation < 1 or len(self.mech) % self.calls_per_observation:
+            raise ValueError("incomplete measurement group")
+        for t in self.mech + self.native:
+            checked_time(t)
+        if self.device_times is not None:
+            for wall, device in zip((self.mech, self.native), self.device_times, strict=True):
+                for elapsed, gpu in zip(wall, device, strict=True):
+                    if checked_time(gpu) > elapsed:
+                        raise ValueError("device time exceeds elapsed time")
+
+    def observations(self):
+        # CPU calls sharing a warmup are one paired process observation.
+        size = self.calls_per_observation
+        return tuple([fmean(series[i:i+size]) for i in range(0, len(series), size)]
+                     for series in (self.mech, self.native))
+
+    @property
+    def ratio(self):
+        return fmean(self.native)/fmean(self.mech)
+
+    def reconcile(self, ratio):
+        if not math.isclose(self.ratio, ratio, rel_tol=1e-12):
+            raise ValueError("ratio disagrees with the workload report")
+        return self
+
+
+def launches(report, row, baseline, mech, native):
+    def read(side, field="seconds"):
+        return [c[field] for c in row["launches"] if c["side"] == side]
+    device = tuple(read(s, "gpu_seconds") for s in (mech, native)) if report["kernel"] == "gpu" else None
+    return Measurement(baseline, read(mech), read(native), report["mech_revision"], device_times=device)
+
+
+def nbody():
+    cpu, gpu, receipt = body.load(RESULTS/"apple-m1-nbody-portability")
+    ratios = body.validate(cpu, gpu, receipt)
+    serial = archive("apple-m1-full-draft16/nbody")
+    check(serial["workers"], 1, "serial N-body")
+    for i, (n, _, one, four, metal, _) in enumerate(ratios):
+        name = f"{n//1000}k"
+        r = serial["runs"][i]
+        yield (name, "1c"), Measurement("Strict C", r["mech"], r["native"],
+                                       serial["mech_revision"]).reconcile(one)
+        yield (name, "cpu"), launches(cpu, cpu["runs"][i], "Strict C", "mech", "native").reconcile(four)
+        yield (name, "gpu"), launches(gpu[i], gpu[i]["runs"][0], "Metal", "mech", "native").reconcile(metal)
+
+
+def grid_samples(folder, supplement=None):
+    data = grid.load(folder)
+    ratios = grid.summarize(data)
+    single, controls, repeat = [archive("apple-m1-grid-layout/"+key)
+                                for key in ("multigrid", "grid-controls", "order-repeat")]
+    verify_repeat(single, controls, repeat)
+    if supplement is not None:
+        new = json.loads((supplement/"extra-serial.json").read_text())
+        last = repeat[-1]
+        check((last["dataset"], last["pairs"], len(new)), ("C", 3, 2*len(PAIR)), "serial extension")
+        last["samples"].extend(new)
+        last["pairs"] += 2
+        verify_repeat(single, controls, repeat)
+        for group in ("cpu", "gpu"):
+            extra = json.loads((supplement/f"extra-{group}.json").read_text())
+            grid.verify_group(group, extra, data["build"], single, supplement=True)
+            if extra["started_utc"] <= data[group]["started_utc"]:
+                raise ValueError("expected a later measurement series")
+            for original, additional in zip(data[group]["runs"], extra["runs"], strict=True):
+                original["launches"].extend(additional["launches"])
+                check(len(original["launches"]), 20, "ten calls on each side")
+    for i, r in enumerate(ratios):
+        name = r["dataset"]
+        m, b = [[c["seconds"] for c in repeat[i]["samples"] if c["worker"] == key]
+                for key in ("current", "nas")]
+        serial = Measurement("NAS", m, b, single["mech_revision"])
+        if supplement is None:
+            serial.reconcile(r["nas_over_mech_one_archived"])
+        else:
+            check(len(m), 10, "one-worker calls")
+        yield (name, "1c"), serial
+        for target, baseline, mech, native, key in [
+                ("cpu", "NAS", "team", "nas", "nas_over_mech_four"),
+                ("gpu", "Metal", "metal", "hand", "hand_over_mech_metal")]:
+            report = data[target]
+            item = launches(report, report["runs"][i], baseline, mech, native)
+            if supplement is None:
+                item.reconcile(r[key])
+            yield (name, target), item
+
+
+def attention_samples():
+    folder = attention.DRAFT16
+    attention.audit(folder)
+    reports, metal, _ = attention.load(folder, folder)
+    ratios = {(s["n"], s["d"], s["inputs"], s["target"]): s["native"]
+              for s in attention.scores(folder, folder)}
+    result = {"uniform": {}, "mixed": {}}
+    for i, r in enumerate(reports[0]["runs"]):
+        n, d = r["n"], r["d"]
+        for mode, samples in result.items():
+            for key, label, series in [("1c", "CPU 1", reports[:1]), ("cpu", "CPU 4", reports[1:]),
+                                       ("gpu", "GPU", [metal[mode]])]:
+                if key == "gpu":
+                    record = series[0]["runs"][i]["runner"]
+                    m, b = record["mech"], record["native"]
+                    device = record["gpu_seconds"]["mech"], record["gpu_seconds"]["native"]
+                    item = Measurement("MPSGraph", m, b, reports[0]["mech_revision"], device_times=device)
+                else:
+                    pairs = [p for doc in series for p in doc["runs"][i][mode]["pairs"]]
+                    m, b = [[t for p in pairs for t in p[side]] for side in ("mech", "native")]
+                    item = Measurement("NEON C", m, b, reports[0]["mech_revision"], attention.SAMPLES)
+                samples[f"{n}-{d}", key] = item.reconcile(ratios[n, d, mode, label])
+    return result
+
+
+def quickhull(path):
+    hull_fusion_report.validate(archive("apple-m1-hull-fusion/paired"))
+    data = json.loads(path.read_text())
+    check(data["build"]["source_sha256"], file_digest(ROOT/SOURCES["quickhull"]), "short source")
+    for key, (m, b) in validation_hull.verify(data).items():
+        yield (key, "1c"), Measurement("PBBS", m, b, data["mech_revision"], validation_hull.SAMPLES)
+
+
+def sensitivity(samples, grid_path):
+    # Keep the earlier fast-math controls paired with the Mech launches from
+    # their own study. Two final trajectories disagree with the strict result.
+    rows = full_report.nbody_rows(full_report.FULL, archive("apple-m1-ordered-scans/nbody"))
+    for row in rows:
+        if row["variant"] == "optimized":
+            yield dict(workload="nbody", dataset=row["dataset"],
+                       target="1c" if row["workers"] == 1 else "cpu", variant="earlier fast C",
+                       ratio=row["mech_relative_to_baseline"], validation=row["validation"])
+    for (name, target), item in grid_samples(grid_path):
+        if target != "1c" or name == "C":
+            yield dict(workload="mg", dataset=name, target=target, variant="original sample count",
+                       ratio=item.ratio, validation="exact RMS")
+    initial = dict(grid_samples(grid_path/"initial"))
+    for (name, target), item in initial.items():
+        if target == "gpu":
+            yield dict(workload="mg", dataset=name, target=target, variant="initial allocator",
+                       ratio=item.ratio, validation="exact RMS")
+    for (name, target), item in samples["mixed"].items():
+        yield dict(workload="attention", dataset=name, target=target, variant="mixed input",
+                   ratio=item.ratio, validation="within tolerance")
+
+
+def load(folder=STUDY):
+    both = attention_samples()
+    grid_path = RESULTS/"apple-m1-grid-portability"
+    main = {**dict(nbody()), **dict(grid_samples(grid_path, folder)),
+            **both["uniform"], **dict(quickhull(folder/"quickhull.json"))}
+    return main, list(sensitivity(both, grid_path))
