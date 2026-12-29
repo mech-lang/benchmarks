@@ -1,0 +1,85 @@
++> stats
++> math
+
+<weights> := <{center<f32>, face<f32>, edge<f32>, corner<f32>}>
+
+-- Flatten a periodic cube with the last coordinate varying fastest.
+-- Sum the two neighbors along one axis without crossing a row or plane.
+pair(grid<[f32]:1,_>, n<u64>, stride<u64>, i<u64>) => (total<f32>) :=
+  lane := (i / stride) % n
+  base := 1u64 + i - lane * stride
+  total := grid[base + ((lane + n - 1u64) % n) * stride] + grid[base + ((lane + 1u64) % n) * stride].
+neighbors(grid<[f32]:1,_>, n<u64>, stride<u64>) => <[f32]:1,_> :=
+  [pair(grid, n, stride, i) | i <- 0u64..(n * n * n)].
+
+-- Factor the 27-point stencil into faces, edges and corners.
+stencil(g<[f32]:1,_>, n<u64>, w<weights>) => (out<[f32]:1,_>) :=
+  k-center := w.center
+  k-face := w.face
+  k-edge := w.edge
+  k-corner := w.corner
+  x := neighbors(g, n, 1u64)
+  xy := neighbors(x, n, n)
+  planar := x + neighbors(g, n, n)
+  faces := planar + neighbors(g, n, n * n)
+  edges := xy + neighbors(planar, n, n * n)
+  corners := neighbors(xy, n, n * n)
+  out := k-center * g + k-face * faces + k-edge * edges + k-corner * corners.
+
+odd-cell(i<u64>, n<u64>) => <bool> :=
+  i % 2u64 == 1u64 && (i / n) % 2u64 == 1u64 && (i / (n * n)) % 2u64 == 1u64.
+restrict-grid(r<[f32]:1,_>, n<u64>) => (coarse<[f32]:1,_>) :=
+  filtered := stencil(r, n, {center: 0.5<f32>, face: 0.25<f32>, edge: 0.125<f32>, corner: 0.0625<f32>})
+  coarse := [filtered[i + 1u64] | i <- 0u64..(n * n * n), odd-cell(i, n)].
+
+expand-cell(a<[f32]:1,_>, i<u64>, n<u64>) => (cell<f32>) :=
+  h := n / 2u64
+  j := (i % n) / 2u64 + h * (((i / n) % n) / 2u64 + h * (i / (n * n * 2u64)))
+  cell := (odd-cell(i, n)? | true => a[j + 1u64] | false => 0.0<f32>).
+interpolate(a<[f32]:1,_>, n<u64>) => <[f32]:1,_> :=
+  stencil([expand-cell(a, i, n) | i <- 0u64..(n * n * n)], n, {center: 1.0<f32>, face: 0.5<f32>, edge: 0.25<f32>, corner: 0.125<f32>}).
+
+residual(b<[f32]:1,_>, u<[f32]:1,_>, n<u64>) => <[f32]:1,_> :=
+  b - stencil(u, n, {center: (0.0<f32> - 8.0<f32> / 3.0<f32>), face: 0.0<f32>, edge: (1.0<f32> / 6.0<f32>), corner: (1.0<f32> / 12.0<f32>)}).
+correct(r<[f32]:1,_>, z<[f32]:1,_>, n<u64>, s<weights>) => <[f32]:1,_> :=
+  z + stencil(residual(r, z, n), n, s).
+
+-- Keep the largest residual by reference. Only smaller levels enter the
+-- concatenated stack. Preserve the grouping u + (z + smooth(r - A z)).
+push(r<[f32]:1,_>, stack<[f32]:1,_>) => <[f32]:1,_> := [r, stack].
+
+#Solve(b<[f32]:1,_>, n<u64>, s<weights>, steps<u64>) => <[f32]:1,_>
+  | :Next(u<[f32]:1,_>, r<[f32]:1,_>, left<u64>)
+  | :Down(r<[f32]:1,_>, m<u64>, stack<[f32]:1,_>, top<[f32]:1,_>, u<[f32]:1,_>, left<u64>)
+  | :Up(z<[f32]:1,_>, h<u64>, stack<[f32]:1,_>, top<[f32]:1,_>, u<[f32]:1,_>, left<u64>)
+  | :Residual(next<[f32]:1,_>, left<u64>)
+  | :Done(result<[f32]:1,_>).
+#Solve(b, n, s, steps) -> :Next(0.0<f32> * b, b, steps)
+  :Next(u, r, left)
+    | left == 0u64 -> :Done(r)
+    | n > 2u64 -> :Down(restrict-grid(r, n), n / 2u64, [0.0<f32>], r, u, left)
+    | * -> :Residual(u + stencil(r, 2u64, s), left)
+  :Down(r, m, stack, top, u, left)
+    | m > 2u64 -> :Down(restrict-grid(r, m), m / 2u64, push(r, stack), top, u, left)
+    | * -> :Up(stencil(r, 2u64, s), 2u64, stack, top, u, left)
+  :Up(z, h, stack, top, u, left)
+    | h < n / 2u64 -> {
+        m := h * 2u64
+        len := m * m * m
+        fine := [stack[i] | i <- 1u64..=len]
+        rest := [stack[i] | i <- (len + 1u64)..=sequence/length(stack)]
+        correction := correct(fine, interpolate(z, m), m, s)
+      } -> :Up(correction, m, rest, top, u, left)
+    | * -> {
+        next := u + correct(top, interpolate(z, n), n, s)
+      } -> :Residual(next, left)
+  :Residual(next, left) -> :Next(next, residual(b, next, n), left - 1u64)
+  :Done(result) => result.
+
+rhs := B<[f32]:1,_>
+side := size<u64>
+smooth := (iterations<u64> == 4u64?
+  | true => {center: (0.0<f32> - 3.0<f32> / 8.0<f32>), face: (1.0<f32> / 32.0<f32>), edge: (0.0<f32> - 1.0<f32> / 64.0<f32>), corner: 0.0<f32>}
+  | false => {center: (0.0<f32> - 3.0<f32> / 17.0<f32>), face: (1.0<f32> / 33.0<f32>), edge: (0.0<f32> - 1.0<f32> / 61.0<f32>), corner: 0.0<f32>})
+r := #Solve(rhs, side, smooth, iterations)
+math/sqrt(stats/sum/column(r * r)[1u64] / (side * side * side)<f32>)

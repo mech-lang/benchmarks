@@ -28,6 +28,14 @@ on their own EPYC and A30 hardware. Run `python3 paper_validation.py`
 to check the local results and the calculations using both printed tables
 and Appendix A. The individual reports below retain their earlier runs.
 
+## Short FP32 device comparison
+
+In [six single-run comparisons](results/apple-m1-fp32/README.md), Metal
+finished 1.49–2.72× faster for N-body and 7.95–9.26× faster for MultiGrid
+than four M1 CPU workers. Every FP32 output matched across devices. The
+longest N-body trajectory diverged from FP64, and the grid residuals
+exceeded the FP64 tolerance. The parity scores above remain separate.
+
 ## Original MultiGrid comparison on the M1 CPU and GPU
 
 The [same 71 lines](multigrid-typed.mec) ran on one CPU worker, four CPU
